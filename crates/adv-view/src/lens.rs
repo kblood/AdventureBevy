@@ -129,9 +129,9 @@ pub fn thing_under(room: &Room, scene: &Scene, x: f32, y: f32) -> Option<String>
     under(room, scene, x, y, |a| *a != scene.hero)
 }
 
-/// The same with the hero.
+/// The same with the hero, who never hides a thing behind them.
 pub fn thing_or_hero(room: &Room, scene: &Scene, x: f32, y: f32) -> Option<String> {
-    under(room, scene, x, y, |_| true)
+    thing_under(room, scene, x, y).or_else(|| under(room, scene, x, y, |_| true))
 }
 
 fn under(room: &Room, scene: &Scene, x: f32, y: f32, counts: impl Fn(&String) -> bool) -> Option<String> {
