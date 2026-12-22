@@ -78,14 +78,14 @@ struct Player {
     // Of a game that was switched off: its words may still lie in the memory.
     int old = -1;
 
-    int word(int i) { return v.mem.spypeek16(Accessor::CPU, at + 2 * i); }
+    int word(int i) { return v.mem.debugger.spypeek16(Accessor::CPU, at + 2 * i); }
     int place(int i) { return i16(word(i)); }
     long number(int i) { return long(word(i)) << 16 | word(i + 1); }
     static u16 mark(int i) { return u16(i * 0x1b35) ^ 0x4a7d; }
 
     bool find() {
         auto here = [&](u32 a) {
-            for (int i = 0; i < 8; i++) if (v.mem.spypeek16(Accessor::CPU, a + 2 * i) != mark(i)) return false;
+            for (int i = 0; i < 8; i++) if (v.mem.debugger.spypeek16(Accessor::CPU, a + 2 * i) != mark(i)) return false;
             return true;
         };
         if (at && here(at)) return true;
