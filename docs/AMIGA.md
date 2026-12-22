@@ -82,10 +82,22 @@ The room and its people share one palette that is made for the room. The same nu
 | Number | |
 |---|---|
 | 0 | black, and a hole in small pictures |
-| 17, 18, 19 | pointer: edge, fill, mark |
+| 17, 18, 19 | pointer: edge, fill, mark. Pictures use them too: a night, a cream, a gold |
 | 20, 21 | words of the two who spoke last; `ami-screen` sets them |
 | 22 on, 10 (`a500`) or up to 32 (`aga`) | the hero, the same in every room: one figure on the disk and in memory for all rooms |
-| the rest: 16 or about 218 | the room and who else is in it, by weight and by what the eye sees (OKLab) |
+| the rest: 16 or about 218 | the room and who else is in it |
+
+Each ground of a room has a palette of its own (the lamp room: dark and lit). The numbers of people and small things are the same in all of them, so these
+need no second picture; only the colours change with the light.
+
+How the 32 are chosen (`pack/src/palette.rs`): like somebody who paints for the machine, not by the smallest error. Distances are those of the eye (OKLab), a
+wrong hue counts three times a wrong light; light and strong colours (coat, flame, lens) count more than walls, heads three times the rest of a figure, each person as
+much as the whole room; neighbours that were different should stay so. Then the best sixteen are searched for with single exchanges and dice that always fall the
+same way: 25 seconds for all rooms, the same pictures always give the same colours. Nothing is dithered but the shadows. The `aga` shows the PC's pictures dot for dot
+(`pack/tests/pictures.rs`).
+
+**For the screen:** as 17 to 19 are in pictures too, they must get dark with the rest while a room fades, or the moon goes out last. They have to be lit again
+when the room is gone and only the pointer is seen.
 
 The panel has 1 night, 2 line, 3 dim, 4 pale, 5 warm; 17 to 19 again the pointer; the rest is for icons. The lit lamp room is a second ground (it is
 painted anew, not only recoloured); a fade writes the palette with less light.
@@ -111,47 +123,49 @@ KB of 1024 bytes. Measured on the emulated machine: the game gets 484 KB chip an
 and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). Not measured with Kickstart 1.3, which should leave about the same.
 `e` is an estimate.
 
-| Chip memory | `a500` quay | `a500` others | `aga` quay | `aga` others |
-|---|---|---|---|---|
-| Panel | 14 | 14 | 14 | 14 |
-| Copper lists, pointer | 1 | 1 | 6 | 6 |
-| Clean ground and two pages | 158 | 105 | 270 | 169 |
-| Figures and words ready for the blitter, e | 14 | 14 | 25 | 25 |
-| All sounds, and one tune (23 to 25, 34 to 37) | 112 | 112 | 154 | 154 |
-| Odile, who has no place elsewhere | 113 | 113 | | |
-| Buffer for the disk: the largest part, Nell or Barnaby | 56 | 56 | 102 | 102 |
-| Sum | 468 | 415 | 571 | 470 |
+| Chip memory | `a500` | `aga` |
+|---|---|---|
+| Panel, copper lists, pointer | 15 | 20 |
+| Clean ground and two pages, the quay (320 wide: 105, 169) | 158 | 270 |
+| Figures and words ready for the blitter (`ami-screen`) | 28 | 56 |
+| All twelve sounds of the story | 84 | 114 |
+| All three tunes | 71 | 106 |
+| Sum | 356 of 484 | 566 of 666 |
 
 | Other memory | `a500` | `aga` |
 |---|---|---|
-| Story and words, e | 56 | 56 |
+| Story and words | 36 | 36 |
 | Letters, panel | 6 | 6 |
-| Nell | 105 | 168 |
-| Barnaby | 120 | 191 |
-| Odile | see above | 181 |
-| Small pictures of all rooms | 21 | 36 |
+| Nell, Barnaby, Odile | 75, 9, 8 | 119, 15, 12 |
+| Small pictures of all rooms | 20 | 35 |
 | State of the game, e | 8 | 8 |
 | More program than now, e | 40 | 40 |
-| Sum | 356 | 686: 32 too much, so the small pictures of the rooms go to the first pool (all of it is chip memory on this machine anyway) |
+| All four grounds, unpacked | 158 | 259 |
+| Sum | 360 of 467 | 530 of 654 |
 
-So everything but the grounds can stay in memory once it was loaded. On the `a500` 110 KB are left, enough for all four grounds as they
-are on the disk (90 KB): then a room that was seen before needs no disk. A pool gives memory in a row and takes it back to a mark
-(`machine/src/memory.rs`): first what stays, then what belongs to the room. With less memory than this the game says so in the panel.
+So **the whole story fits into memory at once, on both machines**, and a part has to be read only once. What is not needed at the start can be loaded
+while nothing happens; then a new room is a matter of copying 36 to 54 KB. A pool gives memory in a row and takes it back to a mark (`machine/src/memory.rs`).
+With less memory than this the game says so in the panel.
+
+What saved most: the packer takes only the clips and views that the story can show (`pictures::acts`; Barnaby and Odile only stand and talk to one side), and equal frames once.
+If the story gets a new `play`, `face` or `walk`, the pictures for it come by themselves. A clip that is asked for and is not there looks like `stand`.
 
 Pictures, bytes in memory (packed on the disk):
 
 | | `a500` | `aga` |
 |---|---|---|
-| Ground quay | 54,000 (19,863) | 92,160 (52,631) |
-| Ground shed | 36,000 (26,018) | 57,600 (35,834) |
-| Ground lamp room lit, dark | 36,000 (24,796), 36,000 (21,075) | 57,600 (32,684), 57,600 (29,285) |
-| Room quay, shed, lamp room | 3,886 (2,844), 9,508 (6,742), 7,924 (5,546) | 7,060 (5,526), 16,036 (9,533), 13,528 (7,486) |
-| Nell | 107,774 (57,241) | 171,728 (81,295) |
-| Barnaby | 122,816 (52,403) | 195,986 (103,842) |
-| Odile | 116,176 (42,457) | 185,128 (60,519) |
-| Letters, panel | 2,474 (1,466), 3,404 (2,098) | 2,474 (1,466), 3,468 (2,138) |
+| Ground quay | 54,000 (22,480) | 92,160 (39,133) |
+| Ground shed | 36,000 (25,766) | 57,600 (32,655) |
+| Ground lamp room lit, dark | 36,000 (26,402), 36,000 (22,049) | 57,600 (26,292), 57,600 (30,277) |
+| Room quay, shed, lamp room | 3,886 (2,679), 6,932 (5,059), 9,564 (7,170) | 7,060 (4,790), 11,924 (7,126), 17,064 (11,010) |
+| Nell | 76,312 (51,673) | 121,552 (79,016) |
+| Barnaby | 9,410 (6,775) | 14,990 (8,568) |
+| Odile | 7,926 (2,997) | 12,594 (4,911) |
+| Letters, panel | 2,474 (1,466), 3,404 (2,000) | 2,474 (1,466), 3,468 (1,932) |
+| Story, words | 6,968 (5,734), 29,718 (20,144) | the same |
 
-`cargo run -p ami-pack -- numbers --machine a500` prints them anew, `-- look --out FOLDER` writes the pictures as the machine shows them.
+`cargo run -p ami-pack -- numbers --machine a500` prints them anew, `-- look --out FOLDER` writes whole screens as the machine
+shows them, read back from the parts: every room with its people, words and the panel, once for each of its grounds.
 
 ## Time
 Measured in the emulator (68000 at 7 MHz with the program in the slow memory at $C00000; the A1200's memory is not timed exactly there). A
@@ -180,9 +194,9 @@ Aim on the `a500`: 12 pictures a second with two people who move, that is 4 tick
 
 Time in the game is the clock, not pictures: `Game::tick` is called for every tick that went by, at most ten times for one picture.
 
-Rooms on the `a500`: a ground needs 1.4 to 1.9 seconds of disk and 0.5 to 0.8 of unpacking; from memory only the unpacking. Barnaby and
-Odile need 5 seconds once, when their room is first entered. The start at the quay with Nell and Barnaby: about 20 seconds, estimated. A sound is loaded with the first
-room that needs it.
+Rooms on the `a500`, once each, reckoned from these speeds: the shed 2.2 seconds of disk and 0.6 of unpacking, the lamp room with Odile 2.3 and 0.7 (its other light 1.8 and 0.5
+more, which can wait). The start at the quay with Nell, Barnaby, story and words: 110 KB, 8 seconds of disk and 2.5 of unpacking, before it the program; a tune
+1.5 seconds, all sounds 5, both can come later.
 
 ## Disk
 880 KB, 1760 sectors of 512 bytes, no file system. All numbers are big-endian, here and in all parts.
@@ -209,15 +223,15 @@ List: head of 16 bytes, then 16 bytes for each part, at most 63.
 
 | Kind | `id`, `sub` | |
 |---|---|---|
-| 1 story | 0, 0 | not packed by `ami-pack` yet |
-| 2 words | 0, 0 | not packed yet |
+| 1 story | 0, 0 | |
+| 2 words | 0, 0 | |
 | 3 letters | 0, 0 | |
 | 4 panel | 0, 0 | |
 | 5 ground | room, number of the ground | |
 | 6 room | room, 0 | |
 | 7 figure | actor, room; or 255: fits in every room (the hero) | |
-| 8 sound | number of the sound, 0; id 255: `pickup` once more, for every thing that was got (may point to the same sectors) | not packed yet |
-| 9 music | number of the piece, 0 | not packed yet |
+| 8 sound | number of the sound, 0; id 255: `pickup` once more, for every thing that was got (may point to the same sectors) | only those that the story names. Equal parts lie on the disk once: the same sector |
+| 9 music | number of the piece, 0 | |
 
 Rooms, actors, items, talks, scripts and vars have the number of their place in the alphabet, as in the maps of `adv-contract`
 (quay 1, Nell 1). Verbs are in the order of the story. Sounds and music too are in the order of the alphabet.
@@ -225,7 +239,8 @@ Rooms, actors, items, talks, scripts and vars have the number of their place in 
 Packing is LZ4 without a frame: a token (high half: letters, low half: length less 4; 15 goes on in further bytes until one is not 255),
 the letters, two bytes how far back, low byte first; the last piece has only letters.
 
-On the disk now 286 (`a500`) and 441 KB (`aga`) of 869, without story, words and sounds. With those (e: 30 + 112 and 30 + 163) both fit on one disk.
+In this order: what is needed from the beginning, the sounds, each room with its people, the tunes. With everything 366 (`a500`) and 478 KB (`aga`) of 869, 25 of
+them the test program. The game itself will be e 50 larger. **One disk is enough** for each, with more than a third free.
 
 ## Decided by the owner: one disk for both machines
 Not built yet. **It is a step of its own after the join**, by whoever leads the project; until then the lanes and the joiner go on with two
@@ -244,6 +259,8 @@ disks as described here. What follows says how, and what was measured on the dis
   or A600 is an `a500`. Kickstart 3 can switch AGA off at the start: then the disk plays as on an `a500`, so that program must run there too.
 - **To change:** the packer chooses the A500's numbers first and then the finer ones; palettes for both in each room; the list of parts says which machine
   a part is for (0, 1 or both); `FORMAT` goes up; colours 17 to 21 and the hero's have the same numbers on both. One saved game serves both.
+- **With today's packer:** its pictures take 169 KB (`a500`) and 238 (`aga`), and on the screens of `look` never more than 7 colours of the PC lie behind one of the
+  32, the quay with its people included (looked at frames only, not at all). `Palettes` knows the number of each source, so the finer number is its place among those that share one.
 - **To test:** the same disk file in both emulated machines through the whole story.
 
 ## Parts, to the byte
@@ -283,7 +300,7 @@ rounded up to 8. 480 wide: 60 or 64 bytes.
 | order | a byte for each picture of each clip: number of the frame |
 | frames | 8 bytes: 0..4 where in the dots; 4, 5 left and top seen from the foot, signed; 6 words; 7 rows |
 
-Who looks left is the side view in a mirror. All frames are at size 1; the first version draws everybody at size 1 and leaves
+No shadow is in the frames; the screen draws it. Who looks left is the side view in a mirror. All frames are at size 1; the first version draws everybody at size 1 and leaves
 `ActorNow::size` to the rules (walking, clicks).
 
 **Sound** (`sound.rs`). 0..2 period; 2..4 length in words; 4 volume to 64; 5 how many times it is played again; 6..8 0; signed samples, the first word is silence.
@@ -294,7 +311,7 @@ A wave: where its samples begin, its length in words (a word each). A note, 8 by
 5 volume; 6 ticks to rise, or 255: the voice does not begin anew, only period, volume and wave change; 7 ticks for each step down, 0 holds.
 
 **Words** (`story.rs`). 0..2 number n; 2..4 0; n + 1 places (a word, from the beginning of the letters); the letters. Spoken lines are already broken for the
-screen: 10 begins a row, 12 the next part. A part is shown for max(60, (123 + 11 x letters) / 4) ticks, as on the PC.
+screen: 10 begins a row, 12 the next part; so are the lines to choose from in a talk, for they are spoken too, and there the panel takes both for a space. A part is shown for max(60, (123 + 11 x letters) / 4) ticks, as on the PC.
 
 **Story** (`story.rs`). One part below 64 KB; a place is a word from its beginning, a text is a number in the words, 0xffff none; a number of 255 none.
 
@@ -432,7 +449,6 @@ test. The emulator does not count the A1200's memory exactly.
 Looked at and not taken: the console programs of vAmiga alone (no order to move the mouse, one picture a run), libretro-uae (needs a front end of its own), FS-UAE and Amiberry (want a screen).
 
 ## Next
-1. Packer: story, words, sounds, music; a floor for each room; checks (sizes, `look` is verb 0). `lamproom.adv` here still counts in metres (`space`); its painted
-   form in dots must be merged first, for the Amiga knows only dots.
-2. Rules, with the test above. 3. Screen: `Stage`, `Board`, quicker figures. 4. Sound: done, but for the packer's and the game's calls. 5. Game: main loop, loading with what stays in memory, menu, saved games.
+1. Packer: done. For the joiner: `ami_rules::fits` in `ami_pack::make`, so that a story that is too much for the rules is refused when it is packed.
+2. Rules, with the test above. 3. Screen: `Stage`, `Board`, quicker figures. 4. Sound: done, but for the game's calls. 5. Game: main loop, loading with what stays in memory, menu, saved games.
 6. On a real Kickstart 1.3 and 3: start, speed, keys, saving.

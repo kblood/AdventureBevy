@@ -28,7 +28,8 @@ opt-level = 3
 panic = "abort"
 debug = false
 
-# Sums over whole pieces of music: a minute without this.
+# Sums over whole pictures and pieces of music: a minute without this.
 [profile.dev.package]
+ami-pack.opt-level = 2
 ami-sound-make.opt-level = 2
 adv-view.opt-level = 2
