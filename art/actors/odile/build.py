@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw
 
 ART = Path(__file__).resolve().parent
 sys.path.insert(0, str(ART.parents[1]))
@@ -27,10 +27,42 @@ PALETTE = """
 RGB = np.frombuffer(bytes.fromhex("".join(PALETTE.split())), dtype=np.uint8).reshape(-1, 3)
 
 
-# Keep her navy jersey and worn boot leather readable in the room shadows.
-DISPLAY_RGB = RGB.astype(np.int16)
-DISPLAY_RGB[4:8] += [1, 5, 9]
-DISPLAY_RGB[14:18] += [6, 3, 0]
+# Classify by the source paint above, then output the brighter game colours.
+# Most entries are already in the lamp room's 32-colour palette.
+DISPLAY = """
+    1b1529 302641 414b6d 596683 596683 77859b 77859b 9ca9bd
+    77859b 726975 918490 b2a6a6 d4c5b8 eee0cd 563934 704a3b
+    8a5a43 a7734d c58f5e e1ae74 9c6054 c17d64 de9c76 f2bb8a
+"""
+DISPLAY_RGB = np.frombuffer(bytes.fromhex("".join(DISPLAY.split())), dtype=np.uint8).reshape(-1, 3)
+
+
+def islands(opaque):
+    remaining = set(zip(*np.nonzero(opaque)))
+    components = []
+    while remaining:
+        pending = [remaining.pop()]
+        component = []
+        while pending:
+            y, x = pending.pop()
+            component.append((y, x))
+            for neighbor in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if neighbor in remaining:
+                    remaining.remove(neighbor)
+                    pending.append(neighbor)
+        components.append(component)
+    return sorted(components, key=len, reverse=True)
+
+
+def trim_specks(cel):
+    pixels = np.array(cel)
+    _, *specks = islands(pixels[..., 3] != 0)
+    for speck in specks:
+        if len(speck) > 3:
+            raise ValueError(f"Unexpected disconnected part of sprite: {speck}")
+        y, x = zip(*speck)
+        pixels[y, x] = 0
+    return Image.fromarray(pixels)
 
 
 def quantize(cel):
@@ -39,7 +71,19 @@ def quantize(cel):
     pixels = np.zeros_like(source)
     samples = source[visible, :3].astype(np.int32)
     errors = ((samples[:, None] - RGB[None, :]) ** 2).sum(axis=2)
-    pixels[visible, :3] = DISPLAY_RGB[errors.argmin(axis=1)]
+    indices = errors.argmin(axis=1)
+    y, _ = np.nonzero(visible)
+    first, last = y.min(), y.max()
+    material_height = (y - first) / (last - first)
+    colors = DISPLAY_RGB[indices]
+    # The source shadows overlap across the knit and the leather. On boots
+    # and trouser legs, give those shared shades their brown counterparts.
+    low = material_height >= 0.64
+    shadows = (indices >= 2) & (indices <= 7)
+    leather = np.array([(48, 38, 65), (86, 57, 52), (86, 57, 52),
+                        (112, 74, 59), (138, 90, 67), (167, 115, 77)])
+    colors[low & shadows] = leather[indices[low & shadows] - 2]
+    pixels[visible, :3] = colors
     pixels[visible, 3] = 255
     return Image.fromarray(pixels)
 
@@ -49,7 +93,7 @@ def paint(path, columns, rows):
 
 
 def resize(cel, scale, bob=0):
-    return resize_sprite(cel, (round(cel.width * scale), round(cel.height * scale) + bob))
+    return trim_specks(resize_sprite(cel, (round(cel.width * scale), round(cel.height * scale) + bob)))
 
 
 def anchor(cel, x=None):
@@ -86,7 +130,7 @@ def expression(cel, view, eyes):
         return stance(frame, -1)
     draw = ImageDraw.Draw(frame)
     for x, y in eyes:
-        draw.point((x, y), fill=tuple(RGB[21]) + (255,))
+        draw.point((x, y), fill=tuple(DISPLAY_RGB[21]) + (255,))
     return frame
 
 
@@ -111,18 +155,15 @@ def side_walk():
     return frames
 
 
-def depth_walk(sources, view):
-    # The painted fourth front step and both rear passing steps lift the
-    # same leg. Mirror the lower half where needed to alternate support.
-    ordered = [0, 1, 2, 3] if view == "front" else [0, 1, 0, 3]
+def depth_walk(sources):
+    # Keep the torso centered while each painted boot lands to either side.
+    scale = HEIGHT / max(cel.height for cel in sources)
     frames = []
-    for i, index in enumerate(ordered):
-        source = sources[index]
-        centered = anchor(resize(source, HEIGHT / source.height))
-        if (view == "back" and i >= 2) or (view == "front" and i == 3):
-            lower = centered.crop((0, 33, FRAME[0], FRAME[1]))
-            centered.paste(ImageOps.mirror(lower), (0, 33))
-        frames.extend((centered, stance(centered, -1 if i % 2 == 0 else 1)))
+    for source in sources:
+        cel = resize(source, scale)
+        face = np.asarray(cel.getchannel("A"))[5:10]
+        _, xs = np.nonzero(face)
+        frames.append(anchor(cel, round(np.median(xs))))
     return frames
 
 
@@ -139,11 +180,13 @@ def action_rows(poses, side, depth, bends):
         bend_scale = 50 / shallow_source.height
         shallow = anchor(resize(shallow_source, bend_scale))
         deep = anchor(resize(deep_source, bend_scale))
+        key_ring = {"side": (34, 32), "front": (29, 30), "back": (38, 31)}
+        idle.putpixel(key_ring[view], (244, 202, 142, 255))
         down = stance(idle, -1)
         up = stance(idle, 1)
         eyes = {"side": [(35, 7), (36, 7)], "front": [(30, 7), (31, 7), (34, 7), (35, 7)], "back": []}[view]
         blink = expression(idle, view, eyes)
-        walk = side if view == "side" else depth_walk(depth[(row - 1) * 4:row * 4], view)
+        walk = side if view == "side" else depth_walk(depth[(row - 1) * 8:row * 8])
         yield view, [
             ("stand", 5, True, [idle, down, up, blink], [0, 0, 0, 0, 1, 2, 2, 2, 2, 1, 0, 0, 0, 3, 0, 0]),
             ("walk", WALK_FPS, True, walk, list(range(8))),
@@ -158,7 +201,7 @@ def action_rows(poses, side, depth, bends):
 def build():
     poses = paint("poses.png", 6, 3)
     side = side_walk()
-    depth = paint("walk-depth.png", 4, 2)
+    depth = paint("walk-depth-v2.png", 4, 4)
     bends = paint("low-transitions.png", 2, 3)
     by_view = dict(action_rows(poses, side, depth, bends))
     w, h = FRAME
@@ -178,6 +221,12 @@ def build():
             y = row * (h * 2 + 14)
             labels.text((8, y + 1), name, fill="#e1cfbf")
             for column, cel in enumerate(cels):
+                try:
+                    cel = trim_specks(cel)
+                except ValueError as exc:
+                    raise ValueError(f"{name}, cel {column + 1}: {exc}") from exc
+                if len(islands(np.asarray(cel.getchannel("A")) != 0)) != 1:
+                    raise ValueError(f"{name}, cel {column + 1}: expected one figure")
                 sheet.paste(cel, (column * w, row * h))
                 enlarged = cel.resize((w * 2, h * 2), Image.Resampling.NEAREST)
                 proof.paste(enlarged, (column * w * 2, y + 14), enlarged)

@@ -69,9 +69,9 @@ use winch
 wait 1.2
 shot 19-lamproom-winch-and-red-glass
 use lens with lit_lantern
-wait 6
-shot 20-lamproom-lamp-lit
 wait 5
+shot 20-lamproom-lamp-lit
+wait 6
 shot 21-lamproom-gannets-in-red
 wait 33
 shot 22-quay-lamp-lit
