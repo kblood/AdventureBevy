@@ -27,11 +27,11 @@ TARGET = Path(os.environ.get("CARGO_TARGET_DIR", HOME / "target"))
 MACHINES = {"a500": ["-m68000"], "aga": ["-m68020", "-msoft-float"]}
 # What GCC may ask for and only Rust has.
 KEEP = "amiga_main,vertical_blank,input_events,__muldi3,__udivdi3,__umoddi3,__divdi3,__moddi3,__ashldi3,__lshrdi3,__ashrdi3"
-# The meaning of LLVM's code, not of C; the last three keep GCC from faults of its own on this processor.
+# The meaning of LLVM's code, not of C; the last four keep GCC from faults of its own on this processor.
 FLAGS = """-O2 -ffreestanding -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -fno-math-errno
  -fno-finite-loops -fno-stack-protector -fno-tree-loop-distribute-patterns -fomit-frame-pointer -ffunction-sections
  -fdata-sections -fno-common -w -fno-auto-inc-dec -fno-caller-saves
- -fno-forward-propagate""".split()
+ -fno-forward-propagate -fno-fold-mem-offsets""".split()
 
 
 def run(*command, **more):

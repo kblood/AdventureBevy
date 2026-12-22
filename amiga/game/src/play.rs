@@ -422,7 +422,11 @@ impl Play<'_> {
         let (x, y) = input::mouse();
         let now = time::ticks();
         if self.over.at != (x, y, self.view) || now >= self.over.until {
-            let (place, thing) = self.under(x, y);
+            let (mut place, thing) = self.under(x, y);
+            // Those pages close wherever one clicks: no row of them lights up.
+            if matches!((self.page, place), (Some(Page::Help | Page::About | Page::Numbers), Place::Row(_))) {
+                place = Place::Nothing;
+            }
             self.over = Over { at: (x, y, self.view), until: now + 10, place, thing };
         }
         let speaks = !self.scene.saying.all().is_empty() && !self.lines();
@@ -479,9 +483,10 @@ impl Play<'_> {
                 count += 1;
             };
             if self.scene.ended {
-                add(pages::THE_END, 30);
+                // Above the lamp, which is lit at last.
+                add(pages::THE_END, 10);
             }
-            add(self.words.text(self.story.title()), 46);
+            add(self.words.text(self.story.title()), if self.scene.ended { 23 } else { 46 });
         } else if self.names {
             count = self.label_all(&mut names);
         }

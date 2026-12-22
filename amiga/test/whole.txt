@@ -10,13 +10,14 @@ run 10
 picture 03-title-lit 20
 row 200
 page 0 300
-run 60
+lit 300
 picture 04-quay 20
 @ look lighthouse
 talking 40
 picture 05-quay-speech 20
 @ talk barnaby
 calm 6000
+run 60
 picture 06-choices 20
 @ choose Your boat has a lantern hook.
 talking 30
@@ -47,6 +48,7 @@ picture 13-lamproom 20
 talking 20
 picture 14-odile 20
 calm 6000
+run 60
 picture 15-odile-choices 20
 @ use trapdoor with boathook
 talking 20
@@ -71,6 +73,7 @@ page 7 6000
 run 60
 picture 30-end 20
 key 59
+page 6 600
 run 60
 numbers
 picture 31-numbers 20

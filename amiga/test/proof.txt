@@ -40,16 +40,19 @@ row 204
 key 45
 page 0 100
 # At the left rim and at the right one.
+watch walk.txt
 go 4 170
 calm 3000
 picture 06-left 20
 go 310 172
 calm 3000
-go 470 172
+go 462 172
 calm 3000
+watch
 picture 07-right 20
 key 59
-run 30
+page 6 600
+run 60
 numbers
 picture 08-numbers 20
 key 45

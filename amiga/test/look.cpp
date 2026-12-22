@@ -15,6 +15,7 @@
 //   reset                   switch off and on again, the disk stays in
 // The game tells where everything is (game/src/told.rs), so these need no known places. Each has a time to do it in:
 //   page 1 3000             wait until this page is open (0: none), 3000 pictures at most
+//   lit 300                 until the light is on in the room
 //   calm 3000               until nobody speaks, walks or acts any more; the space bar ends each line after a while
 //   talking 20              until somebody speaks, and 20 pictures more
 //   point 60 226            the mouse to a place of the screen
@@ -24,6 +25,8 @@
 //   go 100 160              click on the floor
 //   is 1 3 4                room, and what is in the satchel; anything else is a fault
 //   numbers                 what the game has measured
+//   watch walk.txt          note where the processor is while it works; `watch` alone ends it and writes them down. The first line
+//                           of the file is the place of the words of told.rs, so that the addresses can be found in the linker's map
 #include "vaconfig.h"
 #include "VAmiga.h"
 #include "Emulator.h"
@@ -35,15 +38,31 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <vector>
 
 using namespace vamiga;
 
+// Where the processor was, while `watch` is on, and how often.
+static std::map<u32, int> places;
+static bool watching = false;
+
 static void run(VAmiga &v, int frames) {
     // Whole pictures, one after the other: the same orders always give the same pictures.
-    v.call([&] { for (int i = 0; i < frames; i++) v.getAmiga().computeFrame(); });
+    v.call([&] {
+        Amiga &amiga = v.getAmiga();
+        for (int i = 0; i < frames; i++) {
+            const auto frame = amiga.agnus.pos.frame;
+            // Every fourth row of the beam.
+            for (Cycle next = amiga.agnus.clock; watching && amiga.agnus.pos.frame == frame;) {
+                amiga.cpu.execute();
+                if (amiga.agnus.clock >= next) places[amiga.cpu.getPC0()]++, next += 4 * 227 * 8;
+            }
+            amiga.computeFrame();
+        }
+    });
 }
 
 static int picture(VAmiga &v, const std::filesystem::path &file) {
@@ -140,19 +159,20 @@ struct Player {
         go(3);
     }
     void calm(int most) {
-        int still = 0, spoken = 0;
+        int still = 0, spoken = 0, seen = -1;
         for (int i = 0; still < 3; i++) {
             if (i > most) throw std::runtime_error("no rest");
             go(1);
-            if (!there()) continue;
+            if (!there() || word(PICTURES) == seen) continue;
+            seen = word(PICTURES);
             int f = word(FLAGS);
             bool speaks = f & SPEAKING, asks = word(CHOICES) > 0;
             still = !(f & BUSY) && (asks || !speaks) && (!(f & DARK) || f & ENDED) ? still + 1 : 0;
-            spoken = speaks && !asks ? spoken + 1 : 0;
+            if (!speaks || asks) spoken = i;
             // As fast as somebody who reads fast.
-            if (spoken > 40) {
+            if (i - spoken > 40) {
                 key(0x40);
-                spoken = 0;
+                spoken = i;
             }
         }
     }
@@ -363,10 +383,20 @@ static int work(char **a) {
             player.numbers();
         } else if (what == "is") {
             player.is(words);
+        } else if (what == "watch") {
+            static std::string name;
+            watching = bool(words >> name);
+            if (!watching) {
+                std::ofstream out(folder / name);
+                out << std::hex << player.at << std::dec << "\n";
+                for (auto [place, times] : places) out << std::hex << place << " " << std::dec << times << "\n";
+            }
+            places.clear();
         } else {
             int x = 0, y = 0;
             words >> x >> y;
-            if (what == "page") player.wait(line, y, [&] { return player.word(Player::PAGE) == x; });
+            if (what == "lit") player.wait(line, x, [&] { return !(player.word(Player::FLAGS) & Player::DARK); });
+            else if (what == "page") player.wait(line, y, [&] { return player.word(Player::PAGE) == x; });
             else if (what == "calm") player.calm(x);
             else if (what == "talking") {
                 player.wait(line, 1500, [&] { return player.word(Player::FLAGS) & Player::SPEAKING; });
