@@ -4,7 +4,7 @@ use crate::walk::Floor;
 use crate::*;
 
 /// How near one stands to another actor: pixels at scale 1, metres.
-const BESIDE: (f32, f32) = (30.0, 0.9);
+const BESIDE: (f32, f32) = (36.0, 0.9);
 /// For actors without a speed.
 const SPEED: f32 = 60.0;
 

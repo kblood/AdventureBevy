@@ -109,7 +109,7 @@ room quay "Gannet Quay" flat {
   }
 
   object mooring_post "mooring post" {
-    area 319,123,13,19  stand 312,153 back  default look
+    area 319,123,13,19  stand 304,153 back  default look
     on look { nell: "One rope, three knots, and a fourth knot on top to keep the others company." }
     on use { nell: "If I untie her, she'll be the first ferry to leave here in three weeks. And the last." }
     on use with boathook { nell: "They'd make a handsome couple, but no." }
@@ -163,7 +163,7 @@ room quay "Gannet Quay" flat {
   }
 
   object lighthouse "lighthouse" {
-    area 296,26,128,60  stand 312,153 back  look "lighthouse" state dark  default look
+    area 296,26,128,60  stand 296,153 back  look "lighthouse" state dark  default look
     on look {
       nell: "Gannet Point Light. Tall, white and dark, like a candle somebody is saving."
       if ferry { nell: "Barnaby will take me over now. The boat is right there." }

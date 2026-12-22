@@ -26,11 +26,11 @@ expect nell in shed
 shot 08-shed
 take shelves
 look workbench
-wait 2
+wait 4
 shot 09-shed-workbench
 take workbench
 use stove with boathook
-wait 1.2
+wait 3
 shot 10-shed-herring
 use trapdoor
 wait 2
@@ -40,22 +40,22 @@ expect has red_glass
 shot 12-shed-full-satchel
 click door
 use cat with herring
-wait 1.5
+wait 3.6
 shot 13-quay-the-cat-moves-over
 take crates
 use lantern with oil
 use wall_lantern with lantern
-wait 2
+wait 3.5
 shot 14-quay-lit-lantern
 use boat with lit_lantern
 use boat
 expect nell in lamproom
 shot 15-lamproom
 use gallery_door
-wait 3
+wait 4
 shot 16-lamproom-gallery-door
 talk odile
-wait 2
+wait 4
 shot 17-lamproom-odile-speaks
 choose You have run out of oil.
 expect met_odile
@@ -69,5 +69,7 @@ use winch
 use lens with lit_lantern
 wait 6
 shot 19-lamproom-lamp-lit
+wait 38
+shot 20-quay-lamp-lit
 expect state lens is lit and nell in quay
-shot 20-the-end
+shot 21-the-end

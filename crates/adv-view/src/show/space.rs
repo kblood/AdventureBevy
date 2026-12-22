@@ -108,7 +108,8 @@ fn set_up(mut commands: Commands) {
         Camera { order: -1, is_active: false, clear_color: ClearColorConfig::Custom(Color::linear_rgb(0.006, 0.008, 0.024)), ..default() },
         Projection::Perspective(PerspectiveProjection::default()),
         Msaa::Off,
-        Tonemapping::KhronosPbrNeutral,
+        // A tone curve would swallow the dark blues of the night: the colours are to come out as they were chosen.
+        Tonemapping::None,
         DebandDither::Disabled,
         AmbientLight::default(),
         Transform::default(),

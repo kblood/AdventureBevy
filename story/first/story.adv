@@ -160,11 +160,11 @@ script lamp_lit {
     nell: "You could write to him."
     odile: "I think, from now on, I shall take my letters over myself."
     fade out 1.5
-    put nell in quay at 270,166 right
+    put nell in quay at 262,166 right
     state cat to asleep
     music home
     fade in 1.5
-    walk nell to 304,164
+    walk nell to 296,164
     barnaby: "White, come on in. Red, keep off. A child could sail by that."
     nell: "Then you'll take me home?"
     barnaby: "Now? It's the middle of the night."

@@ -7,8 +7,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2] / "assets"
 INK = {
-    ".": None, "o": 0x1A1428, "W": 0xF4EFE0, "w": 0xC9C2D0, "g": 0x8A8498, "d": 0x544E66,
-    "Y": 0xFFE9A0, "y": 0xF4C04A, "b": 0xC98A28, "B": 0x8A5420, "n": 0x5C3420,
+    ".": None, "o": 0x1A1428, "W": 0xC4C0DC, "w": 0x8E8AB4, "g": 0x8A8498, "d": 0x544E66,
+    "Y": 0xFFE9A0, "y": 0xC08A44, "b": 0x96622E, "B": 0x6A3E24, "n": 0x5C3420,
     "R": 0xFF7A5C, "r": 0xD03038, "m": 0x84182C, "O": 0xE88A3A, "u": 0x9C4A24,
     "t": 0x5E86A8, "T": 0x9CC4DA, "s": 0x3A4E6E,
 }
