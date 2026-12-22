@@ -9,7 +9,8 @@ It is written from scratch. It contains no code and no data from other adventure
 - `crates/adv-core` runs a story, without pictures
 - `crates/adv-script` reads `.adv` files
 - `crates/adv-view` shows it with Bevy
-- `story/` the story, `art/` the programs that draw it, `assets/` what they drew
+- `story/` the stories: `first` is the game, `space` a small one in a room of models (`--story story/space`)
+- `art/` the programs that draw it, `assets/` what they drew
 
 Play: `cargo run --release`, or take `AdventureBevy-windows` from the last run under Actions. Left click does the likely
 thing, right click looks, Tab opens the satchel, 1-9 answer, Esc skips a scene, F5 saves, F9 loads, F1 shows all keys.

@@ -1,13 +1,12 @@
-# The lamp room, in space. Metres: x right, y towards the viewer; the lens stands in the middle.
-room lamproom "Lamp Room" space {
-  look "lamproom"
-  walk (-1.35,-2.55) (0,-2.9) (1.13,-2.7) (2.05,-2.05) (2.25,-1.75) (2.5,-0.75) (2.75,0.1) (2.55,0.78) (1.03,0.78)
-       (1.03,2.3) (0.4,2.45) (-1.2,2.45) (-1.9,2.15) (-1.9,0.35) (-2.5,0.3) (-2.5,-0.45) (-1.35,-0.6)
-  hole (0.38,-0.92) (0.92,-0.38) (0.92,0.38) (0.38,0.92) (-0.38,0.92) (-0.92,0.38) (-0.92,-0.38) (-0.38,-0.92)
-  camera from 0,3.2,8.5 to 0,1.35,0 fov 35
+# The lamp room at the top of the tower: the lens, the winch, the way out to the gallery, and Odile
+room lamproom "Lamp Room" flat {
+  look "lamproom"  width 320
+  walk (14,150) (306,150) (314,178) (6,178)
+  hole (242,149) (320,149) (320,166) (242,166)     # the stair hatch
+  scale 150:1.0 178:1.12
 
   object lens "great lens" {
-    area -0.72,-0.72,1.44,1.44  tall 3  stand -0.55,1.25 back  look "lens" state dark  default look
+    area 122,29,77,119  stand 146,153 back  look "lens" state dark  default look
     on look {
       nell: "Four hundredweight of glass, and not a fingerprint on it. The wick is trimmed. The tank is full."
       if pane_at is 0 { nell: "It isn't broken. It is the least broken thing I have ever been sent to mend." }
@@ -60,7 +59,7 @@ room lamproom "Lamp Room" space {
   }
 
   object pane "red pane" {
-    area -0.3,0.75,0.6,0.17  tall 2.17  stand 0.2,1.3 back  look "pane"  hidden  default look
+    area 150,77,21,21  stand 160,153 back  look "pane"  hidden  default look
     on look { call where_is_red }
     on use { nell: "The winch does that, and doesn't leave thumbprints." }
     on take { nell: "I have only just persuaded it to stay." }
@@ -68,7 +67,7 @@ room lamproom "Lamp Room" space {
   }
 
   object winch "winch" {
-    area -2.6,-1.8,1,0.95  tall 1.1  stand -1.2,-1 left  look "winch" state bare  default use
+    area 77,95,34,52  stand 127,153 left  look "winch" state bare  default use
     on look {
       if winch_ready { nell: "Brass, oiled, and willing. One turn of the handle moves the ring by one notch." }
       else if has handle { nell: "It turns the ring around the lens. It has a square hole, and I have a handle with a square end." }
@@ -103,7 +102,7 @@ room lamproom "Lamp Room" space {
   }
 
   object gallery_door "gallery door" {
-    area 1.95,-2.8,0.8,0.8  tall 2.15  stand 1.9,-2 back  look "door" state closed  default use
+    area 207,52,52,89  stand 207,153 back  state closed  default use
     on look {
       if state gallery_door is open { call view_out }
       else { nell: "The door to the gallery. The whole channel must lie on the other side of it." }
@@ -123,7 +122,7 @@ room lamproom "Lamp Room" space {
   }
 
   object logbook "logbook on the shelf" {
-    area 2.6,-1.7,0.6,1  tall 1.65  stand 2.3,-1.05 right  look "shelf"  default look
+    area 263,89,49,28  stand 238,156 right  default look
     on look {
       nell: "'Monday. Lamp in order. Ferry touched something mid-channel, where there is nothing.'"
       nell: "'Tuesday. Lamp in order. The gannets are standing up.'"
@@ -135,22 +134,22 @@ room lamproom "Lamp Room" space {
   }
 
   object chair "keeper's chair" {
-    area -2.85,0.6,0.8,0.8  tall 1.25  stand -1.75,0.85 left  look "chair"  default look
-    on look { nell: "One chair. It has been turned away from the lamp, to face the window with the quay in it." }
+    area 19,95,37,54  stand 42,168 back  default look
+    on look { nell: "One chair, with its back to the lamp. From there one can watch the quay without seeming to." }
     on use { odile: "That's mine. Visitors stand. It keeps the visits short." }
     on take { nell: "It has taken thirty years to fit her. It would never fit me." }
   }
 
   object keeper_lantern "keeper's lantern" {
-    area -3.1,0.35,0.45,0.45  tall 2.1  stand -2.2,0.1 left  look "lantern"  default look
-    on look { nell: "A little lantern, turned down low, on the side away from the sea. She has thought of everything." }
+    area 13,51,16,29  stand 24,164 back  default look
+    on look { nell: "A little lantern, turned down low, on the side away from the channel. She has thought of everything." }
     on use { odile: "Leave it. I like to see whom I'm not talking to." }
     on take { nell: "I'd be leaving an old woman in the dark. On purpose, this time." }
     on use with lantern { nell: "One flame borrowed from here, and I'd owe her a favour. I'd rather she owed me one." }
   }
 
   object big_window "window" {
-    area -1.95,-3.4,1.2,0.4  tall 3  stand -1.15,-2.5 back  default look
+    area 35,29,88,64  stand 90,153 back  default look
     on look {
       nell: "Salt on the outside, not a speck on the inside. Down there is a very small quay, with a very small Barnaby."
       nell: "The rest of the channel is round on the gallery side."
@@ -159,7 +158,7 @@ room lamproom "Lamp Room" space {
   }
 
   object stairs "stairs down" {
-    area 1.2,0.95,1.3,1.1  tall 0.5  stand 1.75,0.7 front  look "hatch"  default use
+    area 250,121,61,38  stand 238,160 right  default use
     on look { nell: "One hundred and sixty-two steps. They're shorter going down, but there are just as many." }
     on use {
       turns {

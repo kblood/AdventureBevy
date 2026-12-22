@@ -30,7 +30,7 @@ var pane_at = 0            # 0 not fitted, 1 harbour mouth, 2 hen-house, 3 the n
 
 start {
   put barnaby in quay at 336,160 left
-  put odile in lamproom at -1.75,1.3 right
+  put odile in lamproom at 62,158 right
   put nell in quay at 30,168 right
   cutscene {
     fade in 1.5
@@ -79,7 +79,7 @@ script cross_over {
       fade out 0.8
       sound oars
       wait 1
-      put nell in lamproom at 1.75,0.7 left
+      put nell in lamproom at 238,160 left
       fade in 0.8
     }
   } else {
@@ -89,7 +89,7 @@ script cross_over {
       fade out 1
       sound oars
       wait 1.5
-      put nell in lamproom at 1.75,0.7 left
+      put nell in lamproom at 238,160 left
       fade in 1
       nell: "One hundred and sixty-two steps. Somebody ought to mend those."
       odile: "Whoever you are, wipe your boots."
@@ -141,15 +141,20 @@ script lamp_lit {
     play nell use
     sound fire
     wait 0.6
+    state lens to lit          # the flame catches, sinks, and stands
+    wait 0.15
+    state lens to dark
+    wait 0.4
     state lens to lit
     state lighthouse to lit
+    if state gallery_door is open { state gallery_door to lit }
     sound lamp
     music lamp
     wait 1.5
     odile: "There she goes."
     walk nell to gallery_door
     face nell back
-    state gallery_door to open
+    state gallery_door to lit
     sound wind
     nell: "White over the channel, and one red stripe across the gannets. They look furious."
     odile: "They look visible. That is all I ever asked of them."

@@ -1,0 +1,6 @@
+{
+  "layers": [
+    {"file": "light.png", "at": [0, 0], "baseline": null, "drift": 1.0, "of": "lens", "state": "lit"},
+    {"file": "gallery-door-lit.png", "at": [217, 60], "baseline": null, "drift": 1.0, "of": "gallery_door", "state": "lit"}
+  ]
+}
