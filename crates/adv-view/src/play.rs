@@ -18,6 +18,13 @@ pub mod words {
     pub const SAVED: &str = "Saved.";
     pub const LOADED: &str = "Loaded.";
     pub const NOT_NOW: &str = "Nothing can be loaded here.";
+    /// Before the reason.
+    pub const NOT_SAVED: &str = "Not saved:";
+    pub const NO_FOLDER: &str = "there is no folder for it.";
+    pub const OVER: &str = "the story is over.";
+    /// Of a story that is still being written.
+    pub const WARNINGS: [&str; 2] = ["warning", "warnings"];
+    pub const GO_ON: &str = "Click to play all the same";
     pub const THE_END: &str = "The End";
     pub const AGAIN: &str = "Click to begin again";
     pub const SKIP: &str = "Esc skips the scene";
@@ -140,6 +147,12 @@ pub struct Play {
     /// Full resolution instead of large dots.
     pub sharp: bool,
     pub sound: bool,
+    /// Things in the story that are probably not meant, for its writer: a page of its own before the game goes on.
+    pub warned: Vec<String>,
+    /// When there was something to choose, and where the mouse was then: see [`Play::hasty`].
+    asked: Option<(f32, Option<(f32, f32)>)>,
+    /// The player looks at another window: no sound.
+    pub away: bool,
     /// Happened in the last tick.
     pub news: Vec<Event>,
     pub folder: Option<PathBuf>,
@@ -155,6 +168,8 @@ pub struct Play {
 
 /// How long the last order stays readable.
 const TASK_SECONDS: f32 = 2.2;
+/// So long after lines to choose from have appeared under a mouse that lies still, a click is still meant for the words before.
+const HASTE: f32 = 1.5;
 
 impl Play {
     pub fn new(story: Arc<Story>, art: Art, folder: Option<PathBuf>, seed: u64) -> Play {
@@ -186,6 +201,9 @@ impl Play {
             menu: None,
             sharp: false,
             sound: true,
+            warned: Vec::new(),
+            asked: None,
+            away: false,
             news: Vec::new(),
             folder,
             fresh: true,
@@ -202,7 +220,7 @@ impl Play {
     fn begin(&mut self) {
         self.measure();
         (self.verb, self.hand, self.task, self.pinned, self.ended_at) = (None, None, None, false, None);
-        self.menu = None;
+        (self.menu, self.asked) = (None, None);
         self.fresh = true;
         self.scene = self.game.scene();
         self.arrive();
@@ -290,7 +308,7 @@ impl Play {
     /// Time goes on; call once a frame.
     pub fn tick(&mut self, seconds: f32) {
         let before = self.scene.room.clone();
-        self.game.tick(if self.menu.is_some() { 0.0 } else { seconds });
+        self.game.tick(if self.menu.is_some() || self.help || !self.warned.is_empty() { 0.0 } else { seconds });
         self.scene = self.game.scene();
         self.news = self.game.events();
         for fault in self.game.faults() {
@@ -299,18 +317,23 @@ impl Play {
         }
         self.clock += seconds;
         self.eye.clock += seconds;
+        let mut page = None;
         for event in &self.news {
             match event {
                 Event::Got(item) => {
                     self.strip_until = self.clock + 2.6;
                     if let Some(nr) = self.scene.items.iter().position(|i| i == item) {
-                        self.page = nr / hud::CELLS;
+                        page = Some(nr);
                     }
                 }
                 Event::Lost(item) if self.hand.as_ref() == Some(item) => self.hand = None,
                 _ => {}
             }
         }
+        if let Some(nr) = page {
+            self.page = nr / hud::cells(self);
+        }
+        self.asked = if self.scene.choices.is_empty() { None } else { self.asked.or(Some((self.clock, self.mouse))) };
         if self.scene.room != before {
             (self.verb, self.hand, self.task) = (None, None, None);
             self.arrive();
@@ -327,7 +350,7 @@ impl Play {
             (self.verb, self.hand, self.pinned) = (None, None, false);
         }
         self.raise(seconds);
-        self.page = self.page.min(self.scene.items.len().saturating_sub(1) / hud::CELLS);
+        self.page = self.page.min(self.scene.items.len().saturating_sub(1) / hud::cells(self));
         self.ended_at = if self.scene.ended { self.ended_at.or(Some(self.clock)) } else { None };
         if self.note.as_ref().is_some_and(|n| self.clock - n.1 > 2.0) {
             self.note = None;
@@ -351,6 +374,18 @@ impl Play {
         }
         let edge = if self.strip > 0.0 { hud::STRIP + 6 } else { 7 };
         shown || self.pinned || self.mouse.is_some_and(|m| m.1 < edge as f32)
+    }
+
+    /// Somebody who clicks their way through a conversation must not choose what just appeared under the mouse. Moving it is
+    /// enough to show that one has seen it.
+    pub fn hasty(&self) -> bool {
+        self.asked.is_none_or(|(when, mouse)| {
+            let moved = match (mouse, self.mouse) {
+                (Some(a), Some(b)) => (a.0 - b.0).hypot(a.1 - b.1) > 3.0,
+                (a, b) => a.is_some() != b.is_some(),
+            };
+            !moved && self.clock - when < HASTE
+        })
     }
 
     /// The end card has been up long enough for a click to mean something.
@@ -426,12 +461,19 @@ impl Play {
 
     // ---------- what the player does ----------
 
-    /// The thing of the room under a dot of the picture.
+    /// The thing of the room under a dot of the picture. The hero is one only for somebody with a verb or an item in hand: a
+    /// plain click goes where they stand.
     pub fn thing_at(&self, x: f32, y: f32) -> Option<Name> {
         let room = self.room()?;
+        let to_do = self.verb.is_some() || self.hand.is_some();
         let y = y + self.lifted() as f32;
         match room.kind {
-            RoomKind::Flat => self.game.hit_moved(Spot { x: x + self.eye.x, y }, |id| self.moved(id)),
+            RoomKind::Flat => {
+                let at = Spot { x: x + self.eye.x, y };
+                let thing = self.game.hit_moved(at, |id| self.moved(id));
+                if to_do && self.game.hit_hero(at, thing.as_deref()) { Some(self.scene.hero.clone()) } else { thing }
+            }
+            RoomKind::Space if to_do => lens::thing_or_hero(room, &self.scene, x, y),
             RoomKind::Space => lens::thing_under(room, &self.scene, x, y),
         }
     }
@@ -478,6 +520,10 @@ impl Play {
     }
 
     pub fn left(&mut self) {
+        if !self.warned.is_empty() {
+            self.warned.clear();
+            return;
+        }
         if self.help {
             self.help = false;
             return;
@@ -541,11 +587,19 @@ impl Play {
             _ => {}
         }
         // Words first: a click in the room while somebody speaks ends the line and nothing else.
-        if self.next_line() || !self.scene.choices.is_empty() {
+        if self.next_line() {
+            return;
+        }
+        if !self.scene.choices.is_empty() {
+            if self.hasty() {
+                self.asked = Some((self.clock, self.mouse));
+            }
             return;
         }
         if self.scene.locked {
-            self.say(words::SKIP);
+            if self.game.skippable() {
+                self.say(words::SKIP);
+            }
             return;
         }
         match self.hover.clone() {
@@ -567,7 +621,9 @@ impl Play {
     }
 
     pub fn right(&mut self) {
-        if self.help {
+        if !self.warned.is_empty() {
+            self.warned.clear();
+        } else if self.help {
             self.help = false;
         } else if self.menu.is_some() {
             self.menu = None;
@@ -603,6 +659,21 @@ impl Play {
     }
 
     pub fn key(&mut self, key: Key) {
+        if !self.warned.is_empty() {
+            if matches!(key, Key::Space | Key::Escape | Key::Enter) {
+                self.warned.clear();
+            }
+            return;
+        }
+        // The page of help is in front of everything.
+        if self.help {
+            match key {
+                Key::Space | Key::Escape | Key::Enter | Key::Help => self.help = false,
+                Key::Names(on) => self.names = on,
+                _ => {}
+            }
+            return;
+        }
         if let Some(row) = self.menu
             && menu::key(self, row, key)
         {
@@ -610,17 +681,9 @@ impl Play {
         }
         match key {
             Key::Space => {
-                if self.help {
-                    self.help = false;
-                } else {
-                    self.next_line();
-                }
+                self.next_line();
             }
             Key::Escape => {
-                if self.help {
-                    self.help = false;
-                    return;
-                }
                 if self.scene.locked && !self.scene.ended {
                     self.give(Input::SkipScene);
                     if !self.refused {
@@ -646,7 +709,7 @@ impl Play {
                 }
             }
             Key::Names(on) => self.names = on,
-            Key::Help => (self.help, self.menu) = (!self.help, None),
+            Key::Help => (self.help, self.menu) = (!self.scene.ended, None),
             Key::Satchel => self.pinned = !self.pinned && !self.scene.locked,
             Key::Sharp => {
                 self.sharp = !self.sharp;
@@ -659,7 +722,7 @@ impl Play {
             Key::Up | Key::Down | Key::Left | Key::Right | Key::Enter => {}
             Key::Save => match self.save() {
                 Ok(()) => self.say(words::SAVED),
-                Err(e) => self.trouble(e),
+                Err(e) => self.trouble(format!("{} {e}", words::NOT_SAVED)),
             },
             Key::Load => match self.load() {
                 Ok(()) => self.say(words::LOADED),
@@ -677,26 +740,29 @@ impl Play {
         self.art.warnings.push(e);
     }
 
-    fn file(&self) -> Result<PathBuf, String> {
-        let folder = self.folder.as_ref().ok_or(words::NOT_NOW)?;
+    fn file(&self) -> Option<PathBuf> {
         let plain = |c: char| if c.is_alphanumeric() { c.to_ascii_lowercase() } else { '-' };
-        Ok(folder.join(self.story.title.chars().map(plain).collect::<String>()).with_extension("save"))
+        let name = self.story.title.chars().map(plain).collect::<String>();
+        Some(self.folder.as_ref()?.join(name).with_extension("save"))
     }
 
-    pub fn save(&self) -> Result<(), String> {
-        let file = self.file()?;
-        if let Some(folder) = file.parent() {
-            std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    pub fn save(&mut self) -> Result<(), String> {
+        // There is only one: it must not become one that nobody can go on from.
+        if self.scene.ended {
+            return Err(words::OVER.into());
         }
+        let file = self.file().ok_or(words::NO_FOLDER)?;
         // First beside it: a crash in the middle must not eat the old one.
         let fresh = file.with_extension("new");
-        std::fs::write(&fresh, self.game.save())
-            .and_then(|()| std::fs::rename(&fresh, &file))
-            .map_err(|e| format!("{}: {e}", file.display()))
+        let folder = file.parent().map_or(Ok(()), std::fs::create_dir_all);
+        folder.and_then(|()| std::fs::write(&fresh, self.game.save())).and_then(|()| std::fs::rename(&fresh, &file)).map_err(|e| {
+            self.art.warnings.push(format!("{}: {e}", file.display()));
+            e.to_string()
+        })
     }
 
     pub fn load(&mut self) -> Result<(), String> {
-        let file = self.file()?;
+        let file = self.file().ok_or(words::NOT_NOW)?;
         let text = std::fs::read_to_string(&file).map_err(|_| words::NOT_NOW.to_owned())?;
         self.take_up(&text)
     }
@@ -827,6 +893,57 @@ mod tests {
             let (feet, head) = play.person_at(id).unwrap();
             assert!(feet.1 <= top && head.1 > 0.0, "{id}: {feet:?} {head:?}, the lines begin at {top}");
         }
+    }
+
+    /// Somebody clicks through the talk with the mouse on the lower edge, where the lines will appear.
+    #[test]
+    fn quick_clicks_choose_nothing() {
+        let mut play = after("skip\ntalk barnaby\nshot a");
+        play.point(Some((60.0, 172.0)));
+        for _ in 0..40 {
+            for _ in 0..10 {
+                play.tick(0.1);
+            }
+            if !play.scene.saying.is_empty() || !play.scene.choices.is_empty() {
+                play.left();
+            }
+        }
+        assert!(!play.scene.choices.is_empty() && play.hover == Hover::Nothing, "{:?} {:?} {:?}", play.scene.choices, play.hover, play.scene.locked);
+        play.point(Some((66.0, 172.0)));
+        assert!(matches!(play.hover, Hover::Choice(_)));
+        play.point(Some((60.0, 172.0)));
+        play.tick(2.0);
+        assert!(matches!(play.hover, Hover::Choice(_)), "one may also just wait");
+        play.left();
+        play.tick(0.0);
+        assert!(play.scene.choices.is_empty());
+    }
+
+    #[test]
+    fn the_hero_can_be_meant_but_is_not_in_the_way() {
+        let mut play = after("skip\nshot a");
+        let (feet, head) = play.person_at("nell").unwrap();
+        let (x, y) = (feet.0, (feet.1 + head.1) / 2.0);
+        assert_ne!(play.thing_at(x, y).as_deref(), Some("nell"));
+        play.verb = Some("look".into());
+        assert_eq!(play.thing_at(x, y).as_deref(), Some("nell"));
+    }
+
+    #[test]
+    fn a_finished_game_is_not_saved_and_help_stops_the_clock() {
+        let mut play = after("skip\nshot a");
+        play.folder = Some(PathBuf::from("nowhere/at/all"));
+        play.scene.ended = true;
+        play.key(Key::Save);
+        assert_eq!(play.note.as_ref().map(|n| n.0.as_str()), Some("Not saved: the story is over."));
+        play.key(Key::Help);
+        assert!(!play.help, "nothing would be seen of it");
+        play.scene.ended = false;
+        play.key(Key::Help);
+        let before = play.game.save();
+        play.key(Key::Digit(1));
+        play.tick(5.0);
+        assert!(play.help && play.verb.is_none() && play.game.save() == before);
     }
 
     #[test]

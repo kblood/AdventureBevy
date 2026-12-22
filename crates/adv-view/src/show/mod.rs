@@ -12,7 +12,7 @@ use crate::{
     art::Art,
     film::Film,
     flat, hud,
-    open::Settings,
+    open::{self, Settings},
     pixels::Pic,
     play::{Key, Play},
 };
@@ -24,6 +24,7 @@ use bevy::{
     camera::{RenderTarget, visibility::RenderLayers},
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
     image::ImageSampler,
+    input::keyboard::Key as Cap,
     prelude::*,
     render::{
         RenderPlugin,
@@ -36,13 +37,17 @@ use bevy::{
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 pub struct Options {
-    /// The faults are shown on a page of their own, in a window.
-    pub story: Result<Story, Vec<String>>,
+    /// What is wrong is shown on a page of its own, in a window: a title and lines.
+    pub story: Result<Story, (String, Vec<String>)>,
+    /// Shown before the game begins, for somebody who writes a story.
+    pub warnings: Vec<String>,
     /// The folder with pictures, models and sounds; a whole path.
     pub assets: PathBuf,
     /// For saved games and settings. `None`: nothing is kept.
     pub own: Option<PathBuf>,
     pub settings: Settings,
+    /// The same without what holds only for this time.
+    pub kept: Settings,
     pub size: (u32, u32),
     pub seed: u64,
     /// Plays these steps without a window and without sound, puts the pictures in the folder and ends.
@@ -74,11 +79,14 @@ struct Screen {
     pane: Pic,
 }
 
-/// Where settings go, and what is in the file.
+/// Where settings go, how they were when last looked at, and what is in the file.
 #[derive(Resource)]
 struct Kept {
     folder: Option<PathBuf>,
     settings: Settings,
+    file: Settings,
+    /// The window is still to take the whole screen.
+    widen: bool,
 }
 
 /// The enlarged pictures.
@@ -96,8 +104,8 @@ const FINEST: i32 = 4;
 
 /// Runs until the window is closed or the last picture is taken. The number is the exit code.
 pub fn run(options: Options) -> u8 {
-    let Options { story, assets, own, settings, size, seed, shots } = options;
-    let title = story.as_ref().map_or("A story with faults".to_owned(), |s| s.title.clone());
+    let Options { story, warnings, assets, own, settings, kept, size, seed, shots } = options;
+    let title = story.as_ref().map_or_else(|e| e.0.clone(), |s| s.title.clone());
     let mut app = App::new();
     let engine = DefaultPlugins
         .set(AssetPlugin { file_path: assets.to_string_lossy().into_owned(), ..default() })
@@ -114,12 +122,7 @@ pub fn run(options: Options) -> u8 {
         app.init_asset::<AudioSource>();
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(1.0 / 60.0)));
     } else {
-        let window = Window {
-            title,
-            resolution: WindowResolution::new(size.0, size.1).with_scale_factor_override(1.0),
-            mode: mode(settings.whole_screen),
-            ..default()
-        };
+        let window = Window { title, resolution: WindowResolution::new(size.0, size.1).with_scale_factor_override(1.0), ..default() };
         app.add_plugins(engine.set(WindowPlugin {
             primary_window: Some(window),
             primary_cursor_options: Some(CursorOptions { visible: story.is_err(), ..default() }),
@@ -151,8 +154,9 @@ pub fn run(options: Options) -> u8 {
             let mut art = Art::new(assets);
             art.wear(settings.look.clone());
             let mut play = Play::new(Arc::new(story), art, own.clone(), seed);
-            (play.sharp, play.sound) = (settings.sharp, settings.sound);
-            app.insert_resource(Sitting(play)).insert_resource(Kept { folder: own, settings });
+            (play.sharp, play.sound, play.warned) = (settings.sharp, settings.sound, warnings);
+            app.insert_resource(Sitting(play));
+            app.insert_resource(Kept { folder: own, widen: settings.whole_screen, settings, file: kept });
             app.add_plugins(space::SpacePlugin);
             app.add_systems(Update, (fit, paint, tell).chain().after(Turn));
             match shots {
@@ -161,15 +165,15 @@ pub fn run(options: Options) -> u8 {
                 }
                 None => {
                     app.add_plugins(sound::SoundPlugin);
-                    app.add_systems(Update, (hands, keep).chain().in_set(Turn));
+                    app.add_systems(Update, (hands, widen, keep).chain().in_set(Turn));
                 }
             }
         }
-        Err(faults) => {
+        Err((title, faults)) => {
             faults.iter().for_each(|f| error!("{f}"));
             app.add_systems(PostStartup, move |mut screen: ResMut<Screen>, mut images: ResMut<Assets<Image>>| {
                 let screen = &mut *screen;
-                hud::faults(&mut screen.pane, "This story has faults", &faults);
+                hud::faults(&mut screen.pane, &title, &faults);
                 upload(&mut images, &screen.glass, &screen.pane);
             });
             app.add_systems(Update, fit);
@@ -317,7 +321,7 @@ fn paint(
         let on = match sheet {
             Sheet::Flat => !deep,
             // Until the models are there the picture stays black.
-            Sheet::Space => deep && space.ready(play),
+            Sheet::Space => deep && space.shows(play),
             Sheet::Glass => true,
         };
         seen.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });
@@ -331,29 +335,49 @@ fn hands(
     screen: Res<Screen>,
     space: Res<space::Space>,
     keys: Res<ButtonInput<KeyCode>>,
+    caps: Res<ButtonInput<Cap>>,
     buttons: Res<ButtonInput<MouseButton>>,
     window: Option<Single<&mut Window, With<PrimaryWindow>>>,
 ) {
     let play = &mut sitting.0;
     let Some(mut window) = window else { return };
-    let (k, left, top) = screen.fit;
-    play.point(window.cursor_position().filter(|_| k > 0.0).map(|p| ((p.x - left) / k, (p.y - top) / k)));
+    play.away = !window.focused;
+    if play.away {
+        // The story waits too.
+        return play.tick(0.0);
+    }
+    play.point(window.cursor_position().filter(|_| screen.fit.0 > 0.0).map(|p| flat::dot(screen.fit, (p.x, p.y))));
     if buttons.just_pressed(MouseButton::Left) {
         play.left();
     }
     if buttons.just_pressed(MouseButton::Right) {
         play.right();
     }
+    // Letters go by what is printed on the key, unless it is none of ours, as on a Greek keyboard.
+    let letter = |c: &Cap| match c {
+        Cap::Character(c) => c.chars().next().map(|c| c.to_ascii_lowercase()).filter(char::is_ascii_alphabetic),
+        _ => None,
+    };
+    let typed: Vec<char> = caps.get_just_pressed().filter_map(letter).collect();
+    let held: Vec<char> = caps.get_pressed().filter_map(letter).collect();
+    for c in &typed {
+        match c {
+            'm' => play.key(Key::Sound),
+            'i' => play.key(Key::Satchel),
+            _ => {}
+        }
+    }
     for key in keys.get_just_pressed() {
         let done = match key {
             KeyCode::Space | KeyCode::Period => Key::Space,
             KeyCode::Escape => Key::Escape,
-            KeyCode::KeyI | KeyCode::Tab => Key::Satchel,
+            KeyCode::Tab => Key::Satchel,
+            KeyCode::KeyI if typed.is_empty() => Key::Satchel,
             KeyCode::F1 => Key::Help,
             KeyCode::F3 => Key::Sharp,
             KeyCode::F5 => Key::Save,
             KeyCode::F9 => Key::Load,
-            KeyCode::KeyM => Key::Sound,
+            KeyCode::KeyM if typed.is_empty() => Key::Sound,
             KeyCode::ArrowUp => Key::Up,
             KeyCode::ArrowDown => Key::Down,
             KeyCode::ArrowLeft => Key::Left,
@@ -371,12 +395,13 @@ fn hands(
         };
         play.key(done);
     }
-    let names = keys.pressed(KeyCode::KeyH);
+    // With Shift the letter that comes up is not the one that went down.
+    let names = if held.is_empty() { keys.pressed(KeyCode::KeyH) } else { held.contains(&'h') && keys.get_pressed().len() > 0 };
     if names != play.names {
         play.key(Key::Names(names));
     }
     // The story waits for the models of a room.
-    let waits = play.in_space() && !space.ready(play);
+    let waits = play.in_space() && !space.shows(play);
     play.tick(if waits { 0.0 } else { time.delta_secs().min(0.1) });
 }
 
@@ -392,17 +417,29 @@ const DIGITS: [[KeyCode; 2]; 9] = [
     [KeyCode::Digit9, KeyCode::Numpad9],
 ];
 
+/// A window that begins as large as the screen does not know what size to go back to: so it begins small.
+fn widen(mut kept: ResMut<Kept>, window: Option<Single<&mut Window, With<PrimaryWindow>>>, mut frames: Local<u32>) {
+    let Some(mut window) = window.filter(|_| kept.widen) else { return };
+    *frames += 1;
+    if *frames > 2 {
+        window.mode = mode(true);
+        kept.widen = false;
+    }
+}
+
 /// Settings are written down whenever they change.
 fn keep(mut kept: ResMut<Kept>, sitting: Res<Sitting>, window: Option<Single<&Window, With<PrimaryWindow>>>) {
-    let Some(window) = window else { return };
+    let Some(window) = window.filter(|_| !kept.widen) else { return };
     let play = &sitting.0;
     let whole_screen = window.mode != WindowMode::Windowed;
     let now = Settings { sharp: play.sharp, sound: play.sound, whole_screen, look: play.art.look.clone() };
     if now == kept.settings {
         return;
     }
+    let kept = &mut *kept;
+    kept.file.follow(&kept.settings, &now);
     if let Some(folder) = &kept.folder
-        && let Err(e) = now.write(folder)
+        && let Err(e) = kept.file.write(folder)
     {
         warn!("{}: {e}", folder.display());
     }
@@ -411,7 +448,9 @@ fn keep(mut kept: ResMut<Kept>, sitting: Res<Sitting>, window: Option<Single<&Wi
 
 /// Everything that is missing, once.
 fn tell(mut sitting: ResMut<Sitting>) {
-    for text in sitting.0.art.warnings.drain(..) {
+    let play = &mut sitting.0;
+    for text in play.art.warnings.drain(..) {
         warn!("{text}");
+        open::log(play.folder.as_deref(), &text);
     }
 }

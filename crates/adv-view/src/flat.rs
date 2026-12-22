@@ -156,3 +156,10 @@ pub fn fit(window: (f32, f32)) -> (f32, f32, f32) {
     let k = (window.0 / WIDE as f32).min(window.1 / HIGH as f32).floor().max(1.0);
     (k, ((window.0 - WIDE as f32 * k) / 2.0).floor(), ((window.1 - HIGH as f32 * k) / 2.0).floor())
 }
+
+/// The dot of the picture under a place in the window. In the black border it is the nearest one: the pointer must not get lost
+/// there.
+pub fn dot(fit: (f32, f32, f32), at: (f32, f32)) -> (f32, f32) {
+    let (k, left, top) = fit;
+    (((at.0 - left) / k).clamp(0.0, WIDE as f32 - 0.5), ((at.1 - top) / k).clamp(0.0, HIGH as f32 - 0.5))
+}

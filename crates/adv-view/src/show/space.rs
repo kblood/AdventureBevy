@@ -61,6 +61,8 @@ pub struct Space {
     clock: f32,
     /// People stand as they are at once, without turning or changing over: for pictures.
     pub still: bool,
+    /// The room has been seen with everybody in it. Who comes later is only seen when their model is ready.
+    open: bool,
 }
 
 enum Model {
@@ -95,6 +97,11 @@ impl Space {
     pub fn ready(&self, play: &Play) -> bool {
         let there = |a: &ActorNow| self.people.get(&a.id).is_some_and(|p| p.stand_in || p.clip.is_some());
         self.built && self.shown.as_ref() == Some(&play.scene.room) && play.scene.actors.iter().all(there)
+    }
+
+    /// There is something to see: the picture and the story need not wait.
+    pub fn shows(&self, play: &Play) -> bool {
+        self.ready(play) || self.open && self.shown.as_ref() == Some(&play.scene.room)
     }
 }
 
@@ -201,7 +208,7 @@ fn enter(
         if let Some(root) = space.root.take() {
             commands.entity(root).despawn();
         }
-        (space.shown, space.built) = (None, false);
+        (space.shown, space.built, space.open) = (None, false, false);
         space.parts.clear();
         space.lamps.clear();
         space.people.clear();
@@ -382,6 +389,7 @@ fn people(
     mut sitting: ResMut<Sitting>,
     mut places: Query<&mut Transform, Without<Eye>>,
     mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
+    mut seen: Query<&mut Visibility>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut paints: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
@@ -495,6 +503,14 @@ fn people(
             active.set_seek_time(t.max(0.0));
         }
     }
+    // Nobody is seen with their arms out, before the first clip.
+    for person in space.people.values() {
+        if let Ok(mut v) = seen.get_mut(person.body) {
+            let there = person.stand_in || person.clip.is_some();
+            v.set_if_neq(if there { Visibility::Inherited } else { Visibility::Hidden });
+        }
+    }
+    space.open |= space.ready(play);
 }
 
 #[cfg(test)]

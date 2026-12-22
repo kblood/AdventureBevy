@@ -153,6 +153,8 @@ fn big(c: char) -> &'static str {
         '[' => "7444447",
         ']' => "7111117",
         '|' => "111111111",
+        '{' => "6448446",
+        '}' => "C44244C",
         '~' => "0009LI",
         '←' => "0048V84",
         '→' => "0042V24",
@@ -272,6 +274,8 @@ fn small(c: char) -> &'static str {
         '[' => "322223",
         ']' => "311113",
         '|' => "1111111",
+        '{' => "648446",
+        '}' => "C4244C",
         '~' => "005A",
         '←' => "0024F42",
         '→' => "0042F24",
@@ -589,7 +593,7 @@ mod tests {
 
     #[test]
     fn letters_and_lines() {
-        for c in "abcxyzABCXYZ0123456789æøåÆØÅéèêëñöüçšžĂ".chars().filter(|c| *c != 'Ă') {
+        for c in "abcxyzABCXYZ0123456789æøåÆØÅéèêëñöüçšž{}Ă".chars().filter(|c| *c != 'Ă') {
             assert_eq!(unknown(&c.to_string()), None, "{c}");
             for face in [Face::Big, Face::Small] {
                 assert!((1..=5).contains(&glyph(face, c).wide), "{c}");

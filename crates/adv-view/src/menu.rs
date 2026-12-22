@@ -193,6 +193,13 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("adventure-bevy-{}", std::process::id()));
         let settings = open::Settings { sharp: true, look: play.art.look.clone(), ..Default::default() };
         settings.write(&folder).unwrap();
+        // Started silently once, and then only the picture is changed.
+        let mut file = settings.clone();
+        file.follow(
+            &open::Settings { sound: false, ..settings.clone() },
+            &open::Settings { sound: false, sharp: false, ..settings.clone() },
+        );
+        assert_eq!(file, open::Settings { sharp: false, ..settings.clone() });
         let kept = open::Settings::read(Some(&folder));
         std::fs::remove_dir_all(&folder).unwrap();
         assert_eq!((kept.look.as_deref(), &kept), (Some("forge"), &settings));

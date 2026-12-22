@@ -10,10 +10,12 @@ use crate::{
 };
 use adv_contract::Facing;
 
-/// Height of the strip at the top, and items on one page of it.
+/// Height of the strip at the top, and the most items on one page of it.
 pub const STRIP: i32 = 26;
-pub const CELLS: usize = 7;
+const CELLS: usize = 7;
 const CELL: i32 = 22;
+/// Verbs that need more than this stand in two rows.
+const VERBS: i32 = 195;
 
 pub(crate) const PALE: u32 = 0xe8e0d0;
 pub(crate) const DIM: u32 = 0xa098b0;
@@ -96,15 +98,31 @@ const WAY_UP: [&str; 11] = [
 
 /// Buttons of the verbs, with their place in the story's list.
 fn verb_boxes(play: &Play) -> Vec<(usize, Rect)> {
-    let mut x = 3;
     let top = strip_top(play);
+    let wide: Vec<i32> = play.story.verbs.iter().map(|v| letters::width(Face::Small, &v.label) + 8).collect();
+    let all: i32 = wide.iter().map(|w| w + 2).sum();
+    let two = all > VERBS && wide.len() > 1;
+    let (mut x, mut y, mut before) = (3, if two { 2 } else { 6 }, 0);
     let mut out = Vec::new();
-    for (nr, verb) in play.story.verbs.iter().enumerate() {
-        let w = letters::width(Face::Small, &verb.label) + 8;
-        out.push((nr, Rect::new(x, top + 6, w, 14)));
+    for (nr, w) in wide.into_iter().enumerate() {
+        if two && y == 2 && nr > 0 && 2 * before + w > all {
+            (x, y) = (3, 14);
+        }
+        out.push((nr, Rect::new(x, top + y, w, if two { 11 } else { 14 })));
         x += w + 2;
+        before += w + 2;
     }
     out
+}
+
+/// Items on one page of the satchel: as many as the verbs leave room for.
+pub fn cells(play: &Play) -> usize {
+    let end = verb_boxes(play).iter().map(|b| b.1.x + b.1.w).max().unwrap_or(0);
+    let fit = |right: i32| ((right - end) / CELL).clamp(2, CELLS as i32) as usize;
+    let right = satchel(play).x - 12;
+    let all = fit(right);
+    // The arrow for the page before needs a place too.
+    if play.scene.items.len() > all { fit(right - 9) } else { all }
 }
 
 fn strip_top(play: &Play) -> i32 {
@@ -112,7 +130,7 @@ fn strip_top(play: &Play) -> i32 {
 }
 
 fn cell(play: &Play, nr: usize) -> Rect {
-    Rect::new(satchel(play).x - 12 - CELL * (CELLS - nr) as i32, strip_top(play) + 2, CELL, CELL)
+    Rect::new(satchel(play).x - 12 - CELL * (cells(play) as i32 - nr as i32), strip_top(play) + 2, CELL, CELL)
 }
 
 /// The satchel hangs in the corner also when the strip is up.
@@ -127,7 +145,7 @@ fn wheel() -> Rect {
 
 fn arrows(play: &Play) -> [(i32, Rect); 2] {
     let top = strip_top(play) + 2;
-    [(-1, Rect::new(cell(play, 0).x - 9, top, 8, CELL)), (1, Rect::new(cell(play, CELLS - 1).x + CELL + 1, top, 8, CELL))]
+    [(-1, Rect::new(cell(play, 0).x - 9, top, 8, CELL)), (1, Rect::new(cell(play, cells(play) - 1).x + CELL + 1, top, 8, CELL))]
 }
 
 /// The lines that can be said: letters, lines of each, and where each is.
@@ -160,12 +178,16 @@ pub fn choices_high(play: &Play) -> i32 {
 /// What the mouse is on.
 pub fn under(play: &Play) -> Hover {
     let Some((x, y)) = play.mouse else { return Hover::Nothing };
+    if !play.warned.is_empty() {
+        return Hover::Nothing;
+    }
     if play.menu.is_some() {
         return menu::under(play, x, y);
     }
     if !play.scene.choices.is_empty() {
         let (_, boxes) = choice_boxes(play);
-        return boxes.iter().position(|(_, r)| r.holds(x, y)).map_or(Hover::Nothing, Hover::Choice);
+        let nr = boxes.iter().position(|(_, r)| r.holds(x, y)).filter(|_| !play.hasty());
+        return nr.map_or(Hover::Nothing, Hover::Choice);
     }
     if play.scene.locked || play.scene.ended {
         return Hover::Nothing;
@@ -180,12 +202,13 @@ pub fn under(play: &Play) -> Hover {
         if let Some((nr, _)) = verb_boxes(play).iter().find(|(_, r)| r.holds(x, y)) {
             return Hover::Verb(play.story.verbs[*nr].id.clone());
         }
-        for (nr, item) in play.scene.items.iter().skip(play.page * CELLS).take(CELLS).enumerate() {
+        let cells = cells(play);
+        for (nr, item) in play.scene.items.iter().skip(play.page * cells).take(cells).enumerate() {
             if cell(play, nr).holds(x, y) {
                 return Hover::Item(item.clone());
             }
         }
-        if play.scene.items.len() > CELLS
+        if play.scene.items.len() > cells
             && let Some((by, _)) = arrows(play).iter().find(|(_, r)| r.holds(x, y))
         {
             return Hover::Page(*by);
@@ -203,7 +226,7 @@ pub fn dot_of(play: &Play, what: &Hover) -> Option<(f32, f32)> {
     let r = match what {
         Hover::Item(item) => {
             let nr = play.scene.items.iter().position(|i| i == item)?;
-            cell(play, nr.checked_sub(play.page * CELLS).filter(|n| *n < CELLS)?)
+            cell(play, nr.checked_sub(play.page * cells(play)).filter(|n| *n < cells(play))?)
         }
         Hover::Verb(id) => {
             let nr = play.story.verbs.iter().position(|v| v.id == *id)?;
@@ -222,6 +245,13 @@ pub fn dot_of(play: &Play, what: &Hover) -> Option<(f32, f32)> {
 
 pub fn draw(play: &mut Play, out: &mut Pic) {
     out.fill([0; 4]);
+    if !play.warned.is_empty() {
+        let count = play.warned.len();
+        faults(out, &format!("{count} {}", words::WARNINGS[usize::from(count > 1)]), &play.warned);
+        letters::write(out, Face::Small, 8, HIGH - 10, words::GO_ON, ink(DIM));
+        pointer(play, out);
+        return;
+    }
     let lifted = play.lifted();
     if lifted > 0 {
         plank(out, HIGH - lifted);
@@ -234,10 +264,12 @@ pub fn draw(play: &mut Play, out: &mut Pic) {
     }
     if play.scene.ended {
         the_end(play, out);
+        note(play, out);
         return;
     }
     if play.menu.is_some() {
         menu::draw(play, out);
+        note(play, out);
         pointer(play, out);
         return;
     }
@@ -259,14 +291,22 @@ pub fn draw(play: &mut Play, out: &mut Pic) {
             letters::edged(out, Face::Big, x, HIGH - 11, &text, ink(colour), ink(EDGE));
         }
     }
-    if let Some((text, _)) = &play.note {
-        let text = letters::cut(Face::Small, text, WIDE - 12);
-        letters::edged(out, Face::Small, 5, HIGH - 9, &text, ink(PALE), ink(EDGE));
-    }
+    note(play, out);
     if play.help {
         help(out);
     }
     pointer(play, out);
+}
+
+/// What the program itself has to say, in the lower corner.
+fn note(play: &Play, out: &mut Pic) {
+    let Some((text, _)) = &play.note else { return };
+    let lines = letters::wrap(Face::Small, text, WIDE - 12);
+    let mut y = HIGH - 9 - (lines.len() as i32 - 1) * Face::Small.line();
+    for line in lines {
+        letters::edged(out, Face::Small, 5, y, &line, ink(PALE), ink(EDGE));
+        y += Face::Small.line();
+    }
 }
 
 /// What lies below a room that was moved up, from this row down.
@@ -296,10 +336,11 @@ fn strip(play: &mut Play, out: &mut Pic) {
         } else {
             PALE
         };
-        letters::write(out, Face::Small, r.x + 4, r.y + 4, &verb.label, ink(colour));
+        letters::write(out, Face::Small, r.x + 4, r.y + (r.h - 6) / 2, &verb.label, ink(colour));
     }
-    let items: Vec<_> = play.scene.items.iter().skip(play.page * CELLS).take(CELLS).cloned().collect();
-    for nr in 0..CELLS {
+    let cells = cells(play);
+    let items: Vec<_> = play.scene.items.iter().skip(play.page * cells).take(cells).cloned().collect();
+    for nr in 0..cells {
         let r = cell(play, nr);
         let inner = Rect::new(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
         let item = items.get(nr);
@@ -313,8 +354,8 @@ fn strip(play: &mut Play, out: &mut Pic) {
             put_icon(out, &icon, inner);
         }
     }
-    if play.scene.items.len() > CELLS {
-        let last = (play.scene.items.len() - 1) / CELLS;
+    if play.scene.items.len() > cells {
+        let last = (play.scene.items.len() - 1) / cells;
         for (by, r) in arrows(play) {
             let useful = if by < 0 { play.page > 0 } else { play.page < last };
             let colour = if !useful {
@@ -442,9 +483,7 @@ fn speech(play: &mut Play, out: &mut Pic) -> Vec<Rect> {
         let text = &saying.line.text;
         // Somebody who is not in the picture speaks from the upper edge.
         let head = play.person_at(&saying.who).map_or((WIDE / 2, 60), |(_, head)| (head.0.round() as i32, head.1.round() as i32 - 5));
-        let size = |lines: &[String]| {
-            (lines.iter().map(|l| letters::width(face, l)).max().unwrap_or(0), lines.len() as i32 * face.line())
-        };
+        let size = |lines: &[String]| (lines.iter().map(|l| letters::width(face, l)).max().unwrap_or(0), lines.len() as i32 * face.line());
         // Words stay where they are, and go along with the head, until somebody's face comes in the way.
         let old = play.placed.get(&saying.who).filter(|p| p.text == *text).map(|p| {
             let (w, h) = size(&p.lines);
@@ -510,7 +549,7 @@ fn names(play: &Play, out: &mut Pic) {
 
 fn pointer(play: &mut Play, out: &mut Pic) {
     let Some((x, y)) = play.mouse else { return };
-    if play.scene.locked && play.menu.is_none() {
+    if play.scene.locked && play.menu.is_none() && !play.help && play.warned.is_empty() {
         return;
     }
     let (x, y) = (x as i32, y as i32);
@@ -617,5 +656,30 @@ pub fn faults(out: &mut Pic, title: &str, lines: &[String]) {
             y += Face::Small.line();
         }
         y += 2;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{art::Art, open};
+    use std::{path::Path, sync::Arc};
+
+    #[test]
+    fn verbs_and_satchel_share_the_strip() {
+        let (mut story, _) = open::story(&open::find(Path::new("story/first")).unwrap()).unwrap();
+        let verb = story.verbs[0].clone();
+        for (more, wanted) in [("", 6), ("Push", 5), ("Talk about the weather with", 2)] {
+            if !more.is_empty() {
+                story.verbs.push(adv_contract::Verb { id: more.into(), label: more.into(), ..verb.clone() });
+            }
+            let mut play = Play::new(Arc::new(story.clone()), Art::new("nowhere"), None, 1);
+            play.scene.items = story.items.keys().cloned().chain(["a".into(), "b".into()]).collect();
+            assert!(cells(&play) >= wanted, "{more}: {} {:?}", cells(&play), verb_boxes(&play));
+            let left = arrows(&play)[0].1;
+            let verbs = verb_boxes(&play);
+            assert!(verbs.iter().all(|(_, r)| r.x + r.w <= left.x), "{more}: {verbs:?} {left:?}");
+            assert!(verbs.iter().enumerate().all(|(i, a)| verbs[..i].iter().all(|b| !a.1.meets(&b.1))), "{verbs:?}");
+        }
     }
 }

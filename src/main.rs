@@ -3,6 +3,7 @@
 //!
 //! Plays a story in a window. With `--shots` it needs no window, makes no sound, plays the steps of the file, writes a PNG for each
 //! `shot` and ends: 0 when all went well, 1 when something in the file did not hold, 2 when the story or the file can not be read.
+//! What is wrong is also written to `log.txt` in the folder of the saved games: a release for Windows has no console.
 
 use adv_view::{
     art::Art,
@@ -16,27 +17,54 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+const SIZE: (u32, u32) = (1280, 720);
 const USE: &str = "AdventureBevy [--story folder] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder]";
+
+/// Whether there is no console to speak to.
+const MUTE: bool = cfg!(all(windows, not(debug_assertions)));
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match options(&args) {
+    let own = open::own_folder();
+    if let Some(folder) = &own {
+        // One start, one log.
+        let _ = std::fs::remove_file(folder.join(open::LOG));
+    }
+    match options(&args, own.clone()) {
         Ok(options) => ExitCode::from(show::run(options)),
         Err(lines) => {
-            lines.iter().for_each(|line| eprintln!("{line}"));
+            lines.iter().for_each(|line| say(own.as_deref(), line));
+            if MUTE && !args.iter().any(|a| a == "--shots") {
+                show::run(Options {
+                    story: Err(("This can not be started".into(), lines)),
+                    warnings: Vec::new(),
+                    assets: PathBuf::from("assets"),
+                    own: None,
+                    settings: Settings::default(),
+                    kept: Settings::default(),
+                    size: SIZE,
+                    seed: 1,
+                    shots: None,
+                });
+            }
             ExitCode::from(2)
         }
     }
 }
 
-fn options(args: &[String]) -> Result<Options, Vec<String>> {
-    let (mut story, mut shots, mut out) = (PathBuf::from("story/first"), None, PathBuf::from("test-results"));
-    let (mut size, mut sharp, mut silent, mut look) = ((1280, 720), false, false, None);
+fn say(own: Option<&Path>, line: &str) {
+    eprintln!("{line}");
+    open::log(own, line);
+}
+
+fn options(args: &[String], own: Option<PathBuf>) -> Result<Options, Vec<String>> {
+    let (mut story, mut shots, mut out) = (None, None, PathBuf::from("test-results"));
+    let (mut size, mut sharp, mut silent, mut look) = (SIZE, false, false, None);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut value = || rest.next().ok_or_else(|| vec![format!("{arg} needs a value"), USE.to_owned()]);
         match arg.as_str() {
-            "--story" => story = value()?.into(),
+            "--story" => story = Some(PathBuf::from(value()?)),
             "--shots" => shots = Some(PathBuf::from(value()?)),
             "--out" => out = value()?.into(),
             "--size" => {
@@ -50,15 +78,21 @@ fn options(args: &[String]) -> Result<Options, Vec<String>> {
         }
     }
 
+    // Whoever names a story is probably writing it.
+    let writing = story.is_some();
+    let name = story.unwrap_or_else(|| PathBuf::from("story/first"));
+    let place = open::find(&name);
     // Pictures and sounds that are missing are no reason to stop, so neither is their folder.
-    let assets = open::find(Path::new("assets")).unwrap_or_else(|| PathBuf::from("assets"));
-    let read = match open::find(&story) {
-        Some(place) => open::story(&place),
-        None => Err(vec![format!("{}: there is no such folder", story.display())]),
+    let assets = open::assets(place.as_deref()).unwrap_or_else(|| PathBuf::from("assets"));
+    let read = match &place {
+        Some(place) => open::story(place),
+        None => Err(vec![format!("{}: there is no such folder", name.display())]),
     };
-    let warnings = read.as_ref().map(|r| r.1.clone()).unwrap_or_default();
-    warnings.iter().for_each(|w| eprintln!("warning: {w}"));
-    let story = read.map(|r| r.0);
+    let (story, warnings) = match read {
+        Ok((story, warnings)) => (Ok(story), warnings),
+        Err(faults) => (Err(faults), Vec::new()),
+    };
+    warnings.iter().for_each(|w| say(own.as_deref(), &format!("warning: {w}")));
 
     if let (Some(look), Ok(story)) = (&look, &story) {
         let looks = Art::new(&assets).looks(story, &story.hero).to_vec();
@@ -68,11 +102,16 @@ fn options(args: &[String]) -> Result<Options, Vec<String>> {
     }
 
     let Some(shots) = shots else {
-        let own = open::own_folder();
         let kept = Settings::read(own.as_deref());
-        let settings = Settings { sharp: kept.sharp || sharp, sound: kept.sound && !silent, look: look.or(kept.look), ..kept };
+        let settings =
+            Settings { sharp: kept.sharp || sharp, sound: kept.sound && !silent, look: look.or(kept.look.clone()), ..kept.clone() };
         let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |t| t.as_millis() as u64);
-        return Ok(Options { story, assets, own, settings, size, seed, shots: None });
+        if let Err(faults) = &story {
+            faults.iter().for_each(|f| open::log(own.as_deref(), f));
+        }
+        let story = story.map_err(|faults| ("This story has faults".to_owned(), faults));
+        let warnings = if writing { warnings } else { Vec::new() };
+        return Ok(Options { story, warnings, assets, own, settings, kept, size, seed, shots: None });
     };
     let story = story?;
     let text = std::fs::read_to_string(&shots).map_err(|e| vec![format!("{}: {e}", shots.display())])?;
@@ -80,7 +119,8 @@ fn options(args: &[String]) -> Result<Options, Vec<String>> {
     let out = std::path::absolute(&out).unwrap_or(out);
     std::fs::create_dir_all(&out).map_err(|e| vec![format!("{}: {e}", out.display())])?;
     let settings = Settings { sharp, sound: false, whole_screen: false, look };
-    Ok(Options { story: Ok(story), assets, own: None, settings, size, seed: 1, shots: Some((film, out)) })
+    let kept = settings.clone();
+    Ok(Options { story: Ok(story), warnings: Vec::new(), assets, own: None, settings, kept, size, seed: 1, shots: Some((film, out)) })
 }
 
 fn pair(text: &str) -> Option<(u32, u32)> {

@@ -19,7 +19,7 @@ pub struct SoundPlugin;
 impl Plugin for SoundPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Voices>();
-        app.add_systems(Update, (hear, slopes).chain().after(Turn));
+        app.add_systems(Update, (hear, slopes, hush).chain().after(Turn));
     }
 }
 
@@ -117,4 +117,15 @@ fn slopes(mut commands: Commands, time: Res<Time>, sitting: Res<Sitting>, mut tu
             sink.set_volume(Volume::Linear(if sitting.0.sound { tune.level * MUSIC } else { 0.0 }));
         }
     }
+}
+
+/// Everything stops while the player is elsewhere, and goes on at the same place.
+fn hush(sitting: Res<Sitting>, sinks: Query<&AudioSink>, mut was: Local<bool>) {
+    let away = sitting.0.away;
+    if away {
+        sinks.iter().for_each(|s| s.pause());
+    } else if *was {
+        sinks.iter().for_each(|s| s.play());
+    }
+    *was = away;
 }

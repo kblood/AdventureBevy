@@ -1,7 +1,10 @@
 //! Finding folders and reading a story from disk.
 
 use adv_contract::{Name, Story};
-use std::path::{Path, PathBuf};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 /// A file or folder that belongs to the program: as given, beside the program or up to three folders above it, or in the project.
 pub fn find(name: &Path) -> Option<PathBuf> {
@@ -14,6 +17,26 @@ pub fn find(name: &Path) -> Option<PathBuf> {
     let whole = std::path::absolute(&found).unwrap_or(found);
     Some(whole.components().collect())
 }
+
+/// The folder with pictures, models and sounds: that of the story first, beside its files or up to three folders above them. Only
+/// then the one of the program, and never one that just happens to lie where it was started.
+pub fn assets(story: Option<&Path>) -> Option<PathBuf> {
+    let own = story.into_iter().flat_map(|s| s.ancestors().take(4)).map(|p| p.join("assets")).find(|p| p.is_dir());
+    own.or_else(|| find(Path::new("assets")))
+}
+
+/// Writes a line into the file beside saved games: a program with a window often has nowhere else to say it.
+pub fn log(folder: Option<&Path>, text: &str) {
+    let Some(folder) = folder else { return };
+    let _ = std::fs::create_dir_all(folder);
+    let file = std::fs::OpenOptions::new().create(true).append(true).open(folder.join(LOG));
+    if let Ok(mut file) = file {
+        let _ = writeln!(file, "{text}");
+    }
+}
+
+/// Of what is written down with [`log`].
+pub const LOG: &str = "log.txt";
 
 /// Every `.adv` file of a folder as one story, with the things in it that are allowed but probably not meant; or all its faults.
 pub fn story(folder: &Path) -> Result<(Story, Vec<String>), Vec<String>> {
@@ -63,6 +86,19 @@ impl Settings {
         let has = |word| text.lines().any(|l| l.trim() == word);
         let look = text.lines().find_map(|l| l.trim().strip_prefix("look ")).map(|l| l.trim().to_owned());
         Settings { sharp: has("sharp"), sound: !has("silent"), whole_screen: has("whole-screen"), look }
+    }
+
+    /// Takes over what the player has changed, and only that: words given at the start hold for one time.
+    pub fn follow(&mut self, before: &Settings, now: &Settings) {
+        fn one<T: Clone + PartialEq>(kept: &mut T, before: &T, now: &T) {
+            if before != now {
+                *kept = now.clone();
+            }
+        }
+        one(&mut self.sharp, &before.sharp, &now.sharp);
+        one(&mut self.sound, &before.sound, &now.sound);
+        one(&mut self.whole_screen, &before.whole_screen, &now.whole_screen);
+        one(&mut self.look, &before.look, &now.look);
     }
 
     pub fn write(&self, folder: &Path) -> std::io::Result<()> {

@@ -70,7 +70,7 @@ fn alphabet() -> Pic {
     let rows = [
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ ÆØÅ",
         "abcdefghijklmnopqrstuvwxyz æøå",
-        "0123456789 .,;:!?'\"()[]+-*/=%&<> … – — “quoted” ‘so’",
+        "0123456789 .,;:!?'\"()[]{}+-*/=%&<> … – — “quoted” ‘so’",
         "ÀÉÎÕÜ àáâãäå çèéêë ìíîï ñ òóôõö ùúûü ýÿ ß",
         "It sits in the ring as if it had been cast for it.",
         "Rødgrød med fløde på en ø. Quick vexed foxes jump!",

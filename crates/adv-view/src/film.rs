@@ -134,12 +134,17 @@ impl Film {
         }
         let joins = |v: &Name| play.verb_named(v).is_some_and(|v| v.joiner.is_some());
         let by_hand = with.is_none() || verb.as_ref().is_none_or(joins);
+        let empty = (play.verb.take(), play.hand.take());
+        if by_hand {
+            // Before the mouse goes there: only then the hero can be clicked.
+            (play.verb, play.hand) = (verb.clone(), with.clone());
+        }
         play.point(play.dot_on(target));
         if by_hand && play.hover == Hover::Thing(target.to_owned()) {
-            (play.verb, play.hand) = (verb, with);
             play.left();
             return;
         }
+        (play.verb, play.hand) = empty;
         if !play.scene.items.iter().any(|i| i == target) {
             self.remarks.push(format!("{}: `{target}` can not be clicked in {} at this moment", self.file, play.scene.room));
         }

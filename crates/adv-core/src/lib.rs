@@ -232,21 +232,34 @@ impl Game {
             })
             .min_by(|(_, a), (_, b)| (a.area.w * a.area.h).total_cmp(&(b.area.w * b.area.h)));
         let actor = (self.s.actors.iter())
-            .filter(|(id, b)| {
-                let (w, h) = self.sizes.get(*id).copied().unwrap_or((24.0, 52.0));
-                let size = scale_at(room, b.at.y);
-                b.room.as_ref() == Some(&self.s.room)
-                    && **id != self.s.hero
-                    && (at.x - b.at.x).abs() <= w * size / 2.0
-                    && at.y <= b.at.y
-                    && at.y >= b.at.y - h * size
-            })
+            .filter(|(id, _)| **id != self.s.hero && self.covers(id, at).is_some())
             .max_by(|(_, a), (_, b)| a.at.y.total_cmp(&b.at.y));
         match (object, actor) {
             (Some((o, area)), Some((a, b))) => Some(if b.at.y >= area.area.y + area.area.h { a } else { o }.clone()),
             (Some((o, _)), None) => Some(o.clone()),
             (None, a) => a.map(|a| a.0.clone()),
         }
+    }
+
+    /// Whether the hero is seen at a spot of a flat room, for a player who has something in hand for them. Small things keep
+    /// going first: they are clicked through the hero.
+    pub fn hit_hero(&self, at: Spot, thing: Option<&str>) -> bool {
+        let room = self.story.rooms.get(&self.s.room);
+        let small = |size: f32| {
+            let object = thing.and_then(|id| room?.objects.get(id));
+            thing.is_some() && object.is_none_or(|o| o.area.w * o.area.h < size)
+        };
+        self.covers(&self.s.hero, at).is_some_and(|size| !small(size))
+    }
+
+    /// How large the box of an actor is, when it covers a spot of the flat room shown.
+    fn covers(&self, id: &str, at: Spot) -> Option<f32> {
+        let room = self.story.rooms.get(&self.s.room).filter(|r| r.kind == RoomKind::Flat)?;
+        let b = self.s.actors.get(id).filter(|b| b.room.as_ref() == Some(&self.s.room))?;
+        let size = scale_at(room, b.at.y);
+        let (w, h) = self.sizes.get(id).copied().unwrap_or((24.0, 52.0));
+        let (w, h) = (w * size, h * size);
+        ((at.x - b.at.x).abs() <= w / 2.0 && at.y <= b.at.y && at.y >= b.at.y - h).then_some(w * h)
     }
 
     pub fn save(&self) -> String {

@@ -126,12 +126,21 @@ pub fn seen(room: &Room, object: &adv_contract::Object) -> Option<(f32, f32, f32
 
 /// What lies under a dot of the picture: the nearest box of an object or of somebody other than the hero.
 pub fn thing_under(room: &Room, scene: &Scene, x: f32, y: f32) -> Option<String> {
+    under(room, scene, x, y, |a| *a != scene.hero)
+}
+
+/// The same with the hero.
+pub fn thing_or_hero(room: &Room, scene: &Scene, x: f32, y: f32) -> Option<String> {
+    under(room, scene, x, y, |_| true)
+}
+
+fn under(room: &Room, scene: &Scene, x: f32, y: f32, counts: impl Fn(&String) -> bool) -> Option<String> {
     let ray = Lens::of(room).ray(x, y);
     let objects = scene.objects.iter().filter(|o| o.visible).filter_map(|now| {
         let (low, high) = box_of(room.objects.get(&now.id)?);
         Some((ray.meets(low, high)?, &now.id))
     });
-    let actors = scene.actors.iter().filter(|a| a.id != scene.hero).filter_map(|a| {
+    let actors = scene.actors.iter().filter(|a| counts(&a.id)).filter_map(|a| {
         let size = if a.scale > 0.0 { a.scale } else { 1.0 };
         let (half, tall) = (HALF * size, TALL * size);
         Some((ray.meets([a.at.x - half, 0.0, a.at.y - half], [a.at.x + half, tall, a.at.y + half])?, &a.id))
