@@ -1,0 +1,32 @@
+run 1700
+picture a 2
+run 1100
+move -140 100
+left
+run 10
+move 60 10
+left
+run 10
+right
+picture b 2
+watch
+key 01
+watch
+picture c 2
+run 20
+picture d 2
+key 01
+run 20
+key 01
+run 20
+picture e 2
+key 02
+run 600
+key 02
+run 700
+key 02
+run 700
+picture f 2
+key 01
+run 20
+picture g 2

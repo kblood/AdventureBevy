@@ -272,7 +272,8 @@ pub fn edge(stamp: &Stamp) {
 }
 
 /// Lays `count` columns of dots of one word somewhere else, over nothing. `rows`: of all planes. The rows of both begin `from_row`
-/// and `to_row` bytes from each other; `x` counts dots from the beginning of the row.
+/// and `to_row` bytes from each other; `x` counts dots from the beginning of the row. The blitter may reach one word before a row
+/// or behind it and puts back what was there when it read: a row of one word would lose what the row before it got.
 pub fn columns(from: u32, from_row: usize, x: usize, count: usize, to: u32, to_row: usize, to_x: usize, rows: usize) {
     let (bit, out) = (x % 16, to_x as i32 - (x % 16) as i32);
     let mask = (0xffffu32 >> bit) & !(0xffffu32 >> bit >> count);

@@ -1,5 +1,6 @@
 # The trial of the screen (game/src/trial.rs): two walks across the quay by themselves, then everything by keys and clicks.
-run 600
+# The free ROM and the first room take their time.
+run 1720
 picture 01-start 20
 run 150
 picture 02-walk 20
@@ -38,7 +39,7 @@ run 10
 picture 11-names 20
 key 25
 key 07
-run 10
+run 30
 picture 12-quiet 20
 key 07
 # Saved here, loaded after the machine was off.
@@ -59,7 +60,7 @@ run 250
 picture 17-dark 20
 disk after.adf
 reset
-run 1100
+run 1900
 key 58
 run 300
 picture 18-loaded 20

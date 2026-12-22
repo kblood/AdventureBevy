@@ -42,13 +42,13 @@ pub struct Shape {
 
 impl Shape {
     pub const PLAIN: Shape = Shape { mirror: false, level: FULL, left: 0, top: 0 };
-    /// Words and rows of a picture in this shape.
+    /// Words and rows of a picture in this shape. Two words at least: see [`blit::columns`].
     pub fn size(&self, words: usize, rows: usize) -> (usize, usize) {
         if self.level == FULL {
             return (words, rows);
         }
         let long = |at: i16, n: usize| (small(at + n as i16 - 1, self.level) - small(at, self.level) + 1) as usize;
-        (long(self.left, words * 16).div_ceil(16), long(self.top, rows))
+        (long(self.left, words * 16).div_ceil(16).max(2), long(self.top, rows))
     }
 }
 
