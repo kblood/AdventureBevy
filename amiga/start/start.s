@@ -161,6 +161,61 @@ bcmp:
     sub.l %d1,%d0
     rts
 
+    | letter(rows, to, step, shift): lays 12 rows of 8 dots into longs that are `step` bytes from each other, `shift` dots to the
+    | right, over what is there. The step is a multiple of 2, the shift less than 16.
+    .section .text.letter,"ax"
+    .globl letter
+letter:
+    move.l 4(%sp),%a0
+    move.l 8(%sp),%a1
+    movem.l %d2-%d3,-(%sp)
+    move.l 20(%sp),%d3
+    moveq #24,%d1
+    sub.l 24(%sp),%d1
+    moveq #11,%d2
+1:  moveq #0,%d0
+    move.b (%a0)+,%d0
+    jeq 2f
+    lsl.l %d1,%d0
+    or.l %d0,(%a1)
+2:  add.l %d3,%a1
+    dbra %d2,1b
+    movem.l (%sp)+,%d2-%d3
+    rts
+
+    | mirror(to, from, bytes, rows): each row turned round, its bytes and their bits. The bytes of a row are even.
+    .section .text.mirror,"ax"
+    .globl mirror
+mirror:
+    move.l 4(%sp),%a1
+    move.l 8(%sp),%a0
+    movem.l %d2-%d4/%a2,-(%sp)
+    move.l 28(%sp),%d2
+    move.l 32(%sp),%d3
+    lea turned(%pc),%a2
+    moveq #0,%d0
+    jra 3f
+1:  add.l %d2,%a1               | from the end of the row
+    move.w %d2,%d4
+    lsr.w #1,%d4
+    subq.w #1,%d4
+2:  move.b (%a0)+,%d0
+    move.b (%a2,%d0.w),-(%a1)
+    move.b (%a0)+,%d0
+    move.b (%a2,%d0.w),-(%a1)
+    dbra %d4,2b
+    add.l %d2,%a1
+3:  subq.l #1,%d3
+    jcc 1b
+    movem.l (%sp)+,%d2-%d4/%a2
+    rts
+turned:
+    .set byte,0
+    .rept 256
+    .byte (byte&1)*128+(byte&2)*32+(byte&4)*8+(byte&8)*2+(byte&16)/2+(byte&32)/8+(byte&64)/32+(byte&128)/128
+    .set byte,byte+1
+    .endr
+
     | A 68000 multiplies 16 by 16 bits and divides 32 by 16. GCC asks for the rest under these names; on a 68020 it
     | needs none of them, and the linker leaves them out.
     .section .text.muls,"ax"

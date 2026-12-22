@@ -1,7 +1,7 @@
 //! The disk in the first drive, sector by sector, through trackdisk.device.
 //!
-//! On Kickstart 1.3 that device decodes with the blitter: whoever owns the blitter must give it back before a read, or the game
-//! stands still. `ami-screen` owns it only while it draws.
+//! On Kickstart 1.3 that device decodes with the blitter: whoever owns the blitter must give it back before he waits for a read, or
+//! the game stands still. `ami-screen` owns it only while it draws.
 
 use crate::os;
 use ami_contract::disk::SECTOR;
@@ -10,6 +10,8 @@ use ami_contract::disk::SECTOR;
 pub enum Fault {
     NoDisk,
     Protected,
+    /// Not one of ours, or not the one that was asked for.
+    WrongDisk,
     /// Anything else, with the number of the device.
     Broken(i8),
 }
@@ -23,14 +25,16 @@ const WRITE: u16 = 3;
 const UPDATE: u16 = 4;
 const CLEAR: u16 = 5;
 const MOTOR: u16 = 9;
+const CHANGES: u16 = 13;
 const CHANGED: u16 = 14;
+const PROTECTED: u16 = 15;
 
 impl Disk {
     pub(crate) unsafe fn new(request: *mut os::Request) -> Disk {
         Disk { request }
     }
 
-    fn go(&mut self, command: u16, sector: usize, data: *mut u8, bytes: usize) -> Result<u32, Fault> {
+    fn ask(&mut self, command: u16, sector: usize, data: *mut u8, bytes: usize) {
         // SAFETY: the request of the boot block, used by nobody else.
         unsafe {
             (*self.request).command = command;
@@ -38,11 +42,17 @@ impl Disk {
             (*self.request).offset = (sector * SECTOR) as u32;
             (*self.request).data = data.cast();
             (*self.request).length = bytes as u32;
-            match os::DoIO(self.request) as i8 {
+        }
+    }
+    fn go(&mut self, command: u16, sector: usize, data: *mut u8, bytes: usize) -> Result<u32, Fault> {
+        self.ask(command, sector, data, bytes);
+        // Not `DoIO`: with that AROS does some orders in our own task, and there we wait for ever if the drive's task is busy.
+        // SAFETY: as above.
+        unsafe {
+            os::SendIO(self.request);
+            match os::WaitIO(self.request) as i8 {
                 0 => Ok((*self.request).actual),
-                28 => Err(Fault::Protected),
-                29 => Err(Fault::NoDisk),
-                n => Err(Fault::Broken(n)),
+                n => Err(fault(n)),
             }
         }
     }
@@ -50,6 +60,21 @@ impl Disk {
     /// Reads whole sectors. `to` must be chip memory and a multiple of 512 bytes long. The motor stays on.
     pub fn read(&mut self, sector: usize, to: &mut [u8]) -> Result<(), Fault> {
         self.go(READ, sector, to.as_mut_ptr(), to.len()).map(|_| ())
+    }
+    /// The same, but the program goes on meanwhile. Nothing else may be asked of the disk until [`Disk::end`].
+    ///
+    /// # Safety
+    /// The bytes belong to the disk until `end`.
+    pub unsafe fn begin(&mut self, sector: usize, to: *mut u8, bytes: usize) {
+        self.ask(READ, sector, to, bytes);
+        unsafe { os::SendIO(self.request) }
+    }
+    pub fn end(&mut self) -> Result<(), Fault> {
+        // SAFETY: `begin` has sent it.
+        match unsafe { os::WaitIO(self.request) } as i8 {
+            0 => Ok(()),
+            n => Err(fault(n)),
+        }
     }
     /// Writes whole sectors from chip memory and waits until they are on the disk.
     pub fn write(&mut self, sector: usize, from: &mut [u8]) -> Result<(), Fault> {
@@ -63,8 +88,23 @@ impl Disk {
     pub fn there(&mut self) -> bool {
         self.go(CHANGED, 0, core::ptr::null_mut(), 0) == Ok(0)
     }
-    /// Forgets what the device still holds of the disk before; after another one was put in.
+    pub fn protected(&mut self) -> bool {
+        self.go(PROTECTED, 0, core::ptr::null_mut(), 0).is_ok_and(|n| n != 0)
+    }
+    /// How often a disk was put in or taken out.
+    pub fn changes(&mut self) -> u32 {
+        self.go(CHANGES, 0, core::ptr::null_mut(), 0).unwrap_or(0)
+    }
+    /// Forgets what the device still holds: the next read asks the disk itself.
     pub fn forget(&mut self) {
         let _ = self.go(CLEAR, 0, core::ptr::null_mut(), 0);
+    }
+}
+
+fn fault(number: i8) -> Fault {
+    match number {
+        28 => Fault::Protected,
+        29 => Fault::NoDisk,
+        n => Fault::Broken(n),
     }
 }

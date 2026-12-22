@@ -1,19 +1,93 @@
-# The foundation: the disk starts by itself, the quay is there, the pointer moves, buttons and keys arrive.
-run 750
-picture 1-start 3
-run 750
-picture 2-quay 20
-move 100 -40
-picture 3-pointer 20
-left
-picture 4-left 20
-right
-key 40
-key 45
-picture 5-keys 20
-move 200 0
-run 100
-picture 6-scrolled 20
-move -400 100
+# The trial of the screen (game/src/trial.rs): two walks across the quay by themselves, then everything by keys and clicks.
+# The free ROM and the first room take their time.
+run 1720
+picture 01-start 20
 run 150
-picture 7-back 20
+picture 02-walk 20
+run 400
+picture 03-two 20
+run 500
+picture 04-numbers 20
+# Something to do: a verb, a thing, the pointer over it.
+move -140 100
+left
+run 10
+picture 05-verb 20
+move 60 10
+left
+run 10
+picture 06-held 20
+right
+# Rows in the panel.
+key 01
+run 20
+picture 07-rows 20
+key 01
+# A talk: one after the other, then both at once, and the names.
+key 04
+run 60
+picture 08-talk 20
+run 110
+picture 09-second 20
+run 200
+key 05
+run 60
+picture 10-both 20
+run 300
+key 25
+run 10
+picture 11-names 20
+key 25
+key 07
+run 30
+picture 12-quiet 20
+key 07
+# Saved here, loaded after the machine was off.
+key 54
+run 200
+picture 13-saved 20
+# The two other rooms, and the lamp.
+key 02
+run 15
+picture 14-fade 3
+run 600
+picture 15-shed 20
+key 02
+run 700
+picture 16-lit 20
+key 03
+run 250
+picture 17-dark 20
+disk after.adf
+reset
+run 1900
+key 58
+run 300
+picture 18-loaded 20
+# Half outside of the room, at its left and at its right rim.
+move -400 60
+left
+run 150
+picture 18a-left 20
+move 400 0
+left
+run 300
+left
+run 250
+picture 18b-right 20
+# A protected disk is said in the panel; without a disk the game waits for it.
+out
+run 100
+in after.adf protected
+run 250
+key 54
+run 200
+picture 19-protected 20
+out
+run 100
+key 02
+run 200
+picture 20-no-disk 3
+in after.adf
+run 700
+picture 21-disk-again 20

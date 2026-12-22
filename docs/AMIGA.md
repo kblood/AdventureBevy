@@ -13,9 +13,10 @@ same chance must give the same game. The story files and the pictures of the PC 
 | Panel | 5 planes | 5 planes |
 | Disks | 1 | 1 |
 
-What works (seen on emulated machines on GitHub, see "Tests"): both disks start by themselves, load the quay and Nell, show the
-quay with fine scrolling, a pointer at 50 Hz, a walking Nell, words in the panel, buttons and keys. That is the proof in
-`amiga/game`, not the game. **Not seen yet:** any of it on a real Kickstart or a real machine.
+What works (seen on emulated machines on GitHub, see "Tests"): both disks start by themselves and play a trial written by hand
+(`amiga/game/src/trial.rs`): all three rooms, people who walk, turn, get smaller and stand behind things, talks, names, the whole panel, fades, a pointer
+at 50 Hz, saving, switching off and loading. It is the screen with everything under it, not the game: no rules, no sound.
+**Not seen yet:** any of it on a real Kickstart or a real machine.
 
 ## How it is built
 ```
@@ -25,7 +26,7 @@ made/*.s + start/*.s -> as, ld -> ami-pack (story, pictures, program) -> gannet-
 LLVM makes wrong code for the 68000 family, so its last step is not used. `ir2c` is our own tool of another project that is not
 public; therefore its result, the assembler in `amiga/made/`, is kept here, and GitHub starts from there. The head of `amiga/make.py`
 says which programs it needs. **`made/` is never merged by hand:** after a merge run `make.py code a500 aga` and commit. The first
-line has a stamp of the sources; `make.py check` compares it, and GitHub refuses a stale one. Changes in `pack`, `start` and `test`
+line has a stamp of the sources and of the flags for GCC; `make.py check` compares it, and GitHub refuses a stale one. Changes in `pack`, `start` and `test`
 need no new `made/`. One source, one feature: `ami-game` with `aga` is the
 A1200, without it the A500 (`ami_screen::MACHINE`). Everybody who builds needs a `CARGO_TARGET_DIR` of his own.
 
@@ -38,6 +39,7 @@ game), packed data only through `word()` and `long()`.
 | No 32 bit multiply and divide | `__mulsi3`, `__udivsi3`, `__umodsi3`, `__divsi3`, `__modsi3`, `__clzsi2` in `start/start.s`; a divisor of 16 bits is quick (two `divu`), a larger one slow. 64 bit ones come from Rust's own library and are slow: only for the dice |
 | A word or long at an odd address stops the machine | `memcpy`, `memmove`, `memset`, `memcmp` in `start.s` look at the address; formats are read byte by byte |
 | GCC 15.1 makes a call of `memcpy` out of the loop of a `memcpy`, and wrong code out of some `-(a1)` (found in the other project, there is a test for it there) | flags in `make.py`: `-fno-tree-loop-distribute-patterns -fno-auto-inc-dec -fno-caller-saves` |
+| GCC 15.1 loads a number of 8 bytes from the stack *behind* the place that reads half of it (four `i16` in a struct are such a number to LLVM); it painted bars across the panel | flag `-fno-forward-propagate`; `right()` in `make.py` reads what GCC did and stops if it happens again. `-fno-split-wide-types` is not enough. Code made without the flag may have the fault: make it anew |
 | No compare-and-swap | target `amiga.json` has no `atomic-cas`; atomics are used with load and store only, `Disable()` where two could write |
 | Copies in ROM and boot block in chip memory are slow | the boot block puts the program at $C00000 if there is memory, else the fastest there is |
 | Instruction cache of a 68020 | `CacheClearU` after loading, on Kickstart from 2.0 |
@@ -48,6 +50,9 @@ panel shows how many went wrong; both numbers must be 0.
 ### Traps of the machine
 - trackdisk.device of Kickstart 1.3 reads only into chip memory and decodes with the blitter. Whoever holds the blitter
   (`blit::own`) while a read waits stands still for ever. The screen part holds it only while it draws.
+- Orders for the disk go out with `SendIO` and `WaitIO`, never with `DoIO`: then AROS does some of them in our task, and that waits for ever when the
+  drive's own task is just looking for a new disk. A disk that was put in is noticed after about 2.5 seconds.
+- Ask whether a disk is protected before writing (`Saves` does): AROS forgets to look, and reads its own copy back as if all were well.
 - Only calls of version 33 and 34, no dos.library: a disk has no file system.
 - On an OCS machine a sprite is not shown in lines without bitplanes. While a room is loaded its planes stay on, all colours black
   but 17 to 19: then the pointer is seen.
@@ -75,6 +80,22 @@ Places in the panel (`contract/src/panel.rs`; y from its top; `place()` finds wh
 | Row `n` of 6: lines to say, or the menu | 4, 3 + 11n, 292, 11. A line that is too wide takes two rows; while they are there, verbs and satchel are not |
 
 Spoken words stand above the head of who speaks, in the room, as on the PC.
+
+### How a picture is made
+`Stage::draw` waits until the last picture is shown, draws on the other page and hands it over; the vertical blank turns the page. For each page
+there is a list of what lies on it. What is not there any more or has changed is taken away with the clean ground, and only that and what it touches is drawn
+again. Who stands still costs nothing.
+
+- **Order:** what lies on the ground, then people, each with a shadow, and pictures with a baseline from the back to the front, words, names.
+- **Ready pictures.** The blitter needs figures in chip memory, with a mask, turned to the left, smaller. They are made once and lie in a
+  ring (28 KB `a500`, 56 `aga`, up to 32 of them) until their place is needed. A walk needs 4 to 8 of them again and again.
+- **Sizes** go in sixteenths from 8 to 16, dots and rows are left out. Nobody gets larger than 1: the pictures are made for that size.
+- **Words** stand above the head and inside the view, two voices never on top of each other. Names are cut at the rim.
+- **The panel** draws only what looks different, for at most 200 lines of the beam in one call; the rest comes with the next picture. A new page of rows is there after about
+  6 pictures. While there is only something to watch (`Board::Quiet`) it gets dark, by its palette.
+- **A page has one word more in a row** than the ground, so nothing at the right rim runs into the next row.
+- **Traps:** a figure one word wide loses dots when it is made smaller by columns (the blitter reads the next row before it has written this one), so
+  it gets two. Nothing drifts in the back: a second playfield would leave the room 8 colours, and to draw a layer anew is the whole page.
 
 ### Colours
 The room and its people share one palette that is made for the room. The same number means the same everywhere:
@@ -119,9 +140,10 @@ each with the place of the pointer at that moment; keys come from a handler of i
 | M $37, H $25, Help $5F | sound on and off, names of things, help |
 
 ## Memory
-KB of 1024 bytes. Measured on the emulated machine: the game gets 484 KB chip and 467 KB other (`a500`; behind the program of now 32 KB)
-and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). Not measured with Kickstart 1.3, which should leave about the same.
-`e` is an estimate.
+KB of 1024 bytes. Measured on the emulated machine with a program of 32 KB: the game gets 484 KB chip and 467 KB other (`a500`)
+and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). The trial has about 78 KB. Not measured with Kickstart 1.3, which should leave
+about the same. `e` is an estimate. **Free in the trial** at the quay with Nell, Barnaby and everything the screen needs: `a500` 264 chip and 185 other, `aga` 234 and 235.
+Still to come: rules, story, words and sounds.
 
 | Chip memory | `a500` | `aga` |
 |---|---|---|
@@ -171,32 +193,41 @@ shows them, read back from the parts: every room with its people, words and the 
 Measured in the emulator (68000 at 7 MHz with the program in the slow memory at $C00000; the A1200's memory is not timed exactly there). A
 line of the beam is 64 microseconds, a tick has 313.
 
-| | `a500` | `aga` |
+| A walk across the quay, with the panel | `a500` | `aga` |
 |---|---|---|
-| Quay with one walking figure | 15 pictures a second | 24 to 25 |
-| A frame of a figure made ready: mirror and mask, by the processor, byte by byte | 580 to 700 lines | 320 to 390 |
-| Old place made clean and figure drawn, blitter | 65 to 95 lines | 80 to 90 |
-| A row of 18 letters into the panel | 208 lines | 80 |
-| Disk, with all waiting | 14 KB a second | 19 |
-| Unpacking (LZ4) | 72 KB a second | 200 |
+| Nell alone, 420 dots, most of it scrolling | 40 pictures a second | 48 |
+| Nell and Barnaby, who meet | 30 | 47 |
+| Work for a picture: alone, two | 323, 418 lines | 180, 232 |
+| The longest one: alone (the first two pages), two | 1931, 1025 | 1534, 590 |
 
-Aim on the `a500`: 12 pictures a second with two people who move, that is 4 ticks or 1252 lines for a picture:
+50 is the most there can be. Where the lines go, `a500` alone / two (one run with clocks inside; that code is not kept):
 
 | | Lines |
 |---|---|
-| Rules, 4 ticks | 160 |
-| Two figures made ready, only when the frame changes | 400: needs words in place of bytes, and the mask by the blitter |
-| Clean and draw them, and what stands before them | 250 |
-| Words above a head | 100, once made |
-| Sentence, when it changes | 200 |
-| Vertical blank: pointer, music, 4 times | 80 |
-| Left | 60 |
+| Find out what has changed | 75 / 76 |
+| Take away | 64 / 81 |
+| Draw, with the making of ready pictures (18 / 46) | 162 / 245 |
+| Panel, when nothing changes in it | about 37 / 44 |
+
+A figure made ready takes 200 to 400 lines on the `a500`, but only the first time. For the rules, the music and the pointer that leaves plenty: with 160 lines for the rules and 80 for the vertical
+blank two people still walk at about 20 pictures a second. Do not work out the same thing in every picture: `text::fit` of one long line, asked for each time, cost 168 lines.
+
+| Disk, with all waiting | `a500` | `aga` |
+|---|---|---|
+| From the program's start to the quay with Nell and Barnaby | 9.8 s | 12.8 s |
+| Shed | 3.4 s | 3.4 s |
+| Lamp room with Odile | 6.3 s | 6.3 s |
+| Save, read again and compared | 2.8 s | 2.4 s |
+| Load | 2.1 s | 1.9 s |
+
+While the drive reads a track, the one before it is unpacked (`Parts`), so a room takes as long as the disk alone: 14 to 19 KB a second.
 
 Time in the game is the clock, not pictures: `Game::tick` is called for every tick that went by, at most ten times for one picture.
 
 Rooms on the `a500`, once each, reckoned from these speeds: the shed 2.2 seconds of disk and 0.6 of unpacking, the lamp room with Odile 2.3 and 0.7 (its other light 1.8 and 0.5
 more, which can wait). The start at the quay with Nell, Barnaby, story and words: 110 KB, 8 seconds of disk and 2.5 of unpacking, before it the program; a tune
 1.5 seconds, all sounds 5, both can come later.
+A room that has its people in memory needs only its ground: 1.4 to 1.9 seconds on the `a500`. A sound is loaded with the first room that needs it.
 
 ## Disk
 880 KB, 1760 sectors of 512 bytes, no file system. All numbers are big-endian, here and in all parts.
@@ -300,8 +331,7 @@ rounded up to 8. 480 wide: 60 or 64 bytes.
 | order | a byte for each picture of each clip: number of the frame |
 | frames | 8 bytes: 0..4 where in the dots; 4, 5 left and top seen from the foot, signed; 6 words; 7 rows |
 
-No shadow is in the frames; the screen draws it. Who looks left is the side view in a mirror. All frames are at size 1; the first version draws everybody at size 1 and leaves
-`ActorNow::size` to the rules (walking, clicks).
+No shadow is in the frames; the screen draws it. Who looks left is the side view in a mirror. All frames are at size 1; the screen makes them smaller after `ActorNow::size`.
 
 **Sound** (`sound.rs`). 0..2 period; 2..4 length in words; 4 volume to 64; 5 how many times it is played again; 6..8 0; signed samples, the first word is silence.
 Samples a second are 3,546,895 by the period.
@@ -359,7 +389,7 @@ and a 0 if c x c is odd; c x c words: length of that way; the rims (four words).
 
 **Saved game** (`disk.rs`: `seal`, `open`). A track of 5632 bytes: 0..4 `SAVE`; 4..6 format; 6..8 length; 8..12 stamp of the story; 12..16 its number; 16..20 sum (FNV-1a);
 20..32 0; 32 on up to 4096 bytes from `Game::save`. There is one game, in two tracks by turns: the older one is written over, so a disk that is taken out too early costs only the
-last save. A protected disk (`Fault::Protected`) is said in the panel, and the game goes on.
+last save. After saving it is read again. A protected disk (`Fault::Protected`) is said in the panel, and the game goes on.
 
 ## Sounds and music
 The PC makes its sounds and tunes from sums (`crates/adv-view/src/tone.rs`). `amiga/sound/make` starts from the same sums and the same notes, so a change there
@@ -407,11 +437,11 @@ ami-contract: formats and types for all        ami-machine: memory, disk, mouse,
 | `amiga/contract` | all; changes are told to all, `FORMAT` goes up | types and readers of all parts |
 | `amiga/pack` | packer | `ami-pack disk, numbers, look` |
 | `amiga/rules` | rules | `Game::new, tick, input, event, scene, hit, likely, save, load`; runs on the PC too |
-| `amiga/screen` | screen | `Screen::new, colours, board, write, stop`; `Stage::new, renew, draw`; `pointer::change` |
+| `amiga/screen` | screen | `Screen::new, board, write, clear, dark, stop`; `Stage::new, renew, draw`; `Camera::at, follow`; `pointer::change, light`; `text::fit` |
 | `amiga/sound` | sound | `start, play, music, allow, quiet, stop`; runs in hook 1 of the vertical blank |
 | `amiga/sound/make` | sound | for the packer: `sound(name, machine)`, `music(name, machine)`: the whole part, or None if there is none of this name |
 | `amiga/game` | joiner | main loop, loading, clicks, menu, saved games |
-| `amiga/machine`, `start`, `test`, `make.py`, `made` | joiner | `Machine { chip, other, disk }`, `input::mouse, press`, `time::ticks, lines, wait_tick, hook` |
+| `amiga/machine`, `start`, `test`, `make.py`, `made` | joiner | `Machine { chip, other, disk }`, `Parts::new, find, load, load_into, look`, `Saves::new, load, save`, `input::mouse, press`, `time::ticks, lines, wait_tick, hook` |
 
 Nobody but the game knows all: rules do not draw, the screen does not load. One round:
 ```rust
@@ -420,10 +450,18 @@ for _ in 0..passed.min(10) { game.tick(); }
 game.scene(&mut scene);
 while let Some(event) = game.event() { /* Entered(room): fade, stop sounds, load, Stage::new; Sound, Music: play */ }
 screen.board(&board, place(x, y - PANEL_TOP, rows));
-stage.draw(&mut screen, &Now { scene: &scene, room, figures, story, words, camera });
+stage.draw(&mut screen, &Now { scene: &scene, room, figures, story, words, camera, names });
 ```
-Everything that is played or shown must stay where it is until it is not used any more: `ami_sound::stop()` and a black screen come
+Everything that is played or shown must stay where it is until it is not used any more: `ami_sound::stop()` and `Screen::dark()` come
 before `Pool::back`.
+
+`trial.rs` does all this once and is the pattern for the game:
+- **Another room:** fade to 0 (`scene.fade`), `dark()`, `back()` to the marks of the pools, load the room, `Stage::new`, the ground with `load_into` straight into
+  `stage.grounds.clean`, people, motor off. Another ground in the same room (the lamp): `load_into`, then `Stage::renew`.
+- **Order in chip memory:** first what stays (panel, `Saves`, sounds), then the mark, then the room. The ring of `Stage` takes less when less is left.
+- **`Trouble::Disk(n)`:** the disk is not in the drive. Say so, wait for `Parts::look(n)`, ask again; `wait_for` in the trial.
+- **A state changes:** nothing to do, `draw` sees it. `figures` are in the order of `scene.actors`.
+- **Rows:** break long lines with `text::fit` once, when the board opens; the second half begins with a space.
 
 ### Rules that must come out the same
 In whole numbers, but the same game. The test belongs to the rules (`cargo test -p ami-rules`): play `story/first/walkthrough.txt` in `adv-core` (tick 0.02 seconds) and
@@ -439,8 +477,8 @@ chance is splitmix64 with the seed. Pictures do not drift here (`hit_moved` with
 - `rules`: tests of `contract`, `pack`, `rules`, `sound` on the PC, and `make.py check`.
 - `disks`: makes both disks (artifact `amiga-disks`) and starts them (artifact `amiga-pictures`). The emulator is the core of vAmiga (MPL-2.0) without a
   window and without sound, driven by `amiga/test/look.cpp`; the ROM is AROS (its own free licence). Both are fetched there and never shipped. The same orders
-  give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys and keeps pictures; `test/look.py` has
-  the list of tries. 36 seconds of the Amiga take 2 to 5.
+  give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys, takes the disk out, protects it and keeps pictures;
+  `test/look.py` has the list of tries. `proof.txt` goes through the trial: three minutes of the Amiga in 15 to 20 seconds.
 
 Honest limits: this AROS does not start on 1 MB, so the `a500` gets 2 MB more there. Our boot block puts the game into the slow memory at $C00000 and our pool takes only that, as on the real one. An older AROS starts on 1 MB but
 takes half of it; there the test is that the game says so. A real Kickstart 1.3, its trackdisk.device and a real drive are not in the

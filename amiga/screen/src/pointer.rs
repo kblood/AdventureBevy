@@ -1,7 +1,10 @@
 //! The pointer is sprite 0 and moves in the vertical blank, however long a picture takes.
 
 use crate::copper::{LEFT, TOP};
-use ami_contract::panel::{POINTER_BYTES, POINTER_ROWS, Pictures};
+use ami_contract::{
+    panel::{POINTER_BYTES, POINTER_ROWS, Pictures},
+    word,
+};
 use ami_machine::{chips::address, input, memory::Pool};
 use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering::Relaxed};
 
@@ -21,13 +24,22 @@ pub(crate) fn start(chip: &mut Pool, pictures: Pictures) -> Option<[u32; 2]> {
 
 /// Another picture, by its number in the panel's part.
 pub fn change(pictures: Pictures, nr: usize) {
+    light(pictures, nr, false);
+}
+
+/// The same, and with `lit` it glows: there is something under it.
+pub fn light(pictures: Pictures, nr: usize, lit: bool) {
     let from = pictures.pointer(nr);
     HOT[0].store(from[0], Relaxed);
     HOT[1].store(from[1], Relaxed);
     let to = SPRITE.load(Relaxed);
-    for (i, w) in from[4..].chunks_exact(2).enumerate() {
-        // SAFETY: the rows of the sprite, behind its two words of control.
-        unsafe { to.add(2 + i).write_volatile(u16::from_be_bytes([w[0], w[1]])) }
+    for (i, w) in from[4..].chunks_exact(4).enumerate() {
+        let (low, high) = (word(w, 0), word(w, 2));
+        // SAFETY: the rows of the sprite, behind its two words of control. The colour of the fill has only the high bit.
+        unsafe {
+            to.add(2 + i * 2).write_volatile(if lit { low | high } else { low });
+            to.add(3 + i * 2).write_volatile(high);
+        }
     }
 }
 

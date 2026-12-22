@@ -39,19 +39,26 @@ impl Face {
 pub struct Letters<'a>(pub &'a [u8]);
 
 impl<'a> Letters<'a> {
-    fn face(&self, face: Face) -> (&'a [u8], &'a [u8]) {
+    /// All widths, and all rows of all letters.
+    pub fn face(&self, face: Face) -> (&'a [u8], &'a [u8]) {
         let n = self.0[1] as usize;
         let b = &self.0[4 + face as usize * n * (1 + ROWS)..];
         (&b[..n], &b[n..n + n * ROWS])
     }
-    /// Width and rows of a letter; what is not there looks like the first one, a space.
+    /// Width and rows of a letter.
     pub fn letter(&self, face: Face, code: u8) -> (usize, &'a [u8]) {
         let (wide, rows) = self.face(face);
         let nr = (code.wrapping_sub(FIRST) as usize) % wide.len();
         (wide[nr] as usize, &rows[nr * ROWS..][..ROWS])
     }
+    /// Width of a letter; what is not there is as wide as the first one, a space.
+    #[inline]
+    pub fn one(wide: &[u8], code: u8) -> usize {
+        *wide.get(code.wrapping_sub(FIRST) as usize).unwrap_or(&wide[0]) as usize
+    }
     /// Dots from the first to the last.
     pub fn width(&self, face: Face, text: &[u8]) -> usize {
-        text.iter().map(|c| self.letter(face, *c).0 + 1).sum::<usize>().saturating_sub(1)
+        let wide = self.face(face).0;
+        text.iter().map(|c| Self::one(wide, *c) + 1).sum::<usize>().saturating_sub(1)
     }
 }

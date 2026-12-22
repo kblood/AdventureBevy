@@ -93,6 +93,20 @@ mod tests {
             let small = lz4_flex::block::compress(&text);
             let mut back = vec![0; long];
             assert!(ami_contract::lz4::unpack(&small, &mut back) && back == text, "{long} bytes");
+            // The Amiga gets it track by track, with what was left over in front.
+            for piece in [ami_contract::lz4::OVER, 700, 5632] {
+                let (mut unpack, mut rest, mut from) = (ami_contract::lz4::Unpack::new(), vec![], &small[..]);
+                back.fill(0);
+                while !from.is_empty() {
+                    let (now, later) = from.split_at(piece.min(from.len()));
+                    rest.extend(now);
+                    let used = unpack.feed(&rest, &mut back, later.is_empty()).expect("whole");
+                    rest.drain(..used);
+                    assert!(rest.len() < ami_contract::lz4::OVER);
+                    from = later;
+                }
+                assert!(back == text, "{long} bytes in pieces of {piece}");
+            }
             // Damaged ones must be refused or give something else, but never write outside.
             for i in 0..small.len().min(400) {
                 let mut bad = small.clone();

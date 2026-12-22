@@ -7,6 +7,8 @@ pub mod disk;
 pub mod input;
 pub mod memory;
 pub mod os;
+pub mod parts;
+pub mod saves;
 pub mod time;
 
 /// What the parts of the game get at the start.
