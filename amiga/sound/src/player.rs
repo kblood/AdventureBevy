@@ -40,6 +40,8 @@ struct Voice {
     begin: bool,
     /// Something else than the volume has changed.
     changed: bool,
+    /// The volume that the chip has.
+    said: u16,
 }
 
 const REST: Note = Note { wait: 0, period: 0, wave: 0, volume: 0, attack: 0, fall: 0 };
@@ -57,6 +59,7 @@ const SILENT: Voice = Voice {
     left: 0,
     begin: false,
     changed: false,
+    said: 0,
 };
 
 impl Voice {
@@ -66,6 +69,8 @@ impl Voice {
         self.wait = self.next.wait;
     }
 
+    /// Most ticks have no note: they must be quick.
+    #[inline(always)]
     fn tick(&mut self, music: &Music<'static>, voice: usize) {
         if self.ticks > 0 {
             self.ticks -= 1;
@@ -77,14 +82,26 @@ impl Voice {
                 self.level = self.level.saturating_sub(256);
             }
         }
-        while self.next.period != 0 && self.wait == 0 {
+        if self.wait == 0 {
+            self.notes(music, voice);
+        }
+        self.wait = self.wait.wrapping_sub(1);
+    }
+
+    /// All that begin now; and how long until the next one. Behind the last one that is more than any round.
+    #[inline(never)]
+    fn notes(&mut self, music: &Music<'static>, voice: usize) {
+        while self.wait == 0 {
+            if self.next.period == 0 {
+                self.wait = u16::MAX;
+                return;
+            }
             let note = self.next;
             self.play(note, music);
             self.nr += 1;
             self.next = music.note(voice, self.nr);
             self.wait = self.next.wait;
         }
-        self.wait = self.wait.saturating_sub(1);
     }
 
     fn play(&mut self, note: Note, music: &Music<'static>) {
@@ -228,9 +245,14 @@ impl Player {
                     chip.samples(channel, v.wave);
                     chip.period(channel, v.period);
                     v.changed = false;
+                    // A sound may have set its own.
+                    v.said = u16::MAX;
                 }
                 let volume = if self.music { (v.level >> 8) * self.slope / SLOPE } else { 0 };
-                chip.volume(channel, volume);
+                if volume != v.said {
+                    v.said = volume;
+                    chip.volume(channel, volume);
+                }
                 if v.begin {
                     v.begin = false;
                     on |= bit;
