@@ -144,6 +144,25 @@ static int work(char **a) {
                 std::cout << std::dec << std::endl;
                 faults++;
             }
+        } else if (what == "border") {
+            // The colour of the border, every second picture.
+            int n = 0;
+            words >> n;
+            for (int i = 0; i < n; i++) {
+                go(2);
+                v.call([&] {
+                    u32 c = u32(v.getAmiga().denise.pixelEngine.stablePtr()[150 * HPIXELS + 4 * 0x31 - 4 * int(HBLANK_MIN) + 8]);
+                    std::cout << ((c & 0xff) > 128 ? '1' : (c >> 16 & 0xff) > 128 ? '0' : '.');
+                });
+            }
+            auto cpu = v.cpu.getInfo();
+            std::cout << std::hex << " d";
+            for (u32 d : cpu.d) std::cout << " " << d;
+            std::cout << " a";
+            for (u32 r : cpu.a) std::cout << " " << r;
+            u32 sp = cpu.a[7];
+            for (int i = 0; i < 60; i++) std::cout << (i % 12 ? " " : "\n  ") << v.getAmiga().mem.spypeek16<Accessor::CPU>(sp + 2 * i);
+            std::cout << std::dec << std::endl;
         } else if (what == "listen") {
             v.set(Opt::AUD_ASR, false);
             v.call([&] { v.getAmiga().audioPort.setSampleRate(44100); v.getAmiga().audioPort.unmute(1); });
