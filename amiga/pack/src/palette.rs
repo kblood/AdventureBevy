@@ -65,6 +65,14 @@ fn less(a: Seen, b: Seen) -> Seen {
 /// A dot before it has a number: its colour under each palette of the room. None: it is not seen under that one.
 pub type Goal = Vec<Option<Rgb>>;
 
+/// A colour just as the PC has it. Those that are nearly the same are one [`Source`] for the A500.
+pub struct Shade {
+    source: usize,
+    pub goal: Goal,
+    /// How many dots.
+    pub count: f64,
+}
+
 /// One colour of one group of pictures.
 struct Source {
     group: usize,
@@ -96,7 +104,7 @@ struct Group {
     whole: bool,
 }
 
-/// A picture whose dots are numbers of sources.
+/// A picture whose dots are numbers of shades.
 pub struct Dots {
     pub w: usize,
     pub h: usize,
@@ -104,9 +112,13 @@ pub struct Dots {
 }
 
 impl Dots {
-    /// The number of each dot; a hole is 0.
-    pub fn numbers<'a>(&'a self, p: &'a Palettes) -> impl Fn(usize, usize) -> u8 + 'a {
-        |x, y| self.dots[y * self.w + x].map_or(BLACK, |s| p.numbers[s])
+    /// The number of each dot; a hole is 0. `of`: the number of each shade.
+    pub fn numbers<'a>(&'a self, of: &'a [u8]) -> impl Fn(usize, usize) -> u8 + 'a {
+        |x, y| self.dots[y * self.w + x].map_or(BLACK, |s| of[s])
+    }
+    /// The shade of each dot.
+    pub fn all(&self) -> impl Iterator<Item = usize> {
+        self.dots.iter().flatten().copied()
     }
 }
 
@@ -118,20 +130,23 @@ pub struct Mixer {
     groups: Vec<Group>,
     sources: Vec<Source>,
     known: BTreeMap<(usize, Goal), usize>,
+    shades: Vec<Shade>,
+    exact: BTreeMap<(usize, Goal), usize>,
 }
 
 pub struct Palettes {
     machine: Machine,
     pub colours: Vec<Vec<Rgb>>,
-    /// Of each source.
-    numbers: Vec<u8>,
+    pub shades: Vec<Shade>,
+    /// Of each shade.
+    pub numbers: Vec<u8>,
     /// How far all is from what it should be.
     pub cost: f64,
 }
 
 impl Mixer {
     pub fn new(machine: Machine, size: usize, palettes: usize) -> Mixer {
-        Mixer { machine, size, palettes, groups: vec![], sources: vec![], known: BTreeMap::new() }
+        Mixer { machine, size, palettes, groups: vec![], sources: vec![], known: BTreeMap::new(), shades: vec![], exact: BTreeMap::new() }
     }
 
     pub fn group(&mut self, much: f64, whole: bool) -> usize {
@@ -143,7 +158,8 @@ impl Mixer {
     pub fn picture(&mut self, group: usize, w: usize, h: usize, dot: impl Fn(usize, usize) -> Option<(Goal, f64)>) -> Dots {
         let mut dots: Vec<Option<usize>> = vec![];
         for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
-            let source = dot(x, y).map(|(mut exact, care)| {
+            let shade = dot(x, y).map(|(mut exact, care)| {
+                let goal = exact.clone();
                 if self.machine == Machine::A500 {
                     // Nearly the same is the same: a soft edge has a hundred colours that nobody could tell apart here.
                     exact.iter_mut().flatten().for_each(|c| *c = c.map(|v| (v & 0xf8) | v >> 5));
@@ -165,15 +181,23 @@ impl Mixer {
                 }
                 self.sources[nr].count += 1.0;
                 self.sources[nr].care += care;
-                nr
+                let next = self.shades.len();
+                let shade = *self.exact.entry((nr, goal.clone())).or_insert(next);
+                if shade == next {
+                    self.shades.push(Shade { source: nr, goal, count: 0.0 });
+                }
+                self.shades[shade].count += 1.0;
+                shade
             });
-            let left = (x > 0).then(|| dots[y * w + x - 1]).flatten();
-            let above = (y > 0).then(|| dots[(y - 1) * w + x]).flatten();
+            let of = |s: usize| self.shades[s].source;
+            let source = shade.map(of);
+            let left = (x > 0).then(|| dots[y * w + x - 1]).flatten().map(of);
+            let above = (y > 0).then(|| dots[(y - 1) * w + x]).flatten().map(of);
             for (a, b) in [left, above].into_iter().filter_map(|o| Some((source?, o?))).filter(|(a, b)| a != b) {
                 *self.sources[a].near.entry(b).or_default() += 1.0;
                 *self.sources[b].near.entry(a).or_default() += 1.0;
             }
-            dots.push(source);
+            dots.push(shade);
         }
         Dots { w, h, dots }
     }
@@ -221,7 +245,8 @@ impl Mixer {
         }
         let cost = work.cost();
         let (colours, numbers) = (work.table, work.numbers);
-        Palettes { machine: self.machine, colours, numbers, cost }
+        let numbers = self.shades.iter().map(|s| numbers[s.source]).collect();
+        Palettes { machine: self.machine, colours, shades: self.shades, numbers, cost }
     }
 }
 
@@ -485,14 +510,18 @@ impl Work<'_> {
 }
 
 impl Palettes {
-    /// As they lie in a part.
     pub fn bytes(&self) -> Vec<u8> {
-        let one = |c: &Rgb| match self.machine {
-            Machine::A500 => vec![c[0] >> 4, (c[1] & 0xf0) | c[2] >> 4],
-            Machine::Aga => vec![0, c[0], c[1], c[2]],
-        };
-        self.colours.iter().flatten().flat_map(one).collect()
+        bytes(self.machine, &self.colours)
     }
+}
+
+/// As they lie in a part.
+pub fn bytes(machine: Machine, colours: &[Vec<Rgb>]) -> Vec<u8> {
+    let one = |c: &Rgb| match machine {
+        Machine::A500 => vec![c[0] >> 4, (c[1] & 0xf0) | c[2] >> 4],
+        Machine::Aga => vec![0, c[0], c[1], c[2]],
+    };
+    colours.iter().flatten().flat_map(one).collect()
 }
 
 /// The pointer's colours with their numbers.

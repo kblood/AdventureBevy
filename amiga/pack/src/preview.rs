@@ -1,6 +1,6 @@
 //! Whole screens as a machine will show them, put together from the packed parts with the Amiga's own readers, to look at on the PC.
 
-use crate::{Made, Res, make, read_big, story::Names};
+use crate::{Made, Res, read_big, story::Names};
 use adv_contract::{Facing, Name, Spot, Stmt, Story};
 use adv_view::pixels::Pic;
 use ami_contract::{
@@ -14,7 +14,6 @@ use ami_contract::{
     story::{NEW_ROW, STAND, TALK},
     word,
 };
-use std::path::Path;
 
 /// What is on the screen, dot by dot, before it has colours.
 struct Page {
@@ -31,11 +30,14 @@ impl Page {
             self.dots[y as usize * self.wide + x as usize] = c;
         }
     }
-    fn cut(&mut self, c: &Cut, planes: usize, x: i32, y: i32, mirror: bool) {
+    fn cut(&mut self, c: &Cut, x: i32, y: i32, mirror: bool) {
         let row = c.words * 2;
         for (i, j) in (0..c.rows).flat_map(|j| (0..row * 8).map(move |i| (i, j))) {
-            let bit = |p: usize| (c.dots[(j * planes + p) * row + i / 8] >> (7 - i % 8) & 1) << p;
-            let colour = (0..planes).map(bit).sum::<u8>();
+            let number = |dots: &[u8]| {
+                let planes = dots.len() / (row * c.rows);
+                (0..planes).map(|p| (dots[(j * planes + p) * row + i / 8] >> (7 - i % 8) & 1) << p).sum::<u8>()
+            };
+            let colour = number(c.dots) + number(c.finer) * 32;
             if colour != 0 {
                 self.dot(if mirror { x - i as i32 - 1 } else { x + i as i32 }, y + j as i32, colour);
             }
@@ -86,18 +88,19 @@ struct Person<'a> {
 }
 
 /// Every room with everybody whom the story puts there, once for each of its grounds, with the panel below it.
-pub fn all(story: &Story, assets: &Path, machine: Machine) -> Res<Vec<(String, Pic)>> {
-    let (parts, _) = make(story, assets, machine)?;
+/// `parts`: those of the machine.
+pub fn all(story: &Story, parts: &[Made], machine: Machine) -> Res<Vec<(String, Pic)>> {
     let names = Names::new(story);
     let find = |kind: Kind, id: u8, sub: u8| {
         let part = parts.iter().find(|p: &&Made| p.kind == kind && p.id == id && (p.sub == sub || p.sub == ANY));
         part.map(|p| p.bytes.as_slice()).ok_or_else(|| format!("no part {kind:?} {id} {sub}"))
     };
+    let finer = |kind: Kind, id: u8, sub: u8| if machine.finer() > 0 { find(kind, id, sub) } else { Ok(&[][..]) };
     let letters = Letters(find(Kind::Letters, 0, 0)?);
     let mut out = vec![];
     for (nr, id) in names.rooms.iter().enumerate() {
         let nr = nr as u8;
-        let room = Room(find(Kind::Room, nr, 0)?);
+        let room = Room { shared: find(Kind::Room, nr, 0)?, finer: finer(Kind::FinerRoom, nr, 0)? };
         let mut people: Vec<Person> = vec![];
         crate::story::every(story, &mut |s| {
             if let Stmt::Put { who, room, at, facing } = s
@@ -117,37 +120,43 @@ pub fn all(story: &Story, assets: &Path, machine: Machine) -> Res<Vec<(String, P
         // Once as the story begins, and once for each other ground, with all things in their other state.
         let objects: Vec<(&Name, &adv_contract::Object)> = story.rooms.values().flat_map(|r| &r.objects).collect();
         let grounds: Vec<Option<(u8, u8)>> = std::iter::once(None)
-            .chain((0..room.0[2]).map(|g| (room.0[16 + g as usize * 4], room.0[17 + g as usize * 4])).filter(|g| g.0 != ANY).map(Some))
+            .chain(
+                (0..room.shared[2])
+                    .map(|g| (room.shared[16 + g as usize * 4], room.shared[17 + g as usize * 4]))
+                    .filter(|g| g.0 != ANY)
+                    .map(Some),
+            )
             .collect();
         for (turn, other) in grounds.iter().enumerate() {
             let first = |o: u8| names.states.iter().position(|s| *s == objects[o as usize].1.state).unwrap_or(0) as u8;
             let now = |o: u8| other.filter(|g| g.0 == o).map_or(first(o), |g| g.1);
             let is = |o: u8, s: u8| o == ANY || s == ANY || now(o) == s;
             let (ground, palette) = room.ground(is);
-            let planes = machine.planes();
             let wide = room.width();
             let mut page = Page::new(wide, ROOM_HIGH);
             let bytes = find(Kind::Ground, nr, ground)?;
-            let whole = Cut { words: machine.row(wide) / 2, rows: ROOM_HIGH, dots: bytes };
-            page.cut(&whole, planes, 0, 0, false);
+            let whole =
+                Cut { words: Machine::A500.row(wide) / 2, rows: ROOM_HIGH, dots: bytes, finer: finer(Kind::FinerGround, nr, ground)? };
+            page.cut(&whole, 0, 0, false);
             let layers: Vec<_> = (0..room.layers()).map(|i| room.layer(i)).filter(|l| is(l.object, l.state)).collect();
             let lay = |page: &mut Page, l: &ami_contract::room::Layer| {
-                page.cut(&room.cut(l, turn % l.frames as usize, planes), planes, l.x as i32, l.y as i32, false)
+                page.cut(&room.cut(l, turn % l.frames as usize, machine), l.x as i32, l.y as i32, false)
             };
             layers.iter().filter(|l| l.baseline == 0).for_each(|l| lay(&mut page, l));
             for (i, p) in people.iter().enumerate() {
-                let figure = Figure(find(Kind::Figure, Names::nr(&names.actors, p.who)?, nr)?);
+                let who = Names::nr(&names.actors, p.who)?;
+                let figure = Figure { shared: find(Kind::Figure, who, nr)?, finer: finer(Kind::FinerFigure, who, nr)? };
                 let view = match p.facing {
                     Facing::Front => View::Front,
                     Facing::Back => View::Back,
                     _ => View::Side,
                 };
                 let clip = figure.find(if i == 0 { TALK } else { STAND }, view).ok_or("nobody stands like that")?;
-                let (cut, left, top) = figure.frame(figure.frame_at(&clip, 0), planes);
+                let (cut, left, top) = figure.frame(figure.frame_at(&clip, 0), machine);
                 let (x, y) = (p.at.x.round() as i32, p.at.y.round() as i32);
                 let mirror = p.facing == Facing::Left;
                 page.shadow(x, y, (figure.size().0.min(30) as i32 * 27) >> 5);
-                page.cut(&cut, planes, if mirror { x - left } else { x + left }, y + top, mirror);
+                page.cut(&cut, if mirror { x - left } else { x + left }, y + top, mirror);
                 for l in layers.iter().filter(|l| l.baseline as i32 > y) {
                     lay(&mut page, l);
                 }
@@ -168,8 +177,7 @@ pub fn all(story: &Story, assets: &Path, machine: Machine) -> Res<Vec<(String, P
             }
             let mut pic = Pic::new(wide as i32, (PANEL_TOP + PANEL_HIGH) as i32);
             pic.fill([0, 0, 0, 255]);
-            let size = machine.colours() * machine.colour_bytes();
-            let mut colours = room.palette(palette, size).to_vec();
+            let mut colours = room.palette(palette, machine).to_vec();
             // The colour of who speaks.
             if let Some(p) = people.first() {
                 let c = crate::palette::shown(machine, read_big(story.actors[p.who].color));
@@ -209,7 +217,7 @@ fn board(story: &Story, pictures: &Pictures, letters: &Letters) -> Page {
         page.rect(b, if i == 1 { WARM } else { LINE });
         if i < story.items.len() {
             let icon = pictures.icon(i);
-            page.cut(&Cut { words: 2, rows: ICON, dots: icon }, 5, b.x as i32 + 4, b.y as i32 + 4, false);
+            page.cut(&Cut { words: 2, rows: ICON, dots: icon, finer: &[] }, b.x as i32 + 4, b.y as i32 + 4, false);
         }
     }
     page.rect(panel::MENU, LINE);

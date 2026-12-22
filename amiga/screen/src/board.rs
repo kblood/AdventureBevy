@@ -2,7 +2,7 @@
 //! comes with the next one.
 
 use crate::{
-    Screen,
+    MORE, Screen,
     blit::{self, Stamp},
 };
 use ami_contract::{
@@ -166,8 +166,8 @@ impl Screen {
         // SAFETY: an icon and its mask fit into the small memory, and the blitter does not read it any more.
         unsafe { self.small.copy_from_nonoverlapping(icon.as_ptr(), ICON_BYTES) }
         let dots = address(self.small);
-        let stamp = Stamp { dots, mask: dots + ICON_BYTES as u32, words: 2, rows: ICON };
-        blit::mask(&stamp, self.panel.planes);
+        let stamp = Stamp { dots, finer: [0; MORE], mask: dots + ICON_BYTES as u32, words: 2, rows: ICON };
+        blit::mask(&stamp);
         blit::draw(&self.panel, &stamp, b.x + (b.w - ICON as i16) / 2, b.y + (b.h - ICON as i16) / 2);
     }
 }

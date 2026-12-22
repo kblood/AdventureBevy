@@ -2,7 +2,7 @@
 //!
 //!     ami-pack disk --a500 game.elf --aga game.elf --boot boot.o --out gannet.adf
 //!     ami-pack numbers --machine a500        what everything takes, for docs/AMIGA.md
-//!     ami-pack look --machine a500 --out x   the pictures as that machine shows them, as PNG
+//!     ami-pack look --out x                  the pictures as each machine shows them, as PNG
 //!     ami-pack orders --more test/whole.txt --out x    the walkthrough for `test/look.cpp`
 //!
 //! `--story` and `--assets` name other folders than those of this repository.
@@ -60,16 +60,17 @@ fn args() -> Res<Args> {
     Ok(a)
 }
 
-fn make(a: &Args) -> Res<(Vec<Made>, Vec<pictures::Shown>)> {
-    let story: Story = ami_pack::read_story(&a.story)?;
-    ami_pack::make(&story, &a.assets, a.machine)
+fn make(a: &Args) -> Res<(Story, Vec<Made>, Vec<pictures::Shown>)> {
+    let story = ami_pack::read_story(&a.story)?;
+    let (parts, shown) = ami_pack::make(&story, &a.assets)?;
+    Ok((story, parts, shown))
 }
 
 fn numbers(a: &Args) -> Res<()> {
-    let (parts, shown) = make(a)?;
+    let (_, parts, shown) = make(a)?;
     let (mut size, mut stored) = (0, 0);
     println!("{:?}", a.machine);
-    for p in &parts {
+    for p in &ami_pack::of(&parts, a.machine) {
         let packed = adf::pack(&p.bytes).1.len();
         println!("{:8} {:24} {:7} {:7}", format!("{:?}", p.kind), p.name, p.bytes.len(), packed);
         size += p.bytes.len();
@@ -77,7 +78,10 @@ fn numbers(a: &Args) -> Res<()> {
     }
     println!("all parts {size}, on the disk {stored}");
     for s in &shown {
-        println!("{}: {} colours in the pictures, {:.5} off", s.name, s.before, s.cost);
+        println!("{}: {} colours in the pictures, on the A500 {:.5} off", s.name, s.before, s.cost);
+        for o in s.finer.iter().filter(|_| a.machine == Machine::Aga) {
+            println!("  {:24} {:7} dots, {:5.2} % not as on the PC, by {:4.1} of 255, {} at most", o.name, o.dots, o.share, o.by, o.most);
+        }
     }
     Ok(())
 }
@@ -89,8 +93,11 @@ fn main() -> Res<()> {
         "look" => {
             let out = a.out.as_ref().ok_or("--out FOLDER is missing")?;
             std::fs::create_dir_all(out)?;
-            for (name, pic) in preview::all(&ami_pack::read_story(&a.story)?, &a.assets, a.machine)? {
-                pic.save(&out.join(format!("{name}-{:?}.png", a.machine).to_lowercase()))?;
+            let (story, parts, _) = make(&a)?;
+            for machine in [Machine::A500, Machine::Aga] {
+                for (name, pic) in preview::all(&story, &ami_pack::of(&parts, machine), machine)? {
+                    pic.save(&out.join(format!("{name}-{machine:?}.png").to_lowercase()))?;
+                }
             }
             Ok(())
         }
@@ -105,10 +112,10 @@ fn main() -> Res<()> {
             let (Some(a500), Some(aga), Some(boot), Some(out)) = (&a.a500, &a.aga, &a.boot, &a.out) else {
                 return Err("--a500, --aga, --boot and --out are needed".into());
             };
-            let story = ami_pack::read_story(&a.story)?;
+            let (_, parts, _) = make(&a)?;
             let side = |machine, program| -> Res<adf::Side> {
                 let program = elf::program(&std::fs::read(program)?)?;
-                Ok(adf::Side { machine, program, parts: ami_pack::make(&story, &a.assets, machine)?.0 })
+                Ok(adf::Side { machine, program, parts: ami_pack::of(&parts, machine) })
             };
             let boot = elf::section(&std::fs::read(boot)?, ".text")?.1;
             let disk = adf::disk(&boot, &[side(Machine::A500, a500)?, side(Machine::Aga, aga)?])?;

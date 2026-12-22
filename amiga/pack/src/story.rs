@@ -224,7 +224,7 @@ pub struct Packed {
 
 impl Packed {
     pub fn parts(&self) -> [Made; 2] {
-        let one = |kind, name: &str, bytes: &Vec<u8>| Made { kind, id: 0, sub: 0, name: name.into(), bytes: bytes.clone() };
+        let one = |kind, name: &str, bytes: &Vec<u8>| Made { kind, id: 0, sub: 0, name: name.into(), bytes: bytes.clone(), only: None };
         [one(Kind::Story, "story", &self.story), one(Kind::Words, "words", &self.words)]
     }
 }

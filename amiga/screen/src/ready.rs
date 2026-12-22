@@ -2,12 +2,12 @@
 //! stay until their place is needed again; most steps of a walk are made only once.
 
 use crate::{
-    MACHINE,
+    MACHINE, MORE,
     blit::{self, Stamp},
     text,
 };
 use ami_contract::{
-    Machine,
+    Machine, SHARED,
     letters::{Face, Letters, ROWS},
     room::Cut,
     story::NEW_ROW,
@@ -55,6 +55,7 @@ impl Shape {
 /// The largest picture that can be made smaller.
 const MOST: (usize, usize) = (6, 72);
 const KEPT: usize = 32;
+const NONE: Stamp = Stamp { dots: 0, finer: [0; MORE], mask: 0, words: 0, rows: 0 };
 
 #[derive(Clone, Copy)]
 struct Kept {
@@ -78,7 +79,7 @@ pub struct Ready {
     pub made: usize,
 }
 
-const ROWS_BYTES: usize = MOST.0 * 2 * MACHINE.planes() * MOST.1;
+const ROWS_BYTES: usize = MOST.0 * 2 * SHARED * MOST.1;
 
 /// Pieces of 4 KB that the ring has at most: 28 KB, `aga` 56.
 const PIECES: usize = if matches!(MACHINE, Machine::Aga) { 14 } else { 7 };
@@ -90,8 +91,7 @@ impl Ready {
         let rows = chip.take(ROWS_BYTES)?.as_mut_ptr();
         let kept = chip.place::<[Kept; KEPT]>()?;
         let ring = (2..=PIECES).rev().find_map(|n| chip.take(n * 4096))?;
-        let none =
-            Kept { from: core::ptr::null(), shape: Shape::PLAIN, at: 0, end: 0, stamp: Stamp { dots: 0, mask: 0, words: 0, rows: 0 } };
+        let none = Kept { from: core::ptr::null(), shape: Shape::PLAIN, at: 0, end: 0, stamp: NONE };
         let first = kept.as_mut_ptr().cast::<Kept>();
         for i in 0..KEPT {
             // SAFETY: inside of the array, all of which is written before it is used.
@@ -140,37 +140,56 @@ impl Ready {
         if let Some(stamp) = self.find(from, &shape) {
             return Some(stamp);
         }
-        let planes = MACHINE.planes();
         let (words, rows) = shape.size(cut.words, cut.rows);
-        let (row, all) = (words * 2, words * 2 * rows * planes);
+        let (row, plane) = (words * 2, words * 2 * rows);
+        let all = plane * MACHINE.planes();
         let plain = !shape.mirror && shape.level == FULL;
         // What the blitter can read where it is needs only a mask.
-        let there = plain && address(from) < 0x20_0000;
-        let to = self.place(row * rows + if there { 0 } else { all })?;
+        let seen = |p: *const u8| address(p) < 0x20_0000;
+        let there = plain && seen(from) && (MORE == 0 || seen(cut.finer.as_ptr()));
+        let to = self.place(plane + if there { 0 } else { all })?;
         let mask = address(to) + if there { 0 } else { all as u32 };
-        let stamp = Stamp { dots: address(if there { from } else { to }), mask, words, rows };
-        // SAFETY: the sizes were worked out above, and the frames are as long as they say.
-        unsafe {
+        let mut stamp = Stamp { dots: address(from), finer: [address(cut.finer.as_ptr()); MORE], mask, words, rows };
+        if !there {
+            stamp.dots = address(to);
+            stamp.finer = [address(to) + (plane * SHARED) as u32; MORE];
             if shape.level != FULL {
                 if cut.words > MOST.0 || cut.rows > MOST.1 {
                     return None;
                 }
-                to.write_bytes(0, all);
-                self.smaller(cut, shape, to, row);
-            } else if shape.mirror {
-                mirror(to, from, row, rows * planes);
-            } else if !there {
-                to.copy_from_nonoverlapping(from, all);
+                // SAFETY: the place is so large.
+                unsafe { to.write_bytes(0, all) }
+            }
+            self.half(cut.dots, SHARED, cut, shape, to, row);
+            if MORE > 0 {
+                // SAFETY: the first half is so long.
+                self.half(cut.finer, MACHINE.finer(), cut, shape, unsafe { to.add(plane * SHARED) }, row);
             }
         }
-        blit::mask(&stamp, planes);
+        blit::mask(&stamp);
         Some(self.keep(from, shape, stamp))
+    }
+
+    /// Some of the planes of a picture in their new shape.
+    #[inline(always)]
+    fn half(&mut self, dots: &[u8], planes: usize, cut: &Cut, shape: Shape, to: *mut u8, row: usize) {
+        // SAFETY: the sizes were worked out in `picture`, and the frames are as long as they say.
+        unsafe {
+            if shape.level != FULL {
+                self.smaller(dots, planes, cut, shape, to, row);
+            } else if shape.mirror {
+                mirror(to, dots.as_ptr(), row, cut.rows * planes);
+            } else {
+                to.copy_from_nonoverlapping(dots.as_ptr(), row * cut.rows * planes);
+            }
+        }
     }
 
     /// Rows and columns that would fall on the same place as the one before are left out: rows by the processor, columns by the
     /// blitter, as many at a time as stay together.
-    unsafe fn smaller(&mut self, cut: &Cut, shape: Shape, to: *mut u8, to_row: usize) {
-        let planes = MACHINE.planes();
+    unsafe fn smaller(&mut self, dots: &[u8], planes: usize, cut: &Cut, shape: Shape, to: *mut u8, to_row: usize) {
+        // The rows of the other half may still be read.
+        blit::wait();
         let row = cut.words * 2;
         let at = |n: i16| small(n, shape.level);
         let mut rows = 0;
@@ -182,7 +201,7 @@ impl Ready {
             // SAFETY: at most as many rows as the picture has.
             unsafe {
                 let to = self.rows.add(rows * row * planes);
-                let from = cut.dots.as_ptr().add(y * row * planes);
+                let from = dots.as_ptr().add(y * row * planes);
                 if shape.mirror { mirror(to, from, row, planes) } else { to.copy_from_nonoverlapping(from, row * planes) }
             }
             rows += 1;
@@ -221,7 +240,7 @@ impl Ready {
         let rows = (lines().count() - 1) * face.line() + ROWS + 4;
         let row = (wide + 2).div_ceil(16) * 2;
         let to = self.place(row * rows * 2 + 2)?;
-        let dots = Stamp { dots: address(to), mask: address(to) + (row * rows) as u32, words: row / 2, rows };
+        let dots = Stamp { dots: address(to), mask: address(to) + (row * rows) as u32, words: row / 2, rows, ..NONE };
         // SAFETY: inside of the place; the letters may reach two bytes beyond their rows.
         unsafe {
             to.write_bytes(0, row * rows);
@@ -249,7 +268,7 @@ impl Ready {
             // SAFETY: inside of the place.
             unsafe { to.add(y).write_volatile(row & (0x5555_5555 << (y & 1))) }
         }
-        Some(self.keep(from, shape, Stamp { dots: address(to), mask: address(to), words: 2, rows: SHADOW }))
+        Some(self.keep(from, shape, Stamp { dots: address(to), mask: address(to), words: 2, rows: SHADOW, ..NONE }))
     }
 }
 /// Rows of a shadow.

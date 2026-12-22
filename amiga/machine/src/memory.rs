@@ -52,6 +52,10 @@ impl Pool {
     pub fn size(&self) -> usize {
         self.size
     }
+    /// Whether the custom chips see it. On an A1200 without more memory they see all.
+    pub fn seen(&self) -> bool {
+        (self.from as usize) < 0x20_0000
+    }
     pub fn free(&self) -> usize {
         self.size - self.used
     }

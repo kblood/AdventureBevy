@@ -3,7 +3,7 @@
 
 use ami_contract::{
     disk::{Kind, PARTS, Part},
-    lz4,
+    lz4, room,
     sound::{Music, Sound},
 };
 use ami_machine::{
@@ -11,6 +11,7 @@ use ami_machine::{
     parts::{ALL, Parts, Trouble},
     time,
 };
+use ami_screen::MORE;
 
 /// Bytes that are unpacked for one picture while the game runs.
 const LITTLE: usize = 1024;
@@ -42,7 +43,7 @@ pub struct Store {
 
 /// Pictures of whole rooms are large and are needed only once in a room: they stay packed.
 fn raw(part: &Part) -> bool {
-    part.kind == Kind::Ground as u8 && part.packed
+    (part.kind == Kind::Ground as u8 || part.kind == Kind::FinerGround as u8) && part.packed
 }
 
 impl Store {
@@ -93,6 +94,7 @@ impl Store {
         if self.places[nr].is_null() {
             let heard = [Kind::Sound as u8, Kind::Music as u8].contains(&part.kind);
             let place = if heard { None } else { m.other.take(size) }.or_else(|| m.chip.take(size));
+            let place = place.or_else(|| if heard && m.other.seen() { m.other.take(size) } else { None });
             let Some(place) = place else {
                 self.states[nr] = State::Never;
                 return Err(Trouble::NoMemory);
@@ -130,15 +132,33 @@ impl Store {
         }
     }
 
-    /// Unpacks the picture of a room; if it has no place in memory, straight from the disk.
-    pub fn ground(&mut self, m: &mut Machine, room: u8, sub: u8, to: &mut [u8]) -> Result<(), Trouble> {
-        let nr = self.find(Kind::Ground, room, sub).ok_or(Trouble::Unknown)?;
+    /// What both machines have of some pictures, and what only the A1200 has.
+    pub fn both(&mut self, m: &mut Machine, kind: [Kind; 2], id: u8, sub: u8) -> Result<[&'static [u8]; 2], Trouble> {
+        let shared = self.need(m, kind[0], id, sub)?;
+        Ok([shared, if MORE > 0 { self.need(m, kind[1], id, sub)? } else { &[] }])
+    }
+
+    /// Makes the picture of a room, so many dots wide. `by`: a page of the same room where nothing lies yet; the A1200 has its two parts
+    /// there before it puts them together.
+    pub fn ground(&mut self, m: &mut Machine, id: u8, sub: u8, width: usize, to: &mut [u8], by: &mut [u8]) -> Result<(), Trouble> {
+        if MORE == 0 {
+            return self.unpack(m, Kind::Ground, id, sub, to);
+        }
+        let (shared, finer) = by.split_at_mut(ami_contract::Machine::A500.ground(width));
+        self.unpack(m, Kind::Ground, id, sub, shared)?;
+        self.unpack(m, Kind::FinerGround, id, sub, finer)?;
+        if room::join(shared, finer, width, to) { Ok(()) } else { Err(Trouble::Broken) }
+    }
+
+    /// Unpacks a part that stays packed; if it has no place in memory, straight from the disk.
+    fn unpack(&mut self, m: &mut Machine, kind: Kind, id: u8, sub: u8, to: &mut [u8]) -> Result<(), Trouble> {
+        let nr = self.find(kind, id, sub).ok_or(Trouble::Unknown)?;
         let part = self.parts.list().part(nr);
         if to.len() < part.size as usize {
             return Err(Trouble::Broken);
         }
         let to = &mut to[..part.size as usize];
-        match self.need(m, Kind::Ground, room, sub) {
+        match self.need(m, kind, id, sub) {
             Ok(bytes) if part.packed => return if lz4::unpack(bytes, to) { Ok(()) } else { Err(Trouble::Broken) },
             Ok(bytes) => to.copy_from_slice(bytes),
             Err(Trouble::NoMemory) => {

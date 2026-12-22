@@ -45,6 +45,11 @@ pub enum Kind {
     Sound = 8,
     /// See [`crate::sound`]. `id` the piece.
     Music = 9,
+    /// What the A1200 has besides `Ground`, `Room` and `Figure`, with the same `id` and `sub`: planes 5 to 7 of the same pictures, and
+    /// its palettes.
+    FinerGround = 10,
+    FinerRoom = 11,
+    FinerFigure = 12,
 }
 
 /// One entry of the list.

@@ -1,7 +1,8 @@
-//! Runs on the PC. Turns the story, its pictures and the program into a disk for each Amiga.
+//! Runs on the PC. Turns the story, its pictures and the program into one disk for both Amigas.
 
 pub mod adf;
 pub mod elf;
+mod finer;
 mod floor;
 pub mod orders;
 mod palette;
@@ -17,6 +18,8 @@ use std::{collections::BTreeSet, error::Error, path::Path};
 
 pub type Res<T> = Result<T, Box<dyn Error>>;
 
+const BOTH: [Machine; 2] = [Machine::A500, Machine::Aga];
+
 /// 0xRRGGBB.
 fn read_big(c: u32) -> [u8; 3] {
     [(c >> 16) as u8, (c >> 8) as u8, c as u8]
@@ -31,6 +34,8 @@ pub struct Made {
     /// For people.
     pub name: String,
     pub bytes: Vec<u8>,
+    /// None: both machines have it.
+    pub only: Option<Machine>,
 }
 
 /// The files of a folder as one story.
@@ -66,42 +71,47 @@ pub fn cast(story: &Story) -> BTreeSet<(String, String)> {
 }
 
 /// The sounds and tunes that the story names, and the one for a thing that was got. A name that nobody has made is silent, as on the PC.
-/// Those of the A500 are for both: with others for the A1200 one disk is not enough.
-fn heard(names: &story::Names) -> (Vec<Made>, Vec<Made>) {
+fn heard(names: &story::Names, machine: Machine) -> (Vec<Made>, Vec<Made>) {
     let made = |kind: Kind, id: u8, name: &str, bytes: Option<Vec<u8>>| {
         if bytes.is_none() {
             eprintln!("warning: nobody has made {kind:?} `{name}`");
         }
-        bytes.map(|bytes| Made { kind, id, sub: 0, name: name.into(), bytes })
+        bytes.map(|bytes| Made { kind, id, sub: 0, name: name.into(), bytes, only: Some(machine) })
     };
     let sounds = (0..).zip(names.sounds.iter().map(String::as_str)).chain([(GOT, "pickup")]);
-    let sounds = sounds.filter_map(|(id, n)| made(Kind::Sound, id, n, ami_sound_make::sound(n, Machine::A500))).collect();
-    let music = (0..).zip(&names.music).filter_map(|(id, n)| made(Kind::Music, id, n, ami_sound_make::music(n, Machine::A500))).collect();
+    let sounds = sounds.filter_map(|(id, n)| made(Kind::Sound, id, n, ami_sound_make::sound(n, machine))).collect();
+    let music = (0..).zip(&names.music).filter_map(|(id, n)| made(Kind::Music, id, n, ami_sound_make::music(n, machine))).collect();
     (sounds, music)
 }
 
-/// Everything that goes to the disk but the program, and the rooms to look at.
-pub fn make(story: &Story, assets: &Path, machine: Machine) -> Res<(Vec<Made>, Vec<pictures::Shown>)> {
+/// What one machine has of it, in the same order.
+pub fn of(parts: &[Made], machine: Machine) -> Vec<Made> {
+    parts.iter().filter(|p| p.only.is_none_or(|m| m == machine)).cloned().collect()
+}
+
+/// Everything that goes to the disk but the programs, for both machines, and what became of the colours.
+pub fn make(story: &Story, assets: &Path) -> Res<(Vec<Made>, Vec<pictures::Shown>)> {
     let mut art = Art::new(assets);
     let words = story::pack(story, &story::told(story, &mut art))?;
     ami_rules::fits(ami_contract::story::Story(&words.story))?;
     let names = &words.names;
     let cast = cast(story);
     let mut parts = words.parts().to_vec();
-    parts.extend([panel::letters(&words.codes.0)?, panel::panel(story, &mut art, machine)]);
-    let (own, made) = pictures::hero(story, names, &mut art, machine)?;
-    parts.push(made);
+    parts.extend([panel::letters(&words.codes.0)?]);
+    parts.extend(BOTH.map(|m| panel::panel(story, &mut art, m)));
+    let (own, made, hero) = pictures::hero(story, names, &mut art)?;
+    parts.extend(made);
     // What stays in memory from the beginning lies together, and each room with its people.
-    let (sounds, music) = heard(names);
-    parts.extend(sounds);
-    let mut shown = vec![];
+    let heard = BOTH.map(|m| heard(names, m));
+    parts.extend(heard.iter().flat_map(|h| h.0.clone()));
+    let mut shown = vec![hero];
     for (nr, id) in names.rooms.iter().enumerate() {
         let actors: Vec<&String> = cast.iter().filter(|c| c.1 == *id && c.0 != story.hero).map(|c| &c.0).collect();
-        let (made, colours) = pictures::room(story, names, &mut art, machine, nr as u8, &actors, &own)?;
+        let (made, colours) = pictures::room(story, names, &mut art, nr as u8, &actors, &own)?;
         parts.extend(made);
         shown.push(colours);
     }
-    parts.extend(music);
+    parts.extend(heard.into_iter().flat_map(|h| h.1));
     for w in &art.warnings {
         eprintln!("warning: {w}");
     }

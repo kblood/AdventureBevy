@@ -23,6 +23,8 @@ use copper::{Colours, Part};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 pub const MACHINE: Machine = if cfg!(feature = "aga") { Machine::Aga } else { Machine::A500 };
+/// How many second halves a small picture has: the finer planes of the A1200 lie in a part of their own.
+pub const MORE: usize = (MACHINE.finer() > 0) as usize;
 
 pub struct Screen {
     lists: [copper::List; 2],

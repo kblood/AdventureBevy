@@ -32,7 +32,7 @@ pub fn letters(more: &[char]) -> Res<Made> {
         }
         bytes.extend(rows);
     }
-    Ok(Made { kind: Kind::Letters, id: 0, sub: 0, name: "letters".into(), bytes })
+    Ok(Made { kind: Kind::Letters, id: 0, sub: 0, name: "letters".into(), bytes, only: None })
 }
 
 /// `.` nothing, `#` edge, `o` fill, `x` mark. The first number is the dot that points.
@@ -117,12 +117,12 @@ pub fn panel(story: &Story, art: &mut Art, machine: Machine) -> Made {
     let planes = machine.panel_planes();
     for icon in &icons {
         for y in 0..ICON {
-            let numbers: Vec<u8> = (0..ICON).map(|x| icon.numbers(&colours)(x, y)).collect();
+            let numbers: Vec<u8> = (0..ICON).map(|x| icon.numbers(&colours.numbers)(x, y)).collect();
             for p in 0..planes {
                 let bits = numbers.iter().enumerate().fold(0u32, |w, (x, n)| w | ((n >> p & 1) as u32) << (31 - x));
                 bytes.extend(bits.to_be_bytes());
             }
         }
     }
-    Made { kind: Kind::Panel, id: 0, sub: 0, name: "panel".into(), bytes }
+    Made { kind: Kind::Panel, id: 0, sub: 0, name: "panel".into(), bytes, only: Some(machine) }
 }

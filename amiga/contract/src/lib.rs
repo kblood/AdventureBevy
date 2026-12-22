@@ -13,7 +13,11 @@ pub mod sound;
 pub mod story;
 
 /// Changes whenever a byte of a format does.
-pub const FORMAT: u16 = 2;
+pub const FORMAT: u16 = 3;
+
+/// Bitplanes of the room that both machines show: the whole picture in 32 colours. The A1200 has three more, which only say which
+/// finer colour lies behind each: its number is that of the A500 + 32 x (0 to 7). They are parts of their own.
+pub const SHARED: usize = 5;
 
 /// The two machines. One disk is for both, with a program and a list of parts for each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,9 +31,13 @@ impl Machine {
     /// Bitplanes of the room.
     pub const fn planes(self) -> usize {
         match self {
-            Machine::A500 => 5,
+            Machine::A500 => SHARED,
             Machine::Aga => 8,
         }
+    }
+    /// Those that only this machine has.
+    pub const fn finer(self) -> usize {
+        self.planes() - SHARED
     }
     /// Bitplanes of the panel.
     pub const fn panel_planes(self) -> usize {
@@ -45,13 +53,6 @@ impl Machine {
             Machine::Aga => 4,
         }
     }
-    /// How many colours the hero has.
-    pub const fn hero_colours(self) -> usize {
-        match self {
-            Machine::A500 => 10,
-            Machine::Aga => 32,
-        }
-    }
     /// Bytes of one plane of one row of a picture so wide. The A1200 fetches eight bytes at a time.
     pub const fn row(self, dots: usize) -> usize {
         match self {
@@ -59,7 +60,7 @@ impl Machine {
             Machine::Aga => dots.div_ceil(64) * 8,
         }
     }
-    /// Bytes of the picture of a room.
+    /// Bytes of the picture of a room on the screen. On the disk its rows are those of the A500 for both.
     pub const fn ground(self, dots: usize) -> usize {
         self.row(dots) * self.planes() * ROOM_HIGH
     }
@@ -80,9 +81,10 @@ pub const BLACK: u8 = 0;
 pub const POINTER: u8 = 17;
 /// Spoken words. `ami-screen` sets them to the colour of who speaks; a third voice at once takes the older one.
 pub const WORDS: [u8; 2] = [20, 21];
-/// The first colour of the hero, who looks the same in every room: `Machine::hero_colours` of them. The pictures of a room and the
+/// The first colour of the hero, who looks the same in every room: the ten from here on. The pictures of a room and the
 /// other people may use them too.
 pub const HERO: u8 = 22;
+pub const HERO_COLOURS: usize = 10;
 
 /// A word at a place that may be odd, which a 68000 can not read at once.
 #[inline]

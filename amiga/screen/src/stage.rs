@@ -2,12 +2,12 @@
 //! away what is not there any more or has changed, and draws again only that and what it touches.
 
 use crate::{
-    Grounds, MACHINE, Screen, blit,
+    Grounds, MACHINE, MORE, Screen, blit,
     copper::Colours,
     ready::{Ready, SHADOW, Shape, level, small},
 };
 use ami_contract::{
-    BLACK, POINTER, ROOM_HIGH, WIDE, WORDS,
+    BLACK, POINTER, ROOM_HIGH, SHARED, WIDE, WORDS,
     figure::{Figure, View},
     letters::Face,
     room::{ANY, Cut, Layer, Room},
@@ -76,6 +76,7 @@ struct Piece {
     x: i16,
     y: i16,
     from: *const u8,
+    finer: [*const u8; MORE],
     /// Of the bytes it is made from: words and rows, or their number.
     long: (u16, u16),
     what: What,
@@ -102,6 +103,7 @@ impl Area {
     }
 }
 
+const NO_FINER: [*const u8; MORE] = [core::ptr::null(); MORE];
 const MOST: usize = 40;
 
 /// A list without a beginning state: only what was pushed is read.
@@ -196,7 +198,7 @@ impl Stage {
         let page = screen.page();
         let from = time::lines();
         let (_, palette) = now.room.ground(|object, state| stands(now.scene, object, state));
-        let palette = now.room.palette(palette, MACHINE.colours() * MACHINE.colour_bytes());
+        let palette = now.room.palette(palette, MACHINE);
         let voice = |who: u8| if who == ANY { 0 } else { now.story.actor(who).colour };
         screen.colours(Colours::new(palette, now.scene.fade, self.voices.map(voice)));
 
@@ -260,7 +262,7 @@ impl Stage {
             }
             if stands(scene, layer.object, layer.state) {
                 let frame = if layer.frames > 1 { ticks / layer.ticks.max(1) as u32 % layer.frames as u32 } else { 0 };
-                let cut = now.room.cut(&layer, frame as usize, MACHINE.planes());
+                let cut = now.room.cut(&layer, frame as usize, MACHINE);
                 self.picture(now, &cut, layer.x, layer.y, Shape::PLAIN);
             }
         }
@@ -283,12 +285,13 @@ impl Stage {
     fn picture(&mut self, now: &Now, cut: &Cut, x: i16, y: i16, shape: Shape) {
         let area = Area::new(x, y, shape.size(cut.words, cut.rows));
         let long = (cut.words as u16, cut.rows as u16);
-        self.push(now, Piece { x, y, from: cut.dots.as_ptr(), long, what: What::Picture, shape, area });
+        let (from, finer) = (cut.dots.as_ptr(), [cut.finer.as_ptr(); MORE]);
+        self.push(now, Piece { x, y, from, finer, long, what: What::Picture, shape, area });
     }
     fn words(&mut self, now: &Now, text: &[u8], size: (usize, usize), x: i16, y: i16, face: Face, colour: u8) {
         let (from, long) = (text.as_ptr(), (text.len() as u16, 0));
         let area = Area::new(x, y, size);
-        self.push(now, Piece { x, y, from, long, what: What::Words(face, colour), shape: Shape::PLAIN, area });
+        self.push(now, Piece { x, y, from, finer: NO_FINER, long, what: What::Words(face, colour), shape: Shape::PLAIN, area });
     }
 
     fn person(&mut self, now: &Now, nr: usize) {
@@ -301,6 +304,7 @@ impl Stage {
                 x: actor.x - 16,
                 y: actor.y - SHADOW as i16 / 2,
                 from: core::ptr::null(),
+                finer: NO_FINER,
                 long: (wide as u16, 0),
                 what: What::Shadow,
                 shape: Shape::PLAIN,
@@ -376,7 +380,7 @@ fn frame<'a>(figure: &Figure<'a>, actor: &ActorNow) -> Option<(Cut<'a>, i16, i16
         .unwrap_or_else(|| figure.clip(0));
     let walk = clip.clip == WALK;
     let step = clip.step(if walk { actor.stride } else { actor.ticks as u32 }, walk);
-    let (cut, left, top) = figure.frame(figure.frame_at(&clip, step), MACHINE.planes());
+    let (cut, left, top) = figure.frame(figure.frame_at(&clip, step), MACHINE);
     Some((cut, left as i16, top as i16))
 }
 
@@ -396,7 +400,10 @@ fn lay(ready: &mut Ready, screen: &Screen, to: &blit::Bitmap, piece: &Piece) {
     let (a, b) = (piece.long.0 as usize, piece.long.1 as usize);
     match piece.what {
         What::Picture => {
-            let cut = Cut { words: a, rows: b, dots: bytes(a * 2 * b * MACHINE.planes()) };
+            let plane = a * 2 * b;
+            // SAFETY: as above.
+            let finer = piece.finer.first().map_or(&[][..], |f| unsafe { core::slice::from_raw_parts(*f, plane * MACHINE.finer()) });
+            let cut = Cut { words: a, rows: b, dots: bytes(plane * SHARED), finer };
             if let Some(stamp) = ready.picture(&cut, piece.shape) {
                 blit::draw(to, &stamp, piece.x, piece.y);
             }

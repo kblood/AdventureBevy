@@ -10,7 +10,7 @@ use crate::{
     told,
 };
 use ami_contract::{
-    PANEL_TOP, ROOM_HIGH, WIDE,
+    PANEL_TOP, ROOM_HIGH, SHARED, WIDE,
     disk::Kind,
     figure::Figure,
     letters::Face,
@@ -97,6 +97,8 @@ struct Play<'a> {
     pointer: (usize, bool),
 }
 
+const FIGURE: [Kind; 2] = [Kind::Figure, Kind::FinerFigure];
+
 /// The room that is shown.
 struct Here {
     nr: u8,
@@ -126,9 +128,9 @@ pub fn run(m: &mut Machine, store: &mut Store, screen: &mut Screen) -> Result<In
         let p = list.part(nr);
         // A room with two pictures needs both at once: the light in it changes from one moment to the next.
         if p.kind == Kind::Ground as u8 && p.sub == 0 {
-            let width = p.size as usize / MACHINE.planes() / ROOM_HIGH * 8;
+            let width = p.size as usize / SHARED / ROOM_HIGH * 8;
             let two = store.has(Kind::Ground, p.id, 1) as usize;
-            most = most.max(Stage::bytes(width) + two * p.size as usize);
+            most = most.max(Stage::bytes(width) + two * MACHINE.ground(width));
         }
     }
     let space = m.chip.part(most).ok_or(Trouble::NoMemory)?;
@@ -222,7 +224,7 @@ impl Play<'_> {
             p.story = Story(p.store.need(p.m, Kind::Story, 0, 0)?);
             p.words = Words(p.store.need(p.m, Kind::Words, 0, 0)?);
             let hero = p.story.hero();
-            if p.store.has(Kind::Figure, hero, ANY) { p.store.need(p.m, Kind::Figure, hero, ANY).map(|_| ()) } else { Ok(()) }
+            if p.store.has(Kind::Figure, hero, ANY) { p.store.both(p.m, FIGURE, hero, ANY).map(|_| ()) } else { Ok(()) }
         };
         self.ask(hero)?;
         self.game.begin(self.story, self.words, 0);
@@ -238,13 +240,15 @@ impl Play<'_> {
     fn load_room(&mut self, nr: u8) -> Result<Here, Trouble> {
         // SAFETY: nothing of the old room is shown or drawn any more.
         unsafe { self.space.back(self.empty) }
-        let room = Room(self.store.need(self.m, Kind::Room, nr, 0)?);
+        let [shared, finer] = self.store.both(self.m, [Kind::Room, Kind::FinerRoom], nr, 0)?;
+        let room = Room { shared, finer };
         let stage = Stage::new(&mut self.space, room.width()).ok_or(Trouble::NoMemory)?;
         let mut here = Here { nr, room, stage, figures: [None; CAST], lies: [ANY; 2], other: None };
         for id in 0..self.story.actors().min(CAST as u8) {
             for sub in [nr, ANY] {
                 if self.store.has(Kind::Figure, id, sub) {
-                    here.figures[id as usize] = Some(Figure(self.store.need(self.m, Kind::Figure, id, sub)?));
+                    let [shared, finer] = self.store.both(self.m, FIGURE, id, sub)?;
+                    here.figures[id as usize] = Some(Figure { shared, finer });
                 }
             }
         }
@@ -255,8 +259,9 @@ impl Play<'_> {
         let (wanted, _) = room.ground(|object, state| stands(&self.scene, object, state));
         for (i, to) in [Some(here.stage.grounds.clean), here.other].into_iter().flatten().enumerate() {
             let sub = if i == 0 { wanted } else { (wanted == 0) as u8 };
-            // SAFETY: nobody draws while something is loaded.
-            self.store.ground(self.m, nr, sub, unsafe { to.bytes() })?;
+            // SAFETY: nobody draws while something is loaded, and the first picture is drawn over the whole page.
+            let (to, by) = unsafe { (to.bytes(), here.stage.grounds.pages[0].bytes()) };
+            self.store.ground(self.m, nr, sub, room.width(), to, by)?;
             here.lies[i] = sub;
         }
         Ok(here)

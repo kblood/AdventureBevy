@@ -1,6 +1,7 @@
 //! Pictures in chip memory and what the blitter does with them. Everything here but [`own`] wants the blitter to be ours.
 
-use ami_contract::ROOM_HIGH;
+use crate::{MACHINE, MORE};
+use ami_contract::{ROOM_HIGH, SHARED};
 use ami_machine::{chips::*, memory::Pool, os};
 
 /// Rows of all planes one after another: plane 0 of row 0, plane 1 of row 0, ...
@@ -121,7 +122,9 @@ pub fn copy(from: &Bitmap, to: &Bitmap, first: usize, y: usize, words: usize, h:
 /// A small picture in chip memory: its rows as in a part, and a mask of one plane. For words the dots are one plane too.
 #[derive(Clone, Copy, Debug)]
 pub struct Stamp {
+    /// The first five planes, and where the finer ones are.
     pub dots: u32,
+    pub finer: [u32; MORE],
     pub mask: u32,
     pub words: usize,
     pub rows: usize,
@@ -171,15 +174,19 @@ pub fn draw(page: &Bitmap, stamp: &Stamp, x: i16, y: i16) {
     set(BLTCON1, c.shift);
     set_long(BLTAFWM, c.masks);
     set(BLTAMOD, row.wrapping_sub(used) as u16);
-    set(BLTBMOD, (row * page.planes).wrapping_sub(used) as u16);
+    set(BLTBMOD, (row * SHARED).wrapping_sub(used) as u16);
     set(BLTCMOD, step);
     set(BLTDMOD, step);
     let mask = stamp.mask + (c.top * row + c.left) as u32;
-    let mut dots = stamp.dots + (c.top * row * page.planes + c.left) as u32;
+    let mut dots = stamp.dots + (c.top * row * SHARED + c.left) as u32;
     let mut to = c.to;
     let size = (c.rows << 6 | c.words) as u16;
-    for _ in 0..page.planes {
+    for p in 0..page.planes {
         wait();
+        if MORE > 0 && p == SHARED {
+            dots = stamp.finer[0] + (c.top * row * MACHINE.finer() + c.left) as u32;
+            set(BLTBMOD, (row * MACHINE.finer()).wrapping_sub(used) as u16);
+        }
         set_long(BLTCPT, to);
         set_long(BLTBPT, dots);
         set_long(BLTAPT, mask);
@@ -217,9 +224,9 @@ pub fn strip(page: &Bitmap, dots: u32, row: usize, words: usize, rows: usize, x:
     }
 }
 
-/// The mask of a picture: where any plane has a dot.
-pub fn mask(stamp: &Stamp, planes: usize) {
-    let row = stamp.words * 2;
+/// The mask of a picture: where any of the first five planes has a dot. The finer ones have none of their own.
+pub fn mask(stamp: &Stamp) {
+    let (planes, row) = (SHARED, stamp.words * 2);
     let step = (row * (planes - 1)) as u16;
     let plane = |p: usize| stamp.dots + (p.min(planes - 1) * row) as u32;
     wait();

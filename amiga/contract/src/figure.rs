@@ -13,8 +13,10 @@
 //! | order | numbers of frames, a byte each |
 //! | frames | 8 bytes each: where its dots begin (long), left and top seen from the foot (signed), words, rows |
 //! | dots | see [`Cut`] |
+//!
+//! The finer part of it, for the A1200, has only the finer dots in the same order.
 
-use crate::{long, room::Cut, word};
+use crate::{Machine, long, room::Cut, word};
 
 pub const CLIP: usize = 8;
 pub const FRAME: usize = 8;
@@ -60,18 +62,22 @@ impl Clip {
 }
 
 #[derive(Clone, Copy)]
-pub struct Figure<'a>(pub &'a [u8]);
+pub struct Figure<'a> {
+    pub shared: &'a [u8],
+    /// Empty on the A500.
+    pub finer: &'a [u8],
+}
 
 impl<'a> Figure<'a> {
     pub fn clips(&self) -> usize {
-        self.0[0] as usize
+        self.shared[0] as usize
     }
     /// Width and height of the standing figure.
     pub fn size(&self) -> (usize, usize) {
-        (self.0[4] as usize, self.0[5] as usize)
+        (self.shared[4] as usize, self.shared[5] as usize)
     }
     pub fn clip(&self, nr: usize) -> Clip {
-        let b = &self.0[16 + nr * CLIP..][..CLIP];
+        let b = &self.shared[16 + nr * CLIP..][..CLIP];
         Clip { clip: b[0], view: b[1], count: b[2], again: b[3], first: word(b, 4), rate: word(b, 6) }
     }
     pub fn find(&self, clip: u8, view: View) -> Option<Clip> {
@@ -79,13 +85,13 @@ impl<'a> Figure<'a> {
     }
     /// Number of the frame at a place of a clip.
     pub fn frame_at(&self, clip: &Clip, step: usize) -> usize {
-        self.0[word(self.0, 6) as usize + clip.first as usize + step] as usize
+        self.shared[word(self.shared, 6) as usize + clip.first as usize + step] as usize
     }
     /// A frame, and where its left top corner lies, seen from the foot.
-    pub fn frame(&self, nr: usize, planes: usize) -> (Cut<'a>, i32, i32) {
-        let b = &self.0[word(self.0, 8) as usize + nr * FRAME..][..FRAME];
-        let (words, rows) = (b[6] as usize, b[7] as usize);
-        let at = (long(self.0, 12) + long(b, 0)) as usize;
-        (Cut { words, rows, dots: &self.0[at..at + words * 2 * rows * planes] }, b[4] as i8 as i32, b[5] as i8 as i32)
+    pub fn frame(&self, nr: usize, machine: Machine) -> (Cut<'a>, i32, i32) {
+        let b = &self.shared[word(self.shared, 8) as usize + nr * FRAME..][..FRAME];
+        let dots = &self.shared[long(self.shared, 12) as usize..];
+        let cut = Cut::new((b[6] as usize, b[7] as usize), dots, self.finer, long(b, 0) as usize, machine);
+        (cut, b[4] as i8 as i32, b[5] as i8 as i32)
     }
 }
