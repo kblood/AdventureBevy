@@ -100,6 +100,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ami-sound-make"
+version = "0.1.0"
+dependencies = [
+ "adv-view",
+ "ami-contract",
+ "ami-sound",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
