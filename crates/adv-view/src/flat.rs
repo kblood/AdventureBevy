@@ -2,7 +2,7 @@
 
 use crate::{
     HIGH, WIDE,
-    art::{Art, chessboard, frame, frame_at},
+    art::{Art, chessboard, frame, frame_at, haste},
     letters::{self, Face},
     pixels::{Pic, Rect, colour_of, ink, mix, thin},
 };
@@ -92,8 +92,9 @@ pub fn draw(out: &mut Pic, story: &Story, scene: &Scene, art: &mut Art, eye: Eye
                 let size = if actor.scale > 0.0 { actor.scale } else { 1.0 };
                 let (x, y) = (snap(actor.at.x) - snap(eye.x), snap(actor.at.y));
                 shadow(out, x * zoom, y * zoom, figure.wide.min(30.0) * 0.42 * size * zoom);
-                let Some(clip) = art.clip(&actor.id, &figure, &actor.clip, actor.facing) else { continue };
-                let part = frame(&figure.sheet, frame_at(clip, actor.clip_time));
+                let Some(clip) = art.clip(&figure, &actor.clip, actor.facing) else { continue };
+                let speed = story.actors.get(&actor.id).map_or(0.0, |a| a.speed);
+                let part = frame(&figure.sheet, frame_at(clip, actor.clip_time * haste(&figure.sheet, &actor.clip, speed)));
                 let mirror = actor.facing == Facing::Left;
                 let (w, h) = (figure.sheet.w as f32, figure.sheet.h as f32);
                 let foot = if mirror { w - figure.sheet.foot[0] } else { figure.sheet.foot[0] };

@@ -70,7 +70,8 @@ pub struct Answer {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Actor {
     pub label: String,
-    /// Folder under assets/actors: `sheet.png` + `sheet.json` for flat rooms, `model.glb` for rooms in space.
+    /// Folder under assets/actors: `sheet.png` + `sheet.json` for flat rooms, `model.glb` for rooms in space. Folders in it,
+    /// each with a sheet, are looks the player can choose from.
     pub look: String,
     /// Colour of the spoken words, 0xRRGGBB.
     pub color: u32,
@@ -354,6 +355,10 @@ pub struct Sheet {
     pub columns: u32,
     /// The point between the feet, in the frame.
     pub foot: [f32; 2],
+    /// Floor units a second for which the walk is drawn at its own `fps`; it is played faster or slower to fit the real
+    /// speed, so that feet do not slide. 0: always at its own.
+    #[serde(default)]
+    pub pace: f32,
     /// Key: "walk_side", "walk_front", "walk_back" and so on. Side looks right; left is its mirror picture.
     pub clips: BTreeMap<Name, SheetClip>,
 }

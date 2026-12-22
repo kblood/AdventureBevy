@@ -13,5 +13,6 @@ It is written from scratch. It contains no code and no data from other adventure
 
 Play: `cargo run --release`, or take `AdventureBevy-windows` from the last run under Actions. Left click does the likely
 thing, right click looks, Tab opens the satchel, 1-9 answer, Esc skips a scene, F5 saves, F9 loads, F1 shows all keys.
+Esc at any other moment, or the wheel in the corner, opens the settings: there the hero can be drawn in other ways.
 
 Code: MIT or Apache-2.0. Art and story: CC0-1.0.

@@ -1,6 +1,6 @@
 //! Finding folders and reading a story from disk.
 
-use adv_contract::Story;
+use adv_contract::{Name, Story};
 use std::path::{Path, PathBuf};
 
 /// A file or folder that belongs to the program: as given, beside the program or up to three folders above it, or in the project.
@@ -41,30 +41,34 @@ pub fn own_folder() -> Option<PathBuf> {
     Some(base.join("AdventureBevy"))
 }
 
-/// What the player has set, one word for each thing that is not as usual.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What the player has set, one line for each thing that is not as usual.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub sharp: bool,
     pub sound: bool,
     pub whole_screen: bool,
+    /// How the hero is drawn in flat rooms; `None`: never chosen.
+    pub look: Option<Name>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { sharp: false, sound: true, whole_screen: false }
+        Settings { sharp: false, sound: true, whole_screen: false, look: None }
     }
 }
 
 impl Settings {
     pub fn read(folder: Option<&Path>) -> Settings {
         let text = folder.and_then(|f| std::fs::read_to_string(f.join("settings.txt")).ok()).unwrap_or_default();
-        let has = |word| text.split_whitespace().any(|w| w == word);
-        Settings { sharp: has("sharp"), sound: !has("silent"), whole_screen: has("whole-screen") }
+        let has = |word| text.lines().any(|l| l.trim() == word);
+        let look = text.lines().find_map(|l| l.trim().strip_prefix("look ")).map(|l| l.trim().to_owned());
+        Settings { sharp: has("sharp"), sound: !has("silent"), whole_screen: has("whole-screen"), look }
     }
 
     pub fn write(&self, folder: &Path) -> std::io::Result<()> {
         let words = [(self.sharp, "sharp"), (!self.sound, "silent"), (self.whole_screen, "whole-screen")];
-        let text: Vec<&str> = words.iter().filter(|w| w.0).map(|w| w.1).collect();
+        let mut text: Vec<String> = words.iter().filter(|w| w.0).map(|w| w.1.to_owned()).collect();
+        text.extend(self.look.as_ref().map(|l| format!("look {l}")));
         std::fs::create_dir_all(folder)?;
         std::fs::write(folder.join("settings.txt"), text.join("\n"))
     }

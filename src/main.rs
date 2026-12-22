@@ -1,10 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! AdventureBevy [--story story/first] [--size WxH] [--sharp] [--silent] [--shots file --out folder]
+//! AdventureBevy [--story story/first] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder]
 //!
 //! Plays a story in a window. With `--shots` it needs no window, makes no sound, plays the steps of the file, writes a PNG for each
 //! `shot` and ends: 0 when all went well, 1 when something in the file did not hold, 2 when the story or the file can not be read.
 
 use adv_view::{
+    art::Art,
     film::Film,
     open::{self, Settings},
     show::{self, Options},
@@ -15,7 +16,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const USE: &str = "AdventureBevy [--story folder] [--size WxH] [--sharp] [--silent] [--shots file --out folder]";
+const USE: &str = "AdventureBevy [--story folder] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -30,7 +31,7 @@ fn main() -> ExitCode {
 
 fn options(args: &[String]) -> Result<Options, Vec<String>> {
     let (mut story, mut shots, mut out) = (PathBuf::from("story/first"), None, PathBuf::from("test-results"));
-    let (mut size, mut sharp, mut silent) = ((1280, 720), false, false);
+    let (mut size, mut sharp, mut silent, mut look) = ((1280, 720), false, false, None);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut value = || rest.next().ok_or_else(|| vec![format!("{arg} needs a value"), USE.to_owned()]);
@@ -44,6 +45,7 @@ fn options(args: &[String]) -> Result<Options, Vec<String>> {
             }
             "--sharp" => sharp = true,
             "--silent" => silent = true,
+            "--look" => look = Some(value()?.clone()),
             _ => return Err(vec![format!("{arg} is not known"), USE.to_owned()]),
         }
     }
@@ -58,10 +60,17 @@ fn options(args: &[String]) -> Result<Options, Vec<String>> {
     warnings.iter().for_each(|w| eprintln!("warning: {w}"));
     let story = read.map(|r| r.0);
 
+    if let (Some(look), Ok(story)) = (&look, &story) {
+        let looks = Art::new(&assets).looks(story, &story.hero).to_vec();
+        if !looks.contains(look) {
+            return Err(vec![format!("{look} is no look of {}; there are: {}", story.hero, looks.join(", "))]);
+        }
+    }
+
     let Some(shots) = shots else {
         let own = open::own_folder();
         let kept = Settings::read(own.as_deref());
-        let settings = Settings { sharp: kept.sharp || sharp, sound: kept.sound && !silent, ..kept };
+        let settings = Settings { sharp: kept.sharp || sharp, sound: kept.sound && !silent, look: look.or(kept.look), ..kept };
         let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |t| t.as_millis() as u64);
         return Ok(Options { story, assets, own, settings, size, seed, shots: None });
     };
@@ -70,7 +79,7 @@ fn options(args: &[String]) -> Result<Options, Vec<String>> {
     let film = Film::read(&story, &shots.display().to_string(), &text)?;
     let out = std::path::absolute(&out).unwrap_or(out);
     std::fs::create_dir_all(&out).map_err(|e| vec![format!("{}: {e}", out.display())])?;
-    let settings = Settings { sharp, sound: false, whole_screen: false };
+    let settings = Settings { sharp, sound: false, whole_screen: false, look };
     Ok(Options { story: Ok(story), assets, own: None, settings, size, seed: 1, shots: Some((film, out)) })
 }
 

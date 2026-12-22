@@ -1,0 +1,15 @@
+# The page of settings and each look of the hero, at one moment of a walk. Run with `--look forge`, so that this is tried too.
+skip
+go 200 166
+wait 1.2
+shot look-1-forge
+set look code
+shot look-2-code
+settings
+shot look-3-page
+set look painted
+shot look-4-page-painted
+set dots full
+shot look-5-page-full
+expect nell in quay
+shot look-6-painted-full

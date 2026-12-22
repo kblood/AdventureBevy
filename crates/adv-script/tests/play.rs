@@ -59,7 +59,7 @@ fn run(game: &mut Game, file: &str, mut after: impl FnMut(&Game)) {
                 after(game);
                 continue;
             }
-            Step::Shot(_) => continue,
+            Step::Shot(_) | Step::Settings | Step::Set { .. } => continue,
         };
         rest(game);
         assert!(game.try_input(input.clone()), "{file}:{line}: {input:?} cannot be done now\n{:#?}", game.scene());

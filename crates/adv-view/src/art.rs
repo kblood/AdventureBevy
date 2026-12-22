@@ -15,6 +15,8 @@ use std::{
 /// An actor for flat rooms.
 #[derive(Debug, Default)]
 pub struct Figure {
+    /// Its folder: `barnaby`, or `nell/painted` when there are looks to choose from.
+    pub name: Name,
     pub pic: Pic,
     pub sheet: Sheet,
     /// Size of the standing figure in dots, from the feet up; for clicks and for words above the head.
@@ -32,6 +34,10 @@ pub struct Backdrop {
 
 pub struct Art {
     pub folder: PathBuf,
+    /// The look the player wants, for everybody who has it. Set by [`Art::wear`].
+    pub look: Option<Name>,
+    /// The looks there are, by folder of the actor, the usual one first.
+    looks: BTreeMap<Name, Vec<Name>>,
     figures: BTreeMap<Name, Arc<Figure>>,
     backdrops: BTreeMap<Name, Arc<Backdrop>>,
     icons: BTreeMap<Name, Arc<Pic>>,
@@ -40,12 +46,17 @@ pub struct Art {
     pub warnings: Vec<String>,
 }
 
+/// The look of somebody for whom the player has chosen none.
+const USUAL: &str = "painted";
 const ICON_FOLDERS: [&str; 3] = ["icons", "items", "inventory"];
 
 impl Art {
     pub fn new(folder: impl Into<PathBuf>) -> Art {
+        let folder = folder.into();
         Art {
-            folder: folder.into(),
+            looks: find_looks(&folder.join("actors")),
+            look: None,
+            folder,
             figures: BTreeMap::new(),
             backdrops: BTreeMap::new(),
             icons: BTreeMap::new(),
@@ -60,32 +71,49 @@ impl Art {
         }
     }
 
+    /// The looks one can choose from; none for an actor with a single sheet.
+    pub fn looks(&self, story: &Story, actor: &str) -> &[Name] {
+        self.looks.get(folder_of(story, actor)).map_or(&[], Vec::as_slice)
+    }
+
+    /// The look that is shown: the wanted one if this actor has it.
+    pub fn look_of(&self, story: &Story, actor: &str) -> Option<&Name> {
+        let list = self.looks(story, actor);
+        list.iter().find(|l| self.look.as_ref() == Some(l)).or(list.first())
+    }
+
+    pub fn wear(&mut self, look: Option<Name>) {
+        self.look = look;
+        self.figures.clear();
+    }
+
     pub fn figure(&mut self, story: &Story, actor: &str) -> Arc<Figure> {
         if let Some(f) = self.figures.get(actor) {
             return f.clone();
         }
-        let plain = adv_contract::Actor::default();
-        let who = story.actors.get(actor).unwrap_or(&plain);
-        let look = if who.look.is_empty() { actor } else { &who.look };
-        let folder = self.folder.join("actors").join(look);
-        let made = read_figure(&folder).unwrap_or_else(|e| {
-            self.warn(format!("actor {actor}: {e}; a stand-in is shown"));
-            stand_in_figure(who.color)
+        let mut name = folder_of(story, actor).to_owned();
+        if let Some(look) = self.look_of(story, actor) {
+            name = format!("{name}/{look}");
+        }
+        let mut made = read_figure(&self.folder.join("actors").join(&name)).unwrap_or_else(|e| {
+            self.warn(format!("actor {name}: {e}; a stand-in is shown"));
+            stand_in_figure(story.actors.get(actor).map_or(0, |a| a.color))
         });
         for clip in made.sheet.clips.values() {
             let last = clip.frames.iter().max().copied().unwrap_or(0);
             let part = frame(&made.sheet, last);
             if part.y + part.h > made.pic.h || part.x + part.w > made.pic.w {
-                self.warn(format!("actor {actor}: sheet.json has frame {last}, but sheet.png is only {} x {}", made.pic.w, made.pic.h));
+                self.warn(format!("actor {name}: sheet.json has frame {last}, but sheet.png is only {} x {}", made.pic.w, made.pic.h));
             }
         }
+        made.name = name;
         let made = Arc::new(made);
         self.figures.insert(actor.into(), made.clone());
         made
     }
 
-    /// The clip for this moment, or `stand` when there is none of that name.
-    pub fn clip<'a>(&mut self, actor: &str, figure: &'a Figure, clip: &str, facing: Facing) -> Option<&'a SheetClip> {
+    /// The clip for this moment, or `stand` of the same look when there is none of that name.
+    pub fn clip<'a>(&mut self, figure: &'a Figure, clip: &str, facing: Facing) -> Option<&'a SheetClip> {
         let view = view(facing);
         let clips = &figure.sheet.clips;
         let wanted = format!("{clip}_{view}");
@@ -93,7 +121,7 @@ impl Art {
             return Some(found);
         }
         if !clip.is_empty() {
-            self.warn(format!("actor {actor}: no clip {wanted}, stand is shown"));
+            self.warn(format!("actor {}: no clip {wanted}, stand is shown", figure.name));
         }
         [format!("stand_{view}"), "stand_front".into(), "stand_side".into()]
             .iter()
@@ -166,6 +194,31 @@ impl Art {
     }
 }
 
+/// Folder of an actor under assets/actors.
+fn folder_of<'a>(story: &'a Story, actor: &'a str) -> &'a str {
+    story.actors.get(actor).map(|a| a.look.as_str()).filter(|l| !l.is_empty()).unwrap_or(actor)
+}
+
+/// Every folder in the folder of an actor that has a sheet is a look.
+fn find_looks(actors: &Path) -> BTreeMap<Name, Vec<Name>> {
+    let inside = |folder: &Path| -> Vec<(Name, PathBuf)> {
+        let list = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        list.map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).collect()
+    };
+    let looks = |(actor, folder): (Name, PathBuf)| {
+        let whole = |p: &Path| p.join("sheet.json").is_file() && p.join("sheet.png").is_file();
+        let mut list: Vec<Name> = inside(&folder).into_iter().filter(|l| whole(&l.1)).map(|l| l.0).collect();
+        list.sort_by_key(|l| (l != USUAL, l.clone()));
+        (!list.is_empty()).then_some((actor, list))
+    };
+    inside(actors).into_iter().filter_map(looks).collect()
+}
+
+/// How much faster than drawn a walk is played, so that it fits the speed. Both grow and shrink with the size of the actor.
+pub fn haste(sheet: &Sheet, clip: &str, speed: f32) -> f32 {
+    if clip == "walk" && sheet.pace > 0.0 && speed > 0.0 { speed / sheet.pace } else { 1.0 }
+}
+
 pub fn view(facing: Facing) -> &'static str {
     match facing {
         Facing::Front => "front",
@@ -234,7 +287,7 @@ fn measured(pic: Pic, sheet: Sheet) -> Figure {
         let side = (foot - r.x as f32).max((r.x + r.w) as f32 - foot);
         (side * 2.0, part.y as f32 + sheet.foot[1] - r.y as f32)
     });
-    Figure { pic, sheet, wide: wide.clamp(6.0, 200.0), tall: tall.clamp(6.0, 200.0) }
+    Figure { name: Name::new(), pic, sheet, wide: wide.clamp(6.0, 200.0), tall: tall.clamp(6.0, 200.0) }
 }
 
 /// A person like a chess piece: legs that change when walking, a face that shows where they look.
@@ -275,7 +328,7 @@ fn stand_in_figure(colour: u32) -> Figure {
             clips.insert(format!("{other}_{view}"), SheetClip { frames: vec![from], fps: 1.0, again: true });
         }
     }
-    measured(pic, Sheet { w: w as u32, h: h as u32, columns: 4, foot: [12.0, 52.0], clips })
+    measured(pic, Sheet { w: w as u32, h: h as u32, columns: 4, foot: [12.0, 52.0], pace: 0.0, clips })
 }
 
 fn stand_in_icon(name: &str) -> Pic {

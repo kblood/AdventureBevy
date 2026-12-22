@@ -24,6 +24,10 @@ pub enum Step {
     Expect(Expr),
     /// `shot quay-bell`: a picture of this moment
     Shot(String),
+    /// `settings`: opens the page of settings, until the next input or `expect`
+    Settings,
+    /// `set look code`: chooses this on the page of settings, at once
+    Set { what: Name, to: Name },
 }
 
 /// One step a line, with its line number; `#` begins a comment. The names are checked by [`check_steps`].
@@ -63,8 +67,10 @@ fn step(words: &str) -> Result<Option<Step>, String> {
         ("choose", [_, ..]) => Step::Choose(rest.trim_matches('"').to_string()),
         ("next", []) => Step::Next,
         ("skip", []) => Step::Skip,
+        ("settings", []) => Step::Settings,
+        ("set", [what, to]) => Step::Set { what: what.to_string(), to: to.to_string() },
         ("go", _) => return Err("write `go x y`".into()),
-        ("expect" | "wait" | "shot" | "choose" | "next" | "skip", _) => {
+        ("expect" | "wait" | "shot" | "choose" | "next" | "skip" | "settings" | "set", _) => {
             return Err(format!("`{first}` has too much or too little after it"));
         }
         (verb, [target]) => Step::Act { verb: verb_of(verb), target: target.to_string(), with: None },

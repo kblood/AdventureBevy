@@ -4,6 +4,7 @@
 use crate::{
     HIGH, WIDE,
     letters::{self, Face},
+    menu,
     pixels::{Pic, Rect, ink, mix, thin},
     play::{Hover, Play, words},
 };
@@ -14,12 +15,12 @@ pub const STRIP: i32 = 26;
 pub const CELLS: usize = 7;
 const CELL: i32 = 22;
 
-const PALE: u32 = 0xe8e0d0;
-const DIM: u32 = 0xa098b0;
-const WARM: u32 = 0xffc860;
-const NIGHT: u32 = 0x14122a;
+pub(crate) const PALE: u32 = 0xe8e0d0;
+pub(crate) const DIM: u32 = 0xa098b0;
+pub(crate) const WARM: u32 = 0xffc860;
+pub(crate) const NIGHT: u32 = 0x14122a;
 const EDGE: u32 = 0x0a0818;
-const LINE: u32 = 0x4a4470;
+pub(crate) const LINE: u32 = 0x4a4470;
 
 const SCREEN: Rect = Rect::new(0, 0, WIDE, HIGH);
 
@@ -35,6 +36,19 @@ const SATCHEL: [&str; 11] = [
     "obbbbbbbbbbo",
     "obbbbbbbbbbo",
     ".oooooooooo.",
+];
+const WHEEL: [&str; 11] = [
+    "....ooo....",
+    ".ooowwwooo.",
+    ".owwwwwwwo.",
+    ".owwwwwwwo.",
+    "oowwooowwoo",
+    "owwwo.owwwo",
+    "oowwooowwoo",
+    ".owwwwwwwo.",
+    ".owwwwwwwo.",
+    ".ooowwwooo.",
+    "....ooo....",
 ];
 const ARROW: [&str; 13] = [
     "o........",
@@ -106,6 +120,11 @@ fn satchel(_: &Play) -> Rect {
     Rect::new(WIDE - 16, 3, 12, 11)
 }
 
+/// The button for the settings, below the satchel.
+fn wheel() -> Rect {
+    Rect::new(WIDE - 16, 15, 11, 11)
+}
+
 fn arrows(play: &Play) -> [(i32, Rect); 2] {
     let top = strip_top(play) + 2;
     [(-1, Rect::new(cell(play, 0).x - 9, top, 8, CELL)), (1, Rect::new(cell(play, CELLS - 1).x + CELL + 1, top, 8, CELL))]
@@ -134,6 +153,9 @@ fn choice_boxes(play: &Play) -> (Face, Vec<(Vec<String>, Rect)>) {
 /// What the mouse is on.
 pub fn under(play: &Play) -> Hover {
     let Some((x, y)) = play.mouse else { return Hover::Nothing };
+    if play.menu.is_some() {
+        return menu::under(play, x, y);
+    }
     if !play.scene.choices.is_empty() {
         let (_, boxes) = choice_boxes(play);
         return boxes.iter().position(|(_, r)| r.holds(x, y)).map_or(Hover::Nothing, Hover::Choice);
@@ -143,6 +165,9 @@ pub fn under(play: &Play) -> Hover {
     }
     if satchel(play).holds(x, y) {
         return Hover::Satchel;
+    }
+    if wheel().holds(x, y) {
+        return Hover::Settings;
     }
     if play.strip > 0.0 && y < (strip_top(play) + STRIP) as f32 {
         if let Some((nr, _)) = verb_boxes(play).iter().find(|(_, r)| r.holds(x, y)) {
@@ -179,6 +204,8 @@ pub fn dot_of(play: &Play, what: &Hover) -> Option<(f32, f32)> {
         }
         Hover::Choice(nr) => choice_boxes(play).1.get(*nr)?.1,
         Hover::Satchel => satchel(play),
+        Hover::Settings => wheel(),
+        Hover::Set(nr, _) => menu::row(play, *nr),
         _ => return None,
     };
     Some((r.x as f32 + r.w as f32 / 2.0, r.y as f32 + r.h as f32 / 2.0))
@@ -196,6 +223,11 @@ pub fn draw(play: &mut Play, out: &mut Pic) {
     }
     if play.scene.ended {
         the_end(play, out);
+        return;
+    }
+    if play.menu.is_some() {
+        menu::draw(play, out);
+        pointer(play, out);
         return;
     }
     if play.strip > 0.0 {
@@ -226,7 +258,7 @@ pub fn draw(play: &mut Play, out: &mut Pic) {
     pointer(play, out);
 }
 
-fn panel(out: &mut Pic, r: Rect) {
+pub(crate) fn panel(out: &mut Pic, r: Rect) {
     out.rect(r, thin(NIGHT, 225));
     out.frame(r, ink(LINE));
 }
@@ -298,6 +330,9 @@ fn corner(play: &Play, out: &mut Pic) {
         ('y', ink(WARM)),
     ];
     out.stamp(r.x, r.y, &SATCHEL, &inks);
+    let r = wheel();
+    let inks = [('o', ink(EDGE)), ('w', ink(if play.hover == Hover::Settings { WARM } else { DIM }))];
+    out.stamp(r.x, r.y, &WHEEL, &inks);
 }
 
 /// Words above the heads. Returns where they are.
@@ -380,14 +415,18 @@ fn names(play: &Play, out: &mut Pic) {
 
 fn pointer(play: &mut Play, out: &mut Pic) {
     let Some((x, y)) = play.mouse else { return };
-    if play.scene.locked {
+    if play.scene.locked && play.menu.is_none() {
         return;
     }
     let (x, y) = (x as i32, y as i32);
     // While somebody speaks, a click only ends the line.
-    let hears = !play.scene.saying.is_empty() && play.scene.choices.is_empty();
+    let hears = !play.scene.saying.is_empty() && play.scene.choices.is_empty() && play.menu.is_none();
     let on = !hears
-        && matches!(play.hover, Hover::Thing(_) | Hover::Item(_) | Hover::Verb(_) | Hover::Choice(_) | Hover::Satchel | Hover::Page(_));
+        && match play.hover {
+            Hover::Thing(_) | Hover::Item(_) | Hover::Verb(_) | Hover::Choice(_) => true,
+            Hover::Satchel | Hover::Page(_) | Hover::Settings | Hover::Set(..) => true,
+            Hover::Nothing | Hover::Floor(_) | Hover::Panel => false,
+        };
     let inks = [('o', ink(EDGE)), ('w', ink(if on { WARM } else { PALE }))];
     let mut below = 13;
     if let Some(hand) = play.hand.clone() {

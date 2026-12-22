@@ -1,7 +1,10 @@
 //! Plays a list of steps (`shots.txt`, `walkthrough.txt`) with the mouse, as a player would, and stops wherever a picture is wanted.
 //! Time goes in steps of the same length whatever the machine does, so the same list always gives the same pictures.
 
-use crate::play::{Hover, Play};
+use crate::{
+    hud, menu,
+    play::{Hover, Key, Play},
+};
 use adv_contract::{Input, Name, Story};
 use adv_script::Step;
 
@@ -85,6 +88,8 @@ impl Film {
                     self.remarks.push(format!("{}: `skip`, but there is no scene to skip", self.file));
                 }
             }
+            Step::Settings => open_page(play)?,
+            Step::Set { what, to } => set(play, what, to)?,
             Step::Expect(when) => {
                 rest(play)?;
                 if !play.game.holds(when) {
@@ -101,7 +106,7 @@ impl Film {
                 let list = &play.scene.choices;
                 let nr = list.iter().position(|c| c.text == *words).or(list.iter().position(|c| c.text.starts_with(words.as_str())));
                 let nr = nr.ok_or_else(|| format!("nothing that can be said begins with \"{words}\""))?;
-                play.point(crate::hud::dot_of(play, &Hover::Choice(nr)));
+                play.point(hud::dot_of(play, &Hover::Choice(nr)));
                 if play.hover == Hover::Choice(nr) {
                     play.left();
                 } else {
@@ -141,8 +146,49 @@ impl Film {
     }
 }
 
+/// By the button in the corner, or by key when there is none.
+fn open_page(play: &mut Play) -> Result<(), String> {
+    if play.menu.is_none() {
+        play.point(hud::dot_of(play, &Hover::Settings));
+        if play.hover == Hover::Settings {
+            play.left();
+        } else if !play.scene.locked {
+            play.key(Key::Escape);
+        }
+        play.tick(0.0);
+    }
+    if play.menu.is_some() { Ok(()) } else { Err("the settings can not be opened now".into()) }
+}
+
+/// Clicks on a row of the settings until it says `to`. A page that was open stays open.
+fn set(play: &mut Play, what: &str, to: &str) -> Result<(), String> {
+    let was_open = play.menu.is_some();
+    open_page(play)?;
+    let setting = menu::named(what);
+    let found = setting.and_then(|s| Some((s, menu::rows(play).iter().position(|r| *r == s)?)));
+    let (setting, row) = found.ok_or_else(|| format!("there is no setting `{what}`"))?;
+    let words: Vec<Name> = menu::choices(play, setting).into_iter().map(|c| c.0).collect();
+    for _ in 0..words.len() {
+        if menu::now(play, setting) == to {
+            break;
+        }
+        play.point(hud::dot_of(play, &Hover::Set(row, 1)));
+        play.left();
+    }
+    if menu::now(play, setting) != to {
+        return Err(format!("{what} can not be `{to}`, only {}", words.join(", ")));
+    }
+    if !was_open {
+        play.key(Key::Escape);
+    }
+    play.tick(0.0);
+    Ok(())
+}
+
 /// Until the player can do something.
 fn rest(play: &mut Play) -> Result<(), String> {
+    // The game stands still behind the settings.
+    play.menu = None;
     let mut left = PATIENCE;
     while play.game.busy() {
         if left <= 0.0 {

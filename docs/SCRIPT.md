@@ -218,6 +218,8 @@ story.
     wait 1.5
     expect has oil and not cat_moved    any condition
     shot 03-quay-bell                   a picture
+    settings                            opens the page of settings, until the next input or `expect`
+    set look code                       chooses this on that page: `look` and a folder, `dots` and `large` or `full`
 
 Before an input and before `expect` the story comes to rest: nobody speaks or walks and no cutscene runs, or an option must
-be chosen. `next`, `skip`, `wait` and `shot` act at once, so that a picture can show the middle of a sentence.
+be chosen. `next`, `skip`, `wait`, `shot`, `settings` and `set` act at once, so that a picture can show the middle of a sentence.

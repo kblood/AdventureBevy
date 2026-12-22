@@ -5,7 +5,7 @@ use crate::{
     HIGH, WIDE,
     art::Art,
     flat::{self, Eye},
-    hud, lens,
+    hud, lens, menu,
     pixels::Pic,
 };
 use adv_contract::{Event, Input, Name, Room, RoomKind, Scene, Spot, Story, Verb};
@@ -23,13 +23,27 @@ pub mod words {
     pub const SKIP: &str = "Esc skips the scene";
     pub const SHARP: [&str; 2] = ["Large dots", "Full resolution"];
     pub const SOUND: [&str; 2] = ["Sound off", "Sound on"];
+    pub const SETTINGS: &str = "Settings";
+    pub const LOOK: &str = "Look";
+    pub const DOTS: &str = "Picture";
+    pub const BACK: &str = "Back to the game";
+    /// Readable names of looks; others are called by their folder.
+    const LOOKS: [(&str, &str); 3] = [("painted", "Painted"), ("code", "Drawn by code"), ("forge", "Built in 3D")];
+    pub fn look(folder: &str) -> String {
+        if let Some((_, text)) = LOOKS.iter().find(|l| l.0 == folder) {
+            return (*text).to_owned();
+        }
+        let text = folder.replace(['_', '-'], " ");
+        let mut letters = text.chars();
+        letters.next().map_or(String::new(), |c| c.to_uppercase().chain(letters).collect())
+    }
     pub const HELP: [(&str, &str); 11] = [
         ("Left click", "go, or do the likely thing"),
         ("Right click", "look, or put away"),
         ("Top edge", "verbs and satchel"),
         ("1 2 3 4", "verbs"),
         ("Space", "next line"),
-        ("Esc", "skip a scene"),
+        ("Esc", "skip a scene, or settings"),
         ("H", "show what can be clicked"),
         ("F5  F9", "save, load"),
         ("F3", "large dots or full resolution"),
@@ -51,6 +65,10 @@ pub enum Hover {
     Verb(Name),
     Choice(usize),
     Satchel,
+    /// The button that opens the settings.
+    Settings,
+    /// A row of the page of settings, and which way a click turns it.
+    Set(usize, i32),
     /// Turns the pages of the satchel.
     Page(i32),
     /// The strip itself: takes the click and does nothing.
@@ -72,6 +90,12 @@ pub enum Key {
     Satchel,
     Sharp,
     Sound,
+    /// These mean something on the page of settings only.
+    Up,
+    Down,
+    Left,
+    Right,
+    Enter,
 }
 
 pub struct Play {
@@ -101,6 +125,8 @@ pub struct Play {
     pub note: Option<(String, f32)>,
     pub names: bool,
     pub help: bool,
+    /// The page of settings is open, and this row of it is chosen. The game stands still meanwhile.
+    pub menu: Option<usize>,
     /// Full resolution instead of large dots.
     pub sharp: bool,
     pub sound: bool,
@@ -142,6 +168,7 @@ impl Play {
             note: None,
             names: false,
             help: false,
+            menu: None,
             sharp: false,
             sound: true,
             news: Vec::new(),
@@ -158,15 +185,26 @@ impl Play {
 
     /// After a new or loaded game: nothing of the old one stays in hand.
     fn begin(&mut self) {
-        let actors: Vec<Name> = self.story.actors.keys().cloned().collect();
-        for id in actors {
-            let figure = self.art.figure(&self.story, &id);
-            self.game.set_size(&id, figure.wide, figure.tall);
-        }
+        self.measure();
         (self.verb, self.hand, self.task, self.pinned, self.ended_at) = (None, None, None, false, None);
+        self.menu = None;
         self.fresh = true;
         self.scene = self.game.scene();
         self.look_at_once();
+    }
+
+    /// Tells the game how large everybody is, for clicks.
+    fn measure(&mut self) {
+        for id in self.story.actors.keys() {
+            let figure = self.art.figure(&self.story, id);
+            self.game.set_size(id, figure.wide, figure.tall);
+        }
+    }
+
+    /// Changes how the hero is drawn, at once.
+    pub fn wear(&mut self, look: &str) {
+        self.art.wear(Some(look.to_owned()));
+        self.measure();
     }
 
     fn look_at_once(&mut self) {
@@ -185,7 +223,7 @@ impl Play {
     /// Time goes on; call once a frame.
     pub fn tick(&mut self, seconds: f32) {
         let before = self.scene.room.clone();
-        self.game.tick(seconds);
+        self.game.tick(if self.menu.is_some() { 0.0 } else { seconds });
         self.scene = self.game.scene();
         self.news = self.game.events();
         for fault in self.game.faults() {
@@ -236,7 +274,7 @@ impl Play {
     }
 
     fn strip_wanted(&self) -> bool {
-        if self.scene.ended || !self.scene.choices.is_empty() {
+        if self.scene.ended || !self.scene.choices.is_empty() || self.menu.is_some() {
             return false;
         }
         let shown = self.clock < self.strip_until;
@@ -339,8 +377,15 @@ impl Play {
 
     /// Moves the mouse; `None` when it leaves the window.
     pub fn point(&mut self, at: Option<(f32, f32)>) {
+        let before = self.mouse;
         self.mouse = at.filter(|m| m.0 >= 0.0 && m.1 >= 0.0 && m.0 < WIDE as f32 && m.1 < HIGH as f32);
         self.hover = hud::under(self);
+        // A mouse that lies still does not take the row away from the keys.
+        if let Hover::Set(row, _) = self.hover
+            && self.mouse != before
+        {
+            self.menu = Some(row);
+        }
     }
 
     /// Tells the game what the player does, and remembers whether it was of any use.
@@ -357,6 +402,14 @@ impl Play {
     pub fn left(&mut self) {
         if self.help {
             self.help = false;
+            return;
+        }
+        if self.menu.is_some() {
+            match self.hover {
+                Hover::Set(row, by) => menu::turn(self, row, by),
+                Hover::Panel => {}
+                _ => self.menu = None,
+            }
             return;
         }
         if let Some(seconds) = self.over() {
@@ -379,6 +432,10 @@ impl Play {
             }
             Hover::Satchel => {
                 self.pinned = !self.pinned;
+                return;
+            }
+            Hover::Settings => {
+                self.open_settings();
                 return;
             }
             Hover::Page(by) => {
@@ -434,6 +491,8 @@ impl Play {
     pub fn right(&mut self) {
         if self.help {
             self.help = false;
+        } else if self.menu.is_some() {
+            self.menu = None;
         } else if self.hand.is_some() || self.verb.is_some() {
             (self.hand, self.verb) = (None, None);
         } else if self.scene.locked {
@@ -457,7 +516,20 @@ impl Play {
         speaking
     }
 
+    /// Not on the last page: nothing could be seen of it.
+    fn open_settings(&mut self) {
+        if !self.scene.ended {
+            (self.hand, self.verb, self.pinned, self.help) = (None, None, false, false);
+            self.menu = Some(0);
+        }
+    }
+
     pub fn key(&mut self, key: Key) {
+        if let Some(row) = self.menu
+            && menu::key(self, row, key)
+        {
+            return;
+        }
         match key {
             Key::Space => {
                 if self.help {
@@ -469,10 +541,18 @@ impl Play {
             Key::Escape => {
                 if self.help {
                     self.help = false;
-                } else if self.scene.locked && !self.scene.ended {
+                    return;
+                }
+                if self.scene.locked && !self.scene.ended {
                     self.give(Input::SkipScene);
-                } else {
+                    if !self.refused {
+                        return;
+                    }
+                }
+                if self.hand.is_some() || self.verb.is_some() || self.pinned {
                     (self.hand, self.verb, self.pinned) = (None, None, false);
+                } else {
+                    self.open_settings();
                 }
             }
             Key::Digit(nr) if !self.scene.choices.is_empty() => {
@@ -488,7 +568,7 @@ impl Play {
                 }
             }
             Key::Names(on) => self.names = on,
-            Key::Help => self.help = !self.help,
+            Key::Help => (self.help, self.menu) = (!self.help, None),
             Key::Satchel => self.pinned = !self.pinned && !self.scene.locked,
             Key::Sharp => {
                 self.sharp = !self.sharp;
@@ -498,6 +578,7 @@ impl Play {
                 self.sound = !self.sound;
                 self.say(words::SOUND[usize::from(self.sound)]);
             }
+            Key::Up | Key::Down | Key::Left | Key::Right | Key::Enter => {}
             Key::Save => match self.save() {
                 Ok(()) => self.say(words::SAVED),
                 Err(e) => self.trouble(e),

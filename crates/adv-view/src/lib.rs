@@ -13,6 +13,7 @@ pub mod hud;
 pub mod lamps;
 pub mod lens;
 pub mod letters;
+pub mod menu;
 pub mod open;
 pub mod pixels;
 pub mod play;

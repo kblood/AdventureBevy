@@ -40,6 +40,7 @@ jobs:
         with: { shared-key: linux-release }
       - run: cargo build --release --locked --message-format=short
       - run: mkdir -p test-results && timeout 400 ./target/release/AdventureBevy --shots story/first/shots.txt --out test-results
+      - run: timeout 200 ./target/release/AdventureBevy --look forge --shots story/first/looks.txt --out test-results
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: test-results, if-no-files-found: ignore }

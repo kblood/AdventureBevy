@@ -141,7 +141,9 @@ pub fn run(options: Options) -> u8 {
     });
     match story {
         Ok(story) => {
-            let mut play = Play::new(Arc::new(story), Art::new(assets), own.clone(), seed);
+            let mut art = Art::new(assets);
+            art.wear(settings.look.clone());
+            let mut play = Play::new(Arc::new(story), art, own.clone(), seed);
             (play.sharp, play.sound) = (settings.sharp, settings.sound);
             app.insert_resource(Sitting(play)).insert_resource(Kept { folder: own, settings });
             app.add_plugins(space::SpacePlugin);
@@ -341,6 +343,11 @@ fn hands(
             KeyCode::F5 => Key::Save,
             KeyCode::F9 => Key::Load,
             KeyCode::KeyM => Key::Sound,
+            KeyCode::ArrowUp => Key::Up,
+            KeyCode::ArrowDown => Key::Down,
+            KeyCode::ArrowLeft => Key::Left,
+            KeyCode::ArrowRight => Key::Right,
+            KeyCode::Enter | KeyCode::NumpadEnter => Key::Enter,
             KeyCode::F11 => {
                 let whole = window.mode == WindowMode::Windowed;
                 window.mode = mode(whole);
@@ -377,16 +384,18 @@ const DIGITS: [[KeyCode; 2]; 9] = [
 /// Settings are written down whenever they change.
 fn keep(mut kept: ResMut<Kept>, sitting: Res<Sitting>, window: Option<Single<&Window, With<PrimaryWindow>>>) {
     let Some(window) = window else { return };
-    let now = Settings { sharp: sitting.0.sharp, sound: sitting.0.sound, whole_screen: window.mode != WindowMode::Windowed };
+    let play = &sitting.0;
+    let whole_screen = window.mode != WindowMode::Windowed;
+    let now = Settings { sharp: play.sharp, sound: play.sound, whole_screen, look: play.art.look.clone() };
     if now == kept.settings {
         return;
     }
-    kept.settings = now;
     if let Some(folder) = &kept.folder
         && let Err(e) = now.write(folder)
     {
         warn!("{}: {e}", folder.display());
     }
+    kept.settings = now;
 }
 
 /// Everything that is missing, once.
