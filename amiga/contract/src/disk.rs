@@ -126,8 +126,9 @@ impl<'a> List<'a> {
         let b = &self.0[HEAD + nr * PART..][..PART];
         Part { kind: b[0], id: b[1], sub: b[2], disk: b[3], sector: word(b, 4), packed: b[6] != 0, stored: long(b, 8), size: long(b, 12) }
     }
-    pub fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<Part> {
-        (0..self.len()).map(|i| self.part(i)).find(|p| p.kind == kind as u8 && p.id == id && p.sub == sub)
+    /// The number of a part.
+    pub fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<usize> {
+        self.0[HEAD..].chunks_exact(PART).take(self.len()).position(|b| b[1] == id && b[0] == kind as u8 && b[2] == sub)
     }
 }
 

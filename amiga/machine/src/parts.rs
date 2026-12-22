@@ -74,10 +74,7 @@ impl Parts {
         self.list
     }
     pub fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<usize> {
-        (0..self.list.len()).find(|i| {
-            let p = self.list.part(*i);
-            p.kind == kind as u8 && p.id == id && p.sub == sub
-        })
+        self.list.find(kind, id, sub)
     }
     /// The stamp of the story, for saved games.
     pub fn stamp(&self) -> u32 {

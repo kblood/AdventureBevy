@@ -16,7 +16,7 @@ _start:                         | A1: request of the disk device, A6: exec.libra
     .balign 4
     .globl stack
 stack:
-    .skip 8192
+    .skip 10240
 stack_top:
 
     | A server for the vertical blank. Zero in D0 and the Z flag: the next one is asked too.

@@ -29,6 +29,8 @@ pub struct Store {
     pub parts: Parts,
     places: [*mut u8; PARTS],
     states: [State; PARTS],
+    /// Of parts that are equal the number of the first one.
+    first: [u8; PARTS],
     /// The part on its way.
     now: Option<usize>,
     /// The tune that somebody waits for: before all others.
@@ -46,15 +48,18 @@ fn raw(part: &Part) -> bool {
 impl Store {
     pub fn new(parts: Parts) -> Store {
         let (places, states) = ([core::ptr::null_mut(); PARTS], [State::Away; PARTS]);
-        Store { parts, places, states, now: None, tune: None, after: 0, turns: true }
+        let list = parts.list();
+        let sector = |nr| list.part(nr).sector;
+        let first = core::array::from_fn(|nr| (0..nr.min(list.len())).find(|i| sector(*i) == sector(nr)).unwrap_or(nr) as u8);
+        Store { parts, places, states, first, now: None, tune: None, after: 0, turns: true }
     }
 
-    /// The number of a part. Of parts that are equal it is that of the first one.
     fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<usize> {
-        let nr = self.parts.find(kind, id, sub)?;
-        let list = self.parts.list();
-        let sector = list.part(nr).sector;
-        (0..=nr).find(|i| list.part(*i).sector == sector)
+        self.parts.find(kind, id, sub).map(|nr| self.first[nr] as usize)
+    }
+    /// The numbers of all parts, equal ones once.
+    fn all(&self) -> impl Iterator<Item = usize> {
+        (0..self.parts.list().len()).filter(|nr| self.first[*nr] as usize == *nr)
     }
     pub fn has(&self, kind: Kind, id: u8, sub: u8) -> bool {
         self.parts.find(kind, id, sub).is_some()
@@ -177,16 +182,12 @@ impl Store {
                 2
             }
         };
-        let missing = |nr: &usize| self.states[*nr] == State::Away && (0..*nr).all(|i| list.part(i).sector != list.part(*nr).sector);
-        (0..list.len()).filter(missing).min_by_key(|nr| rank(*nr))
+        self.all().filter(|nr| self.states[*nr] == State::Away).min_by_key(|nr| rank(*nr))
     }
 
     /// How many parts are here, and how many there are.
     pub fn count(&self) -> (usize, usize) {
-        let list = self.parts.list();
-        let own = |nr: &usize| (0..*nr).all(|i| list.part(i).sector != list.part(*nr).sector);
-        let all = (0..list.len()).filter(own);
-        (all.clone().filter(|nr| self.states[*nr] == State::Here).count(), all.count())
+        (self.all().filter(|nr| self.states[*nr] == State::Here).count(), self.all().count())
     }
 
     /// The motor off, if nothing is on its way.

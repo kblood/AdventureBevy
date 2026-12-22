@@ -40,16 +40,23 @@ row 204
 key 45
 page 0 100
 # At the left rim and at the right one.
-watch walk.txt
+watch early.txt
 go 4 170
 calm 3000
 picture 06-left 20
 go 310 172
 calm 3000
+run 60
 go 462 172
 calm 3000
 watch
 picture 07-right 20
+# The same way back, when the disk has been read.
+run 2500
+watch late.txt
+go 4 170
+calm 3000
+watch
 key 59
 page 6 600
 run 60

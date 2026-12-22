@@ -70,17 +70,18 @@ pub fn add(at: usize, value: u16) {
 }
 
 unsafe extern "C" {
-    /// In `start.s`: 8 KB, used from its end on.
-    static mut stack: [u32; 2048];
+    /// In `start.s`: 10 KB, used from its end on.
+    static mut stack: [u32; STACK_LONGS];
 }
+const STACK_LONGS: usize = 2560;
 const PAINT: u32 = 0x5afe_57ac;
 
 /// Paints the stack that is not used yet. The first two KB are enough for what comes from `amiga_main` on.
 pub fn paint() {
-    for i in 0..2048 - 512 {
+    for i in 0..STACK_LONGS - 512 {
         unsafe { (&raw mut stack).cast::<u32>().add(i).write_volatile(PAINT) }
     }
 }
 pub fn unused() -> usize {
-    (0..2048).take_while(|i| unsafe { (&raw const stack).cast::<u32>().add(*i).read_volatile() } == PAINT).count() * 4
+    (0..STACK_LONGS).take_while(|i| unsafe { (&raw const stack).cast::<u32>().add(*i).read_volatile() } == PAINT).count() * 4
 }

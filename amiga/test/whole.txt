@@ -1,7 +1,7 @@
 # What `ami-pack orders` puts between the steps of story/first/walkthrough.txt: `@ step`, then the orders that follow it, see
 # look.cpp. The first ones come before the story.
-run 100
-picture 01-boot 2
+run 900
+picture 01-loading 3
 page 1 3000
 run 60
 picture 02-title 20
