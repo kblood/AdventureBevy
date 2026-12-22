@@ -303,6 +303,7 @@ static int work(char **a) {
     v.set(Opt::MEM_SLOW_RAM, aga ? 0 : 512);
     v.set(Opt::MEM_FAST_RAM, std::atoi(a[4]));
     v.set(Opt::HDC_CONNECT, false, 0);
+    v.set(Opt::MON_PALETTE, i64(Palette::RGB)); // the colours as they are, not as an old screen shows them
     v.set(Opt::DENISE_FRAME_SKIPPING, 0); // else a picture may be 16 old
     v.mem.loadRom(std::filesystem::path(a[2]));
     v.mem.loadExt(std::filesystem::path(a[3]));

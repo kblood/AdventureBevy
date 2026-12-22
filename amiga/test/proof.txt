@@ -64,7 +64,7 @@ numbers
 picture 08-numbers 20
 key 45
 key 54
-run 60
+run 175
 picture 09-saved 20
 run 200
 disk after.adf
@@ -82,9 +82,8 @@ is 1
 out
 run 150
 key 54
-run 100
+run 200
 picture 12-no-disk 20
-run 100
 in after.adf protected
 run 200
 key 54
@@ -93,6 +92,7 @@ picture 13-protected 20
 run 200
 key 58
 page 0 500
-run 100
+run 60
+lit 300
 picture 14-loaded-again 20
 numbers

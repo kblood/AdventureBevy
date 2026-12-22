@@ -80,7 +80,10 @@ impl List {
         }
         l.colours[0] = l.used;
         for b in 0..MACHINE.colours() / 32 {
-            l.colour_moves(b);
+            l.colour_moves(b, false);
+            if AGA {
+                l.colour_moves(b, true);
+            }
         }
         l.room = l.used;
         // A fetch from the beginning of the line would take the pointer its time, even without planes.
@@ -94,12 +97,7 @@ impl List {
         l.put(BPLCON0, planes_on(0));
         l.wait(TOP + ROOM_HIGH);
         l.put(BPLCON0, planes_on(0));
-        // In a line without planes the pointer is seen only after this.
-        l.put(BPL1DAT, 0);
-        l.colours[1] = l.used;
-        l.colour_moves(0);
-        l.wait(TOP + ROOM_HIGH + 1);
-        l.put(BPL1DAT, 0);
+        l.open(TOP + ROOM_HIGH);
         let (start, more, shift) = fetch(0);
         l.put(BPLCON1, shift);
         l.put(DDFSTRT, start);
@@ -110,10 +108,14 @@ impl List {
         for p in 0..panel.planes {
             l.long(BPL1PT + p * 4, panel.plane(0, p));
         }
-        for line in 2..GAP {
-            l.wait(TOP + ROOM_HIGH + line);
-            l.put(BPL1DAT, 0);
+        l.open(TOP + ROOM_HIGH + 1);
+        l.colours[1] = l.used;
+        l.colour_moves(0, false);
+        l.open(TOP + ROOM_HIGH + 2);
+        if AGA {
+            l.colour_moves(0, true);
         }
+        l.open(TOP + ROOM_HIGH + 3);
         l.wait(TOP + ROOM_HIGH + GAP);
         l.put(BPLCON0, planes_on(panel.planes));
         l.push(0xffff);
@@ -139,16 +141,18 @@ impl List {
         self.push((line as u16) << 8 | 1);
         self.push(0xff00);
     }
-    fn colour_moves(&mut self, b: usize) {
-        for low in [false, true] {
-            if AGA {
-                self.put(BPLCON3, bank(b, low));
-            }
-            if AGA || !low {
-                for c in 0..32 {
-                    self.put(COLOR00 + c * 2, 0);
-                }
-            }
+    /// For a line without planes, just before its first dot: only then the pointer is seen in it.
+    fn open(&mut self, line: usize) {
+        self.push((line as u16) << 8 | 0x31);
+        self.push(0xfffe);
+        self.put(BPL1DAT, 0);
+    }
+    fn colour_moves(&mut self, b: usize, low: bool) {
+        if AGA {
+            self.put(BPLCON3, bank(b, low));
+        }
+        for c in 0..32 {
+            self.put(COLOR00 + c * 2, 0);
         }
     }
     fn set(&mut self, at: usize, value: u16) {
@@ -163,6 +167,8 @@ impl List {
         // SAFETY: a palette stays where it is as long as its room.
         let palette = unsafe { core::slice::from_raw_parts(new.palette, new.count * MACHINE.colour_bytes()) };
         let first = self.colours[part as usize];
+        // In the panel's a line is opened between the two halves.
+        let low = if part == Part::Panel { 70 } else { 66 };
         let light = 64 - new.fade.min(64) as u16;
         for (i, c) in palette.chunks_exact(MACHINE.colour_bytes()).enumerate() {
             let fixed = new.pointer && (POINTER as usize..POINTER as usize + 3).contains(&i);
@@ -179,7 +185,7 @@ impl List {
                 let (r, g, b) = (dim(c >> 16 & 255), dim(c >> 8 & 255), dim(c & 255));
                 let at = first + (i / 32) * 132 + 2 + (i % 32) * 2;
                 self.set(at, (r & 0xf0) << 4 | g & 0xf0 | b >> 4);
-                self.set(at + 66, (r & 15) << 8 | (g & 15) << 4 | b & 15);
+                self.set(at + low, (r & 15) << 8 | (g & 15) << 4 | b & 15);
             } else {
                 self.set(first + i * 2, dim(c >> 8 & 15) << 8 | dim(c >> 4 & 15) << 4 | dim(c & 15));
             }
