@@ -3,20 +3,24 @@
 
 use super::{Screen, Sitting};
 use crate::{
+    art::model_file,
     lamps::{self, Lamp},
     lens,
     pixels::colour_of,
     play::Play,
 };
-use adv_contract::{ActorNow, Name, Room, RoomKind, Scene, Spot, Story};
+use adv_contract::{ActorNow, Name, Room, RoomKind, Scene, Spot};
 use bevy::{
+    asset::RenderAssetUsages,
     camera::RenderTarget,
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
     // `Name` is taken by the contract.
     ecs::name::Name as Label,
     gltf::Gltf,
+    image::ImageSampler,
     light::AmbientLight,
     prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
     world_serialization::{WorldAsset, WorldAssetRoot, WorldInstanceReady},
 };
 use std::{collections::BTreeMap, f32::consts::PI, time::Duration};
@@ -51,6 +55,8 @@ pub struct Space {
     parts: Vec<(Entity, Name, Option<Name>)>,
     lamps: Vec<(Entity, Lamp)>,
     people: BTreeMap<Name, Person>,
+    /// The dark spot under everybody, made for the first.
+    shade: Option<(Handle<Mesh>, Handle<StandardMaterial>)>,
     /// Clock of the game when people last moved.
     clock: f32,
     /// People stand as they are at once, without turning or changing over: for pictures.
@@ -96,11 +102,6 @@ fn room_file(room: &Room) -> String {
     format!("rooms/{}/room.glb", room.look)
 }
 
-fn actor_file(story: &Story, id: &str) -> String {
-    let look = story.actors.get(id).map(|a| a.look.as_str()).filter(|l| !l.is_empty()).unwrap_or(id);
-    format!("actors/{look}/model.glb")
-}
-
 fn set_up(mut commands: Commands) {
     commands.spawn((
         Eye,
@@ -122,7 +123,7 @@ fn call_all(mut space: ResMut<Space>, mut sitting: ResMut<Sitting>, server: Res<
     let rooms = play.story.rooms.values().filter(|r| r.kind == RoomKind::Space).map(room_file);
     let mut paths: Vec<String> = rooms.collect();
     if !paths.is_empty() {
-        paths.extend(play.story.actors.keys().map(|id| actor_file(&play.story, id)));
+        paths.extend(play.story.actors.keys().map(|id| model_file(&play.story, id)));
     }
     for path in paths {
         // A missing file is no fault of the asset server: only those that are really called for are reported, later.
@@ -350,6 +351,24 @@ fn show_parts(space: Res<Space>, sitting: Res<Sitting>, mut seen: Query<&mut Vis
     }
 }
 
+/// A dark spot that fades out towards its edge: no lamp here casts a shadow.
+fn shade() -> Image {
+    const SIDE: usize = 64;
+    let from_middle = |i: usize| (i as f32 + 0.5) / SIDE as f32 * 2.0 - 1.0;
+    let mut data = Vec::with_capacity(SIDE * SIDE * 4);
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            // Darkest as far as the boots reach, or they would hide most of it.
+            let t = ((1.0 - from_middle(x).hypot(from_middle(y))) / 0.65).clamp(0.0, 1.0);
+            data.extend([4, 4, 12, (t * t * (3.0 - 2.0 * t) * 200.0) as u8]);
+        }
+    }
+    let size = Extent3d { width: SIDE as u32, height: SIDE as u32, depth_or_array_layers: 1 };
+    let mut image = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
+    image.sampler = ImageSampler::linear();
+    image
+}
+
 /// The nearest way round from one angle to another.
 fn way_round(from: f32, to: f32) -> f32 {
     (to - from + PI).rem_euclid(2.0 * PI) - PI
@@ -365,6 +384,7 @@ fn people(
     mut players: Query<(&mut AnimationPlayer, &mut AnimationTransitions)>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut paints: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
 ) {
     let (space, play) = (&mut *space, &mut sitting.0);
     let Some(root) = space.root.filter(|_| space.shown.as_ref() == Some(&play.scene.room)) else { return };
@@ -386,22 +406,27 @@ fn people(
         };
         let facing = lens::turn_of(actor.facing);
         let Some(person) = space.people.get_mut(&actor.id) else {
-            let path = actor_file(&play.story, &actor.id);
+            let path = model_file(&play.story, &actor.id);
             let model = space.models.get(&path);
             if let Some(Model::Loading(_)) = model {
                 continue;
             }
             let body = commands.spawn((place(facing), Visibility::default(), ChildOf(root))).id();
             // A soft dark spot ties the feet to the floor.
-            commands.spawn((
-                Mesh3d(meshes.add(Circle::new(0.27))),
-                MeshMaterial3d(paints.add(StandardMaterial {
-                    base_color: Color::srgba(0.01, 0.01, 0.04, 0.45),
+            let (sheet, dark) = space.shade.get_or_insert_with(|| {
+                let dark = StandardMaterial {
+                    base_color_texture: Some(images.add(shade())),
                     alpha_mode: AlphaMode::Blend,
                     unlit: true,
                     ..default()
-                })),
-                Transform::from_xyz(0.0, 0.012, 0.0).with_rotation(Quat::from_rotation_x(-PI / 2.0)).with_scale(Vec3::new(1.1, 0.8, 1.0)),
+                };
+                (meshes.add(Rectangle::new(1.2, 1.0)), paints.add(dark))
+            });
+            commands.spawn((
+                Mesh3d(sheet.clone()),
+                MeshMaterial3d(dark.clone()),
+                // Above the brass rings in the floor.
+                Transform::from_xyz(0.0, 0.02, 0.0).with_rotation(Quat::from_rotation_x(-PI / 2.0)),
                 ChildOf(body),
             ));
             let stand_in = !matches!(model, Some(Model::Here { .. }));

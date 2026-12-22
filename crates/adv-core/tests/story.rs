@@ -386,3 +386,49 @@ fn faults_are_told_and_do_not_hang() {
     assert!(Game::load(Arc::new(s), &text).is_ok());
     assert!(Game::load(Arc::new(story()), "{}").is_err());
 }
+
+#[test]
+fn a_pair_never_gets_the_answer_of_one_alone() {
+    let mut game = Game::new(Arc::new(story()), 1);
+    let talk = [Step::Do(act(None, "tom", None)), Step::Pick("a can".into()), Step::Pick("seed".into()), Step::Pick("Bye".into())];
+    play(&mut game, &talk).unwrap();
+    for (target, with) in [("gate", "seed"), ("seed", "gate"), ("can", "gate")] {
+        play(&mut game, &[Step::Do(act(Some("use"), target, Some(with))), heard("nell: No.")]).unwrap();
+    }
+    play(&mut game, &[Step::Do(act(Some("use"), "gate", None)), heard("Rusted")]).unwrap();
+}
+
+#[test]
+fn told_lengths_and_parts_of_lines() {
+    let mut s = story();
+    let tap = Stmt::Play { who: "nell".into(), clip: "use".into(), hold: false, wait: true };
+    s.rooms.get_mut("yard").unwrap().objects.get_mut("wall").unwrap().answers =
+        vec![on("use", None, vec![tap, say("nell", "One. Two. Three.")])];
+    let mut game = Game::new(Arc::new(s), 1);
+    game.set_parts(|t| t.split_inclusive(". ").map(|p| p.trim().to_owned()).collect());
+    game.set_clips("nell", RoomKind::Flat, [("use".into(), 2.0)].into());
+    game.set_clips("nell", RoomKind::Space, [("use".into(), 9.0)].into());
+    let hero = |s: &Scene, clip: &str| s.actors.iter().any(|a| a.id == "nell" && a.clip == clip);
+    let wait = |game: &mut Game, until: &dyn Fn(&Scene) -> bool| {
+        let mut time = 0.0;
+        while !until(&game.scene()) && time < 60.0 {
+            game.tick(0.05);
+            time += 0.05;
+        }
+        time
+    };
+    wait(&mut game, &|s| !s.locked);
+    game.input(act(Some("use"), "wall", None));
+    wait(&mut game, &|s| hero(s, "use"));
+    let long = wait(&mut game, &|s| !hero(s, "use"));
+    assert!((1.9..2.1).contains(&long), "{long}");
+    let part = |game: &Game| game.scene().saying.first().map(|s| s.line.text.clone());
+    assert_eq!(part(&game).as_deref(), Some("One."));
+    game.input(Input::NextLine);
+    assert_eq!(part(&game).as_deref(), Some("Two."));
+    let long = wait(&mut game, &|s| s.saying.iter().all(|s| s.line.text != "Two."));
+    assert!((1.1..1.3).contains(&long), "{long}");
+    assert_eq!(part(&game).as_deref(), Some("Three."));
+    game.input(Input::NextLine);
+    assert_eq!(part(&game), None);
+}

@@ -113,6 +113,17 @@ pub fn box_of(o: &adv_contract::Object) -> (V3, V3) {
     ([o.area.x, 0.0, o.area.y], [o.area.x + o.area.w, tall, o.area.y + o.area.h])
 }
 
+/// Left, top, width and height of an object on the picture.
+pub fn seen(room: &Room, object: &adv_contract::Object) -> Option<(f32, f32, f32, f32)> {
+    let lens = Lens::of(room);
+    let (low, high) = box_of(object);
+    let corner = |i: usize| lens.see([[low, high][i & 1][0], [low, high][i >> 1 & 1][1], [low, high][i >> 2 & 1][2]]);
+    let corners = (0..8).map(corner).collect::<Option<Vec<_>>>()?;
+    let ends = |at: fn(&(f32, f32, f32)) -> f32| corners.iter().map(at).fold((f32::MAX, f32::MIN), |e, v| (e.0.min(v), e.1.max(v)));
+    let (x, y) = (ends(|c| c.0), ends(|c| c.1));
+    Some((x.0, y.0, x.1 - x.0, y.1 - y.0))
+}
+
 /// What lies under a dot of the picture: the nearest box of an object or of somebody other than the hero.
 pub fn thing_under(room: &Room, scene: &Scene, x: f32, y: f32) -> Option<String> {
     let ray = Lens::of(room).ray(x, y);

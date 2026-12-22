@@ -36,7 +36,8 @@ everything on this page.
       { nell: "If I force it, I will have two things to mend." }
     }
 
-`fallback` must have one block for each turn. A second `fallback use` adds to the first.
+`fallback` must have one block for each turn; they come one after another, over and over. A second `fallback use` adds to
+the first. They answer for things, items, people and pairs alike, so write several for the verb that has a `joiner`.
 
 ### Actors and items
 
@@ -64,6 +65,9 @@ everything on this page.
 `on use with oil` in `lantern` answers "use oil with lantern". For two items write it on both, best with a `call` to one
 script. A thing can have only one answer for the same verb and item. Blocks that are shared also share their `turns`.
 
+Without an answer for just this pair, on either of two items, comes a `fallback use`, never the plain `on use` of one of
+them: a herring does not open the trapdoor because a hand does.
+
 ### Rooms
 
     room shed "Boat Shed" flat {                             # or `space`
@@ -85,7 +89,8 @@ script. A thing can have only one answer for the same verb and item. Blocks that
       area 134,129,57,13               # x,y,width,height; needed. In space its footprint on the floor
       tall 1.1                         # its height in space, for clicking
       stand 162,153 back               # needed: where one stands to use it, and the way one looks (without it: back)
-      look "trapdoor"                  # the layer or model node that belongs to it
+      look "trapdoor"                  # the layer or model node that belongs to it. If the layer drifts (`drift` in
+                                       # room.json), the area goes with it: give it as it is seen at the left end of the room
       state closed                     # its state at the start: any word
       hidden                           # not there until `show`
       default use                      # the verb of a plain click
@@ -120,7 +125,7 @@ begins another one. Give every talk an option that is always there and ends it.
 
 ## Statements
 
-    nell: "It isn't broken."            # an actor speaks
+    nell: "It isn't broken."            # an actor speaks. More than three lines of the picture are shown in parts
 
     walk nell to 200,165                # to a place, and waits until the actor is there
     walk nell to bell                   # to where one stands to use an object, or to an actor
@@ -213,7 +218,7 @@ story.
     look bell                           any verb with a thing in the room or an item
     use lens with red_glass
     choose Will you take me across      the option with these words, or the first that begins with them
-    next                                ends the line that is being said
+    next                                ends the line that is being said, or the part of it that is shown
     skip                                to the end of the cutscene
     wait 1.5
     expect has oil and not cat_moved    any condition

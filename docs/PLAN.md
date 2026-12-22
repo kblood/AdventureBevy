@@ -44,8 +44,15 @@ The player chooses how the hero is drawn in flat rooms. This replaces "take the 
   beside the saves, not in the saved game. For tests: `--look painted|code|forge`.
 - A clip missing in one look falls back to that look's stand, never to another look.
 - The walk clip follows the real speed on the screen so that feet do not slide: an optional field `pace` in sheet.json, the
-  floor units a second its walk at its own fps is made for (code 50, forge 60, painted: to be measured); play it at
-  fps * speed * scale / (pace * scale).
+  floor units a second its walk at its own fps is made for, at size 1 and seen from the side. The game adds up the way an
+  actor has gone (`stride`, in floor units of its size) and the picture shown is number
+  `stride / pace * fps`: the clip goes as
+  fast as the feet, whatever the speed, and stands when they stand.
+  Towards the viewer and away the floor is seen flat, and the front and back clips step a good deal shorter. In flat rooms
+  one dot of depth therefore counts as 1 / 0.4 = 2.5 dots across (`DEPTH` in adv-core), for the speed and for the stride
+  alike: who walks straight down goes at 0.4 of the pace. The planted foot of those clips moves only 3 to 4 dots in half a round, so
+  a little sliding is left; new front and back clips with a longer step would take it away. Rooms in space are not
+  affected.
 - `shots.txt` is played once with `painted`; one extra picture of each other look is enough.
 
 ## The script language (.adv)

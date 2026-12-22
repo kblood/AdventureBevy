@@ -195,6 +195,8 @@ pub struct Body {
     pub clip: Option<Clip>,
     pub shown: Name,
     pub shown_time: f32,
+    #[serde(default)]
+    pub stride: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

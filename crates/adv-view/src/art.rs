@@ -4,10 +4,11 @@ use crate::{
     letters::{self, Face},
     pixels::{Ink, Pic, Rect, colour_of, ink, mix},
 };
-use adv_contract::{Facing, Layer, Layers, Name, Sheet, SheetClip, Story};
+use adv_contract::{ActorNow, Facing, Layer, Layers, Name, Sheet, SheetClip, Story};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
+    io::Read,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -112,6 +113,20 @@ impl Art {
         made
     }
 
+    /// Seconds that the clips of an actor last in rooms in space. Read from the file itself, long before Bevy has the model: the
+    /// story must not run differently on a slow machine.
+    pub fn model_clips(&mut self, story: &Story, actor: &str) -> BTreeMap<Name, f32> {
+        let file = model_file(story, actor);
+        let path = self.folder.join(&file);
+        if !path.is_file() {
+            return BTreeMap::new();
+        }
+        model_lengths(&path).unwrap_or_else(|| {
+            self.warn(format!("{file}: the lengths of its clips can not be read"));
+            BTreeMap::new()
+        })
+    }
+
     /// The clip for this moment, or `stand` of the same look when there is none of that name.
     pub fn clip<'a>(&mut self, figure: &'a Figure, clip: &str, facing: Facing) -> Option<&'a SheetClip> {
         let view = view(facing);
@@ -199,6 +214,40 @@ fn folder_of<'a>(story: &'a Story, actor: &'a str) -> &'a str {
     story.actors.get(actor).map(|a| a.look.as_str()).filter(|l| !l.is_empty()).unwrap_or(actor)
 }
 
+/// The model of an actor, in the assets folder.
+pub fn model_file(story: &Story, actor: &str) -> String {
+    format!("actors/{}/model.glb", folder_of(story, actor))
+}
+
+/// A `.glb` begins with a part in JSON; a clip is as long as the last time in it.
+fn model_lengths(path: &Path) -> Option<BTreeMap<Name, f32>> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut head = [0; 20];
+    file.read_exact(&mut head).ok()?;
+    if !head.starts_with(b"glTF") {
+        return None;
+    }
+    let mut text = Vec::new();
+    file.take(u32::from_le_bytes([head[12], head[13], head[14], head[15]]).into()).read_to_end(&mut text).ok()?;
+    let all: Value = serde_json::from_slice(&text).ok()?;
+    let length = |clip: &Value| {
+        let end = |s: &Value| all["accessors"][s["input"].as_u64()? as usize]["max"][0].as_f64();
+        Some((clip["name"].as_str()?.to_owned(), clip["samplers"].as_array()?.iter().filter_map(end).fold(0.0, f64::max) as f32))
+    };
+    Some(all["animations"].as_array().into_iter().flatten().filter_map(length).collect())
+}
+
+/// Seconds that the clips of a sheet last, by name without the view.
+pub fn sheet_clips(sheet: &Sheet) -> BTreeMap<Name, f32> {
+    let mut out = BTreeMap::new();
+    for (name, clip) in sheet.clips.iter().filter(|c| c.1.fps > 0.0) {
+        let name = name.rsplit_once('_').map_or(name.as_str(), |n| n.0);
+        let long: &mut f32 = out.entry(name.to_owned()).or_default();
+        *long = long.max(clip.frames.len() as f32 / clip.fps);
+    }
+    out
+}
+
 /// Every folder in the folder of an actor that has a sheet is a look.
 fn find_looks(actors: &Path) -> BTreeMap<Name, Vec<Name>> {
     let inside = |folder: &Path| -> Vec<(Name, PathBuf)> {
@@ -214,9 +263,9 @@ fn find_looks(actors: &Path) -> BTreeMap<Name, Vec<Name>> {
     inside(actors).into_iter().filter_map(looks).collect()
 }
 
-/// How much faster than drawn a walk is played, so that it fits the speed. Both grow and shrink with the size of the actor.
-pub fn haste(sheet: &Sheet, clip: &str, speed: f32) -> f32 {
-    if clip == "walk" && sheet.pace > 0.0 && speed > 0.0 { speed / sheet.pace } else { 1.0 }
+/// How far into its clip an actor is, in seconds of the sheet. A walk goes by the way, not by the clock, so that feet do not slide.
+pub fn since(sheet: &Sheet, actor: &ActorNow) -> f32 {
+    if actor.clip == "walk" && sheet.pace > 0.0 { actor.stride / sheet.pace } else { actor.clip_time }
 }
 
 pub fn view(facing: Facing) -> &'static str {

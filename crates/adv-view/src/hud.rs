@@ -132,11 +132,13 @@ fn arrows(play: &Play) -> [(i32, Rect); 2] {
 
 /// The lines that can be said: letters, lines of each, and where each is.
 fn choice_boxes(play: &Play) -> (Face, Vec<(Vec<String>, Rect)>) {
+    let top = HIGH - play.lifted() + 3;
     let mut best = (Face::Big, Vec::new());
     for face in [Face::Big, Face::Small] {
         let texts: Vec<Vec<String>> = play.scene.choices.iter().map(|c| letters::wrap(face, &c.text, WIDE - 26)).collect();
         let high: i32 = texts.iter().map(|t| t.len() as i32 * face.line() + 2).sum();
-        let mut y = HIGH - high - 3;
+        // The room may still be higher up than these lines need it.
+        let mut y = (HIGH - high - 3).min(top);
         best = (face, Vec::new());
         for lines in texts {
             let h = lines.len() as i32 * face.line() + 2;
@@ -148,6 +150,11 @@ fn choice_boxes(play: &Play) -> (Face, Vec<(Vec<String>, Rect)>) {
         }
     }
     best
+}
+
+/// Height of the panel with the lines that can be said, when it is no higher than it must be.
+pub fn choices_high(play: &Play) -> i32 {
+    choice_boxes(play).1.iter().map(|b| b.1.h).sum::<i32>() + 6
 }
 
 /// What the mouse is on.
@@ -215,6 +222,10 @@ pub fn dot_of(play: &Play, what: &Hover) -> Option<(f32, f32)> {
 
 pub fn draw(play: &mut Play, out: &mut Pic) {
     out.fill([0; 4]);
+    let lifted = play.lifted();
+    if lifted > 0 {
+        plank(out, HIGH - lifted);
+    }
     if play.scene.fade > 0.0 {
         out.darken(play.scene.fade);
     }
@@ -256,6 +267,12 @@ pub fn draw(play: &mut Play, out: &mut Pic) {
         help(out);
     }
     pointer(play, out);
+}
+
+/// What lies below a room that was moved up, from this row down.
+fn plank(out: &mut Pic, top: i32) {
+    out.rect(Rect::new(0, top, WIDE, HIGH - top), ink(NIGHT));
+    out.rect(Rect::new(0, top, WIDE, 1), ink(LINE));
 }
 
 pub(crate) fn panel(out: &mut Pic, r: Rect) {
@@ -335,42 +352,120 @@ fn corner(play: &Play, out: &mut Pic) {
     out.stamp(r.x, r.y, &WHEEL, &inks);
 }
 
-/// Words above the heads. Returns where they are.
-fn speech(play: &mut Play, out: &mut Pic) -> Vec<Rect> {
-    let mut taken: Vec<Rect> = Vec::new();
-    let sayings = play.scene.saying.clone();
-    let low = if play.scene.choices.is_empty() { HIGH - 4 } else { choice_boxes(play).1.first().map_or(HIGH, |b| b.1.y) - 4 };
-    for saying in &sayings {
-        let face = Face::Big;
-        let mut room = 180;
-        let mut lines = letters::balanced(face, &saying.line.text, room);
-        while lines.len() > 3 && room < 290 {
-            room += 30;
-            lines = letters::balanced(face, &saying.line.text, room);
+/// How the words of somebody are broken, and where they hang, seen from the head.
+#[derive(Clone, Debug)]
+pub struct Placed {
+    text: String,
+    lines: Vec<String>,
+    from: (i32, i32),
+}
+
+/// What a dot of words costs on something they should keep off. On a head they never lie while there is any other place.
+const ON_HEAD: i32 = 1000;
+const ON_BODY: i32 = 8;
+const ON_THING: i32 = 3;
+const ON_CORNER: i32 = 20;
+
+/// Everything words should keep off, and what a dot on it costs.
+fn in_the_way(play: &mut Play) -> Vec<(Rect, i32)> {
+    let mut out = Vec::new();
+    for id in play.scene.actors.iter().map(|a| a.id.clone()).collect::<Vec<_>>() {
+        let Some((feet, head)) = play.person_at(&id) else { continue };
+        let tall = feet.1 - head.1;
+        let (half, high) = ((tall * 0.18).ceil() as i32, (tall * 0.3).ceil() as i32);
+        let (x, y) = (head.0.round() as i32, head.1.round() as i32);
+        out.push((Rect::new(x - half - 1, y - 3, 2 * half + 2, high + 4), ON_HEAD));
+        out.push((Rect::new(x - half - 3, y + high, 2 * half + 6, tall as i32 - high), ON_BODY));
+    }
+    if let Some(thing) = play.about.as_ref().and_then(|n| play.place_of(n)) {
+        out.push((thing, ON_THING));
+    }
+    if !play.scene.locked {
+        out.push((Rect::new(WIDE - 19, 0, 19, 29), ON_CORNER));
+        out.push((Rect::new(0, HIGH - 14, WIDE, 14), ON_THING));
+    }
+    out
+}
+
+/// The best place for words: near the head, off people, and off the thing they are about where there is room.
+fn place(text: &str, head: (i32, i32), space: &Rect, way: &[(Rect, i32)]) -> (Vec<String>, Rect) {
+    let face = Face::Big;
+    let mut best: Option<(i32, Vec<String>, Rect)> = None;
+    let mut tried: Vec<Vec<String>> = Vec::new();
+    for room in [210, 170, 135, 255, 300] {
+        let lines = letters::balanced(face, text, room);
+        // Too many are better than none, for a word that is longer than any line.
+        if tried.contains(&lines) || (lines.len() > letters::LINES && best.is_some()) {
+            continue;
         }
         let w = lines.iter().map(|l| letters::width(face, l)).max().unwrap_or(0);
         let h = lines.len() as i32 * face.line();
-        // Somebody who is not in the picture speaks from the upper edge.
-        let (x, y) = match play.person_at(&saying.who) {
-            Some((_, head)) => (head.0.round() as i32, head.1.round() as i32 - 5),
-            None => (WIDE / 2, 34 + h),
-        };
-        let mut r = Rect::new(x - w / 2, y - h, w, h).kept_in(&Rect::new(5, 5, WIDE - 10, low - 5));
-        for other in &taken {
-            if r.meets(other) {
-                r.y = if other.y - h - 2 >= 5 { other.y - h - 2 } else { other.y + other.h + 2 };
+        let shape = (w - 210).max(0) * 6 + lines.len() as i32 * 40;
+        let first = Rect::new(head.0 - w / 2, head.1 - h, w, h).kept_in(space);
+        let across = (space.x..=(space.x + space.w - w).max(space.x)).step_by(3);
+        let grid = across.flat_map(|x| (space.y..=(space.y + space.h - h).max(space.y)).step_by(3).map(move |y| (x, y)));
+        let mut found: Option<(i32, Rect)> = None;
+        for (x, y) in std::iter::once((first.x, first.y)).chain(grid) {
+            let r = Rect::new(x, y, w, h);
+            let aside = (x + w / 2 - head.0).abs();
+            let up = head.1 - (y + h);
+            let far = aside * 6 + if up >= 0 { up * 8 } else { 300 - up * 8 };
+            let cost = shape + far + way.iter().map(|(o, k)| r.shared(o) * k).sum::<i32>();
+            if found.is_none_or(|f| cost < f.0) {
+                found = Some((cost, r));
             }
         }
+        if let Some((cost, r)) = found
+            && best.as_ref().is_none_or(|b| cost < b.0 || b.1.len() > letters::LINES)
+        {
+            best = Some((cost, lines.clone(), r));
+        }
+        tried.push(lines);
+    }
+    best.map_or((Vec::new(), Rect::default()), |b| (b.1, b.2))
+}
+
+/// Words near the heads. Returns where they are.
+fn speech(play: &mut Play, out: &mut Pic) -> Vec<Rect> {
+    let sayings = play.scene.saying.clone();
+    play.placed.retain(|who, _| sayings.iter().any(|s| s.who == *who));
+    if sayings.is_empty() {
+        return Vec::new();
+    }
+    let top = if play.strip > 0.0 { STRIP + 3 } else { 4 };
+    let low = HIGH - play.lifted().max(if play.scene.choices.is_empty() { 0 } else { choices_high(play) }) - 3;
+    let space = Rect::new(5, top, WIDE - 10, low - top);
+    let mut way = in_the_way(play);
+    let mut taken: Vec<Rect> = Vec::new();
+    for saying in &sayings {
+        let face = Face::Big;
+        let text = &saying.line.text;
+        // Somebody who is not in the picture speaks from the upper edge.
+        let head = play.person_at(&saying.who).map_or((WIDE / 2, 60), |(_, head)| (head.0.round() as i32, head.1.round() as i32 - 5));
+        let size = |lines: &[String]| {
+            (lines.iter().map(|l| letters::width(face, l)).max().unwrap_or(0), lines.len() as i32 * face.line())
+        };
+        // Words stay where they are, and go along with the head, until somebody's face comes in the way.
+        let old = play.placed.get(&saying.who).filter(|p| p.text == *text).map(|p| {
+            let (w, h) = size(&p.lines);
+            (p.lines.clone(), Rect::new(head.0 + p.from.0, head.1 + p.from.1, w, h).kept_in(&space))
+        });
+        let old = old.filter(|(_, r)| r.y + r.h <= low && way.iter().all(|(o, k)| *k < ON_HEAD || !r.meets(o)));
+        let (lines, r) = old.unwrap_or_else(|| place(text, head, &space, &way));
+        let kept = Placed { text: text.clone(), lines: lines.clone(), from: (r.x - head.0, r.y - head.1) };
+        play.placed.insert(saying.who.clone(), kept);
+
         let colour = play.story.actors.get(&saying.who).map_or(PALE, |a| if a.color == 0 { PALE } else { a.color });
         let edge = ink(mix(colour, EDGE, 0.9));
         for (nr, line) in lines.iter().enumerate() {
-            let x = r.x + (w - letters::width(face, line)) / 2;
+            let x = r.x + (r.w - letters::width(face, line)) / 2;
             letters::shade(out, face, x, r.y + 2 + nr as i32 * face.line(), line, thin(EDGE, 60));
         }
         for (nr, line) in lines.iter().enumerate() {
-            let x = r.x + (w - letters::width(face, line)) / 2;
+            let x = r.x + (r.w - letters::width(face, line)) / 2;
             letters::edged(out, face, x, r.y + 2 + nr as i32 * face.line(), line, ink(colour), edge);
         }
+        way.push((r, ON_HEAD));
         taken.push(r);
     }
     taken
@@ -378,9 +473,9 @@ fn speech(play: &mut Play, out: &mut Pic) -> Vec<Rect> {
 
 fn choices(play: &Play, out: &mut Pic) {
     let (face, boxes) = choice_boxes(play);
-    let Some(top) = boxes.first().map(|b| b.1.y) else { return };
-    out.rect(Rect::new(0, top - 3, WIDE, HIGH - top + 3), thin(NIGHT, 225));
-    out.rect(Rect::new(0, top - 3, WIDE, 1), ink(LINE));
+    let Some(top) = boxes.first().map(|b| b.1.y - 3) else { return };
+    out.rect(Rect::new(0, top, WIDE, HIGH - top), thin(NIGHT, 248));
+    out.rect(Rect::new(0, top, WIDE, 1), ink(LINE));
     let hero = play.story.actors.get(&play.scene.hero).map_or(PALE, |a| if a.color == 0 { PALE } else { a.color });
     for (nr, (lines, r)) in boxes.iter().enumerate() {
         let near = play.hover == Hover::Choice(nr);

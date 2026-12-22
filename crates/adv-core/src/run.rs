@@ -34,6 +34,12 @@ fn text(v: &Value) -> String {
     }
 }
 
+/// How many units of speed the way from a to b takes.
+fn effort(kind: RoomKind, a: Spot, b: Spot) -> f32 {
+    let deep = if kind == RoomKind::Flat { DEPTH } else { 1.0 };
+    (a.x - b.x).hypot((a.y - b.y) / deep)
+}
+
 fn dist(a: Spot, b: Spot) -> f32 {
     (a.x - b.x).hypot(a.y - b.y)
 }
@@ -211,6 +217,14 @@ impl Game {
         self.s.threads.iter().any(|t| t.holds())
     }
 
+    /// How long a clip lasts for this actor in the room they are in.
+    fn clip_length(&self, who: &str, clip: &str) -> f32 {
+        let room = self.s.actors.get(who).and_then(|b| b.room.as_ref()).and_then(|r| self.story.rooms.get(r));
+        let kind = room.map_or(RoomKind::Flat, |r| r.kind);
+        let told = self.clips.get(who).and_then(|k| k[kind as usize].get(clip)).copied();
+        told.filter(|t| t.is_finite() && *t > 0.0).unwrap_or_else(|| clip_seconds(clip))
+    }
+
     /// Whether another script has the stage.
     fn barred(&self, me: u64) -> bool {
         self.s.threads.iter().any(|t| t.id != me && t.holds() && t.wait != Wait::Enter(me))
@@ -223,7 +237,7 @@ impl Game {
             Wait::Time(left) => *left <= 0.0,
             Wait::Line(id) => self.s.speech.iter().all(|p| p.id != *id),
             Wait::Walk(who, id) => body(who).and_then(|b| b.walk.as_ref()).is_none_or(|w| w.id != *id),
-            Wait::Clip(who, id) => body(who).and_then(|b| b.clip.as_ref()).is_none_or(|c| c.id != *id || c.time >= clip_seconds(&c.name)),
+            Wait::Clip(who, id) => body(who).and_then(|b| b.clip.as_ref()).is_none_or(|c| c.id != *id || c.time >= self.clip_length(who, &c.name)),
             Wait::Fade => self.s.fade.now == self.s.fade.goal,
             Wait::Choice(_) => false,
             Wait::Enter(id) => {
@@ -564,7 +578,7 @@ impl Game {
         let heard = !(away && th.kind == Kind::Side && !th.holds());
         let id = self.id();
         self.s.speech.retain(|p| p.who != who);
-        let length = line_seconds(&line.text);
+        let length = self.parts_of(&line.text).iter().map(|p| line_seconds(&p.1)).sum();
         self.s.speech.push(Speech { id, by: th.id, who: who.into(), line: line.clone(), time: 0.0, length, heard });
         if heard && self.skip.is_none() {
             self.s.events.push(Event::Said(Saying { who: who.into(), line: line.clone(), time: 0.0 }));
@@ -626,14 +640,18 @@ impl Game {
 
     /// Lets a little time pass, then runs the scripts.
     pub(crate) fn pass(&mut self, dt: f32) {
+        let over = |(id, b): (&Name, &Body)| {
+            let c = b.clip.as_ref().filter(|c| !c.hold)?;
+            (c.time + dt >= self.clip_length(id, &c.name)).then(|| id.clone())
+        };
+        let over: Vec<Name> = self.s.actors.iter().filter_map(over).collect();
         let s = &mut self.s;
         for (id, b) in &mut s.actors {
             b.shown_time += dt;
-            if let Some(c) = &mut b.clip {
+            if over.contains(id) {
+                b.clip = None;
+            } else if let Some(c) = &mut b.clip {
                 c.time += dt;
-                if !c.hold && c.time >= clip_seconds(&c.name) {
-                    b.clip = None;
-                }
             }
             let Some(w) = &mut b.walk else { continue };
             let Some(room) = b.room.as_ref().and_then(|r| self.story.rooms.get(r)) else { continue };
@@ -641,12 +659,21 @@ impl Game {
             if speed.is_nan() || speed <= 0.0 {
                 speed = SPEED;
             }
-            let mut left = dt * if room.kind == RoomKind::Flat { speed * scale_at(room, b.at.y).max(0.1) } else { speed / 32.0 };
+            let size = if room.kind == RoomKind::Flat { scale_at(room, b.at.y).max(0.1) } else { 1.0 };
+            let mut left = dt * if room.kind == RoomKind::Flat { speed * size } else { speed / 32.0 };
             while let Some(&next) = w.path.first() {
-                let far = dist(b.at, next);
+                let far = effort(room.kind, b.at, next);
                 b.facing = toward(b.at, next).unwrap_or(b.facing);
+                let share = if far > left { left / far } else { 1.0 };
+                let step = Spot { x: (next.x - b.at.x) * share, y: (next.y - b.at.y) * share };
+                // Only what goes the way the actor looks moves the legs.
+                b.stride += match (room.kind, b.facing) {
+                    (RoomKind::Space, _) => step.x.hypot(step.y),
+                    (_, Facing::Left | Facing::Right) => step.x.abs() / size,
+                    _ => step.y.abs() / DEPTH / size,
+                };
                 if far > left {
-                    b.at = Spot { x: b.at.x + (next.x - b.at.x) * left / far, y: b.at.y + (next.y - b.at.y) * left / far };
+                    b.at = Spot { x: b.at.x + step.x, y: b.at.y + step.y };
                     break;
                 }
                 left -= far;
@@ -685,7 +712,7 @@ impl Game {
                 None => "stand",
             };
             if b.shown != name {
-                (b.shown, b.shown_time) = (name.into(), 0.0);
+                (b.shown, b.shown_time, b.stride) = (name.into(), 0.0, 0.0);
             }
         }
     }
@@ -760,12 +787,20 @@ impl Game {
             }
             Input::NextLine => {
                 // Rather a line of the action, cutscene or talk than one said by the way.
-                let s = &mut self.s;
+                let s = &self.s;
                 let main: Vec<u64> = s.threads.iter().filter(|t| t.kind == Kind::Player || t.holds()).map(|t| t.id).collect();
                 let any = s.speech.iter().any(|p| main.contains(&p.by));
-                let before = s.speech.len();
-                s.speech.retain(|p| if any { !main.contains(&p.by) } else { !p.heard });
-                s.speech.len() < before
+                let meant = |p: &Speech| if any { main.contains(&p.by) } else { p.heard };
+                // Where the next part of each of them begins, if there is one.
+                let next = |p: &Speech| self.parts_of(&p.line.text).iter().map(|part| part.0).find(|from| *from > p.time);
+                let jumps: Vec<(u64, Option<f32>)> = s.speech.iter().filter(|p| meant(p)).map(|p| (p.id, next(p))).collect();
+                for (id, to) in &jumps {
+                    match to {
+                        Some(time) => self.s.speech.iter_mut().filter(|p| p.id == *id).for_each(|p| p.time = *time),
+                        None => self.s.speech.retain(|p| p.id != *id),
+                    }
+                }
+                !jumps.is_empty()
             }
             Input::SkipScene => {
                 // The rest runs as always, only fast and unheard, so it ends just as when watched.
@@ -861,7 +896,9 @@ impl Game {
                 None => default.or_else(first),
             }
         })?;
-        if let Some(root) = exact(&verb).or_else(|| plain(&verb)) {
+        // What the verb alone does says nothing about the item: the herring must not ring the bell.
+        let own = if with.is_some() { exact(&verb) } else { plain(&verb) };
+        if let Some(root) = own {
             return Some(root_frame(root));
         }
         drop(root);

@@ -75,6 +75,7 @@ impl Film {
                 while play.over().is_some_and(|s| s < 2.0) {
                     play.tick(PACE);
                 }
+                play.settle();
             }
             Step::Next => {
                 if !play.next_line() {
@@ -126,7 +127,7 @@ impl Film {
     /// Clicks on a thing of the room; does without the mouse what is in the satchel or not in the picture.
     fn act(&mut self, play: &mut Play, verb: Option<Name>, target: &str, with: Option<Name>) {
         // A line of somebody in the background would take the click.
-        for _ in 0..4 {
+        for _ in 0..12 {
             if !play.next_line() {
                 break;
             }

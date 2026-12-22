@@ -35,6 +35,12 @@ impl Rect {
     pub fn meets(&self, o: &Rect) -> bool {
         self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
     }
+    /// How many dots two of them share.
+    pub fn shared(&self, o: &Rect) -> i32 {
+        let w = (self.x + self.w).min(o.x + o.w) - self.x.max(o.x);
+        let h = (self.y + self.h).min(o.y + o.h) - self.y.max(o.y);
+        w.max(0) * h.max(0)
+    }
     /// Moved, not cut, so that it lies in `room`; what is larger than the room begins at its top left.
     pub fn kept_in(mut self, room: &Rect) -> Rect {
         self.x = self.x.min(room.x + room.w - self.w).max(room.x);

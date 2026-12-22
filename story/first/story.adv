@@ -190,6 +190,10 @@ fallback use {
   { play nell shrug nowait  nell: "Those two have nothing to say to each other. Or to me." }
   { nell: "I'm stubborn, not hopeful." }
   { nell: "A good idea for some other night." }
+  { nell: "I could, but then I'd have to explain it." }
+  { nell: "There are two kinds of wrong tool. This is the other one." }
+  { nell: "I try it in my head first. In there, it ends badly." }
+  { play nell shrug nowait  nell: "Not every two things in the world make a third." }
 }
 fallback take {
   { nell: "It is better off where it is, and so is my back." }

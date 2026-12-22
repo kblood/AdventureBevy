@@ -59,7 +59,8 @@ pub struct Verb {
     pub joiner: Option<String>,
 }
 
-/// What a verb does to a thing. `with` is the item used on it; `None` is the verb alone.
+/// What a verb does to a thing. `with` is the item used on it; `None` is the verb alone, and never answers for an item: a
+/// pair without an answer of its own gets the `fallback` of the verb.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Answer {
     pub verb: Name,
@@ -75,7 +76,8 @@ pub struct Actor {
     pub look: String,
     /// Colour of the spoken words, 0xRRGGBB.
     pub color: u32,
-    /// Floor units a second in a flat room at scale 1; metres a second in space is `speed / 32`.
+    /// Floor units a second in a flat room at scale 1, across the picture; up and down it goes slower, see `Sheet::pace`.
+    /// Metres a second in space is `speed / 32`.
     pub speed: f32,
     /// The verb of a plain click on them.
     pub default_verb: Option<Name>,
@@ -127,7 +129,8 @@ pub struct Camera {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Object {
     pub label: String,
-    /// Where it can be clicked. Flat: on the picture. Space: its footprint on the floor.
+    /// Where it can be clicked. Flat: on the picture; when it has a layer that drifts, where it lies while the left edge of
+    /// the room is in view, and the area then moves with the layer. Space: its footprint on the floor.
     pub area: Area,
     /// Height for clicking in space, metres.
     pub tall: f32,
@@ -271,7 +274,7 @@ pub enum Input {
     /// `target` and `with` are objects of the room, actors or items. `verb: None` is the default one.
     Act { verb: Option<Name>, target: Name, with: Option<Name> },
     Choose(usize),
-    /// Ends the line that is being said.
+    /// Ends the line that is being said, or the part of it that is shown.
     NextLine,
     /// Jumps to the end of a cutscene.
     SkipScene,
@@ -305,6 +308,9 @@ pub struct ActorNow {
     /// "stand", "walk", "talk" or one started by `Play`, and seconds since it began.
     pub clip: Name,
     pub clip_time: f32,
+    /// How far the walk has gone since it began, in floor units at scale 1: across the picture while the actor looks to a
+    /// side, up and down it (as much more as that way is slower) while looking to front or back. A walk clip follows it.
+    pub stride: f32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -317,6 +323,7 @@ pub struct ObjectNow {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Saying {
     pub who: Name,
+    /// In a [`Scene`] the text is the part to be shown now, when the line is too long to be shown at once; the key stays.
     pub line: Line,
     pub time: f32,
 }
@@ -355,8 +362,8 @@ pub struct Sheet {
     pub columns: u32,
     /// The point between the feet, in the frame.
     pub foot: [f32; 2],
-    /// Floor units a second for which the walk is drawn at its own `fps`; it is played faster or slower to fit the real
-    /// speed, so that feet do not slide. 0: always at its own.
+    /// Floor units a second, across the picture, for which the walk is drawn at its own `fps`; it is played faster or slower
+    /// to fit the real speed along the axis it looks to, so that feet do not slide. 0: always at its own.
     #[serde(default)]
     pub pace: f32,
     /// Key: "walk_side", "walk_front", "walk_back" and so on. Side looks right; left is its mirror picture.

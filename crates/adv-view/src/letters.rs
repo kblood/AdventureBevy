@@ -441,21 +441,84 @@ pub fn wrap(face: Face, text: &str, room: i32) -> Vec<String> {
     lines
 }
 
-/// Like [`wrap`], with as many lines but all about equally long.
+/// Like [`wrap`], with as many lines but all about equally long, and rather broken after a comma or a stop.
 pub fn balanced(face: Face, text: &str, room: i32) -> Vec<String> {
-    let mut best = wrap(face, text, room);
-    if best.len() > 1 {
-        let mut narrow = room - 4;
-        while narrow > 40 {
-            let lines = wrap(face, text, narrow);
-            if lines.len() > best.len() {
-                break;
-            }
-            best = lines;
-            narrow -= 4;
-        }
+    let plain = wrap(face, text, room);
+    let words: Vec<&str> = text.split(' ').filter(|w| !w.is_empty()).collect();
+    if plain.len() < 2 || text.contains('\n') {
+        return plain;
     }
-    best
+    // Where each word ends, all in one line; a line from word i to j is as wide as the difference.
+    let between = face.space() + 2;
+    let mut ends = vec![-between];
+    for (i, w) in words.iter().enumerate() {
+        ends.push(ends[i] + between + width(face, w));
+    }
+    let whole = width(face, text);
+    let wide = |i: usize, j: usize| ends[j] - ends[i] - between;
+    let even = whole as f32 / plain.len() as f32;
+    // For each line: the lowest cost of having the first j words down, and where that line begins.
+    let mut rows = vec![vec![(0.0f32, 0usize)]];
+    rows[0].resize(words.len() + 1, (f32::INFINITY, 0));
+    for nr in 0..plain.len() {
+        let next = (0..=words.len()).map(|j| {
+            let line = |i: usize| {
+                let w = wide(i, j);
+                let rest = j < words.len() && pause(words[j - 1]).is_some();
+                let bonus = if rest { (even / 7.0).powi(2) } else { 0.0 };
+                let cost = if w > room { f32::INFINITY } else { (w as f32 - even).powi(2) - bonus };
+                (rows[nr][i].0 + cost, i)
+            };
+            (0..j).map(line).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap_or((f32::INFINITY, 0))
+        });
+        let next = next.collect();
+        rows.push(next);
+    }
+    let mut end = words.len();
+    if !rows[plain.len()][end].0.is_finite() {
+        return plain;
+    }
+    let mut lines = Vec::new();
+    for row in rows[1..].iter().rev() {
+        let from = row[end].1;
+        lines.push(words[from..end].join(" "));
+        end = from;
+    }
+    lines.reverse();
+    lines
+}
+
+/// Whether one may breathe after this word: `true` after a whole sentence, `false` after a comma and the like.
+fn pause(word: &str) -> Option<bool> {
+    match word.trim_end_matches(['\'', '"', '’', '”', ')']).chars().last()? {
+        '.' | '!' | '?' | '…' => Some(true),
+        ',' | ';' | ':' | '–' | '—' => Some(false),
+        _ => None,
+    }
+}
+
+/// Lines of spoken words shown at once, and how wide they may be for that.
+pub const LINES: usize = 3;
+const SPOKEN: i32 = 210;
+
+/// Breaks spoken words that are too long to be shown at once into parts of about the same length, between sentences if it can.
+pub fn parts(text: &str) -> Vec<String> {
+    let words: Vec<&str> = text.split(' ').filter(|w| !w.is_empty()).collect();
+    if words.len() < 2 || wrap(Face::Big, text, SPOKEN).len() <= LINES {
+        return vec![text.to_owned()];
+    }
+    let halves = |i: usize| (words[..i].join(" "), words[i..].join(" "));
+    let cost = |i: &usize| {
+        let (a, b) = halves(*i);
+        let rough = match pause(words[i - 1]) {
+            Some(true) => 0,
+            Some(false) => 100,
+            None => 350,
+        };
+        (width(Face::Big, &a) - width(Face::Big, &b)).abs() + rough
+    };
+    let (a, b) = halves((1..words.len()).min_by_key(cost).unwrap_or(1));
+    parts(&a).into_iter().chain(parts(&b)).collect()
 }
 
 /// Cuts a text to `room` dots, with dots at the end when something is missing.
@@ -539,5 +602,14 @@ mod tests {
             assert!(lines.iter().all(|l| width(Face::Big, l) <= 120));
         }
         assert_eq!(wrap(Face::Small, "aaaaaaaaaaaa", 20).concat(), "aaaaaaaaaaaa");
+        // Even lines matter more than the stop, but of two breaks that are about as good the one after a comma wins.
+        assert_eq!(balanced(Face::Big, text, 200), ["Polished every day. By someone", "with nothing else to do."]);
+        assert_eq!(balanced(Face::Big, "One lantern, full, trimmed and lit.", 120), ["One lantern, full,", "trimmed and lit."]);
+        let long = "Dead slow, and round the long way. You hold the lantern. If it goes out, I want it to be your fault. Or his.";
+        let long = format!("{long} {long}");
+        let parts = parts(&long);
+        let fits = |p: &String| p.ends_with('.') && wrap(Face::Big, p, SPOKEN).len() <= LINES;
+        assert!(parts.len() > 1 && parts.iter().all(fits), "{parts:#?}");
+        assert_eq!(parts.join(" "), long);
     }
 }

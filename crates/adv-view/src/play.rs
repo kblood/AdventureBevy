@@ -3,14 +3,14 @@
 
 use crate::{
     HIGH, WIDE,
-    art::Art,
+    art::{Art, sheet_clips},
     flat::{self, Eye},
-    hud, lens, menu,
-    pixels::Pic,
+    hud, lens, letters, menu,
+    pixels::{Pic, Rect},
 };
 use adv_contract::{Event, Input, Name, Room, RoomKind, Scene, Spot, Story, Verb};
 use adv_core::Game;
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 /// Words of the program itself. Everything else comes from the story.
 pub mod words {
@@ -110,6 +110,16 @@ pub struct Play {
     /// The item that is about to be used on something.
     pub hand: Option<Name>,
     pub eye: Eye,
+    /// So many dots the picture of the room is moved up, so that the lines to choose from do not hide those who talk, and
+    /// where that is going.
+    lift: f32,
+    lift_to: f32,
+    /// Objects on layers that move slower or faster than the room, and that `drift`.
+    drifts: BTreeMap<Name, f32>,
+    /// What the player last did something to: words keep off it.
+    pub about: Option<Name>,
+    /// Where the words of everybody who speaks were put.
+    pub placed: BTreeMap<Name, hud::Placed>,
     /// Seconds since the program began, for small movements of the panels.
     pub clock: f32,
     /// How far the strip has come down, 0 to 1.
@@ -159,6 +169,11 @@ impl Play {
             verb: None,
             hand: None,
             eye: Eye { x: 0.0, clock: 0.0, zoom: 1 },
+            lift: 0.0,
+            lift_to: 0.0,
+            drifts: BTreeMap::new(),
+            about: None,
+            placed: BTreeMap::new(),
             clock: 0.0,
             strip: 0.0,
             strip_until: 0.0,
@@ -190,15 +205,19 @@ impl Play {
         self.menu = None;
         self.fresh = true;
         self.scene = self.game.scene();
-        self.look_at_once();
+        self.arrive();
     }
 
-    /// Tells the game how large everybody is, for clicks.
+    /// Tells the game what only pictures and letters know: how large everybody is, for clicks, how long their clips last, and
+    /// where long lines are broken.
     fn measure(&mut self) {
         for id in self.story.actors.keys() {
             let figure = self.art.figure(&self.story, id);
             self.game.set_size(id, figure.wide, figure.tall);
+            self.game.set_clips(id, RoomKind::Flat, sheet_clips(&figure.sheet));
+            self.game.set_clips(id, RoomKind::Space, self.art.model_clips(&self.story, id));
         }
+        self.game.set_parts(letters::parts);
     }
 
     /// Changes how the hero is drawn, at once.
@@ -207,9 +226,57 @@ impl Play {
         self.measure();
     }
 
-    fn look_at_once(&mut self) {
+    /// In a room, by a door or from a saved game.
+    fn arrive(&mut self) {
         self.eye.clock = 0.0;
         self.eye.x = self.room().map_or(0.0, |r| flat::wanted_x(r, &self.scene));
+        (self.lift, self.lift_to, self.about) = (0.0, 0.0, None);
+        self.placed.clear();
+        self.drifts.clear();
+        let Some(room) = self.story.rooms.get(&self.scene.room).filter(|r| r.kind == RoomKind::Flat) else { return };
+        let backdrop = self.art.backdrop(if room.look.is_empty() { &self.scene.room } else { &room.look });
+        for (layer, _) in backdrop.layers.iter().filter(|l| l.0.drift != 1.0) {
+            if let Some(id) = flat::owner(layer, room) {
+                self.drifts.insert(id.clone(), layer.drift);
+            }
+        }
+    }
+
+    /// How far to the right of its area an object is seen, as its layer drifts.
+    fn moved(&self, id: &str) -> f32 {
+        self.drifts.get(id).map_or(0.0, |drift| self.eye.x * (1.0 - drift))
+    }
+
+    /// Whole dots the picture of the room is moved up now.
+    pub fn lifted(&self) -> i32 {
+        self.lift.round() as i32
+    }
+
+    /// Lets the picture be where it is going: for pictures of one moment.
+    pub fn settle(&mut self) {
+        self.lift = self.lift_to;
+    }
+
+    /// While something can be chosen, everybody in the picture stands above the lines, as far as their heads allow it. It stays so
+    /// until the talk is over, or the picture would go up and down with every answer.
+    fn raise(&mut self, seconds: f32) {
+        if self.scene.ended || (self.scene.choices.is_empty() && !self.scene.locked) {
+            self.lift_to = 0.0;
+        } else if !self.scene.choices.is_empty() {
+            let top = HIGH - hud::choices_high(self);
+            let (mut feet, mut head) = (0.0f32, HIGH as f32);
+            for id in self.scene.actors.iter().map(|a| a.id.clone()).collect::<Vec<_>>() {
+                let Some((low, high)) = self.person_at(&id).filter(|p| p.0.0 > 0.0 && p.0.0 < WIDE as f32) else { continue };
+                (feet, head) = (feet.max(low.1), head.min(high.1));
+            }
+            let lifted = self.lifted() as f32;
+            let wanted = (feet + lifted + 5.0 - top as f32).min(head + lifted - 8.0).min((HIGH - top) as f32);
+            self.lift_to = self.lift_to.max(wanted.round());
+        }
+        self.lift += (self.lift_to - self.lift) * (1.0 - (-12.0 * seconds).exp());
+        if (self.lift_to - self.lift).abs() < 0.5 {
+            self.lift = self.lift_to;
+        }
     }
 
     pub fn room(&self) -> Option<&Room> {
@@ -246,7 +313,7 @@ impl Play {
         }
         if self.scene.room != before {
             (self.verb, self.hand, self.task) = (None, None, None);
-            self.look_at_once();
+            self.arrive();
         } else if let Some(room) = self.room() {
             let to = flat::wanted_x(room, &self.scene);
             // Follows softly; a look somewhere else goes slower than the hero walks away.
@@ -259,6 +326,7 @@ impl Play {
         if self.scene.locked || !self.scene.choices.is_empty() {
             (self.verb, self.hand, self.pinned) = (None, None, false);
         }
+        self.raise(seconds);
         self.page = self.page.min(self.scene.items.len().saturating_sub(1) / hud::CELLS);
         self.ended_at = if self.scene.ended { self.ended_at.or(Some(self.clock)) } else { None };
         if self.note.as_ref().is_some_and(|n| self.clock - n.1 > 2.0) {
@@ -361,14 +429,16 @@ impl Play {
     /// The thing of the room under a dot of the picture.
     pub fn thing_at(&self, x: f32, y: f32) -> Option<Name> {
         let room = self.room()?;
+        let y = y + self.lifted() as f32;
         match room.kind {
-            RoomKind::Flat => self.game.hit(Spot { x: x + self.eye.x, y }),
+            RoomKind::Flat => self.game.hit_moved(Spot { x: x + self.eye.x, y }, |id| self.moved(id)),
             RoomKind::Space => lens::thing_under(room, &self.scene, x, y),
         }
     }
 
     pub fn floor_at(&self, x: f32, y: f32) -> Option<Spot> {
         let room = self.room()?;
+        let y = y + self.lifted() as f32;
         match room.kind {
             RoomKind::Flat => Some(Spot { x: x + self.eye.x, y }),
             RoomKind::Space => lens::Lens::of(room).ray(x, y).floor(),
@@ -390,7 +460,15 @@ impl Play {
 
     /// Tells the game what the player does, and remembers whether it was of any use.
     pub fn give(&mut self, input: Input) {
+        let about = match &input {
+            Input::Act { target, .. } => Some(Some(target.clone())),
+            Input::Go(_) => Some(None),
+            _ => None,
+        };
         self.refused = !self.game.try_input(input);
+        if let Some(about) = about.filter(|_| !self.refused) {
+            self.about = about;
+        }
     }
 
     fn act(&mut self, verb: Option<Name>, target: Name, with: Option<Name>) {
@@ -642,14 +720,17 @@ impl Play {
         hud::draw(self, out);
     }
 
-    /// Both, without Bevy; a room in space becomes a sketch of boxes.
+    /// Both, one over the other, without Bevy; a room in space becomes a sketch of boxes.
     pub fn draw_plain(&mut self) -> Pic {
-        let mut out = Pic::new(WIDE, HIGH);
+        let mut room = Pic::new(WIDE, HIGH);
         if self.in_space() {
-            lens::sketch(&mut out, &self.story, &self.scene);
+            lens::sketch(&mut room, &self.story, &self.scene);
         } else {
-            self.draw_room(&mut out, 1);
+            self.draw_room(&mut room, 1);
         }
+        let mut out = Pic::new(WIDE, HIGH);
+        let lifted = self.lifted();
+        out.lay(&room, Rect::new(0, lifted, WIDE, HIGH - lifted), 0, 0);
         let mut glass = Pic::new(WIDE, HIGH);
         self.draw_glass(&mut glass);
         out.lay(&glass, glass.whole(), 0, 0);
@@ -660,34 +741,101 @@ impl Play {
     pub fn person_at(&mut self, id: &str) -> Option<((f32, f32), (f32, f32))> {
         let actor = self.scene.actors.iter().find(|a| a.id == id)?.clone();
         let size = if actor.scale > 0.0 { actor.scale } else { 1.0 };
+        let lifted = self.lifted() as f32;
         if self.in_space() {
             let lens = lens::Lens::of(self.room()?);
-            let see = |y| lens.see([actor.at.x, y, actor.at.y]).map(|(x, y, _)| (x, y));
+            let see = |y| lens.see([actor.at.x, y, actor.at.y]).map(|(x, y, _)| (x, y - lifted));
             Some((see(0.0)?, see(lens::TALL * size)?))
         } else {
             let figure = self.art.figure(&self.story, id);
-            let feet = (actor.at.x - self.eye.x, actor.at.y);
+            let feet = (actor.at.x - self.eye.x, actor.at.y - lifted);
             Some((feet, (feet.0, feet.1 - figure.tall * size)))
         }
+    }
+
+    /// What an object covers on the picture.
+    pub fn place_of(&self, name: &str) -> Option<Rect> {
+        let room = self.room()?;
+        let object = room.objects.get(name)?;
+        let (x, y, w, h) = if room.kind == RoomKind::Space {
+            lens::seen(room, object)?
+        } else {
+            let a = object.area;
+            (a.x + self.moved(name) - self.eye.x, a.y, a.w, a.h)
+        };
+        Some(Rect::new(x as i32, y as i32 - self.lifted(), w.ceil() as i32, h.ceil() as i32))
     }
 
     /// A dot of the picture that hits a thing of the room, for shot files. In a flat room the picture may have to scroll first.
     pub fn dot_on(&self, name: &str) -> Option<(f32, f32)> {
         let room = self.room()?;
         if room.kind == RoomKind::Space {
-            return lens::dot_on(room, &self.scene, name);
+            return lens::dot_on(room, &self.scene, name).map(|p| (p.0, p.1 - self.lifted() as f32));
         }
         let (x, y, w, h) = if let Some(o) = room.objects.get(name) {
-            (o.area.x, o.area.y, o.area.w, o.area.h)
+            (o.area.x + self.moved(name), o.area.y, o.area.w, o.area.h)
         } else {
             let a = self.scene.actors.iter().find(|a| a.id == name)?;
             let size = if a.scale > 0.0 { a.scale } else { 1.0 };
             (a.at.x - 6.0 * size, a.at.y - 44.0 * size, 12.0 * size, 40.0 * size)
         };
         let shares = [0.5, 0.25, 0.75, 0.1, 0.9];
-        let spots = shares.iter().flat_map(|j| shares.iter().map(move |i| (x + w * i - self.eye.x, y + h * j)));
+        let spots = shares.iter().flat_map(|j| shares.iter().map(move |i| (x + w * i - self.eye.x, y + h * j - self.lifted() as f32)));
         let seen = |p: &(f32, f32)| p.0 >= 1.0 && p.1 >= 1.0 && p.0 < WIDE as f32 - 1.0 && p.1 < HIGH as f32 - 1.0;
         let first = spots.clone().find(|p| seen(p) && self.thing_at(p.0, p.1).as_deref() == Some(name));
         first.or(spots.into_iter().find(seen))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        film::{Film, Stop},
+        open,
+    };
+    use std::path::Path;
+
+    /// The first story after these steps, and what they come to.
+    fn after(steps: &str) -> Play {
+        let (story, _) = open::story(&open::find(Path::new("story/first")).unwrap()).unwrap();
+        let mut film = Film::read(&story, "steps", steps).unwrap();
+        let mut play = Play::new(Arc::new(story), Art::new(open::find(Path::new("assets")).unwrap()), None, 1);
+        assert_ne!(film.run(&mut play), Stop::End, "ends with `shot`");
+        play
+    }
+
+    #[test]
+    fn a_thing_is_clicked_where_its_layer_is_seen() {
+        let mut play = after("skip\nshot a");
+        // The middle of the tower lies at 309 of the picture that drifts at 0.4.
+        for eye in [30.0, 100.0, 160.0] {
+            play.eye.x = eye;
+            let seen = 309.0 - 0.4 * eye;
+            assert_eq!(play.thing_at(seen, 60.0).as_deref(), Some("lighthouse"), "{eye}");
+            assert_eq!(play.place_of("lighthouse").map(|r| r.holds(seen, 60.0)), Some(true), "{eye}");
+            assert_ne!(play.thing_at(seen - 30.0, 40.0).as_deref(), Some("lighthouse"), "{eye}");
+        }
+    }
+
+    #[test]
+    fn those_who_talk_stand_above_the_choices() {
+        let mut play = after("skip\ntalk barnaby\nchoose Will you take me across\nexpect asked_crossing\nshot a");
+        assert!(!play.scene.choices.is_empty());
+        let top = (HIGH - hud::choices_high(&play)) as f32;
+        for id in ["nell", "barnaby"] {
+            let (feet, head) = play.person_at(id).unwrap();
+            assert!(feet.1 <= top && head.1 > 0.0, "{id}: {feet:?} {head:?}, the lines begin at {top}");
+        }
+    }
+
+    #[test]
+    fn clips_last_as_long_as_their_pictures() {
+        let mut play = after("shot a");
+        let (story, sheet) = (play.story.clone(), play.art.figure(&play.story, "nell").sheet.clone());
+        let flat = sheet_clips(&sheet);
+        let space = play.art.model_clips(&story, "nell");
+        assert!((flat["use"] - 0.5).abs() < 0.01, "{flat:?}");
+        assert!((space["use"] - 1.1).abs() < 0.05, "{space:?}");
     }
 }

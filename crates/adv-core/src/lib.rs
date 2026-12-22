@@ -9,6 +9,7 @@
 //!   goes on when `enter` is not in a cutscene and not speaking.
 //! - `Visited(room)` stays false until the first `enter` of that room is over.
 //! - One cutscene or talk at a time: a second one waits for its turn.
+//! - `use X with Y` never falls back to the plain `use` of either: without an answer of its own it gets a `fallback`.
 //! - Walks to a written spot, a stand place included, end exactly there, even off the floor. Clicks stay on the floor.
 mod play;
 mod run;
@@ -28,13 +29,16 @@ const PIECE: f32 = 0.05;
 const STEPS: u32 = 20_000;
 /// A cutscene longer than this, in seconds, can not be skipped.
 const LONGEST: f32 = 900.0;
+/// Up and down a flat picture one walks at this share of the speed across it: the floor is seen from the side, so a step
+/// there covers fewer dots.
+pub const DEPTH: f32 = 0.4;
 
 /// How long words stay, in seconds.
 pub fn line_seconds(text: &str) -> f32 {
     (0.6 + 0.055 * text.chars().count() as f32).max(1.2)
 }
 
-/// How long a clip begun with `Play` lasts, in seconds.
+/// How long a clip begun with `Play` lasts, in seconds, when nobody has told the real length with [`Game::set_clips`].
 pub fn clip_seconds(clip: &str) -> f32 {
     match clip {
         "take" | "low" => 0.75,
@@ -61,6 +65,10 @@ pub struct Game {
     s: State,
     faults: Vec<String>,
     sizes: BTreeMap<Name, (f32, f32)>,
+    /// By actor and `RoomKind`: real lengths of clips.
+    clips: BTreeMap<Name, [BTreeMap<Name, f32>; 2]>,
+    /// Breaks a long line into the parts that are shown one after another.
+    parts: Option<fn(&str) -> Vec<String>>,
     /// The cutscene that is being skipped.
     skip: Option<u64>,
 }
@@ -75,10 +83,14 @@ impl Game {
             random: seed,
             ..Default::default()
         };
-        let mut game = Game { story, s, faults: vec![], sizes: BTreeMap::new(), skip: None };
+        let mut game = Game::made(story, s);
         game.spawn(Kind::Start, None, Frame::Block { root: Root::Start, path: vec![], at: 0, cut: None });
         game.run();
         game
+    }
+
+    fn made(story: Arc<Story>, s: State) -> Game {
+        Game { story, s, faults: vec![], sizes: BTreeMap::new(), clips: BTreeMap::new(), parts: None, skip: None }
     }
 
     /// Time goes on. More than a minute at once counts as a minute.
@@ -119,6 +131,34 @@ impl Game {
         self.sizes.insert(actor.into(), (width, height));
     }
 
+    /// Seconds that the clips of an actor last in rooms of this kind. Replaces what was told before; a clip that is not in the
+    /// list lasts as long as [`clip_seconds`] says.
+    pub fn set_clips(&mut self, actor: &str, kind: RoomKind, seconds: BTreeMap<Name, f32>) {
+        self.clips.entry(actor.into()).or_default()[kind as usize] = seconds;
+    }
+
+    /// How a line that is too long to be shown at once is broken. Without it every line is shown whole.
+    pub fn set_parts(&mut self, parts: fn(&str) -> Vec<String>) {
+        self.parts = Some(parts);
+    }
+
+    /// The parts of a line, and when each of them begins.
+    fn parts_of(&self, text: &str) -> Vec<(f32, String)> {
+        let list = self.parts.map(|f| f(text)).filter(|l| !l.is_empty()).unwrap_or_else(|| vec![text.to_owned()]);
+        let begin = |at: &mut f32, part: String| {
+            let from = *at;
+            *at += line_seconds(&part);
+            Some((from, part))
+        };
+        list.into_iter().scan(0.0, begin).collect()
+    }
+
+    /// The part of a line that is shown now.
+    fn part_now(&self, p: &Speech) -> Line {
+        let now = self.parts_of(&p.line.text).into_iter().rfind(|part| part.0 <= p.time);
+        Line { key: p.line.key.clone(), text: now.map_or_else(|| p.line.text.clone(), |part| part.1) }
+    }
+
     /// Whether a condition of the story holds now.
     pub fn holds(&self, when: &Expr) -> bool {
         run::truth(&self.eval(None, when))
@@ -143,6 +183,7 @@ impl Game {
                     scale: room.map_or(1.0, |r| scale_at(r, b.at.y)),
                     clip: b.shown.clone(),
                     clip_time: b.shown_time,
+                    stride: b.stride,
                 })
                 .collect(),
             objects: (room.iter().flat_map(|r| r.objects.keys()))
@@ -153,7 +194,7 @@ impl Game {
                 .collect(),
             items: s.items.clone(),
             saying: (s.speech.iter().filter(|p| p.heard))
-                .map(|p| Saying { who: p.who.clone(), line: p.line.clone(), time: p.time })
+                .map(|p| Saying { who: p.who.clone(), line: self.part_now(p), time: p.time })
                 .collect(),
             locked: s.ended || (choice.is_none() && self.locked()),
             choices: choice
@@ -167,11 +208,17 @@ impl Game {
     /// What lies under a spot of a flat room. Of objects the smallest wins; an actor wins when standing in front of it.
     /// The hero is never in the way.
     pub fn hit(&self, at: Spot) -> Option<Name> {
+        self.hit_moved(at, |_| 0.0)
+    }
+
+    /// Like `hit`, for a picture on which things have drifted: `moved` tells how far to the right of its area an object is
+    /// seen now.
+    pub fn hit_moved(&self, at: Spot, moved: impl Fn(&str) -> f32) -> Option<Name> {
         let room = self.story.rooms.get(&self.s.room).filter(|r| r.kind == RoomKind::Flat)?;
         let object = (room.objects.iter())
             .filter(|(id, o)| {
-                let a = o.area;
-                at.x >= a.x && at.x < a.x + a.w && at.y >= a.y && at.y < a.y + a.h && !self.thing(&self.s.room, id).hidden
+                let (a, x) = (o.area, at.x - moved(id));
+                x >= a.x && x < a.x + a.w && at.y >= a.y && at.y < a.y + a.h && !self.thing(&self.s.room, id).hidden
             })
             .min_by(|(_, a), (_, b)| (a.area.w * a.area.h).total_cmp(&(b.area.w * b.area.h)));
         let actor = (self.s.actors.iter())
@@ -242,7 +289,7 @@ impl Game {
         if s.music.is_some() {
             s.events.push(Event::Music(s.music.clone()));
         }
-        Ok(Game { story, s, faults: vec![], sizes: BTreeMap::new(), skip: None })
+        Ok(Game::made(story, s))
     }
 }
 

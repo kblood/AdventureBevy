@@ -2,11 +2,11 @@
 
 use crate::{
     HIGH, WIDE,
-    art::{Art, chessboard, frame, frame_at, haste},
+    art::{Art, chessboard, frame, frame_at, since},
     letters::{self, Face},
     pixels::{Pic, Rect, colour_of, ink, mix, thin},
 };
-use adv_contract::{Facing, Layer, Room, Scene, Story};
+use adv_contract::{Facing, Layer, Name, Room, Scene, Story};
 
 /// How a room is looked at.
 #[derive(Clone, Copy, Debug)]
@@ -26,10 +26,19 @@ pub fn wanted_x(room: &Room, scene: &Scene) -> f32 {
     (middle - WIDE as f32 / 2.0).clamp(0.0, (room.width - WIDE as f32).max(0.0))
 }
 
+/// The object a layer belongs to: the one with the name in `of`, or else with that look.
+pub fn owner<'a>(layer: &Layer, room: &'a Room) -> Option<&'a Name> {
+    let of = layer.of.as_ref()?;
+    let named = room.objects.get_key_value(of).map(|o| o.0);
+    named.or_else(|| room.objects.iter().find(|(_, o)| o.look.as_ref() == Some(of)).map(|o| o.0))
+}
+
 /// Whether a layer is to be seen, by the state of the object it belongs to. `None`: the room has no such object.
 pub fn layer_shows(layer: &Layer, room: &Room, scene: &Scene) -> Option<bool> {
-    let Some(of) = &layer.of else { return Some(true) };
-    let id = if room.objects.contains_key(of) { of } else { room.objects.iter().find(|(_, o)| o.look.as_ref() == Some(of))?.0 };
+    if layer.of.is_none() {
+        return Some(true);
+    }
+    let id = owner(layer, room)?;
     let now = scene.objects.iter().find(|o| &o.id == id)?;
     Some(now.visible && layer.state.as_ref().is_none_or(|s| *s == now.state))
 }
@@ -93,8 +102,7 @@ pub fn draw(out: &mut Pic, story: &Story, scene: &Scene, art: &mut Art, eye: Eye
                 let (x, y) = (snap(actor.at.x) - snap(eye.x), snap(actor.at.y));
                 shadow(out, x * zoom, y * zoom, figure.wide.min(30.0) * 0.42 * size * zoom);
                 let Some(clip) = art.clip(&figure, &actor.clip, actor.facing) else { continue };
-                let speed = story.actors.get(&actor.id).map_or(0.0, |a| a.speed);
-                let part = frame(&figure.sheet, frame_at(clip, actor.clip_time * haste(&figure.sheet, &actor.clip, speed)));
+                let part = frame(&figure.sheet, frame_at(clip, since(&figure.sheet, actor)));
                 let mirror = actor.facing == Facing::Left;
                 let (w, h) = (figure.sheet.w as f32, figure.sheet.h as f32);
                 let foot = if mirror { w - figure.sheet.foot[0] } else { figure.sheet.foot[0] };

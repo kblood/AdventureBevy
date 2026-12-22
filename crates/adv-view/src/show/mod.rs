@@ -63,6 +63,8 @@ struct Screen {
     zoom: i32,
     /// The same for the room in space.
     fine: i32,
+    /// So many dots the room is moved up: its upper edge is cut off.
+    lift: i32,
     glass: Handle<Image>,
     room: Handle<Image>,
     space: Handle<Image>,
@@ -130,6 +132,7 @@ pub fn run(options: Options) -> u8 {
         fit: (0.0, 0.0, 0.0),
         zoom: 1,
         fine: 1,
+        lift: 0,
         glass: Handle::default(),
         room: Handle::default(),
         space: Handle::default(),
@@ -240,7 +243,7 @@ fn upload(images: &mut Assets<Image>, to: &Handle<Image>, pic: &Pic) {
     }
 }
 
-/// Keeps the picture in the middle, enlarged by a whole number.
+/// Keeps the picture in the middle, enlarged by a whole number, and the room as high in it as the game wants.
 fn fit(
     mut screen: ResMut<Screen>,
     mut images: ResMut<Assets<Image>>,
@@ -259,9 +262,9 @@ fn fit(
     }
     let size = screen.size.as_vec2();
     let to = flat::fit((size.x, size.y));
-    let sharp = sitting.is_some_and(|s| s.0.sharp);
+    let (sharp, lift) = sitting.map_or((false, 0), |s| (s.0.sharp, s.0.lifted().clamp(0, HIGH - 1)));
     let (zoom, fine) = if sharp { ((to.0 as i32).clamp(1, FINEST), (to.0 as i32).max(1)) } else { (1, 1) };
-    if (to, zoom, fine) == (screen.fit, screen.zoom, screen.fine) {
+    if (to, zoom, fine, lift) == (screen.fit, screen.zoom, screen.fine, screen.lift) {
         return;
     }
     if zoom != screen.zoom || fine != screen.fine {
@@ -270,19 +273,23 @@ fn fit(
         screen.space = images.add(target((WIDE * fine) as u32, (HIGH * fine) as u32));
         screen.canvas = Pic::new(WIDE * zoom, HIGH * zoom);
     }
-    (screen.fit, screen.zoom, screen.fine) = (to, zoom, fine);
+    (screen.fit, screen.zoom, screen.fine, screen.lift) = (to, zoom, fine, lift);
     let (k, left, top) = to;
     let whole = Vec2::new(WIDE as f32, HIGH as f32) * k;
     // The camera looks at the middle of the output; the corner of the picture must lie on a whole dot.
     let middle = Vec2::new(left + whole.x / 2.0 - size.x / 2.0, size.y / 2.0 - top - whole.y / 2.0);
     for (sheet, mut sprite, mut at) in &mut sheets {
-        sprite.custom_size = Some(whole);
-        sprite.image = match sheet {
-            Sheet::Flat => screen.room.clone(),
-            Sheet::Space => screen.space.clone(),
-            Sheet::Glass => screen.glass.clone(),
+        let (image, dots, lift) = match sheet {
+            Sheet::Flat => (&screen.room, zoom, lift),
+            Sheet::Space => (&screen.space, fine, lift),
+            Sheet::Glass => (&screen.glass, 1, 0),
         };
-        at.translation = middle.extend(at.translation.z);
+        sprite.image = image.clone();
+        // What is left of the picture keeps its size and begins at the upper edge.
+        sprite.rect = Some(Rect::new(0.0, (lift * dots) as f32, (WIDE * dots) as f32, (HIGH * dots) as f32));
+        let cut = lift as f32 * k;
+        sprite.custom_size = Some(whole - Vec2::new(0.0, cut));
+        at.translation = (middle + Vec2::new(0.0, cut / 2.0)).extend(at.translation.z);
     }
 }
 

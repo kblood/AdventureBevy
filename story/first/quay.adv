@@ -45,6 +45,7 @@ room quay "Gannet Quay" flat {
       }
     }
     on use with boathook { sound bell  nell: "A longer way to ring the same bell." }
+    on use with herring { nell: "It would ring once, softly, and smell for a year." }
   }
 
   object crates "stack of crates" {
@@ -84,7 +85,7 @@ room quay "Gannet Quay" flat {
   }
 
   object cat "cat" {
-    area 148,101,43,22  stand 176,153 back  look "cat" state asleep  default look
+    area 148,101,45,26  stand 176,153 back  look "cat" state asleep  default look
     on look {
       if cat_moved { nell: "It has moved over by exactly one crate. A cat doesn't retreat, it extends." }
       else { nell: "Fast asleep, on top of the one crate with writing on it. That's not luck. That's talent." }
@@ -163,12 +164,14 @@ room quay "Gannet Quay" flat {
   }
 
   object lighthouse "lighthouse" {
-    area 296,26,128,60  stand 296,153 back  look "lighthouse" state dark  default look
+    area 296,25,27,62  stand 296,153 back  look "lighthouse" state dark  default look
     on look {
       nell: "Gannet Point Light. Tall, white and dark, like a candle somebody is saving."
       if ferry { nell: "Barnaby will take me over now. The boat is right there." }
     }
     on use { nell: "It is half a mile away. I have long arms, but no." }
+    on use with lantern, oil { nell: "That is the right idea, half a mile too early." }
+    on use with lit_lantern { nell: "I hold it up. The lighthouse doesn't take the hint." }
     on take { nell: "They'd notice. Or, this month, perhaps they wouldn't." }
     on talk { nell: "What's wrong with you, then? ...It's always the quiet ones." }
   }
