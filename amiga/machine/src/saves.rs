@@ -42,13 +42,17 @@ impl Saves {
 
     /// The last game that was saved, or none.
     pub fn load(&mut self, disk: &mut Disk) -> Result<Option<&[u8]>, Fault> {
+        let found = self.get(disk);
+        disk.motor(false);
+        Ok(if found? { open(self.track, self.stamp).map(|g| g.1) } else { None })
+    }
+    fn get(&mut self, disk: &mut Disk) -> Result<bool, Fault> {
         let found = self.newest(disk)?;
         // The second track is what was read last.
         if let Some((0, _)) = found {
             self.read(disk, 0)?;
         }
-        disk.motor(false);
-        Ok(found.and_then(|_| open(self.track, self.stamp)).map(|g| g.1))
+        Ok(found.is_some())
     }
 
     /// `write` puts the game into the bytes that it gets, [`ROOM`] of them, and tells how many it took.

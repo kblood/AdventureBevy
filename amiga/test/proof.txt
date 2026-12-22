@@ -64,3 +64,19 @@ run 1900
 key 58
 run 300
 picture 18-loaded 20
+# A protected disk is said in the panel; without a disk the game waits for it.
+out
+run 100
+in after.adf protected
+run 100
+key 54
+run 200
+picture 19-protected 20
+out
+run 100
+key 02
+run 200
+picture 20-no-disk 3
+in after.adf
+run 700
+picture 21-disk-again 20

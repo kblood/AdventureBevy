@@ -10,6 +10,8 @@
 //   key 40                  press and let go a key, its Amiga code in hexadecimal
 //   picture quay 20         keep the screen as quay.ppm; fewer than 20 colours is a fault
 //   disk after.adf          keep the disk as it is now
+//   out                     take the disk out
+//   in after.adf protected  put in a disk that was kept, protected or not
 //   reset                   switch off and on again, the disk stays in
 #include "vaconfig.h"
 #include "VAmiga.h"
@@ -129,6 +131,12 @@ static int work(char **a) {
             std::string name;
             words >> name;
             v.df0.writeToFile(folder / name);
+        } else if (what == "out") {
+            v.df0.ejectDisk();
+        } else if (what == "in") {
+            std::string name, more;
+            words >> name >> more;
+            v.df0.insert(folder / name, more == "protected");
         } else if (what == "reset") {
             v.hardReset();
         } else {

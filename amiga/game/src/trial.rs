@@ -9,7 +9,7 @@ use ami_contract::{
     PANEL_TOP, WIDE,
     disk::Kind,
     figure::Figure,
-    panel::{ARROW, CELLS, Place, place},
+    panel::{ARROW, CELLS, PALE, Place, place},
     room::{ANY, Room},
     scene::{ACTORS, ActorNow, Facing, Saying, Scene},
     story::{self, STAND, Story, TALK, WALK, Words},
@@ -156,6 +156,18 @@ fn ground(machine: &mut Machine, parts: &mut Parts, stage: &Stage, nr: u8, lit: 
     parts.load_into(machine, Kind::Ground, nr, sub, unsafe { stage.grounds.clean.bytes() })
 }
 
+/// Asks for a disk until it is there.
+fn wait_for(disk: u8, machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) {
+    screen.clear();
+    screen.write(4, 4, b"Please put the disk of the game into the drive.", PALE);
+    while !parts.look(machine, disk) {
+        for _ in 0..25 {
+            time::wait_tick();
+        }
+    }
+    screen.clear();
+}
+
 pub fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Result<Infallible, Trouble> {
     let mut words = [0u8; 400];
     let words = write_words(&mut words);
@@ -277,14 +289,19 @@ pub fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Res
         {
             pointer::change(screen.pictures, ami_contract::panel::WAIT);
             screen.dark();
-            // SAFETY: nothing of the old room is shown or drawn any more.
-            unsafe {
-                machine.chip.back(marks.0);
-                machine.other.back(marks.1);
-            }
             let before = parts.ticks;
             (nr, walk, times) = (new, 0, Times::default());
-            here = enter(machine, parts, nell, nr, lit)?;
+            here = loop {
+                // SAFETY: nothing of the old room is shown or drawn any more.
+                unsafe {
+                    machine.chip.back(marks.0);
+                    machine.other.back(marks.1);
+                }
+                match enter(machine, parts, nell, nr, lit) {
+                    Err(Trouble::Disk(disk)) => wait_for(disk, machine, parts, screen),
+                    done => break done?,
+                }
+            };
             sentence.clear().text(b"Room ").number(nr as u32).text(b", loaded in ticks: ").number(parts.ticks - before);
             states(&here, &mut scene);
             let wide = here.room.width() as i32;
