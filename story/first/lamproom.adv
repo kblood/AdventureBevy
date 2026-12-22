@@ -71,6 +71,7 @@ room lamproom "Lamp Room" space {
     area -2.6,-1.8,1,0.95  tall 1.1  stand -1.2,-1 left  look "winch" state bare  default use
     on look {
       if winch_ready { nell: "Brass, oiled, and willing. One turn of the handle moves the ring by one notch." }
+      else if has handle { nell: "It turns the ring around the lens. It has a square hole, and I have a handle with a square end." }
       else { nell: "It turns the ring around the lens. Or it would, if somebody hadn't taken the handle off. Neatly, too." }
     }
     on use {
@@ -162,7 +163,10 @@ room lamproom "Lamp Room" space {
     on look { nell: "One hundred and sixty-two steps. They're shorter going down, but there are just as many." }
     on use {
       turns {
-        { odile: "Leaving? Good. Come back when you've thought. Mind the forty-first step." }
+        {
+          if knows_why { odile: "Off again? The lamp isn't going anywhere, and nor am I. Mind the forty-first step." }
+          else { odile: "Leaving? Good. Come back when you've thought. Mind the forty-first step." }
+        }
         { odile: "Mind the forty-first step." }
       }
       call cross_back

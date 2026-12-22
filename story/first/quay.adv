@@ -14,7 +14,10 @@ room quay "Gannet Quay" flat {
 
   object wall_lantern "wall lantern" {
     area 76,67,16,29  stand 90,153 back  default look
-    on look { nell: "The only lit lamp at Gannet Point. It is bolted to the wall, and the bolts are newer than the lamp." }
+    on look {
+      if has lit_lantern { nell: "Until tonight it was the only lit lamp at Gannet Point. It is taking the news very steadily." }
+      else { nell: "The only lit lamp at Gannet Point. It is bolted to the wall, and the bolts are newer than the lamp." }
+    }
     on use { nell: "It works. I leave it alone. That's the first thing they teach you." }
     on take { nell: "Four bolts. Somebody has thought about people like me." }
     on use with lantern { call light_lantern }
@@ -77,7 +80,8 @@ room quay "Gannet Quay" flat {
       }
     }
     on use with boathook {
-      if cat_moved { nell: "The lid isn't nailed. I can use my hands, like a person." }
+      if state crates is open { nell: "I stir the straw. Under it is more straw. It is a very honest crate." }
+      else if cat_moved { nell: "The lid isn't nailed. I can use my hands, like a person." }
       else { nell: "Poke a sleeping cat with a boathook? I would like to keep the boathook." }
     }
     on use with herring { call feed_cat }
@@ -85,11 +89,8 @@ room quay "Gannet Quay" flat {
   }
 
   object cat "cat" {
-    area 148,101,45,26  stand 176,153 back  look "cat" state asleep  default look
-    on look {
-      if cat_moved { nell: "It has moved over by exactly one crate. A cat doesn't retreat, it extends." }
-      else { nell: "Fast asleep, on top of the one crate with writing on it. That's not luck. That's talent." }
-    }
+    area 148,101,27,16  stand 176,153 back  look "cat" state asleep  default look
+    on look { nell: "Fast asleep, on top of the one crate with writing on it. That's not luck. That's talent." }
     on use {
       sound cat
       nell: "I scratch it behind the ear. It allows this. Nothing else changes."
@@ -109,10 +110,30 @@ room quay "Gannet Quay" flat {
     on use with red_glass { nell: "Through this it looks like a very small sunset with teeth." }
   }
 
+  # The same cat, one crate further on: the crate it slept on must be free to click
+  object fed_cat "cat" {
+    area 173,112,20,15  stand 184,153 back  state eating  hidden  default look
+    on look { nell: "It has moved over by exactly one crate. A cat doesn't retreat, it extends." }
+    on use { nell: "It is eating. I like my fingers where they are." }
+    on take { nell: "It has moved once tonight. I don't think there is a second time in it." }
+    on talk {
+      sound cat
+      nell: "It answers with its mouth full. Nobody ever told it about that."
+    }
+    on use with boathook { nell: "One of us would lose an eye, and the cat looks practised." }
+    on use with oil { nell: "An oiled cat is a rumour, not a pet." }
+    on use with letters { nell: "They'd come back with a paw on them. Fish, second class." }
+    on use with lantern, lit_lantern { nell: "Cats can see in the dark. It's the rest of us who are the trouble." }
+    on use with red_glass { nell: "Through this it looks like a very small sunset with teeth." }
+  }
+
   object mooring_post "mooring post" {
     area 319,123,13,19  stand 304,153 back  default look
     on look { nell: "One rope, three knots, and a fourth knot on top to keep the others company." }
-    on use { nell: "If I untie her, she'll be the first ferry to leave here in three weeks. And the last." }
+    on use {
+      if visited lamproom { nell: "She has been out tonight already. If I untie her now, she might get a taste for it." }
+      else { nell: "If I untie her, she'll be the first ferry to leave here in three weeks. And the last." }
+    }
     on use with boathook { nell: "They'd make a handsome couple, but no." }
   }
 
@@ -145,22 +166,24 @@ room quay "Gannet Quay" flat {
 
   object sea "dark water" {
     area 234,106,84,36  stand 276,153 back  default look
-    on look {
-      if sand_seen {
-        nell: "The gannets are still standing out there, in the middle of the deep channel. Ankle-deep."
-      } else {
-        set sand_seen to yes
-        nell: "Black water, all the way to the Point. And a row of gannets, out in the channel in the moonlight, asleep on their feet."
-        wait 0.5
-        nell: "On their feet. In the deep channel."
-      }
-    }
+    on look { call see_gannets }
     on use { nell: "Too cold to swim, too wet to walk. Although the gannets seem to manage." }
     on take { nell: "I have some in my boots already." }
     on talk { nell: "It says 'hush'. It started it." }
     on use with boathook { nell: "I can't feel the bottom from here. It's deep by the wall. It ought to be deep out there too." }
     on use with lit_lantern { nell: "The light goes about as far as I could throw the lantern. Let's not compare." }
     on use with oil { nell: "Oil on troubled waters? These aren't troubled. They're smug." }
+  }
+
+  object gannets "row of gannets" {
+    area 186,104,40,14  stand 236,153 back  look "gannets"  default look
+    on look { call see_gannets }
+    on use { nell: "They are a long way out, and on duty." }
+    on take { nell: "Taking one would be theft. Taking the whole row would be a procession." }
+    on talk { nell: "I call across. One of them shifts from one foot to the other. It has somewhere to put it, too." }
+    on use with herring { nell: "One herring, six gannets. I'd be starting something I couldn't finish." }
+    on use with boathook { nell: "Two yards of boathook, and four hundred yards of water. I can do that sum." }
+    on use with lit_lantern { nell: "I wave it. They look at me the way people look at a late guest." }
   }
 
   object lighthouse "lighthouse" {
@@ -179,10 +202,20 @@ room quay "Gannet Quay" flat {
   enter { music harbour }
 }
 
+script see_gannets {
+  if sand_seen { nell: "The gannets are still standing out there, in the middle of the deep channel. Ankle-deep." }
+  else {
+    set sand_seen to yes
+    nell: "Black water, all the way to the Point. And a row of gannets, out in the channel in the moonlight, asleep on their feet."
+    wait 0.5
+    nell: "On their feet. In the deep channel."
+  }
+}
+
 script show_lantern {
   cutscene {
     nell: "One lantern, full, trimmed and lit."
-    if state cat is eating { barnaby: "Hm. Smells of oil and herring. That's a working lantern." }
+    if cat_moved { barnaby: "Hm. Smells of oil and herring. That's a working lantern." }
     else { barnaby: "Hm. That's a working lantern." }
     barnaby: "Then it isn't dark, strictly speaking. Not within six feet."
     nell: "And how far ahead do you usually look?"
@@ -197,7 +230,8 @@ script feed_cat {
     sound cat
     lose herring
     set cat_moved to yes
-    state cat to eating
+    hide cat
+    show fed_cat
     wait 0.6
     nell: "It opens one eye. It thinks about the terms."
     nell: "And it moves over. One crate. Not a whisker more."

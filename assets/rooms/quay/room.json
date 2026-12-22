@@ -86,7 +86,7 @@
       ],
       "baseline": null,
       "drift": 1.0,
-      "of": "cat",
+      "of": "fed_cat",
       "state": "eating",
       "frames": 3,
       "fps": 2.8

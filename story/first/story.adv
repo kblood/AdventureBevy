@@ -9,10 +9,12 @@ verb talk "Talk to"
 # What Nell knows
 var asked_crossing = no    # Barnaby has refused, so his own lantern can be mentioned
 var scrape_seen = no       # the fresh scrape on the boat
+var scrape_told = no       # Barnaby has said how he came by it
 var sand_seen = no         # gannets standing where the water should be deep
 var letters_seen = no
 var met_odile = no
 var knows_why = no         # Nell has told Odile why the lamp is dark
+var letters_doubted = no   # Odile has begun to wonder where her letters went
 var needs_glass = no       # Odile has said what she wrote for
 
 # What Nell has done
@@ -36,7 +38,7 @@ start {
     wait 0.4
     face nell front
     nell: "Gannet Point. The last coach has gone, and the only light out there is the moon."
-    nell: "The Harbour Office wrote: 'Lamp out. Keeper says not broken. Kindly mend.'"
+    nell: "The Harbour Office wrote: 'Lamp out, says the coach driver. Not broken, says the keeper, says the ferryman. Kindly mend.'"
     nell: "I have mended a good many broken lamps. This will be something new."
   }
 }
@@ -71,7 +73,7 @@ script light_lantern {
 
 # From the quay to the lamp room
 script cross_over {
-  if met_odile {
+  if visited lamproom {
     cutscene {
       barnaby: "Dead slow, and you hold the lantern."
       fade out 0.8
@@ -161,7 +163,8 @@ script lamp_lit {
     odile: "I think, from now on, I shall take my letters over myself."
     fade out 1.5
     put nell in quay at 262,166 right
-    state cat to asleep
+    hide fed_cat
+    show cat
     music home
     fade in 1.5
     walk nell to 296,164

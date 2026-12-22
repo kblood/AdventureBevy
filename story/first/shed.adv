@@ -14,13 +14,23 @@ room shed "Boat Shed" flat {
   object rope "coil of rope" {
     area 72,38,20,36  stand 82,153 back  default look
     on look { nell: "A good rope, hung up in a figure of eight. It is the only thing in here that's been put away." }
+    on use { nell: "I give it a tug. It is holding up nothing at all, and doing it very well." }
     on take { nell: "There's nobody here I want to tie up, and nothing I want to climb." }
   }
 
   object work_lamp "work lamp" {
-    area 92,23,23,27  stand 104,153 back  default look
-    on look { nell: "It hangs a little crooked. I'm not going to touch it. ...I'm not going to touch it." }
-    on use { play nell use  nell: "There. Straight." }
+    area 92,23,23,27  stand 104,153 back  state crooked  default look
+    on look {
+      if state work_lamp is crooked { nell: "It hangs a little crooked. I'm not going to touch it. ...I'm not going to touch it." }
+      else { nell: "It hangs straight. I feel much better. The lamp never minded either way." }
+    }
+    on use {
+      if state work_lamp is crooked {
+        play nell use
+        state work_lamp to straight
+        nell: "There. Straight."
+      } else { nell: "It is straight. I could go on all night, and then it would be crooked." }
+    }
     on take { nell: "Take a lamp away? I'd have to hand in my cap." }
     on use with lantern { nell: "I'd have to climb the bench and take it apart. There is a perfectly good stove." }
   }
@@ -170,6 +180,7 @@ room shed "Boat Shed" flat {
     }
     on use with lit_lantern {
       if state trapdoor is closed { nell: "I already know what the lid looks like." }
+      else if glass_out { nell: "Mud, ribs, and black water. Nothing winks back any more." }
       else { nell: "Down in the mud, the light comes back red. That's glass." }
     }
   }

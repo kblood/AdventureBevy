@@ -73,7 +73,7 @@ HUNG_HERRING = [
 
 # Pictures for `rooms/<look>`: file, picture, place, object, state, drift
 THINGS = {
-    "quay": [("gannets", stamp(GANNETS), (188, 107), None, None, 0.4)],
+    "quay": [("gannets", stamp(GANNETS), (188, 107), "gannets", None, 0.4)],
     "shed": [("herring", edged(stamp(HUNG_HERRING)), (218, 42), "hung_herring", None, 1.0)],
 }
 

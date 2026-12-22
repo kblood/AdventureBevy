@@ -62,7 +62,7 @@ talk barnaby_first {
   option "There is a moon." if asked_crossing once {
     barnaby: "It moves. You can't steer by a thing that moves."
     nell: "And in the morning?"
-    barnaby: "In the morning it's only a tall house."
+    barnaby: "In the morning I'd take you. But in the morning nobody minds that it's out."
   }
   option "Your boat has a lantern hook. Where is the lantern?" if asked_crossing once {
     play barnaby take
@@ -82,6 +82,7 @@ talk barnaby_first {
     barnaby: "Steered straight at the light, same as always, and she stopped. Soft, like. As if the sea put a hand up."
     nell: "When was that?"
     barnaby: "Couple of days before the light went out. Bad week all round."
+    set scrape_told to yes
   }
   option "Do gannets usually stand on the water?" if sand_seen once {
     barnaby: "Course not. They float, like anybody."
@@ -115,14 +116,14 @@ talk barnaby_later {
     call cross_over
     end talk
   }
-  option "What did your boat scrape against?" if scrape_seen and not knows_why once {
+  option "What did your boat scrape against?" if scrape_seen and not scrape_told and not knows_why once {
     barnaby: "Nothing. Middle of the channel, straight at the light, same as always. She just stopped. Soft, like."
     barnaby: "Couple of days before the light went out."
   }
   option "She put the lamp out for your sake, you know." if knows_why once {
     barnaby: "She never."
     nell: "There is new sand in the channel. You steer by the lamp, and the lamp points at the sand."
-    barnaby: "...And if it's dark, I don't sail. Everybody knows that I don't sail."
+    barnaby: "...And if it's dark, I don't sail. Everybody knows that I don't sail. Tonight doesn't count."
     nell: "She was counting on it."
     barnaby: "Well. Nobody ever counted on it before. They mostly complain."
   }
@@ -151,21 +152,13 @@ actor odile "Odile Marsh" {
   on use { nell: "I have a feeling that she'd use me first." }
   on take { nell: "She comes with the lighthouse. Or the lighthouse comes with her." }
   on talk {
-    if not met_odile {
-      cutscene {
-        set met_odile to yes
-        nell: "Nell Farrow. The Harbour Office sent me to mend the lamp."
-        odile: "The lamp isn't broken."
-        nell: "It's dark."
-        odile: "Yes. It does that very well, too."
-        odile: "A mender should look before she mends. Tell me why it's dark, and you may touch it."
-      }
-    }
+    call greet_odile
     if trusted { talk odile_after }
     else if knows_why { talk odile_letters }
     else { talk odile_why }
   }
   on use with letters {
+    call greet_odile
     cutscene {
       odile: "My letters. All three. ...The seals aren't broken."
       nell: "They got as far as Barnaby's workbench."
@@ -192,6 +185,19 @@ actor odile "Odile Marsh" {
   on use with handle { odile: "In the winch, dear. I know how it works." }
 }
 
+# Before anything else that has to do with who Nell is
+script greet_odile {
+  if met_odile { return }
+  cutscene {
+    set met_odile to yes
+    nell: "Nell Farrow. The Harbour Office sent me to mend the lamp."
+    odile: "The lamp isn't broken."
+    nell: "It's dark."
+    odile: "Yes. It does that very well, too."
+    odile: "A mender should look before she mends. Tell me why it's dark, and you may touch it."
+  }
+}
+
 # Nell has to say why. Wrong guesses each point at something to look at.
 talk odile_why {
   option "You have run out of oil." once {
@@ -212,11 +218,14 @@ talk odile_why {
       odile: "Go on."
       nell: "Every boat steers straight at the light. The channel used to be there. Now there are gannets standing in it."
       nell: "A light would lead them onto the sand. And in the dark, nobody sails at all."
-      odile: "Barnaby Tull hasn't sailed in the dark in his life. I never thought I'd be grateful for it."
+      odile: "You did."
+      nell: "Dead slow, by the long way round, six feet at a time. And he grumbled."
+      odile: "Barnaby Tull, out in the dark? He has refused to for thirty years. I never thought I'd be grateful for it."
       set knows_why to yes
       set needs_glass to yes
       odile: "I need red glass in that ring, over the sand. White means come, red means keep off. Any sailor knows that."
-      odile: "I wrote to the Office for it. Three times. They never answered, and that's an answer too."
+      if letters_given { odile: "I wrote to the Office for it. Three times. As far as a workbench, it turns out." }
+      else { odile: "I wrote to the Office for it. Three times. They never answered, and that's an answer too." }
     }
     if letters_given { call trust  end talk }
     else if has letters { nell: "About those letters."  talk odile_letters }
@@ -237,20 +246,30 @@ talk odile_why {
 
 talk odile_letters {
   option "Let me light it anyway." once {
-    odile: "Without red glass, and against the wishes of the Harbour Office? They have read my reasons, and they said nothing."
+    if letters_doubted {
+      odile: "Without red glass? And before I know whether anybody has read a word I wrote? Find me those letters."
+    } else {
+      odile: "Without red glass, and against the wishes of the Harbour Office? They have read my reasons, and they said nothing."
+    }
     odile: "I have kept their light for thirty years. I won't change it behind their backs."
   }
   option "They never read your letters. Here they are." if has letters {
     call hand_over
     end talk
   }
-  option "How did you send the letters?" if not has letters once {
-    odile: "In a tin, over the rail, to Barnaby. He posts them."
-    nell: "Does he?"
-    odile: "Well, he says that he's just about to. ...Oh, no."
-    nell: "I'll have a look round his shed."
+  option "How did you send the letters?" if not has letters {
+    turns {
+      {
+        set letters_doubted to yes
+        odile: "In a tin, over the rail, to Barnaby. He posts them."
+        nell: "Does he?"
+        odile: "Well, he says that he's just about to. ...Oh, no."
+        nell: "I'll have a look round his shed."
+      }
+      { odile: "By Barnaby. Look on his workbench. That is where things go to be nearly done." }
+    }
   }
-  option "Where would one find red glass out here?" once {
+  option "Where would one find red glass out here?" if not has red_glass once {
     odile: "Every boat wears some. Red to port, green to starboard. Ask a boat that doesn't need it any more."
   }
   option "I'll be back." silent {

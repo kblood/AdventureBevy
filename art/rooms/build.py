@@ -49,9 +49,9 @@ def cutout(painting, mask):
 
 def cat_layers():
     cels = list(cut_grid(ART / "raw" / "purser-v2.png", 3, 2))
-    for row, (state, at, width, height, fps) in enumerate((
-        ("asleep", (148, 101), 27, 16, 1.4),
-        ("eating", (173, 112), 20, 15, 2.8),
+    for row, (of, state, at, width, height, fps) in enumerate((
+        ("cat", "asleep", (148, 101), 27, 16, 1.4),
+        ("fed_cat", "eating", (173, 112), 20, 15, 2.8),
     )):
         strip = Image.new("RGBA", (width * 3, height))
         poses = cels[row * 3:row * 3 + 3]
@@ -65,7 +65,7 @@ def cat_layers():
             cel = resize_sprite(cel, (width - 1, cel_height))
             cel = ImageEnhance.Brightness(cel).enhance(1.16)
             strip.alpha_composite(cel, (column * width, height - cel.height))
-        yield f"cat-{state}", strip, at, {"of": "cat", "state": state, "frames": 3, "fps": fps}
+        yield f"cat-{state}", strip, at, {"of": of, "state": state, "frames": 3, "fps": fps}
 
 
 def crate_layers(dock):
@@ -351,7 +351,7 @@ def preview_cat(plates):
     for row, state in enumerate(states):
         for frame in range(3):
             preview = composite_room((480, 180), plates, {
-                "cat": state, "crates": "closed",
+                "cat" if state == "asleep" else "fed_cat": state, "crates": "closed",
             }, frame)
             contact.alpha_composite(preview.crop(bounds), (frame * width, row * height))
     save_png(contact.resize((contact.width * 3, contact.height * 3), NEAREST),
@@ -362,9 +362,9 @@ if __name__ == "__main__":
     quay_size, layers = quay_layers()
     quay = save_room("quay", quay_size, layers)
     preview_room("quay-3x.png", quay_size, quay, {"cat": "asleep", "crates": "closed"})
-    preview_room("quay-fed-3x.png", quay_size, quay, {"cat": "eating", "crates": "closed"})
+    preview_room("quay-fed-3x.png", quay_size, quay, {"fed_cat": "eating", "crates": "closed"})
     preview_room("quay-open-3x.png", quay_size, quay,
-                 {"cat": "eating", "crates": "open", "lighthouse": "lit"}, frame=1)
+                 {"fed_cat": "eating", "crates": "open", "lighthouse": "lit"}, frame=1)
     preview_room("quay-scroll-3x.png", (320, 180), quay, {"lighthouse": "lit"}, eye=160)
     preview_cat(quay)
 

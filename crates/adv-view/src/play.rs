@@ -881,6 +881,7 @@ mod tests {
             assert_eq!(play.thing_at(seen, 60.0).as_deref(), Some("lighthouse"), "{eye}");
             assert_eq!(play.place_of("lighthouse").map(|r| r.holds(seen, 60.0)), Some(true), "{eye}");
             assert_ne!(play.thing_at(seen - 30.0, 40.0).as_deref(), Some("lighthouse"), "{eye}");
+            assert_eq!(play.thing_at(206.0 - 0.4 * eye, 111.0).as_deref(), Some("gannets"), "{eye}");
         }
     }
 
