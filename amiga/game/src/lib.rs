@@ -68,7 +68,8 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
     line.clear().text(b"input ").number(r.input as usize).text(b" scene ").number(r.scene as usize).text(b" hit ").number(r.hit as usize);
     line.text(b" save ").number(r.save as usize).text(b" bytes ").number(r.saved as usize);
     screen.write(4, 47, line.bytes(), WARM);
-    line.clear().text(b"whole ").number(whole as usize);
+    line.clear().text(b"whole ").number(whole as usize).text(b" scenes ").number(r.scenes[0] as usize).text(b"/").number(r.scenes[1] as usize);
+    line.text(b" walks ").number(r.walks[0] as usize).text(b"/").number(r.walks[1] as usize).text(b" nothing ").number(r.empty as usize);
     screen.write(4, 58, line.bytes(), WARM);
     if r.ticks > 0 {
         loop {}

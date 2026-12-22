@@ -1,7 +1,7 @@
 //! Plays the walkthrough and measures. The PC runs this very file as well and must come to the same `mark`.
 use ami_contract::{
     scene::{Input, Scene, Thing},
-    story::{Story, Words},
+    story::{Story, WALK, Words},
 };
 #[cfg(not(test))]
 use ami_rules::Game;
@@ -19,6 +19,9 @@ pub struct Report {
     /// The longest input, scene, click and save.
     pub input: u32,
     pub scene: u32,
+    pub scenes: [u32; 2],
+    pub walks: [u32; 2],
+    pub empty: u32,
     pub hit: u32,
     pub save: u32,
     pub saved: u32,
@@ -41,19 +44,25 @@ pub fn play(story: &'static [u8], words: &'static [u8], inputs: &[u8], lines: im
     game.begin(Story(story), Words(words), 1);
     let word = |b: &[u8], i: usize| (b[i] as u16) << 8 | b[i + 1] as u16;
     for (nr, i) in inputs.chunks(8).enumerate() {
-        let mut n = 0;
+        let (mut n, mut walks) = (0, false);
         while game.busy() && n < 45_000 {
             let from = lines();
             game.tick();
             let took = since(from);
             (r.ticks, r.all, r.most, n) = (r.ticks + 1, r.all + took, r.most.max(took), n + 1);
+            if walks {
+                (r.walks[0], r.walks[1]) = (r.walks[0] + took, r.walks[1] + 1);
+            }
             for (k, over) in [40, 80, 313].into_iter().enumerate() {
                 r.over[k] += (took > over) as u32;
             }
             if n % 16 == 0 {
                 let from = lines();
                 game.scene(scene);
-                r.scene = r.scene.max(since(from));
+                let n = since(from);
+                (r.scene, r.scenes[0], r.scenes[1]) = (r.scene.max(n), r.scenes[0] + n, r.scenes[1] + 1);
+                r.empty += { let from = lines(); since(from) };
+                walks = scene.actors.all().iter().any(|a| a.clip == WALK);
             }
             while let Some(e) = game.event() {
                 r.mark = (r.mark ^ matches!(e, ami_contract::scene::Event::Sound(_)) as u32 ^ 5).wrapping_mul(0x0100_0193);
