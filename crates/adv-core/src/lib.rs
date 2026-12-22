@@ -16,7 +16,7 @@
 mod play;
 mod run;
 mod state;
-mod walk;
+pub mod walk;
 
 pub use play::{Step, play};
 

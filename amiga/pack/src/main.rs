@@ -6,31 +6,10 @@
 //!
 //! `--story` and `--assets` name other folders than those of this repository.
 
-mod adf;
-mod elf;
-mod palette;
-mod panel;
-mod pictures;
-
-use adv_contract::{Block, Stmt, Story};
-use adv_view::art::Art;
-use ami_contract::{
-    Machine, ROOM_HIGH,
-    disk::{Kind, SECTOR},
-};
-use std::{collections::BTreeSet, error::Error, path::PathBuf};
-
-type Res<T> = Result<T, Box<dyn Error>>;
-
-/// A part before it goes to the disk.
-pub struct Made {
-    pub kind: Kind,
-    pub id: u8,
-    pub sub: u8,
-    /// For people.
-    pub name: String,
-    pub bytes: Vec<u8>,
-}
+use adv_contract::Story;
+use ami_contract::{Machine, ROOM_HIGH, disk::SECTOR};
+use ami_pack::{Made, Res, adf, elf, pictures};
+use std::path::PathBuf;
 
 struct Args {
     what: String,
@@ -74,71 +53,9 @@ fn args() -> Res<Args> {
     Ok(a)
 }
 
-fn read_story(folder: &PathBuf) -> Res<Story> {
-    let mut files = vec![];
-    for f in std::fs::read_dir(folder)? {
-        let path = f?.path();
-        if path.extension().is_some_and(|e| e == "adv") {
-            files.push((path.file_name().unwrap_or_default().to_string_lossy().into_owned(), std::fs::read_to_string(&path)?));
-        }
-    }
-    files.sort();
-    adv_script::parse(&files).map_err(|faults| faults.iter().map(|f| f.to_string()).collect::<Vec<_>>().join("\n").into())
-}
-
-/// Who can be seen in which room: whoever the story puts there.
-fn cast(story: &Story) -> BTreeSet<(String, String)> {
-    fn look(block: &Block, out: &mut BTreeSet<(String, String)>) {
-        for s in block {
-            match s {
-                Stmt::Put { who, room, .. } => {
-                    out.insert((who.clone(), room.clone()));
-                }
-                Stmt::If { then, other, .. } => {
-                    look(then, out);
-                    look(other, out);
-                }
-                Stmt::While { body, .. } | Stmt::Cutscene(body) => look(body, out),
-                Stmt::Turns { blocks, .. } | Stmt::Any { blocks, .. } => blocks.iter().for_each(|b| look(b, out)),
-                _ => {}
-            }
-        }
-    }
-    let mut out = BTreeSet::new();
-    look(&story.start, &mut out);
-    for r in story.rooms.values() {
-        look(&r.enter, &mut out);
-        look(&r.leave, &mut out);
-        r.objects.values().flat_map(|o| &o.answers).for_each(|a| look(&a.body, &mut out));
-    }
-    story.items.values().flat_map(|i| &i.answers).for_each(|a| look(&a.body, &mut out));
-    story.actors.values().flat_map(|i| &i.answers).for_each(|a| look(&a.body, &mut out));
-    story.scripts.values().for_each(|b| look(b, &mut out));
-    for t in story.talks.values() {
-        look(&t.open, &mut out);
-        t.options.iter().for_each(|o| look(&o.body, &mut out));
-    }
-    out
-}
-
 fn make(a: &Args) -> Res<(Vec<Made>, Vec<pictures::Shown>)> {
-    let story = read_story(&a.story)?;
-    let mut art = Art::new(&a.assets);
-    let cast = cast(&story);
-    let mut parts = vec![panel::letters(), panel::panel(&story, &mut art, a.machine)];
-    let (own, made) = pictures::hero(&story, &mut art, a.machine)?;
-    parts.push(made);
-    let mut shown = vec![];
-    for (nr, (id, room)) in story.rooms.iter().enumerate() {
-        let actors: Vec<&String> = cast.iter().filter(|c| c.1 == *id && c.0 != story.hero).map(|c| &c.0).collect();
-        let made = pictures::room(&story, &mut art, a.machine, nr as u8, room, &actors, &own)?;
-        parts.extend(made.0);
-        shown.push(made.1);
-    }
-    for w in &art.warnings {
-        eprintln!("warning: {w}");
-    }
-    Ok((parts, shown))
+    let story: Story = ami_pack::read_story(&a.story)?;
+    ami_pack::make(&story, &a.assets, a.machine)
 }
 
 fn numbers(a: &Args) -> Res<()> {

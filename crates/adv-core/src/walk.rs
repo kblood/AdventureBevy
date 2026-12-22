@@ -172,6 +172,33 @@ impl Floor {
         (None, (0..last).filter(|&i| done[i]).map(|i| points[i]).collect())
     }
 
+    /// The corners at which a shortest way can turn: those with less than half a circle of wall.
+    pub fn corners(&self) -> Vec<Spot> {
+        const PARTS: usize = 360;
+        let turns = |n: P| {
+            let open = |i: usize| {
+                let (s, c) = (i as f64 / PARTS as f64 * std::f64::consts::TAU).sin_cos();
+                self.inside((n.0 + c * self.eps * 50.0, n.1 + s * self.eps * 50.0))
+            };
+            let open: Vec<bool> = (0..PARTS).map(open).collect();
+            let walls = open.iter().chain(&open).copied().collect::<Vec<_>>();
+            walls.split(|o| *o).any(|wall| !wall.is_empty() && wall.len() < PARTS / 2 - 1)
+        };
+        self.nodes.iter().filter(|n| turns(**n)).map(|n| spot(*n)).collect()
+    }
+
+    /// Whether one can walk straight from one spot to another.
+    pub fn straight(&self, a: Spot, b: Spot) -> bool {
+        self.free(wide(a), wide(b))
+    }
+
+    /// The pieces of the outlines along which one can walk.
+    pub fn rims(&self) -> Vec<(Spot, Spot)> {
+        let piece = |a: P, b: P, w: &[f64]| (mix(a, b, w[0]), mix(a, b, w[1]));
+        let all = self.edges.iter().flat_map(|&(a, b)| self.cuts(a, b).windows(2).map(|w| piece(a, b, w)).collect::<Vec<_>>());
+        all.filter(|&(a, b)| dist(a, b) > self.eps && self.free(a, b)).map(|(a, b)| (spot(a), spot(b))).collect()
+    }
+
     /// The way from one spot to another, or to the nearest one that can be reached. The start is left out.
     pub fn route(&self, from: Spot, to: Spot) -> Vec<Spot> {
         if self.walk.is_empty() {

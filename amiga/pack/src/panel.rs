@@ -1,7 +1,7 @@
 //! Letters, icons and pointers.
 
 use crate::{
-    Made,
+    Made, Res,
     palette::{Count, Palette},
 };
 use adv_contract::Story;
@@ -17,15 +17,13 @@ use ami_contract::{
     panel::{DIM, ICON, LINE, NIGHT, PALE, POINTER_ROWS, WARM},
 };
 
-/// ASCII. A story with further letters needs them here, and the packer of texts must know their codes.
-const LAST: u8 = 126;
-
-pub fn letters() -> Made {
-    let count = LAST - FIRST + 1;
-    let mut bytes = vec![FIRST, count, 0, 0];
+/// ASCII, then those of the story that are not in it, see `story::Codes`.
+pub fn letters(more: &[char]) -> Res<Made> {
+    let all: Vec<char> = (FIRST..127).map(char::from).chain(more.iter().copied()).collect();
+    let mut bytes = vec![FIRST, u8::try_from(all.len())?, 0, 0];
     for face in [Face::Big, Face::Small] {
         let mut rows = vec![];
-        for c in (FIRST..=LAST).map(char::from) {
+        for c in &all {
             let text = c.to_string();
             bytes.push(letters::width(face, &text) as u8);
             let mut pic = Pic::new(8, ROWS as i32);
@@ -34,7 +32,7 @@ pub fn letters() -> Made {
         }
         bytes.extend(rows);
     }
-    Made { kind: Kind::Letters, id: 0, sub: 0, name: "letters".into(), bytes }
+    Ok(Made { kind: Kind::Letters, id: 0, sub: 0, name: "letters".into(), bytes })
 }
 
 /// `.` nothing, `#` edge, `o` fill, `x` mark. The first number is the dot that points.

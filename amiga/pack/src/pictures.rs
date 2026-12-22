@@ -3,6 +3,7 @@
 use crate::{
     Made, Res,
     palette::{Count, Palette, Rgb},
+    story::Names,
 };
 use adv_contract::{Layer, Room, Story};
 use adv_view::{
@@ -194,7 +195,7 @@ pub fn room(
     // The part with the small pictures.
     let objects: Vec<&String> = room.objects.keys().collect();
     let first = story.rooms.values().take(nr as usize).map(|r| r.objects.len()).sum::<usize>();
-    let states = states(story);
+    let states = Names::new(story).states;
     let owner = |l: &Layer| {
         let object = l.of.as_ref().and_then(|o| objects.iter().position(|n| *n == o)).map_or(ANY, |i| (first + i) as u8);
         let state = l.state.as_ref().and_then(|s| states.iter().position(|n| n == s)).map_or(ANY, |i| i as u8);
@@ -263,43 +264,6 @@ fn as_shown(pic: &Pic, colours: &mut Palette) -> Pic {
         }
     }
     out
-}
-
-/// The names that states and texts in vars have as numbers, in the order of the alphabet.
-pub fn states(story: &Story) -> Vec<String> {
-    let mut all = std::collections::BTreeSet::new();
-    fn look(block: &adv_contract::Block, all: &mut std::collections::BTreeSet<String>) {
-        use adv_contract::Stmt::*;
-        for s in block {
-            match s {
-                State { to, .. } => {
-                    all.insert(to.clone());
-                }
-                If { then, other, .. } => {
-                    look(then, all);
-                    look(other, all);
-                }
-                While { body, .. } | Cutscene(body) => look(body, all),
-                Turns { blocks, .. } | Any { blocks, .. } => blocks.iter().for_each(|b| look(b, all)),
-                _ => {}
-            }
-        }
-    }
-    for r in story.rooms.values() {
-        all.extend(r.objects.values().map(|o| o.state.clone()));
-        r.objects.values().flat_map(|o| &o.answers).for_each(|a| look(&a.body, &mut all));
-        look(&r.enter, &mut all);
-        look(&r.leave, &mut all);
-    }
-    story.items.values().flat_map(|i| &i.answers).for_each(|a| look(&a.body, &mut all));
-    story.actors.values().flat_map(|a| &a.answers).for_each(|a| look(&a.body, &mut all));
-    story.scripts.values().for_each(|b| look(b, &mut all));
-    story.talks.values().for_each(|t| {
-        look(&t.open, &mut all);
-        t.options.iter().for_each(|o| look(&o.body, &mut all));
-    });
-    look(&story.start, &mut all);
-    all.into_iter().collect()
 }
 
 /// A picture with holes, see `ami_contract::room::Cut`.
