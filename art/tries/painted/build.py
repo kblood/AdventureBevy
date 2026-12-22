@@ -52,9 +52,10 @@ def cut_grid(filename, columns, rows):
     return cels
 
 
-def render_row(cels, *, walking=False, side=False, bob=None):
+def render_row(cels, *, walking=False, side=False, bob=None, scale=None, foot_edges=None):
     """Keep a single source scale and pin the body axis and sole line."""
-    scale = HEIGHT / np.median([cel.height for cel in cels])
+    if scale is None:
+        scale = standing_scale(cels)
     frames = []
     for index, cel in enumerate(cels):
         alpha = np.asarray(cel.getchannel("A"))
@@ -63,6 +64,9 @@ def render_row(cels, *, walking=False, side=False, bob=None):
             anchor = alpha[round(cel.height * 0.06):round(cel.height * 0.11)]
         else:
             anchor = alpha[-round(cel.height * 0.08):]
+            if foot_edges and index in foot_edges:
+                # Exclude the reaching hand beside the boots on floor pickups.
+                anchor = anchor[:, :round(cel.width * foot_edges[index])]
         _, xs = np.nonzero(anchor)
         axis = (xs.min() + xs.max()) / 2
         if walking and side:
@@ -86,6 +90,37 @@ def render_row(cels, *, walking=False, side=False, bob=None):
     return frames
 
 
+def standing_scale(cels):
+    return HEIGHT / np.median([cel.height for cel in cels])
+
+
+def space_side_steps(frames):
+    """Track the leading boot from heel strike through toe-off in each step."""
+    contacts = []
+    for index, frame in enumerate(frames):
+        sole = np.asarray(frame.getchannel("A"))[FOOT[1] - 1] >= 128
+        # At heel strike both feet touch. The forward heel is the new plant.
+        if index % 4 == 0:
+            sole[:FOOT[0]] = False
+        xs = np.flatnonzero(sole)
+        contacts.append((int(xs[0]) + int(xs[-1])) / 2)
+
+    pixels_per_frame = round(np.mean([
+        (contacts[start] - contacts[start + 3]) / 3 for start in range(0, len(frames), 4)
+    ]))
+    for index, (frame, contact) in enumerate(zip(frames, contacts)):
+        start = index - index % 4
+        target = contacts[start] - (index - start) * pixels_per_frame
+        shift = round(target - contact)
+        left, _, right, _ = frame.getbbox()
+        if left + shift < 0 or right + shift > FRAME[0]:
+            raise ValueError(f"Side walk cel {index + 1} clips by shifting {shift} pixels")
+        shifted = Image.new("RGBA", FRAME)
+        shifted.paste(frame, (shift, 0))
+        frames[index] = shifted
+    return pixels_per_frame
+
+
 def shared_palette(frame):
     rgba = np.asarray(frame)
     visible = rgba[..., 3] >= 128
@@ -98,6 +133,16 @@ def shared_palette(frame):
     return Image.fromarray(result)
 
 
+def clean_front_pickup(frames):
+    """Trim stray leather shapes on the hip opposite the satchel."""
+    for frame, edge in zip(frames, (
+        [(13, 27), (16, 26), (17, 26), (16, 31), (13, 34), (11, 34)],
+        [(13, 33), (17, 33), (16, 34), (14, 35), (13, 37)],
+        [(12, 30), (15, 30), (15, 32), (14, 35), (13, 37), (11, 37)],
+    )):
+        ImageDraw.Draw(frame).polygon(edge, fill=(0, 0, 0, 0))
+
+
 def clips():
     acting = cut_grid("acting.png", 4, 4)
     # Keep the original first side step. The revision distinguishes the
@@ -107,8 +152,12 @@ def clips():
     # Each raised front knee leads into the following heel strike.
     depth_step[3], depth_step[7] = depth_step[7], depth_step[3]
     walk = (side_step, depth_step[:8], depth_step[8:])
-    for view, start, steps in zip(("side", "front", "back"), (0, 4, 8), walk):
-        idle, blink, talk, talk_wide = acting[start:start + 4]
+    actions = cut_grid("actions.png", 5, 3)
+    pickup = cut_grid("pickup-shrug.png", 5, 3)
+    dialogue = cut_grid("dialogue.png", 4, 3)
+    for direction, (view, steps) in enumerate(zip(("side", "front", "back"), walk)):
+        start = direction * 4
+        idle, blink = acting[start:start + 2]
         side = view == "side"
         # Use the same painted idle cel for the slight breath and its recovery.
         yield f"stand_{view}", 3, True, render_row(
@@ -117,12 +166,37 @@ def clips():
         yield f"walk_{view}", 10, True, render_row(
             steps, walking=True, side=side, bob=(0, -1, 0, 1) * 2 if side else None
         )
-        yield f"talk_{view}", 8, True, render_row(
-            [idle, talk, talk_wide, talk], side=side
+        talk = render_row(dialogue[start:start + 4])
+        yield f"talk_{view}", 8, True, talk
+        start = direction * 5
+        reach, withdraw, low, press, release = actions[start:start + 5]
+        descend, grasp, rise, half_shrug, shrug = pickup[start:start + 5]
+        action_scale = standing_scale([reach, withdraw, press, release])
+        pickup_scale = standing_scale([half_shrug, shrug])
+        neutral = render_row([idle])[0]
+        point, pull_back = render_row([press, release], scale=action_scale)
+        if side:
+            take = render_row([idle, *acting[12:], idle])
+        elif view == "front":
+            # Use the same hand throughout the reach, grasp and withdrawal.
+            close = render_row([withdraw], scale=action_scale)[0]
+            take = [neutral, talk[0], talk[2], point, close, neutral]
+        else:
+            approach = render_row([half_shrug], scale=pickup_scale)[0]
+            extended, close = render_row([reach, withdraw], scale=action_scale)
+            take = [neutral, approach, extended, point, close, neutral]
+        yield f"take_{view}", 8, False, take
+        lower = render_row(
+            [descend, grasp, rise], scale=pickup_scale,
+            foot_edges={1: 0.65} if side else None,
         )
-    yield "take_side", 8, False, render_row(
-        [acting[0], *acting[12:], acting[0]], side=True
-    )
+        if view == "front":
+            clean_front_pickup(lower)
+        touch = render_row([low], scale=action_scale, foot_edges={0: 0.65} if side else None)
+        yield f"low_{view}", 8, False, [neutral, lower[0], *touch, lower[1], lower[2], neutral]
+        yield f"use_{view}", 8, False, [neutral, point, pull_back, neutral]
+        half, full = render_row([half_shrug, shrug], scale=pickup_scale)
+        yield f"shrug_{view}", 7, False, [neutral, half, full, half, neutral]
 
 
 def preview(frame):
@@ -134,11 +208,12 @@ def preview(frame):
 
 
 def build():
-    rows = [
-        (name, fps, again, [shared_palette(frame) for frame in frames])
-        for name, fps, again, frames in clips()
-    ]
     metadata = dict(w=FRAME[0], h=FRAME[1], columns=COLUMNS, foot=list(FOOT), clips={})
+    rows = []
+    for name, fps, again, frames in clips():
+        if name == "walk_side":
+            metadata["pace"] = space_side_steps(frames) * fps
+        rows.append((name, fps, again, [shared_palette(frame) for frame in frames]))
     count = sum(len(frames) for _, _, _, frames in rows)
     sheet = Image.new("RGBA", (COLUMNS * FRAME[0], ((count + COLUMNS - 1) // COLUMNS) * FRAME[1]))
     large_w, large_h = (extent * PREVIEW_SCALE for extent in FRAME)
@@ -159,7 +234,8 @@ def build():
             index += 1
         if name == "walk_side":
             first, *rest = [preview(frame) for frame in frames]
-            first.save(ROOT / "walk.gif", save_all=True, append_images=rest, duration=100, loop=0)
+            first.save(ROOT / "walk.gif", save_all=True, append_images=rest,
+                       duration=round(1000 / fps), loop=0)
 
     sheet.save(ROOT / "sheet.png")
     (ROOT / "sheet.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

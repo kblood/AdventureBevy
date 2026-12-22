@@ -41,20 +41,20 @@
       "fps": 8,
       "loop": true
     },
-    "stand_front": {
+    "take_side": {
       "frames": [
         16,
         17,
         18,
-        19
-      ],
-      "fps": 3,
-      "loop": true
-    },
-    "walk_front": {
-      "frames": [
+        19,
         20,
-        21,
+        21
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "low_side": {
+      "frames": [
         22,
         23,
         24,
@@ -62,10 +62,10 @@
         26,
         27
       ],
-      "fps": 10,
-      "loop": true
+      "fps": 8,
+      "loop": false
     },
-    "talk_front": {
+    "use_side": {
       "frames": [
         28,
         29,
@@ -73,53 +73,177 @@
         31
       ],
       "fps": 8,
-      "loop": true
+      "loop": false
     },
-    "stand_back": {
+    "shrug_side": {
       "frames": [
         32,
         33,
         34,
-        35
+        35,
+        36
+      ],
+      "fps": 7,
+      "loop": false
+    },
+    "stand_front": {
+      "frames": [
+        37,
+        38,
+        39,
+        40
+      ],
+      "fps": 3,
+      "loop": true
+    },
+    "walk_front": {
+      "frames": [
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "talk_front": {
+      "frames": [
+        49,
+        50,
+        51,
+        52
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "take_front": {
+      "frames": [
+        53,
+        54,
+        55,
+        56,
+        57,
+        58
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "low_front": {
+      "frames": [
+        59,
+        60,
+        61,
+        62,
+        63,
+        64
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "use_front": {
+      "frames": [
+        65,
+        66,
+        67,
+        68
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "shrug_front": {
+      "frames": [
+        69,
+        70,
+        71,
+        72,
+        73
+      ],
+      "fps": 7,
+      "loop": false
+    },
+    "stand_back": {
+      "frames": [
+        74,
+        75,
+        76,
+        77
       ],
       "fps": 3,
       "loop": true
     },
     "walk_back": {
       "frames": [
-        36,
-        37,
-        38,
-        39,
-        40,
-        41,
-        42,
-        43
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85
       ],
       "fps": 10,
       "loop": true
     },
     "talk_back": {
       "frames": [
-        44,
-        45,
-        46,
-        47
+        86,
+        87,
+        88,
+        89
       ],
       "fps": 8,
       "loop": true
     },
-    "take_side": {
+    "take_back": {
       "frames": [
-        48,
-        49,
-        50,
-        51,
-        52,
-        53
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
       ],
       "fps": 8,
       "loop": false
+    },
+    "low_back": {
+      "frames": [
+        96,
+        97,
+        98,
+        99,
+        100,
+        101
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "use_back": {
+      "frames": [
+        102,
+        103,
+        104,
+        105
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "shrug_back": {
+      "frames": [
+        106,
+        107,
+        108,
+        109,
+        110
+      ],
+      "fps": 7,
+      "loop": false
     }
-  }
+  },
+  "pace": 60
 }
