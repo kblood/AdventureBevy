@@ -55,6 +55,33 @@ def render(cel, scale, view, bob=0, swap_step=False):
     return palette(frame)
 
 
+def side_walk():
+    cels = list(cut_grid(ART / "raw" / "walk-side.png", 4, 2, threshold=180))
+    scale = 52 / np.median([cel.height for cel in cels])
+    return [render(cel, scale, "side") for cel in cels]
+
+
+def space_side_steps(frames):
+    """Space the support boot's sole from strike through toe-off."""
+    contacts = []
+    for index, frame in enumerate(frames):
+        sole = np.flatnonzero(np.asarray(frame.getchannel("A"))[FOOT[1] - 1])
+        if index % 4 == 0:
+            sole = sole[sole >= FOOT[0]]
+        contacts.append((int(sole[0]) + int(sole[-1])) // 2)
+    strikes = contacts[::4]
+    distance = round(np.mean(np.subtract(strikes, contacts[3::4])) / 3)
+    start = round(np.mean(strikes))
+    for index, (frame, contact) in enumerate(zip(frames, contacts)):
+        shift = start - distance * (index % 4) - contact
+        left, _, right, _ = frame.getbbox()
+        if left + shift < 0 or right + shift > FRAME[0]:
+            raise ValueError(f"Side walk frame {index + 1} clips by shifting {shift} dots")
+        frames[index] = Image.new("RGBA", FRAME)
+        frames[index].paste(frame, (shift, 0))
+    return distance
+
+
 def clips(poses):
     for row, view in enumerate(("side", "front", "back")):
         idle, talk, reach, shrug, contact_a, passing, contact_b = poses[row * 7:row * 7 + 7]
@@ -69,10 +96,11 @@ def clips(poses):
             ("shrug", 6, False, [idle, talk, shrug, shrug, idle], (0, 0, 0, 1, 0)),
         )
         for action, fps, loop, cels, offsets in definitions:
-            yield f"{action}_{view}", fps, loop, [
+            frames = side_walk() if action == "walk" and view == "side" else [
                 render(cel, scale, view, bob, swap_step=action == "walk" and index >= 6)
                 for index, (cel, bob) in enumerate(zip(cels, offsets))
             ]
+            yield f"{action}_{view}", fps, loop, frames
 
 
 def build():
@@ -86,6 +114,8 @@ def build():
     metadata = dict(w=w, h=h, columns=COLUMNS, foot=list(FOOT), clips={})
     index = 0
     for row, (name, fps, loop, frames) in enumerate(rows):
+        if name == "walk_side":
+            metadata["pace"] = space_side_steps(frames) * fps
         y = row * (h * 3 + 16)
         labels.text((8, y + 1), name, fill="#e1cfbf")
         metadata["clips"][name] = dict(frames=list(range(index, index + len(frames))),

@@ -48,17 +48,21 @@ def cutout(painting, mask):
 
 
 def cat_layers():
-    cels = list(cut_grid(ART / "raw" / "purser.png", 3, 2))
+    cels = list(cut_grid(ART / "raw" / "purser-v2.png", 3, 2))
     for row, (state, at, width, height, fps) in enumerate((
         ("asleep", (148, 101), 27, 16, 1.4),
         ("eating", (173, 112), 20, 15, 2.8),
     )):
         strip = Image.new("RGBA", (width * 3, height))
-        for column, cel in enumerate(cels[row * 3:row * 3 + 3]):
-            cel_height = round(cel.height * (width - 1) / cel.width)
-            if state == "asleep" and column == 1:
-                cel_height += 1
-            cel = resize_sprite(cel, (width - 1, min(height, cel_height)))
+        poses = cels[row * 3:row * 3 + 3]
+        # Scale the eating poses together so the taller lifted head does not
+        # shrink the torso or shift the paw and fish baseline.
+        scale = height / max(cel.height for cel in poses)
+        for column, cel in enumerate(poses):
+            cel_height = round(cel.height * scale)
+            if state == "asleep" and column != 1:
+                cel_height -= 1
+            cel = resize_sprite(cel, (width - 1, cel_height))
             cel = ImageEnhance.Brightness(cel).enhance(1.16)
             strip.alpha_composite(cel, (column * width, height - cel.height))
         yield f"cat-{state}", strip, at, {"of": "cat", "state": state, "frames": 3, "fps": fps}

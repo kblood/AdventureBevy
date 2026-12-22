@@ -94,6 +94,42 @@ def standing_scale(cels):
     return HEIGHT / np.median([cel.height for cel in cels])
 
 
+def depth_walk(cels, *, back):
+    """Keep the cap steady and round the depth stride to whole-dot contacts."""
+    frames = []
+    split = FOOT[0]
+    knee = 41
+    contacts = (46, 49, 51, 54) if back else (54, 51, 49, 46)
+    swing = (51, 48, 46, 45) if back else (49, 46, 46, 49)
+    for index, cel in enumerate(cels):
+        scale = 0.19
+        cap = cel.getchannel("A").crop((0, round(cel.height * 0.06),
+                                      cel.width, round(cel.height * 0.11)))
+        cap_left, _, cap_right, _ = cap.getbbox()
+        axis = round((cap_left + cap_right - 1) * scale / 2)
+        cel = cel.resize((round(cel.width * scale), round(cel.height * scale)),
+                         Image.Resampling.BOX)
+        frame = Image.new("RGBA", FRAME)
+        frame.paste(cel, (split - axis, 3))
+        frame = shared_palette(frame)
+        front_leg = index // 4
+        for leg, (left, right) in enumerate(((0, split), (split, FRAME[0]))):
+            lower = frame.crop((left, knee, right, FRAME[1]))
+            _, _, _, bottom = lower.getbbox()
+            contact = (contacts if leg == front_leg else swing)[index % 4]
+            boot = min(5, bottom - 1, contact - knee)
+            # Adjust the shin and retain the painted boot at its original size.
+            shin = lower.crop((0, 0, lower.width, bottom - boot))
+            shin = shin.resize((lower.width, contact + 1 - knee - boot),
+                               Image.Resampling.NEAREST)
+            frame.paste((0, 0, 0, 0), (left, knee, right, FRAME[1]))
+            frame.paste(shin, (left, knee))
+            frame.paste(lower.crop((0, bottom - boot, lower.width, bottom)),
+                        (left, contact + 1 - boot))
+        frames.append(frame)
+    return frames
+
+
 def space_side_steps(frames):
     """Track the leading boot from heel strike through toe-off in each step."""
     contacts = []
@@ -148,9 +184,7 @@ def clips():
     # Keep the original first side step. The revision distinguishes the
     # other step with new far-leg shading while retaining the poses.
     side_step = cut_grid("side-v1.png", 4, 2)[:4] + cut_grid("side-v2.png", 4, 2)[4:]
-    depth_step = cut_grid("depth-v2.png", 4, 4)
-    # Each raised front knee leads into the following heel strike.
-    depth_step[3], depth_step[7] = depth_step[7], depth_step[3]
+    depth_step = cut_grid("depth-v3.png", 4, 4)
     walk = (side_step, depth_step[:8], depth_step[8:])
     actions = cut_grid("actions.png", 5, 3)
     pickup = cut_grid("pickup-shrug.png", 5, 3)
@@ -163,9 +197,11 @@ def clips():
         yield f"stand_{view}", 3, True, render_row(
             [idle, idle, idle, blink], side=side, bob=(0, 1, 0, 0)
         )
-        yield f"walk_{view}", 10, True, render_row(
-            steps, walking=True, side=side, bob=(0, -1, 0, 1) * 2 if side else None
+        walk_frames = (
+            render_row(steps, walking=True, side=True, bob=(0, -1, 0, 1) * 2)
+            if side else depth_walk(steps, back=view == "back")
         )
+        yield f"walk_{view}", 10, True, walk_frames
         talk = render_row(dialogue[start:start + 4])
         yield f"talk_{view}", 8, True, talk
         start = direction * 5
