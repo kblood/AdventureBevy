@@ -1,6 +1,22 @@
 run 1800
+picture 1-start 20
+listen
+run 20
 key 10
-run 100
+run 750
+picture 2-music 20
 key 1
-border 500
-picture 1 2
+run 20
+key 2
+run 400
+key 3
+run 200
+key 11
+run 400
+key 12
+run 100
+picture 3-quiet 20
+key 4
+run 60
+heard all
+picture 4-end 20

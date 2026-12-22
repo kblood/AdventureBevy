@@ -115,7 +115,7 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
         let page = screen.page();
         blit::own();
         let (ox, oy) = old[page];
-        blit::copy(&grounds.clean, &grounds.pages[page], ox, oy, 80, 64.min(180 - oy));
+        blit::copy(&grounds.clean, &grounds.pages[page], ox, oy, 80.min(room.width() - ox), 64.min(180 - oy));
         stamp.draw(&grounds.pages[page], at, y);
         blit::give();
         old[page] = (at, y);
