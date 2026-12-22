@@ -355,11 +355,10 @@ fn hands(
     }
     // Letters go by what is printed on the key, unless it is none of ours, as on a Greek keyboard.
     let letter = |c: &Cap| match c {
-        Cap::Character(c) => c.chars().next().map(|c| c.to_ascii_lowercase()).filter(char::is_ascii_alphabetic),
+        Cap::Character(c) => c.chars().next().map(|c| c.to_ascii_lowercase()).filter(char::is_ascii),
         _ => None,
     };
     let typed: Vec<char> = caps.get_just_pressed().filter_map(letter).collect();
-    let held: Vec<char> = caps.get_pressed().filter_map(letter).collect();
     for c in &typed {
         match c {
             'm' => play.key(Key::Sound),
@@ -395,8 +394,7 @@ fn hands(
         };
         play.key(done);
     }
-    // With Shift the letter that comes up is not the one that went down.
-    let names = if held.is_empty() { keys.pressed(KeyCode::KeyH) } else { held.contains(&'h') && keys.get_pressed().len() > 0 };
+    let names = keys.pressed(KeyCode::KeyH);
     if names != play.names {
         play.key(Key::Names(names));
     }
