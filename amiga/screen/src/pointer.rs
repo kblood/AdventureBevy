@@ -6,11 +6,18 @@ use ami_contract::{
     word,
 };
 use ami_machine::{chips::address, input, memory::Pool};
-use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering::Relaxed};
 
 static SPRITE: AtomicPtr<u16> = AtomicPtr::new(core::ptr::null_mut());
 /// The dot of the picture that points.
 static HOT: [AtomicU8; 2] = [const { AtomicU8::new(0) }; 2];
+
+static SHOWN: AtomicBool = AtomicBool::new(true);
+
+/// Whether it is seen: not while there is only something to watch.
+pub fn show(shown: bool) {
+    SHOWN.store(shown, Relaxed);
+}
 
 /// Addresses of the pointer and of an empty sprite.
 pub(crate) fn start(chip: &mut Pool, pictures: Pictures) -> Option<[u32; 2]> {
@@ -48,10 +55,12 @@ pub(crate) fn vertical_blank() {
     let x = (LEFT as i16 + x - HOT[0].load(Relaxed) as i16) as u16;
     let y = (TOP as i16 + y - HOT[1].load(Relaxed) as i16) as u16;
     let end = y + POINTER_ROWS as u16;
+    // Two zeros: no sprite.
+    let control = if SHOWN.load(Relaxed) { [y << 8 | x >> 1, end << 8 | (y >> 8) << 2 | (end >> 8) << 1 | x & 1] } else { [0; 2] };
     let to = SPRITE.load(Relaxed);
     // SAFETY: the two words of control; the chip reads them only after the vertical blank.
     unsafe {
-        to.write_volatile(y << 8 | x >> 1);
-        to.add(1).write_volatile(end << 8 | (y >> 8) << 2 | (end >> 8) << 1 | x & 1);
+        to.write_volatile(control[0]);
+        to.add(1).write_volatile(control[1]);
     }
 }

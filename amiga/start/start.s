@@ -14,6 +14,7 @@ _start:                         | A1: request of the disk device, A6: exec.libra
 
     .section .bss.stack,"aw",@nobits
     .balign 4
+    .globl stack
 stack:
     .skip 8192
 stack_top:

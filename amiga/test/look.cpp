@@ -13,17 +13,31 @@
 //   out                     take the disk out
 //   in after.adf protected  put in a disk that was kept, protected or not
 //   reset                   switch off and on again, the disk stays in
+// The game tells where everything is (game/src/told.rs), so these need no known places. Each has a time to do it in:
+//   page 1 3000             wait until this page is open (0: none), 3000 pictures at most
+//   calm 3000               until nobody speaks, walks or acts any more; the space bar ends each line after a while
+//   talking 20              until somebody speaks, and 20 pictures more
+//   point 60 226            the mouse to a place of the screen
+//   act 2 4 6 150 103 ...   verb + 1 or 0, thing, item + 1 or 0, dots of the room where the thing may be: clicks all of them
+//   choose 0 7              the first of seven things to say
+//   row 200                 click on the row that does this (pages.rs, `Do`)
+//   go 100 160              click on the floor
+//   is 1 3 4                room, and what is in the satchel; anything else is a fault
+//   numbers                 what the game has measured
 #include "vaconfig.h"
 #include "VAmiga.h"
 #include "Emulator.h"
 #include "Amiga.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <set>
 #include <sstream>
+#include <vector>
 
 using namespace vamiga;
 
@@ -50,6 +64,210 @@ static int picture(VAmiga &v, const std::filesystem::path &file) {
     });
     return int(colours.size());
 }
+
+// The running game, as game/src/told.rs shows it, and a player who has only a mouse and a few keys.
+struct Player {
+    enum { PICTURES = 8, ROOM, CAMERA, MOUSE, FLAGS = 13, OVER, PAGE, ITEMS, CHOICES = 49, ROWS, VERB = 56, HELD, PEOPLE, WALKED = 76,
+           DRAWN = 84, LOADED = 92, MEMORY = 100, PARTS = 108, WRONG = 110, STACK, FAULT, START };
+    enum { SPEAKING = 1, LOCKED = 2, BUSY = 4, DARK = 8, ENDED = 16, LINES = 32 };
+    static constexpr int PANEL = 184;
+
+    VAmiga &v;
+    std::function<void(int)> go;
+    u32 at = 0;
+    // Of a game that was switched off: its words may still lie in the memory.
+    int old = -1;
+
+    int word(int i) { return v.mem.spypeek16(Accessor::CPU, at + 2 * i); }
+    int place(int i) { return i16(word(i)); }
+    long number(int i) { return long(word(i)) << 16 | word(i + 1); }
+    static u16 mark(int i) { return u16(i * 0x1b35) ^ 0x4a7d; }
+
+    bool find() {
+        auto here = [&](u32 a) {
+            for (int i = 0; i < 8; i++) if (v.mem.spypeek16(Accessor::CPU, a + 2 * i) != mark(i)) return false;
+            return true;
+        };
+        if (at && here(at)) return true;
+        at = 0;
+        for (auto [from, to] : {std::pair<u32, u32>{0xC00000, 0xC80000}, {0, 0x200000}, {0x200000, 0x400000}})
+            for (u32 a = from; a < to; a += 2)
+                if (here(a)) { at = a; return true; }
+        return false;
+    }
+    bool there() {
+        if (!find()) return false;
+        if (word(PICTURES) == old) return false;
+        old = -1;
+        return true;
+    }
+    void wait(const std::string &what, int most, const std::function<bool()> &done) {
+        for (int i = 0; !(there() && done()); i++) {
+            if (i > most) throw std::runtime_error("waited too long: " + what);
+            go(1);
+        }
+    }
+    void pictures(int n) {
+        int from = word(PICTURES);
+        wait("the next picture", 1500, [&] { return u16(word(PICTURES) - from) >= n; });
+    }
+    void point(int x, int y) {
+        for (int tries = 0; tries < 20; tries++) {
+            int dx = x - place(MOUSE), dy = y - place(MOUSE + 1);
+            if (!dx && !dy) return pictures(2);
+            while (dx || dy) {
+                int sx = std::clamp(dx, -30, 30), sy = std::clamp(dy, -30, 30);
+                v.controlPort1.mouse.setDxDy(sx, sy);
+                go(1);
+                dx -= sx, dy -= sy;
+            }
+            go(2);
+            pictures(2);
+        }
+        throw std::runtime_error("the pointer does not come to its place");
+    }
+    void click() {
+        v.controlPort1.mouse.trigger(GamePadAction::PRESS_LEFT);
+        go(3);
+        v.controlPort1.mouse.trigger(GamePadAction::RELEASE_LEFT);
+        go(3);
+        pictures(2);
+    }
+    void key(int code) {
+        v.keyboard.press(KeyCode(code));
+        go(3);
+        v.keyboard.release(KeyCode(code));
+        go(3);
+    }
+    void calm(int most) {
+        int still = 0, spoken = 0;
+        for (int i = 0; still < 3; i++) {
+            if (i > most) throw std::runtime_error("no rest");
+            go(1);
+            if (!there()) continue;
+            int f = word(FLAGS);
+            bool speaks = f & SPEAKING, asks = word(CHOICES) > 0;
+            still = !(f & BUSY) && (asks || !speaks) && (!(f & DARK) || f & ENDED) ? still + 1 : 0;
+            spoken = speaks && !asks ? spoken + 1 : 0;
+            // As fast as somebody who reads fast.
+            if (spoken > 40) {
+                key(0x40);
+                spoken = 0;
+            }
+        }
+    }
+    // A click on what lies under one of these dots of the room, if it is this thing.
+    bool hit(int thing, const std::vector<std::pair<int, int>> &dots) {
+        for (auto [x, y] : dots) {
+            int sx = x - place(CAMERA);
+            if (sx < 2 || sx > 317 || y < 1 || y > 178) continue;
+            point(sx, y);
+            if (word(OVER) == thing) {
+                click();
+                return true;
+            }
+        }
+        return false;
+    }
+    std::vector<std::pair<int, int>> body(int who) {
+        for (int i = 0; i < word(PEOPLE); i++)
+            if (int p = PEOPLE + 1 + i * 4; word(p) == who) {
+                int x = place(p + 1), y = place(p + 2);
+                return {{x, y - 25}, {x, y - 35}, {x, y - 12}, {x - 5, y - 28}, {x + 5, y - 28}, {x, y - 45}, {x, y - 4}};
+            }
+        throw std::runtime_error("nobody like that is here");
+    }
+    void item(int nr) {
+        for (int i = 0; i < word(ITEMS); i++)
+            if (word(ITEMS + 1 + i) == nr) {
+                point(57 + i % 8 * 30 + 14, PANEL + 12 + i / 8 * 30 + 14);
+                return click();
+            }
+        throw std::runtime_error("that is not in the satchel");
+    }
+    // Towards something that is not in sight.
+    void nearer(int x) {
+        for (int y = 176; y > 120; y -= 6) {
+            point(x > place(CAMERA) + 160 ? 306 : 14, y);
+            if (word(OVER) == 0xffff) {
+                click();
+                return calm(1500);
+            }
+        }
+        throw std::runtime_error("no floor to walk on");
+    }
+    void act(int verb, int thing, int with, std::vector<std::pair<int, int>> dots) {
+        for (int tries = 0; tries < 8; tries++) {
+            if (thing >> 8 == 2) dots = body(thing & 255);
+            auto seen = [&](auto d) { return d.first > place(CAMERA) + 4 && d.first < place(CAMERA) + 316; };
+            if (thing >> 8 != 1 && std::none_of(dots.begin(), dots.end(), seen)) {
+                nearer(dots[0].first);
+                continue;
+            }
+            if (verb && !with) {
+                if (word(VERB) != verb) {
+                    point(28, PANEL + 12 + (verb - 1) * 15 + 7);
+                    click();
+                }
+                if (word(VERB) != verb) throw std::runtime_error("the verb was not taken");
+            }
+            if (with && word(HELD) != with) {
+                item(with - 1);
+                if (word(HELD) != with) throw std::runtime_error("the thing did not come into the hand");
+            }
+            if (thing >> 8 == 1) return item(thing & 255);
+            if (hit(thing, dots)) return;
+            // Somebody is in the way: a verb or a thing in hand can mean the hero too.
+            v.controlPort1.mouse.trigger(GamePadAction::PRESS_RIGHT);
+            go(3);
+            v.controlPort1.mouse.trigger(GamePadAction::RELEASE_RIGHT);
+            go(3);
+            nearer(place(CAMERA) + (tries % 2 ? 0 : 319));
+        }
+        throw std::runtime_error("the thing can not be found");
+    }
+    bool row(int what) {
+        for (int i = 0; i < 6; i++)
+            if (word(ROWS + i) == what) {
+                point(60 + i, PANEL + 3 + i * 11 + 5);
+                click();
+                return true;
+            }
+        return false;
+    }
+    void choose(int nr, int of) {
+        if (word(CHOICES) != of) throw std::runtime_error("there are " + std::to_string(word(CHOICES)) + " things to say");
+        // A click on something that has just come under a mouse at rest does not count.
+        go(80);
+        for (int page = 0; !row(nr); page++) {
+            if (page == 3) throw std::runtime_error("that can not be said");
+            point(309, PANEL + 64);
+            click();
+        }
+    }
+    void is(std::istream &words) {
+        int room;
+        words >> room;
+        std::vector<int> items, have;
+        for (int i; words >> i;) items.push_back(i);
+        for (int i = 0; i < word(ITEMS); i++) have.push_back(word(ITEMS + 1 + i));
+        if (word(ROOM) != room || have != items) {
+            std::string all;
+            for (int i : have) all += " " + std::to_string(i);
+            throw std::runtime_error("not as on the PC: room " + std::to_string(word(ROOM)) + ", satchel" + all);
+        }
+        if (word(FAULT)) throw std::runtime_error("a fault of the story: " + std::to_string(word(FAULT)));
+    }
+    void numbers() {
+        for (int r = 0; r < 8; r++)
+            if (word(LOADED + r) || word(WALKED + r))
+                std::cout << "  room " << r << ": loaded in " << word(LOADED + r) / 50.0 << " s, " << word(DRAWN + r) * 50.0 / std::max(1, word(WALKED + r))
+                          << " pictures a second in " << word(WALKED + r) / 50.0 << " s of walking" << std::endl;
+        std::cout << "  first page after " << word(START) / 50.0 << " s, chip memory free " << number(MEMORY) << " of " << number(MEMORY + 2)
+                  << ", other " << number(MEMORY + 4) << " of " << number(MEMORY + 6) << ", parts in memory " << word(PARTS) << " of "
+                  << word(PARTS + 1) << ", stack left " << word(STACK) << ", wrong sums " << word(WRONG) << std::endl;
+    }
+};
 
 static int work(char **a) {
     VAmiga v;
@@ -78,7 +296,8 @@ static int work(char **a) {
     int faults = 0, at = 0;
     auto start = std::chrono::steady_clock::now();
     auto go = [&](int frames) { run(v, frames); at += frames; };
-    for (std::string line; std::getline(orders, line);) {
+    Player player{v, go};
+    for (std::string line; std::getline(orders, line);) try {
         std::istringstream words(line);
         std::string what;
         if (!(words >> what) || what[0] == '#') continue;
@@ -138,10 +357,47 @@ static int work(char **a) {
             words >> name >> more;
             v.df0.insert(folder / name, more == "protected");
         } else if (what == "reset") {
+            if (player.there()) player.old = player.word(Player::PICTURES);
             v.hardReset();
+        } else if (what == "numbers") {
+            player.numbers();
+        } else if (what == "is") {
+            player.is(words);
         } else {
-            throw std::runtime_error("unknown order: " + line);
+            int x = 0, y = 0;
+            words >> x >> y;
+            if (what == "page") player.wait(line, y, [&] { return player.word(Player::PAGE) == x; });
+            else if (what == "calm") player.calm(x);
+            else if (what == "talking") {
+                player.wait(line, 1500, [&] { return player.word(Player::FLAGS) & Player::SPEAKING; });
+                go(x);
+            } else if (what == "point") player.point(x, y);
+            else if (what == "act") {
+                int with = 0;
+                words >> with;
+                std::vector<std::pair<int, int>> dots;
+                for (int dx, dy; words >> dx >> dy;) dots.push_back({dx, dy});
+                player.act(x, y, with, dots);
+            } else if (what == "choose") player.choose(x, y);
+            else if (what == "row") {
+                if (!player.row(x)) throw std::runtime_error("no such row");
+            } else if (what == "go") {
+                player.point(x - player.place(Player::CAMERA), y);
+                player.click();
+            } else throw std::runtime_error("unknown order");
         }
+    } catch (std::exception &e) {
+        // The rest would only go wrong too.
+        std::cout << at / 50.0 << " s, `" << line << "`: " << e.what() << std::endl;
+        if (player.there()) {
+            std::cout << "  told:";
+            for (int i = Player::PICTURES; i <= Player::START; i++) std::cout << " " << player.word(i);
+            std::cout << std::endl;
+            player.numbers();
+        }
+        picture(v, folder / "fault.ppm");
+        faults++;
+        break;
     }
     std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
     std::cout << at / 50.0 << " s of the Amiga in " << took.count() << " s" << std::endl;

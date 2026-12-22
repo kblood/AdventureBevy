@@ -44,6 +44,9 @@ pub struct Grounds {
 }
 
 impl Grounds {
+    pub const fn bytes(width: usize) -> usize {
+        MACHINE.ground(width) + 2 * Bitmap::page_bytes(width)
+    }
     pub fn new(chip: &mut Pool, width: usize) -> Option<Grounds> {
         let clean = Bitmap::new(chip, width, ami_contract::ROOM_HIGH, MACHINE.planes())?;
         Some(Grounds { clean, pages: [Bitmap::page(chip, width)?, Bitmap::page(chip, width)?] })
@@ -86,7 +89,7 @@ impl Screen {
         chips::set(chips::DMACON, 0x8240); // the blitter
         screen.clear();
         for list in &mut screen.lists {
-            list.colours(Part::Panel, Colours::new(pictures.palette(), 0, [0; 2]));
+            list.colours(Part::Panel, Colours::new(pictures.palette(), 0, [0; 2]).with_pointer());
         }
         screen.dark();
         chips::set_long(chips::COP1LC, screen.lists[0].address());
@@ -112,7 +115,7 @@ impl Screen {
         let light = if self.seen.quiet { QUIET } else { 0 };
         let list = &mut self.lists[self.back];
         list.room(&grounds.pages[self.back], camera);
-        list.colours(Part::Panel, Colours::new(self.pictures.palette(), light, [0; 2]));
+        list.colours(Part::Panel, Colours::new(self.pictures.palette(), light, [0; 2]).with_pointer());
         NEXT.store(list.address(), Relaxed);
         self.back ^= 1;
     }
@@ -124,7 +127,7 @@ impl Screen {
             // SAFETY: the empty row lies behind the small memory, at a multiple of 8.
             list.dark(address(unsafe { self.small.add(SMALL.next_multiple_of(8)) }));
             // The colours of the pointer are the same in the panel.
-            list.colours(Part::Room, Colours::new(self.pictures.palette(), 64, [0; 2]));
+            list.colours(Part::Room, Colours::new(self.pictures.palette(), 64, [0; 2]).with_pointer());
         }
     }
 

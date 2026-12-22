@@ -128,7 +128,7 @@ impl Names {
         Ok(u8::try_from(at).ok().filter(|n| *n != NO).ok_or("more than 255 of a kind")?)
     }
 
-    fn thing(&self, name: &str) -> Res<Thing> {
+    pub fn thing(&self, name: &str) -> Res<Thing> {
         let kinds = [(&self.objects, Thing::object as fn(u8) -> Thing), (&self.items, Thing::item), (&self.actors, Thing::actor)];
         let found = kinds.iter().find(|(list, _)| list.iter().any(|n| n == name));
         let (list, thing) = found.ok_or_else(|| format!("no thing is called `{name}`"))?;

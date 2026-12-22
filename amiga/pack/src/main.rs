@@ -3,12 +3,13 @@
 //!     ami-pack disk --machine a500 --program game.elf --boot boot.o --out gannet-a500.adf
 //!     ami-pack numbers --machine a500        what everything takes, for docs/AMIGA.md
 //!     ami-pack look --machine a500 --out x   the pictures as that machine shows them, as PNG
+//!     ami-pack orders --more test/whole.txt --out x    the walkthrough for `test/look.cpp`
 //!
 //! `--story` and `--assets` name other folders than those of this repository.
 
 use adv_contract::Story;
 use ami_contract::{Machine, disk::SECTOR};
-use ami_pack::{Made, Res, adf, elf, pictures, preview};
+use ami_pack::{Made, Res, adf, elf, orders, pictures, preview};
 use std::path::PathBuf;
 
 struct Args {
@@ -19,6 +20,7 @@ struct Args {
     program: Option<PathBuf>,
     boot: Option<PathBuf>,
     out: Option<PathBuf>,
+    more: Option<PathBuf>,
 }
 
 fn args() -> Res<Args> {
@@ -31,6 +33,7 @@ fn args() -> Res<Args> {
         program: None,
         boot: None,
         out: None,
+        more: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
@@ -47,6 +50,7 @@ fn args() -> Res<Args> {
             "--program" => a.program = Some(v.into()),
             "--boot" => a.boot = Some(v.into()),
             "--out" => a.out = Some(v.into()),
+            "--more" => a.more = Some(v.into()),
             _ => return Err(format!("{k} {v}: what is that?").into()),
         }
     }
@@ -87,6 +91,13 @@ fn main() -> Res<()> {
             }
             Ok(())
         }
+        "orders" => {
+            let (Some(more), Some(out)) = (&a.more, &a.out) else { return Err("--more and --out are needed".into()) };
+            let (story, packed) = ami_pack::packed(&a.story, &a.assets)?;
+            let steps = std::fs::read_to_string(a.story.join("walkthrough.txt"))?;
+            std::fs::write(out, orders::orders(&story, &packed.names, &steps, &std::fs::read_to_string(more)?)?)?;
+            Ok(())
+        }
         "disk" => {
             let (Some(program), Some(boot), Some(out)) = (&a.program, &a.boot, &a.out) else {
                 return Err("--program, --boot and --out are needed".into());
@@ -97,6 +108,6 @@ fn main() -> Res<()> {
             std::fs::write(out, disk)?;
             Ok(())
         }
-        w => Err(format!("`{w}`? disk, numbers or look").into()),
+        w => Err(format!("`{w}`? disk, numbers, look or orders").into()),
     }
 }

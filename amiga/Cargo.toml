@@ -33,3 +33,8 @@ debug = false
 ami-pack.opt-level = 2
 ami-sound-make.opt-level = 2
 adv-view.opt-level = 2
+
+# The Amiga reads its program from the disk and keeps it in memory: 190 KB without this, and only a few places need the speed.
+[profile.release.package]
+ami-game.opt-level = "s"
+ami-rules.opt-level = "s"

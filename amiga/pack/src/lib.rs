@@ -3,6 +3,7 @@
 pub mod adf;
 pub mod elf;
 mod floor;
+pub mod orders;
 mod palette;
 mod panel;
 pub mod pictures;
@@ -82,6 +83,7 @@ fn heard(names: &story::Names, machine: Machine) -> (Vec<Made>, Vec<Made>) {
 pub fn make(story: &Story, assets: &Path, machine: Machine) -> Res<(Vec<Made>, Vec<pictures::Shown>)> {
     let mut art = Art::new(assets);
     let words = story::pack(story, &story::told(story, &mut art))?;
+    ami_rules::fits(ami_contract::story::Story(&words.story))?;
     let names = &words.names;
     let cast = cast(story);
     let mut parts = words.parts().to_vec();

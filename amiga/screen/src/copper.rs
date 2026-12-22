@@ -31,19 +31,24 @@ pub struct List {
     written: [Colours; 2],
 }
 
-/// A palette as it lies in a part, how dark it is, 0 clear to 64 black, and the colours of the two voices, 0x00RRGGBB. The
-/// pointer and the voices keep their light.
+/// A palette as it lies in a part, how dark it is, 0 clear to 64 black, and the colours of the two voices, 0x00RRGGBB, which keep
+/// their light.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Colours {
     pub palette: *const u8,
     pub count: usize,
     pub fade: u8,
     pub voices: [u32; 2],
+    /// The pointer keeps its light too. In a room its colours are also in the pictures and must go out with them.
+    pub pointer: bool,
 }
 
 impl Colours {
     pub fn new(palette: &[u8], fade: u8, voices: [u32; 2]) -> Colours {
-        Colours { palette: palette.as_ptr(), count: palette.len() / MACHINE.colour_bytes(), fade, voices }
+        Colours { palette: palette.as_ptr(), count: palette.len() / MACHINE.colour_bytes(), fade, voices, pointer: false }
+    }
+    pub fn with_pointer(self) -> Colours {
+        Colours { pointer: true, ..self }
     }
 }
 
@@ -152,7 +157,7 @@ impl List {
         let first = self.colours[part as usize];
         let light = 64 - new.fade.min(64) as u16;
         for (i, c) in palette.chunks_exact(MACHINE.colour_bytes()).enumerate() {
-            let fixed = (POINTER as usize..POINTER as usize + 3).contains(&i);
+            let fixed = new.pointer && (POINTER as usize..POINTER as usize + 3).contains(&i);
             let voice = WORDS.iter().position(|w| *w as usize == i).filter(|_| part == Part::Room);
             let light = if fixed || voice.is_some() { 64 } else { light };
             let c = match voice {

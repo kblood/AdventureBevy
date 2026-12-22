@@ -1,0 +1,203 @@
+//! What was read from the disk stays in memory. The first room waits for the disk; everything else comes while the game runs, so
+//! another room is only a matter of unpacking. What finds no place is read each time it is needed; a tune or a sound is not heard then.
+
+use ami_contract::{
+    disk::{Kind, PARTS, Part},
+    lz4,
+    sound::{Music, Sound},
+};
+use ami_machine::{
+    Machine,
+    parts::{ALL, Parts, Trouble},
+    time,
+};
+
+/// Bytes that are unpacked for one picture while the game runs.
+const LITTLE: usize = 1024;
+/// Ticks after which a disk that was not there is asked for again.
+const LATER: u32 = 150;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum State {
+    Away,
+    Here,
+    /// There is no memory for it.
+    Never,
+}
+
+pub struct Store {
+    pub parts: Parts,
+    places: [*mut u8; PARTS],
+    states: [State; PARTS],
+    /// The part on its way.
+    now: Option<usize>,
+    /// The tune that somebody waits for: before all others.
+    pub tune: Option<u8>,
+    /// Not before this tick.
+    after: u32,
+    turns: bool,
+}
+
+/// Pictures of whole rooms are large and are needed only once in a room: they stay packed.
+fn raw(part: &Part) -> bool {
+    part.kind == Kind::Ground as u8 && part.packed
+}
+
+impl Store {
+    pub fn new(parts: Parts) -> Store {
+        let (places, states) = ([core::ptr::null_mut(); PARTS], [State::Away; PARTS]);
+        Store { parts, places, states, now: None, tune: None, after: 0, turns: true }
+    }
+
+    /// The number of a part. Of parts that are equal it is that of the first one.
+    fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<usize> {
+        let nr = self.parts.find(kind, id, sub)?;
+        let list = self.parts.list();
+        let sector = list.part(nr).sector;
+        (0..=nr).find(|i| list.part(*i).sector == sector)
+    }
+    pub fn has(&self, kind: Kind, id: u8, sub: u8) -> bool {
+        self.parts.find(kind, id, sub).is_some()
+    }
+    /// Whether two of a kind are equal.
+    pub fn same(&self, kind: Kind, a: u8, b: u8) -> bool {
+        a == b || self.find(kind, a, 0).is_some_and(|a| Some(a) == self.find(kind, b, 0))
+    }
+
+    fn bytes(&self, nr: usize) -> Option<&'static [u8]> {
+        let part = self.parts.list().part(nr);
+        let size = if raw(&part) { part.stored } else { part.size };
+        // SAFETY: the part lies there and nobody writes there any more.
+        (self.states[nr] == State::Here).then(|| unsafe { core::slice::from_raw_parts(self.places[nr], size as usize) })
+    }
+    fn get(&self, kind: Kind, id: u8) -> Option<&'static [u8]> {
+        self.bytes(self.find(kind, id, 0)?)
+    }
+    pub fn sound(&self, nr: u8) -> Option<Sound<'static>> {
+        self.get(Kind::Sound, nr).map(Sound)
+    }
+    pub fn music(&self, nr: u8) -> Option<Music<'static>> {
+        self.get(Kind::Music, nr).map(Music)
+    }
+
+    /// Finds a place for a part and begins to load it.
+    fn begin(&mut self, m: &mut Machine, nr: usize) -> Result<(), Trouble> {
+        let part = self.parts.list().part(nr);
+        let raw = raw(&part);
+        let size = if raw { part.stored } else { part.size } as usize;
+        if self.places[nr].is_null() {
+            let heard = [Kind::Sound as u8, Kind::Music as u8].contains(&part.kind);
+            let place = if heard { None } else { m.other.take(size) }.or_else(|| m.chip.take(size));
+            let Some(place) = place else {
+                self.states[nr] = State::Never;
+                return Err(Trouble::NoMemory);
+            };
+            self.places[nr] = place.as_mut_ptr();
+        }
+        self.turns = true;
+        // SAFETY: that place, which is never given back.
+        unsafe { self.parts.begin(&mut m.disk, nr, self.places[nr], raw)? }
+        self.now = Some(nr);
+        Ok(())
+    }
+    fn step(&mut self, m: &mut Machine, most: usize, wait: bool) -> Result<(), Trouble> {
+        match (self.parts.step(&mut m.disk, most, wait), self.now) {
+            (Ok(true), Some(nr)) => (self.states[nr], self.now) = (State::Here, None),
+            (Err(t), _) => {
+                self.now = None;
+                return Err(t);
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Waits until a part is there.
+    pub fn need(&mut self, m: &mut Machine, kind: Kind, id: u8, sub: u8) -> Result<&'static [u8], Trouble> {
+        let nr = self.find(kind, id, sub).ok_or(Trouble::Unknown)?;
+        loop {
+            match self.states[nr] {
+                State::Here => return self.bytes(nr).ok_or(Trouble::Unknown),
+                State::Never => return Err(Trouble::NoMemory),
+                State::Away if self.now.is_none() => self.begin(m, nr)?,
+                State::Away => self.step(m, ALL, true)?,
+            }
+        }
+    }
+
+    /// Unpacks the picture of a room; if it has no place in memory, straight from the disk.
+    pub fn ground(&mut self, m: &mut Machine, room: u8, sub: u8, to: &mut [u8]) -> Result<(), Trouble> {
+        let nr = self.find(Kind::Ground, room, sub).ok_or(Trouble::Unknown)?;
+        let part = self.parts.list().part(nr);
+        if to.len() < part.size as usize {
+            return Err(Trouble::Broken);
+        }
+        let to = &mut to[..part.size as usize];
+        match self.need(m, Kind::Ground, room, sub) {
+            Ok(bytes) if part.packed => return if lz4::unpack(bytes, to) { Ok(()) } else { Err(Trouble::Broken) },
+            Ok(bytes) => to.copy_from_slice(bytes),
+            Err(Trouble::NoMemory) => {
+                self.turns = true;
+                // SAFETY: nobody else has `to` until the part is there.
+                unsafe { self.parts.begin(&mut m.disk, nr, to.as_mut_ptr(), false)? }
+                while !self.parts.step(&mut m.disk, ALL, true)? {}
+            }
+            Err(t) => return Err(t),
+        }
+        Ok(())
+    }
+
+    /// Once for each picture: goes on with what is still missing. Without a disk it is quiet and asks again later.
+    pub fn idle(&mut self, m: &mut Machine) {
+        if self.now.is_some() {
+            if self.step(m, LITTLE, false).is_err() {
+                self.after = time::ticks() + LATER;
+            }
+        } else if let Some(nr) = self.next() {
+            if time::ticks() >= self.after && self.begin(m, nr).is_err() && self.states[nr] == State::Away {
+                self.after = time::ticks() + LATER;
+            }
+        } else {
+            self.rest(m);
+        }
+    }
+
+    /// The tune that shall be heard, all sounds, the rooms, the other tunes.
+    fn next(&self) -> Option<usize> {
+        let list = self.parts.list();
+        let rank = |nr: usize| {
+            let p = list.part(nr);
+            if p.kind == Kind::Music as u8 && self.tune == Some(p.id) {
+                0
+            } else if p.kind == Kind::Sound as u8 {
+                1
+            } else if p.kind == Kind::Music as u8 {
+                3
+            } else {
+                2
+            }
+        };
+        let missing = |nr: &usize| self.states[*nr] == State::Away && (0..*nr).all(|i| list.part(i).sector != list.part(*nr).sector);
+        (0..list.len()).filter(missing).min_by_key(|nr| rank(*nr))
+    }
+
+    /// How many parts are here, and how many there are.
+    pub fn count(&self) -> (usize, usize) {
+        let list = self.parts.list();
+        let own = |nr: &usize| (0..*nr).all(|i| list.part(i).sector != list.part(*nr).sector);
+        let all = (0..list.len()).filter(own);
+        (all.clone().filter(|nr| self.states[*nr] == State::Here).count(), all.count())
+    }
+
+    /// The motor off, if nothing is on its way.
+    pub fn rest(&mut self, m: &mut Machine) {
+        if self.now.is_none() && core::mem::take(&mut self.turns) {
+            m.disk.motor(false);
+        }
+    }
+    /// The disk is free for something else until the next `idle`.
+    pub fn pause(&mut self, m: &mut Machine) {
+        self.parts.pause(&mut m.disk);
+        self.turns = true;
+    }
+}

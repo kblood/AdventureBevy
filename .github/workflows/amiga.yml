@@ -56,6 +56,7 @@ jobs:
       - run: AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disks --out dist
       - uses: actions/upload-artifact@v4
         with: { name: amiga-disks, path: dist }
+      - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole.txt --out ../dist/whole.orders
       - run: python3 amiga/test/look.py ~/tools/look ~/tools/roms dist test-results
       - uses: actions/upload-artifact@v4
         if: always()

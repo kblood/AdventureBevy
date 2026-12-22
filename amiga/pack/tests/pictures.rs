@@ -5,8 +5,33 @@ use adv_view::{
     flat,
     pixels::{Pic, Rect},
 };
-use ami_contract::{Machine, ROOM_HIGH, disk::Kind, long, room};
+use ami_contract::{
+    Machine, ROOM_HIGH,
+    disk::Kind,
+    letters::{Face, Letters},
+    long, panel, room,
+};
 use std::path::PathBuf;
+
+/// The words of the program itself.
+#[path = "../../game/src/pages.rs"]
+#[expect(dead_code)]
+mod pages;
+
+/// Every page has its rows in sight, none too wide, and only letters that the story has brought to the disk.
+fn pages_fit(letters: &Letters) {
+    use pages::Page::*;
+    for page in [Start, Menu, Sure, Help, About, End] {
+        let mut rows = 0;
+        pages::page(page, true, true, |text, _| {
+            rows += 1;
+            let wide = letters.width(Face::Big, text);
+            assert!(wide <= panel::row(0).w as usize - 4, "{}: {wide}", String::from_utf8_lossy(text));
+            assert!(text.iter().all(|c| *c == b' ' || letters.letter(Face::Big, *c).0 > 0));
+        });
+        assert!(rows <= panel::ROWS, "{page:?}");
+    }
+}
 
 #[test]
 fn the_same_rooms() {
@@ -14,6 +39,7 @@ fn the_same_rooms() {
     let story = ami_pack::read_story(&home.join("story/first")).expect("a story");
     let mut art = Art::new(home.join("assets"));
     let (parts, _) = ami_pack::make(&story, &home.join("assets"), Machine::Aga).expect("it can be packed");
+    pages_fit(&Letters(&parts.iter().find(|p| p.kind == Kind::Letters).expect("letters").bytes));
     for (nr, (id, r)) in story.rooms.iter().enumerate() {
         let find = |kind, sub| &parts.iter().find(|p| (p.kind, p.id, p.sub) == (kind, nr as u8, sub)).expect("a part").bytes;
         let packed = room::Room(find(Kind::Room, 0));

@@ -1,10 +1,9 @@
 //! Parts from the disk. While the drive reads a track, the one before it is unpacked: a room takes no longer than the disk does,
-//! and two tracks of chip memory are enough for a part of any size.
+//! and two tracks of chip memory are enough for a part of any size. It goes in steps, so that the game can go on meanwhile.
 
 use crate::{
     Machine,
     disk::{Disk, Fault},
-    time,
 };
 use ami_contract::{
     disk::{Kind, LIST_AT, LIST_SECTORS, List, Part, SECTOR, TRACK},
@@ -26,84 +25,198 @@ pub struct Parts {
     /// Which disk is in the drive, and the count of changes when that was found out.
     disk: u8,
     changes: u32,
-    /// Ticks spent on loading since the start.
-    pub ticks: u32,
+    /// Two tracks in chip memory by turns, each with place for what was left over from the last one before it.
+    tracks: [*mut u8; 2],
+    load: Option<Load>,
+}
+
+/// A part on its way into memory.
+struct Load {
+    part: Part,
+    to: *mut u8,
+    /// Bytes at `to`, and how many of them are there, if it stays packed.
+    size: usize,
+    done: usize,
+    raw: bool,
+    unpack: Unpack,
+    /// The next sector to ask for, how many the drive reads now, and bytes of the part that nobody has asked for.
+    at: usize,
+    asked: usize,
+    left: usize,
+    /// Bytes that the drive brings now, and whether somebody has waited for them already.
+    comes: usize,
+    came: Option<Result<(), Fault>>,
+    /// Which track is being unpacked, and what of it is still to do.
+    now: usize,
+    from: usize,
+    until: usize,
 }
 
 const LIST: usize = LIST_SECTORS * SECTOR;
+/// More than a track: [`Parts::step`] does all it can.
+pub const ALL: usize = 2 * TRACK;
 
 impl Parts {
     /// The disk in the drive is the first one: the program has just come from it.
     pub fn new(machine: &mut Machine) -> Result<Parts, Trouble> {
-        let mark = machine.chip.mark();
-        let read = machine.chip.take(LIST).ok_or(Trouble::NoMemory)?;
-        read_well(&mut machine.disk, LIST_AT, read.as_mut_ptr(), LIST_SECTORS).map_err(|_| Trouble::Broken)?;
+        let mut track = || machine.chip.take(OVER + TRACK).map(|t| t.as_mut_ptr());
+        let tracks = [track().ok_or(Trouble::NoMemory)?, track().ok_or(Trouble::NoMemory)?];
+        read_well(&mut machine.disk, LIST_AT, tracks[0], LIST_SECTORS).map_err(|_| Trouble::Broken)?;
         let list = machine.other.take(LIST).ok_or(Trouble::NoMemory)?;
-        list.copy_from_slice(read);
-        // SAFETY: `read` is not used any more.
-        unsafe { machine.chip.back(mark) }
+        // SAFETY: a track is larger than the list.
+        list.copy_from_slice(unsafe { core::slice::from_raw_parts(tracks[0], LIST) });
         let list = List::read(list).ok_or(Trouble::Broken)?;
-        Ok(Parts { list, disk: list.head().disk, changes: machine.disk.changes(), ticks: 0 })
+        Ok(Parts { list, disk: list.head().disk, changes: machine.disk.changes(), tracks, load: None })
     }
 
-    pub fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<Part> {
-        self.list.find(kind, id, sub)
+    /// All that there are, with their numbers.
+    pub fn list(&self) -> List<'static> {
+        self.list
+    }
+    pub fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<usize> {
+        (0..self.list.len()).find(|i| {
+            let p = self.list.part(*i);
+            p.kind == kind as u8 && p.id == id && p.sub == sub
+        })
     }
     /// The stamp of the story, for saved games.
     pub fn stamp(&self) -> u32 {
         self.list.head().stamp
     }
 
-    /// Whether disk `nr` of this game is in the drive now.
-    pub fn look(&mut self, machine: &mut Machine, nr: u8) -> bool {
-        let changes = machine.disk.changes();
+    /// Whether disk `nr` of this game is in the drive now. Not while something is loaded.
+    pub fn look(&mut self, disk: &mut Disk, nr: u8) -> bool {
+        let changes = disk.changes();
         if changes == self.changes && self.disk == nr {
             return true;
         }
-        if !machine.disk.there() {
+        if !disk.there() {
             // It may still turn from a read that failed.
-            machine.disk.motor(false);
+            disk.motor(false);
             return false;
         }
-        let mark = machine.chip.mark();
-        let good = machine.chip.take(SECTOR).is_some_and(|read| {
-            machine.disk.forget();
-            ours(&mut machine.disk, read, self.stamp(), nr).is_ok()
-        });
-        // SAFETY: what was read is not used any more.
-        unsafe { machine.chip.back(mark) }
+        disk.forget();
+        // SAFETY: nobody else uses the tracks now.
+        let read = unsafe { core::slice::from_raw_parts_mut(self.tracks[0], SECTOR) };
+        let good = ours(disk, read, self.stamp(), nr).is_ok();
         if good {
             (self.disk, self.changes) = (nr, changes);
         }
         good
     }
 
-    /// Into other memory.
-    pub fn load(&mut self, machine: &mut Machine, kind: Kind, id: u8, sub: u8) -> Result<&'static [u8], Trouble> {
-        let size = self.find(kind, id, sub).ok_or(Trouble::Unknown)?.size as usize;
-        let mark = machine.other.mark();
-        let to = machine.other.take(size).ok_or(Trouble::NoMemory)?;
-        let done = self.load_into(machine, kind, id, sub, to);
-        if done.is_err() {
-            // SAFETY: nobody got it.
-            unsafe { machine.other.back(mark) }
-        }
-        done.map(|()| &*to)
-    }
-
-    /// To a place that is as large as the part. The blitter must be free meanwhile.
-    pub fn load_into(&mut self, machine: &mut Machine, kind: Kind, id: u8, sub: u8, to: &mut [u8]) -> Result<(), Trouble> {
-        let part = self.find(kind, id, sub).ok_or(Trouble::Unknown)?;
-        if !self.look(machine, part.disk) {
+    /// Begins to load a part; [`Parts::step`] goes on with it. `raw`: it stays packed as it lies on the disk.
+    ///
+    /// # Safety
+    /// `to` has place for `Part::size`, or `Part::stored` if it stays packed, and belongs to the disk until the part is there.
+    pub unsafe fn begin(&mut self, disk: &mut Disk, nr: usize, to: *mut u8, raw: bool) -> Result<(), Trouble> {
+        let part = self.list.part(nr);
+        if !self.look(disk, part.disk) {
             return Err(Trouble::Disk(part.disk));
         }
-        let mark = machine.chip.mark();
-        let from = time::ticks();
-        let done = stream(machine, &part, to);
-        self.ticks += time::ticks() - from;
-        // SAFETY: the two tracks are not used any more.
-        unsafe { machine.chip.back(mark) }
-        done.map_err(|t| if t == Trouble::Disk(0) { Trouble::Disk(part.disk) } else { t })
+        let raw = raw || !part.packed;
+        let load = Load {
+            part,
+            to,
+            size: if raw { part.stored } else { part.size } as usize,
+            done: 0,
+            raw,
+            unpack: Unpack::new(),
+            at: part.sector as usize,
+            asked: 0,
+            left: part.stored as usize,
+            comes: 0,
+            came: None,
+            now: 0,
+            from: 0,
+            until: 0,
+        };
+        self.load.insert(load).ask(disk, &self.tracks);
+        Ok(())
+    }
+    /// Whether a part is on its way.
+    pub fn loads(&self) -> bool {
+        self.load.is_some()
+    }
+
+    /// Goes on with the part: unpacks up to `most` bytes of what has come, at least 1024 or [`ALL`], or takes the next track. `wait`:
+    /// also when the drive must be waited for; then the blitter must be free. True: the part is there. After trouble nothing is on its way.
+    pub fn step(&mut self, disk: &mut Disk, most: usize, wait: bool) -> Result<bool, Trouble> {
+        let Some(load) = &mut self.load else { return Ok(true) };
+        let done = load.step(disk, &self.tracks, most, wait);
+        if done != Ok(false) {
+            if load.asked > 0 && load.came.is_none() {
+                let _ = disk.end();
+            }
+            self.load = None;
+        }
+        done
+    }
+    /// Waits until the drive is free for something else. The part goes on afterwards.
+    pub fn pause(&mut self, disk: &mut Disk) {
+        if let Some(load) = &mut self.load
+            && load.asked > 0
+            && load.came.is_none()
+        {
+            load.came = Some(disk.end());
+        }
+    }
+}
+
+impl Load {
+    /// Up to the end of a track: the device reads whole ones.
+    fn ask(&mut self, disk: &mut Disk, tracks: &[*mut u8; 2]) {
+        self.asked = (TRACK / SECTOR - self.at % (TRACK / SECTOR)).min(self.left.div_ceil(SECTOR));
+        self.comes = self.left.min(self.asked * SECTOR);
+        self.left -= self.comes;
+        if self.asked > 0 {
+            // SAFETY: the drive writes behind the first `OVER` bytes of one track while we read the other one.
+            unsafe { disk.begin(self.at, tracks[1 - self.now].add(OVER), self.asked * SECTOR) }
+        }
+        self.at += self.asked;
+    }
+
+    fn step(&mut self, disk: &mut Disk, tracks: &[*mut u8; 2], most: usize, wait: bool) -> Result<bool, Trouble> {
+        let here = self.until - self.from;
+        let last = self.asked == 0;
+        if here >= OVER || last || (self.raw && here > 0) {
+            // SAFETY: what has come, and the place that the caller of `begin` gave.
+            let (from, to) = unsafe {
+                let from = core::slice::from_raw_parts(tracks[self.now].add(self.from), here.min(most));
+                (from, core::slice::from_raw_parts_mut(self.to, self.size))
+            };
+            let end = last && from.len() == here;
+            let used = if self.raw {
+                let to = to.get_mut(self.done..self.done + from.len()).ok_or(Trouble::Broken)?;
+                to.copy_from_slice(from);
+                self.done += from.len();
+                from.len()
+            } else {
+                self.unpack.feed(from, to, end).ok_or(Trouble::Broken)?
+            };
+            self.from += used;
+            return Ok(end);
+        }
+        if !wait && self.came.is_none() && !disk.done() {
+            return Ok(false);
+        }
+        let next = tracks[1 - self.now];
+        let asked = core::mem::take(&mut self.asked);
+        if self.came.take().unwrap_or_else(|| disk.end()).is_err() {
+            // SAFETY: the same place again.
+            let to = unsafe { next.add(OVER) };
+            read_well(disk, self.at - asked, to, asked).map_err(|f| match f {
+                Fault::NoDisk => Trouble::Disk(self.part.disk),
+                _ => Trouble::Broken,
+            })?;
+        }
+        // What did not make a whole piece goes in front of the next one.
+        // SAFETY: less than `OVER` bytes, before the place where the drive has written.
+        unsafe { next.add(OVER - here).copy_from_nonoverlapping(tracks[self.now].add(self.from), here) }
+        (self.from, self.until) = (OVER - here, OVER + self.comes);
+        self.now = 1 - self.now;
+        self.ask(disk, tracks);
+        Ok(false)
     }
 }
 
@@ -127,55 +240,4 @@ fn read_well(disk: &mut Disk, sector: usize, to: *mut u8, sectors: usize) -> Res
         }
     }
     last
-}
-
-fn stream(machine: &mut Machine, part: &Part, to: &mut [u8]) -> Result<(), Trouble> {
-    let Machine { chip, disk, .. } = machine;
-    let mut track = || chip.take(OVER + TRACK).map(|t| t.as_mut_ptr());
-    let places = [track().ok_or(Trouble::NoMemory)?, track().ok_or(Trouble::NoMemory)?];
-    let end = part.sector as usize + part.sectors();
-    // Up to the end of a track: the device reads whole ones.
-    let piece = |at: usize| (TRACK / SECTOR - at % (TRACK / SECTOR)).min(end - at);
-    let (mut at, mut count) = (part.sector as usize, piece(part.sector as usize));
-    let (mut nr, mut left, mut over, mut done) = (0, part.stored as usize, 0, 0);
-    let mut unpack = Unpack::new();
-    // SAFETY: the drive writes behind the first `OVER` bytes of one place while we read the other one.
-    unsafe {
-        disk.begin(at, places[0].add(OVER), count * SECTOR);
-        loop {
-            if disk.end().is_err() {
-                read_well(disk, at, places[nr].add(OVER), count).map_err(|f| match f {
-                    Fault::NoDisk => Trouble::Disk(0),
-                    _ => Trouble::Broken,
-                })?;
-            }
-            let bytes = left.min(count * SECTOR);
-            left -= bytes;
-            at += count;
-            count = piece(at);
-            if count > 0 {
-                disk.begin(at, places[1 - nr].add(OVER), count * SECTOR);
-            }
-            let from = core::slice::from_raw_parts(places[nr].add(OVER - over), over + bytes);
-            let used = if part.packed {
-                unpack.feed(from, to, left == 0)
-            } else {
-                to.get_mut(done..done + bytes).map(|to| to.copy_from_slice(from)).map(|()| bytes)
-            };
-            let Some(used) = used else {
-                if count > 0 {
-                    let _ = disk.end();
-                }
-                return Err(Trouble::Broken);
-            };
-            done += bytes;
-            if left == 0 {
-                return Ok(());
-            }
-            // What did not make a whole piece goes in front of the next one.
-            over = from.len() - used;
-            nr ^= 1;
-            places[nr].add(OVER - over).copy_from_nonoverlapping(from[used..].as_ptr(), over);
-        }
-    }
 }

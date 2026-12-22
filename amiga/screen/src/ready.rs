@@ -80,13 +80,16 @@ pub struct Ready {
 
 const ROWS_BYTES: usize = MOST.0 * 2 * MACHINE.planes() * MOST.1;
 
+/// Pieces of 4 KB that the ring has at most: 28 KB, `aga` 56.
+const PIECES: usize = if matches!(MACHINE, Machine::Aga) { 14 } else { 7 };
+
 impl Ready {
-    /// Takes 28 KB (`aga` 56), or less if there is not so much.
+    pub const BYTES: usize = ROWS_BYTES + size_of::<[Kept; KEPT]>() + PIECES * 4096;
+    /// Takes less than `BYTES` if there is not so much.
     pub fn new(chip: &mut Pool) -> Option<Ready> {
         let rows = chip.take(ROWS_BYTES)?.as_mut_ptr();
         let kept = chip.place::<[Kept; KEPT]>()?;
-        let most = if matches!(MACHINE, Machine::Aga) { 56 } else { 28 };
-        let ring = (2..=most / 4).rev().find_map(|n| chip.take(n * 4096))?;
+        let ring = (2..=PIECES).rev().find_map(|n| chip.take(n * 4096))?;
         let none =
             Kept { from: core::ptr::null(), shape: Shape::PLAIN, at: 0, end: 0, stamp: Stamp { dots: 0, mask: 0, words: 0, rows: 0 } };
         let first = kept.as_mut_ptr().cast::<Kept>();

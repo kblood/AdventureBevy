@@ -69,6 +69,11 @@ impl Disk {
         self.ask(READ, sector, to, bytes);
         unsafe { os::SendIO(self.request) }
     }
+    /// Whether `end` would not have to wait.
+    pub fn done(&mut self) -> bool {
+        // SAFETY: `begin` has sent it.
+        unsafe { !os::CheckIO(self.request).is_null() }
+    }
     pub fn end(&mut self) -> Result<(), Fault> {
         // SAFETY: `begin` has sent it.
         match unsafe { os::WaitIO(self.request) } as i8 {

@@ -28,8 +28,16 @@ pub struct Now<'a> {
     pub words: Words<'a>,
     /// The first dot of the room that is seen.
     pub camera: i16,
-    /// Texts at places of the room, around these dots: the names of things, while they are asked for.
-    pub names: &'a [(u16, i16, i16)],
+    /// Words at places of the room, around these dots: the names of things while they are asked for, or a title.
+    pub names: &'a [Name<'a>],
+}
+
+#[derive(Clone, Copy)]
+pub struct Name<'a> {
+    pub face: Face,
+    pub text: &'a [u8],
+    pub x: i16,
+    pub y: i16,
 }
 
 /// Follows the hero through a wide room as the camera of the PC does.
@@ -148,6 +156,10 @@ struct Lists {
 }
 
 impl Stage {
+    /// Chip memory that it takes for a room so wide.
+    pub const fn bytes(width: usize) -> usize {
+        size_of::<Lists>() + Grounds::bytes(width) + Ready::BYTES + 64
+    }
     /// For a room so wide. All its memory lies behind one mark of the pool.
     pub fn new(chip: &mut Pool, width: usize) -> Option<Stage> {
         let lists = chip.place::<Lists>()?.as_mut_ptr();
@@ -256,10 +268,9 @@ impl Stage {
             self.person(now, *i);
         }
         self.speech(screen, now);
-        for (text, x, y) in now.names {
-            let text = now.words.text(*text);
-            let (words, rows, wide) = size(screen, Face::Small, text);
-            self.words(now, text, (words, rows), x - wide / 2, y - rows as i16 / 2, Face::Small, POINTER + 1);
+        for name in now.names {
+            let (words, rows, wide) = size(screen, name.face, name.text);
+            self.words(now, name.text, (words, rows), name.x - wide / 2, name.y - rows as i16 / 2, name.face, POINTER + 1);
         }
     }
 
@@ -342,7 +353,7 @@ impl Stage {
 }
 
 /// Whether an object is to be seen in this state.
-fn stands(scene: &Scene, object: u8, state: u8) -> bool {
+pub fn stands(scene: &Scene, object: u8, state: u8) -> bool {
     let is = |now: u8| now != ANY && (state == ANY || state == now);
     object == ANY || scene.states.get(object as usize).is_some_and(|now| is(*now))
 }

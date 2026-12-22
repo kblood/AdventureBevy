@@ -35,6 +35,10 @@ impl Pool {
         // SAFETY: as large as it must be, and `MaybeUninit` may hold anything.
         self.take(size_of::<T>()).map(|b| unsafe { &mut *b.as_mut_ptr().cast() })
     }
+    /// A pool of its own out of this one.
+    pub fn part(&mut self, bytes: usize) -> Option<Pool> {
+        self.take(bytes).map(|b| Pool { from: b.as_mut_ptr(), size: b.len() & !7, used: 0 })
+    }
     pub fn mark(&self) -> Mark {
         Mark(self.used)
     }

@@ -6,16 +6,21 @@ import struct
 import subprocess
 import sys
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # Name of the test, machine, ROM, more fast memory in KB, orders.
 # This AROS does not start on 1 MB, so the A500 gets 2 MB more; our boot block puts the game into the slow memory all the same.
 # The older AROS starts on 1 MB, but takes half of it: there the game must say that it is not enough.
 TRIES = [
-    ("a500", "a500", "aros-20260820", 2048, "proof.txt"),
-    ("aga", "aga", "aros-20260820", 0, "proof.txt"),
+    ("a500", "a500", "aros-20260820", 2048, "whole"),
+    ("aga", "aga", "aros-20260820", 0, "whole"),
+    ("a500-more", "a500", "aros-20260820", 2048, "proof.txt"),
+    ("aga-more", "aga", "aros-20260820", 0, "proof.txt"),
     ("a500-1mb", "a500", "aros-svn55696", 0, "small.txt"),
 ]
+# The whole story, which `ami-pack orders` has put together from the walkthrough and whole.txt.
+WHOLE = "whole.orders"
 
 
 def png(ppm):
@@ -29,22 +34,30 @@ def png(ppm):
     ppm.unlink()
 
 
+def one(tried, look, roms, disks, out):
+    name, machine, rom, fast, orders = tried
+    folder = out / name
+    folder.mkdir(parents=True, exist_ok=True)
+    orders = disks / WHOLE if orders == "whole" else Path(__file__).with_name(orders)
+    command = [look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast), disks / f"gannet-{machine}.adf", orders, folder]
+    try:
+        done = subprocess.run(command, timeout=900, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        code, said = done.returncode, done.stdout
+    except subprocess.TimeoutExpired as e:
+        code, said = "too slow", (e.stdout or b"").decode(errors="replace")
+    for ppm in folder.glob("*.ppm"):
+        png(ppm)
+    return code, f"== {name}: {rom}, {fast} KB more memory\n{said}"
+
+
 def main():
     look, roms, disks, out = map(Path, sys.argv[1:5])
     bad = []
-    for name, machine, rom, fast, orders in TRIES:
-        print(f"== {name}: {rom}, {fast} KB more memory", flush=True)
-        folder = out / name
-        folder.mkdir(parents=True, exist_ok=True)
-        try:
-            done = subprocess.run([look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast),
-                                   disks / f"gannet-{machine}.adf", Path(__file__).with_name(orders), folder], timeout=300).returncode
-        except subprocess.TimeoutExpired:
-            done = "too slow"
-        if done:
-            bad.append(f"{name} ({done})")
-        for ppm in folder.glob("*.ppm"):
-            png(ppm)
+    with ThreadPoolExecutor(4) as pool:
+        for tried, (code, said) in zip(TRIES, pool.map(lambda t: one(t, look, roms, disks, out), TRIES)):
+            print(said, flush=True)
+            if code:
+                bad.append(f"{tried[0]} ({code})")
     if bad:
         sys.exit("not good: " + ", ".join(bad))
 

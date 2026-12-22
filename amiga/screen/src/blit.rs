@@ -26,8 +26,11 @@ impl Bitmap {
     /// A picture of the room on which something may stand out at the sides.
     pub fn page(chip: &mut Pool, width: usize) -> Option<Bitmap> {
         let (row, planes) = (crate::MACHINE.row(width) + SPARE, crate::MACHINE.planes());
-        let from = chip.take(8 + row * planes * ROOM_HIGH)?;
+        let from = chip.take(Bitmap::page_bytes(width))?;
         Some(Bitmap { from: from[8..].as_mut_ptr(), width, high: ROOM_HIGH, planes, row })
+    }
+    pub const fn page_bytes(width: usize) -> usize {
+        8 + (crate::MACHINE.row(width) + SPARE) * crate::MACHINE.planes() * ROOM_HIGH
     }
     pub fn size(&self) -> usize {
         self.row * self.planes * self.high

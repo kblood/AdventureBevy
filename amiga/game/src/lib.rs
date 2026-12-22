@@ -1,14 +1,13 @@
-//! The program on the disk. So far a trial of the screen and of everything below it, see [`trial`]; the real loop comes in its
-//! place, see docs/AMIGA.md.
+//! The program on the disk: main loop, rooms, clicks, saved games. See docs/AMIGA.md.
 #![no_std]
-
-// Not used yet, but they must build for this machine.
-use ami_rules as _;
-use ami_sound as _;
 
 mod check;
 mod line;
-mod trial;
+mod pages;
+mod play;
+mod rows;
+mod store;
+mod told;
 
 use ami_contract::{disk::Kind, letters::Letters, panel::Pictures};
 use ami_machine::{
@@ -17,13 +16,18 @@ use ami_machine::{
 };
 use ami_screen::{MACHINE, Screen};
 use line::Line;
+use store::Store;
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn amiga_main(request: *mut os::Request) -> ! {
+    told::paint();
+    told::begin();
     let mut machine = unsafe { ami_machine::start(request) };
     let memory = [machine.chip.size() as u32, machine.other.size() as u32];
-    let (mut parts, mut screen) = begin(&mut machine).expect("something is missing on the disk");
-    let Err(trouble) = trial::run(&mut machine, &mut parts, &mut screen);
+    let (mut store, mut screen) = begin(&mut machine).expect("something is missing on the disk");
+    ami_sound::start();
+    let Err(trouble) = play::run(&mut machine, &mut store, &mut screen);
+    ami_sound::stop();
     let mut line = Line::new();
     line.text(match trouble {
         Trouble::NoMemory => b"Not enough memory.",
@@ -34,12 +38,13 @@ unsafe extern "C" fn amiga_main(request: *mut os::Request) -> ! {
     screen.stop(line.text(b" Chip ").number(memory[0]).text(b", other ").number(memory[1]).bytes())
 }
 
-fn begin(machine: &mut Machine) -> Result<(Parts, Screen), Trouble> {
-    let mut parts = Parts::new(machine)?;
-    let letters = Letters(parts.load(machine, Kind::Letters, 0, 0)?);
-    let pictures = Pictures::new(parts.load(machine, Kind::Panel, 0, 0)?, MACHINE);
+/// What the panel needs, so that from here on everything can be said in words.
+fn begin(machine: &mut Machine) -> Result<(Store, Screen), Trouble> {
+    let mut store = Store::new(Parts::new(machine)?);
+    let letters = Letters(store.need(machine, Kind::Letters, 0, 0)?);
+    let pictures = Pictures::new(store.need(machine, Kind::Panel, 0, 0)?, MACHINE);
     let screen = Screen::new(&mut machine.chip, letters, pictures).ok_or(Trouble::NoMemory)?;
-    Ok((parts, screen))
+    Ok((store, screen))
 }
 
 /// Red and dark by turns, and the line of the source in the binary digits of the colour changes: nothing else is sure to work.

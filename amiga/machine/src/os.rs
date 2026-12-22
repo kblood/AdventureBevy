@@ -39,6 +39,7 @@ calls! { exec();
     OpenDevice(name: *const u8 = "a0", unit: u32 = "d0", request: *mut Request = "a1", flags: u32 = "d1") -> i32 = -444;
     DoIO(request: *mut Request = "a1") -> i32 = -456;
     SendIO(request: *mut Request = "a1") = -462;
+    CheckIO(request: *mut Request = "a1") -> *mut c_void = -468;
     WaitIO(request: *mut Request = "a1") -> i32 = -474;
     OpenLibrary(name: *const u8 = "a1", version: u32 = "d0") -> *mut c_void = -552;
 }
