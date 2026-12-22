@@ -33,7 +33,7 @@ fn the_first_story_is_sound() {
 const ALL: &str = r##"
 story "All" hero ann
 start { put ann in hall at 10,160 right }
-verb look "Look"  verb use "Use" joiner "with"
+verb look "Look" joiner "and"  verb use "Use" joiner "with"
 var n = -2  var on = yes  var said = "a \"b\""
 fallback look { { ann: "One." } { ann: "Two." } }
 actor ann "Ann" { look "ann" color "#ff8000" speed 70 default look }
@@ -146,7 +146,6 @@ option "b" { talk u } }
         "a.adv:20: there is no item `box`, that is the name of an object",
         "a.adv:21: a condition must be yes or no, this is a number",
         "a.adv:22: the closing `\"` is missing",
-        "a.adv:10: `box` has no `stand`, the place from where it is used",
         "a.adv:25: `box` is already the name of the object in a.adv:10",
         "a.adv:27: `exit` cannot stand in here: a `}` is missing before it, for the `{` in line 25",
         "a.adv:27: the exit `door` leads nowhere: `to room x,y` is missing",
@@ -166,20 +165,63 @@ option "b" { talk u } }
     assert!(unclosed.contains(&"a.adv:3: the `{` in this line is never closed".to_string()), "{unclosed:#?}");
 }
 
+/// Accepted without a word once, and then nothing happened in the game.
+#[test]
+fn faults_that_would_only_be_seen_in_the_game() {
+    let text = ALL.replace(" joiner \"and\"", "").replace("speed 70", "speed 0").replace("fov 40", "fov 0");
+    let text = text.replace("cutscene { }", "if on is \"yes\" { } if n is yes { } if n and on { } set said to said + \"!\"");
+    let found = faults(&text.replace("actor bob", "item 2nd \"b\" { } actor bob"));
+    let wanted = [
+        "a.adv:7: `0` cannot be a speed, it must be more than 0",
+        "a.adv:8: `2nd`: a name cannot begin with a digit",
+        "a.adv:13: the verb `look` has no `joiner`, so `on look with cup` can never happen",
+        "a.adv:20: `fov 0`: the angle must be more than 0 and less than 180, 30 to 60 is usual",
+        "a.adv:25: yes or no is compared with a text",
+        "a.adv:25: a number is compared with yes or no",
+        "a.adv:25: `and` is for what is yes or no, this is a number",
+        "a.adv:25: `+` is for numbers, this is a text",
+    ];
+    assert_eq!(found, wanted);
+    // One mistake, one fault.
+    let one = |from: &str, to: &str| faults(&ALL.replace(from, to));
+    assert_eq!(one("area 1,2,3,4 tall", "aera 1,2,3,4 tall"), ["a.adv:12: an object has no `aera`, did you mean `area`?"]);
+    assert_eq!(one("\"Hall\" flat", "\"Hall\""), ["a.adv:10: expected `flat` or `space`, found `{`"]);
+    assert_eq!(one("start { put", "strat { put"), ["a.adv:3: `strat` cannot stand here, did you mean `start`?"]);
+    assert!(parse(&[("a.adv".into(), ALL.replace("150:0.8", "-2:0.8 -1:0.9"))]).is_ok());
+    // Lines in two files never share a key.
+    let more = |n: &str| (format!("{n}.adv"), format!("fallback look {{ {{ ann: \"{n}\" }} }}"));
+    let story = parse(&[("all.adv".into(), ALL.into()), more("b"), more("c")]).unwrap();
+    let keys: Vec<_> =
+        story.fallback["look"].iter().map(|b| if let Stmt::Say { line, .. } = &b[0] { &line.key } else { panic!() }).collect();
+    assert_eq!(keys, ["fallback.look.1", "fallback.look.2", "fallback.look.3", "fallback.look.4"]);
+}
+
 #[test]
 fn warnings_name_what_nobody_can_reach() {
     let story = parse(&[("a.adv".into(), ALL.replace("to roof", "to hall").replace("get cup", ""))]).unwrap();
     let warned = warnings(&story).join("\n");
     assert!(warned.contains("room `roof`: no way leads there"), "{warned}");
     assert!(warned.contains("item `cup`: nobody can get it"), "{warned}");
+    let text = ALL.replace("once silent { end talk }", "{ ann: \"I stay.\" return bob: \"What?\" }");
+    let text = text.replace("to roof -1.5,2 right }", "to roof -1.5,2 right default use on use { get cup ann: \"Mine.\" lose cup } }");
+    let warned = warnings(&parse(&[("a.adv".into(), text)]).unwrap());
+    for wanted in [
+        "talk `chat`: has no option that is always there and ends it",
+        "talk `chat`: option \"Yes.\": what stands after `return` is never done",
+        "exit `out`: a plain click does `on use`, which never puts the hero anywhere, so nobody gets out",
+        "`out`: `on use`: the next click can cut it off between two changes; put these side by side or in a `cutscene`",
+    ] {
+        assert!(warned.iter().any(|w| w == wanted), "missing: {wanted}\nall: {warned:#?}");
+    }
 }
 
 #[test]
 fn steps_are_read() {
-    let steps = parse_steps("go 10 20 # there\n\nuse lens with glass\nclick bell\nchoose Yes, sir.\nexpect n > 1\nshot a-b\n").unwrap();
+    let steps =
+        parse_steps("go 10 20 # there\n\nuse lens with glass\nclick bell\nchoose Yes, #2 sir.  # so\nexpect n > 1\nshot a-b\n").unwrap();
     assert_eq!(steps[1], (3, Step::Act { verb: Some("use".into()), target: "lens".into(), with: Some("glass".into()) }));
     assert_eq!(steps[2], (4, Step::Act { verb: None, target: "bell".into(), with: None }));
-    assert_eq!(steps[3].1, Step::Choose("Yes, sir.".into()));
+    assert_eq!(steps[3].1, Step::Choose("Yes, #2 sir.".into()));
     assert_eq!(steps.len(), 6);
     let faults = parse_steps("go 1\nwait x\nexpect n >\n").unwrap_err();
     assert_eq!(faults.iter().map(|f| f.line).collect::<Vec<_>>(), [1, 2, 3]);

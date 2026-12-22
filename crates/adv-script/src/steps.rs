@@ -30,12 +30,14 @@ pub enum Step {
     Set { what: Name, to: Name },
 }
 
-/// One step a line, with its line number; `#` begins a comment. The names are checked by [`check_steps`].
+/// One step a line, with its line number; `#` begins a comment, after `choose` only with two spaces before it. The names are checked by [`check_steps`].
 pub fn parse_steps(text: &str) -> Result<Vec<(usize, Step)>, Vec<Fault>> {
     let (mut steps, mut faults) = (Vec::new(), Vec::new());
     for (index, whole) in text.trim_start_matches('\u{feff}').lines().enumerate() {
         let line = index + 1;
-        let words = whole.split('#').next().unwrap_or_default().trim();
+        // An option may have a `#` in its words.
+        let mark = if whole.trim_start().starts_with("choose") { "  #" } else { "#" };
+        let words = whole.split(mark).next().unwrap_or_default().trim();
         if words.is_empty() {
             continue;
         }

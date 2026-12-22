@@ -7,7 +7,7 @@ use std::sync::Arc;
 const PEOPLE: &str = r#"
 story "Small" hero nell
 verb look "Look"
-verb use "Use"
+verb use "Use" joiner "with"
 actor nell "Nell" { speed 100 }
 actor barnaby "Barnaby" { on use { barnaby: "Here I am." } }
 item coin "coin" { }
@@ -146,9 +146,9 @@ fn a_save_fits_after_an_answer_was_written_above() {
     game.input(click("bell"));
     game.tick(0.5);
     let saved = game.save();
-    let mut later = Game::load(story("on look with coin { }").clone(), &saved).unwrap();
+    let mut later = Game::load(story("on use with coin { }").clone(), &saved).unwrap();
     assert_eq!(words(&listen(&mut later, 5.0)), ["Ding.", "Dong."]);
-    let mut later = Game::load(story(&format!("on look with coin {{ }} {old}")), &saved).unwrap();
+    let mut later = Game::load(story(&format!("on use with coin {{ }} {old}")), &saved).unwrap();
     assert_eq!(words(&listen(&mut later, 5.0)), ["Ding.", "Dong."]);
     let gone = read(&format!(
         "start {{ put nell in quay at 1,150 }} room quay \"Quay\" flat {{ {FLOOR} object bell \"bell\" {{ area 1,1,9,9 stand 12,150 {old} }} }}"

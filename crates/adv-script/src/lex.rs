@@ -59,6 +59,12 @@ pub fn tokens(file: &str, text: &str, faults: &mut Vec<Fault>) -> Vec<(Tok, usiz
                     while let Some(d) = rest.next_if(|d| d.is_ascii_digit() || *d == '.') {
                         digits.push(d);
                     }
+                    if rest.peek().is_some_and(|d| d.is_alphabetic() || *d == '_') {
+                        digits.extend(std::iter::from_fn(|| rest.next_if(|d| d.is_alphanumeric() || *d == '_')));
+                        fault(format!("`{digits}`: a name cannot begin with a digit"));
+                        out.push((Tok::Word(digits), line));
+                        continue;
+                    }
                     match digits.parse() {
                         Ok(n) => Tok::Number(n),
                         Err(_) => {

@@ -16,12 +16,20 @@ pub fn names(build: &mut Build) {
             fault(at, text);
         }
     }
+    for (at, verb, item) in &build.pairs {
+        if story.verbs.iter().any(|v| v.id == *verb && v.joiner.is_none()) {
+            fault(at, format!("the verb `{verb}` has no `joiner`, so `on {verb} with {item}` can never happen"));
+        }
+    }
     for (at, want, expr) in &build.exprs {
         for text in expr_faults(&known, expr) {
             fault(at, text);
         }
         // Without the names nothing can be said about the kinds.
-        let Ok(found) = kind_of(story, expr) else { continue };
+        let mut mixed = Vec::new();
+        let found = kind_of(story, expr, &mut mixed);
+        mixed.into_iter().for_each(|text| fault(at, text));
+        let Ok(found) = found else { continue };
         match want {
             Want::Condition if found != "yes or no" => fault(at, format!("a condition must be yes or no, this is {found}")),
             Want::LikeVar(var) => match story.vars.get(var).map(kind_of_value) {
@@ -41,13 +49,15 @@ pub fn names(build: &mut Build) {
 
     let first = build.names.values().next().unwrap_or(&nowhere);
     let whole = (first.0.clone(), 1);
-    if story.hero.is_empty() && build.faults.is_empty() {
+    // Not when the word is there, only written wrong.
+    let meant = |word: &str| build.faults.iter().any(|f| f.text.contains(&format!("did you mean `{word}`")));
+    if !build.has_story && !meant("story") {
         fault(&whole, "the story has no `story \"title\" hero name` line".into());
     }
-    if story.start.is_empty() && build.faults.is_empty() {
+    if !build.has_start && !meant("start") || build.has_start && story.start.is_empty() && build.faults.is_empty() {
         fault(&whole, "the story has no `start { ... }`, or nothing in it".into());
     }
-    if story.verbs.is_empty() && build.faults.is_empty() {
+    if !build.names.keys().any(|k| k.0 == Kind::Verb) && !meant("verb") {
         fault(&whole, "the story has no `verb`".into());
     }
     build.faults.append(&mut faults);
@@ -116,22 +126,54 @@ fn kind_of_value(value: &Value) -> &'static str {
     }
 }
 
-/// What an expression gives. `Err` when a name in it is unknown.
-fn kind_of(story: &Story, expr: &Expr) -> Result<&'static str, ()> {
+/// What an expression gives. `Err` when a name in it is unknown, or when it takes two kinds of things for one: `mixed` tells.
+fn kind_of(story: &Story, expr: &Expr, mixed: &mut Vec<String>) -> Result<&'static str, ()> {
+    const SO: &str = "yes or no";
+    let must = |mixed: &mut Vec<String>, word: &str, wanted: &str, found: &str| {
+        if found == wanted {
+            return Ok(());
+        }
+        let wanted = if wanted == SO { "what is yes or no" } else { "numbers" };
+        mixed.push(format!("`{word}` is for {wanted}, this is {found}"));
+        Err(())
+    };
     Ok(match expr {
         Expr::Is(value) => kind_of_value(value),
         Expr::Var(name) => kind_of_value(story.vars.get(name).ok_or(())?),
         Expr::StateOf(_) => "a text",
-        Expr::Has(_) | Expr::In { .. } | Expr::Visited(_) | Expr::Not(_) => "yes or no",
-        Expr::Two { op: Op::Plus | Op::Minus, .. } => "a number",
-        Expr::Two { .. } => "yes or no",
+        Expr::Has(_) | Expr::In { .. } | Expr::Visited(_) => SO,
+        Expr::Not(a) => {
+            let a = kind_of(story, a, mixed)?;
+            must(mixed, "not", SO, a)?;
+            SO
+        }
+        Expr::Two { a, op, b } => {
+            let (a, b) = (kind_of(story, a, mixed), kind_of(story, b, mixed));
+            let (a, b) = (a?, b?);
+            let (word, wanted, gives) = match op {
+                Op::And => ("and", SO, SO),
+                Op::Or => ("or", SO, SO),
+                Op::Less => ("<", "a number", SO),
+                Op::More => (">", "a number", SO),
+                Op::Plus => ("+", "a number", "a number"),
+                Op::Minus => ("-", "a number", "a number"),
+                Op::Same | Op::Differs if a == b => return Ok(SO),
+                Op::Same | Op::Differs => {
+                    mixed.push(format!("{a} is compared with {b}"));
+                    return Err(());
+                }
+            };
+            must(mixed, word, wanted, a)?;
+            must(mixed, word, wanted, b)?;
+            gives
+        }
     })
 }
 
 /// The names in an expression that a story does not have, for a list of steps.
 pub fn faults_in(story: &Story, expr: &Expr) -> Vec<String> {
     let mut out = expr_faults(&known(story), expr);
-    if out.is_empty() && kind_of(story, expr) != Ok("yes or no") {
+    if out.is_empty() && kind_of(story, expr, &mut out).is_ok_and(|kind| kind != "yes or no") {
         out.push("this is not something that is so or not so".into());
     }
     out
@@ -220,6 +262,12 @@ pub fn warnings(story: &Story) -> Vec<String> {
     }
     used(story, &mut out);
     places(story, &mut out);
+    exits(story, &reach.heroes, &mut out);
+    talks(story, &mut out);
+    for (place, block, talks) in blocks(story) {
+        rest(&place, block, talks, &mut out);
+    }
+    answers(story, &mut out);
 
     let look =
         |of: &str, answers: &[Answer]| (!answers.iter().any(|a| a.verb == "look")).then(|| format!("`{of}`: has no answer to `look`"));
@@ -257,6 +305,124 @@ impl Reach {
             Stmt::Talk(talk) => next.push((Kind::Talk, talk.clone())),
             Stmt::End => self.ends = true,
             _ => {}
+        }
+    }
+}
+
+/// Exits whose plain click has an answer that leads nobody out.
+fn exits(story: &Story, heroes: &BTreeSet<Name>, out: &mut Vec<String>) {
+    for (id, o) in story.rooms.values().flat_map(|r| &r.objects).filter(|(_, o)| o.exit.is_some()) {
+        let answer = o.default_verb.as_ref().and_then(|v| o.answers.iter().find(|a| a.verb == *v && a.with.is_none()));
+        let Some(Answer { verb, body, .. }) = answer else { continue };
+        if !does(story, body, &mut |s| matches!(s, Stmt::Put { who, .. } if heroes.contains(who)) || *s == Stmt::End) {
+            out.push(format!("exit `{id}`: a plain click does `on {verb}`, which never puts the hero anywhere, so nobody gets out"));
+        }
+    }
+}
+
+/// Talks that nobody gets out of, and rooms in space whose scripts turn a view that stands still.
+fn talks(story: &Story, out: &mut Vec<String>) {
+    for (id, talk) in &story.talks {
+        let ends = |c: &Choice| does(story, &c.body, &mut |s| matches!(s, Stmt::EndTalk | Stmt::Talk(_) | Stmt::End));
+        let always = |c: &&Choice| !c.once && c.when.is_none();
+        // One whose options are all gone some day ends by itself.
+        if talk.options.iter().any(|c| !c.once) && !talk.options.iter().filter(always).any(ends) {
+            out.push(format!("talk `{id}`: has no option that is always there and ends it"));
+        }
+    }
+    for (id, room) in story.rooms.iter().filter(|(_, r)| r.kind == RoomKind::Space) {
+        let answers = room.objects.values().flat_map(|o| &o.answers).map(|a| &a.body);
+        if answers.chain([&room.enter, &room.leave]).any(|b| does(story, b, &mut |s| matches!(s, Stmt::Look(Some(_))))) {
+            out.push(format!("room `{id}`: `look at` does nothing in a room in space, its camera stands still"));
+        }
+    }
+}
+
+/// Whether a block, or a script it calls, has such a statement anywhere.
+fn does<'a>(story: &'a Story, block: &'a [Stmt], found: &mut dyn FnMut(&Stmt) -> bool) -> bool {
+    let (mut todo, mut seen, mut yes) = (vec![block], BTreeSet::new(), false);
+    while let Some(block) = todo.pop() {
+        each(block, &mut |s| {
+            yes |= found(s);
+            if let Stmt::Call(name) = s
+                && seen.insert(name)
+            {
+                todo.extend(story.scripts.get(name).map(Vec::as_slice));
+            }
+        });
+    }
+    yes
+}
+
+/// Statements after one that does not go on. `talks`: this is a block of a talk.
+fn rest(place: &str, block: &[Stmt], talks: bool, out: &mut Vec<String>) {
+    for (i, statement) in block.iter().enumerate() {
+        inner(statement).into_iter().for_each(|b| rest(place, b, talks, out));
+        let word = match statement {
+            Stmt::Return => "return",
+            Stmt::End => "end story",
+            Stmt::EndTalk if talks => "end talk",
+            Stmt::Talk(_) if talks => "talk",
+            _ => continue,
+        };
+        if i + 1 < block.len() {
+            out.push(format!("{place}: what stands after `{word}` is never done"));
+        }
+    }
+}
+
+/// Answers that change something, take their time and change something else: a click in between leaves it half done.
+fn answers(story: &Story, out: &mut Vec<String>) {
+    /// What happened so far: nothing, a change, a pause after a change.
+    fn torn(story: &Story, block: &[Stmt], so_far: &mut u8, deep: u8) -> bool {
+        for s in block {
+            let change = |s: &Stmt| {
+                matches!(s, Stmt::Get(_) | Stmt::Lose(_) | Stmt::Set { .. } | Stmt::State { .. } | Stmt::Show(_) | Stmt::Hide(_))
+            };
+            match s {
+                Stmt::Cutscene(body) if !does(story, body, &mut |s| change(s)) => {}
+                Stmt::Cutscene(_) => {
+                    if *so_far == 2 {
+                        return true;
+                    }
+                    *so_far = 1;
+                }
+                s if change(s) => {
+                    if *so_far == 2 {
+                        return true;
+                    }
+                    *so_far = 1;
+                }
+                Stmt::Say { .. } | Stmt::Wait(_) | Stmt::Fade { .. } | Stmt::Walk { wait: true, .. } | Stmt::Play { wait: true, .. } => {
+                    if *so_far == 1 {
+                        *so_far = 2;
+                    }
+                }
+                Stmt::Call(name) if deep < 20 => {
+                    if story.scripts.get(name).is_some_and(|b| torn(story, b, so_far, deep + 1)) {
+                        return true;
+                    }
+                }
+                _ => {
+                    let before = *so_far;
+                    for body in inner(s) {
+                        let mut then = before;
+                        if torn(story, body, &mut then, deep) {
+                            return true;
+                        }
+                        *so_far = then.max(*so_far);
+                    }
+                }
+            }
+        }
+        false
+    }
+    let things = story.rooms.values().flat_map(|r| &r.objects).map(|(id, o)| (id, &o.answers));
+    let others = story.actors.iter().map(|(id, a)| (id, &a.answers)).chain(story.items.iter().map(|(id, i)| (id, &i.answers)));
+    for (id, a) in things.chain(others).flat_map(|(id, list)| list.iter().map(move |a| (id, a))) {
+        if torn(story, &a.body, &mut 0, 0) {
+            let place = answer_name(id, a);
+            out.push(format!("{place}: the next click can cut it off between two changes; put these side by side or in a `cutscene`"));
         }
     }
 }
@@ -355,31 +521,44 @@ fn distance(at: Spot, a: Spot, b: Spot) -> f32 {
 fn each<'a>(block: &'a [Stmt], found: &mut dyn FnMut(&'a Stmt)) {
     for statement in block {
         found(statement);
-        match statement {
-            Stmt::If { then, other, .. } => {
-                each(then, found);
-                each(other, found);
-            }
-            Stmt::While { body, .. } | Stmt::Cutscene(body) => each(body, found),
-            Stmt::Turns { blocks, .. } | Stmt::Any { blocks, .. } => blocks.iter().for_each(|b| each(b, found)),
-            _ => {}
-        }
+        inner(statement).into_iter().for_each(|b| each(b, found));
     }
 }
 
+/// The blocks inside a statement.
+fn inner(statement: &Stmt) -> Vec<&Block> {
+    match statement {
+        Stmt::If { then, other, .. } => vec![then, other],
+        Stmt::While { body, .. } | Stmt::Cutscene(body) => vec![body],
+        Stmt::Turns { blocks, .. } | Stmt::Any { blocks, .. } => blocks.iter().collect(),
+        _ => vec![],
+    }
+}
+
+fn answer_name(id: &str, a: &Answer) -> String {
+    let with = a.with.as_ref().map_or(String::new(), |w| format!(" with {w}"));
+    format!("`{id}`: `on {}{with}`", a.verb)
+}
+
+/// Every block of the story, what it is called, and whether it belongs to a talk.
+fn blocks(story: &Story) -> Vec<(String, &Block, bool)> {
+    let mut out = vec![("`start`".to_string(), &story.start, false)];
+    out.extend(story.fallback.iter().flat_map(|(v, list)| list.iter().map(move |b| (format!("`fallback {v}`"), b, false))));
+    out.extend(story.scripts.iter().map(|(n, b)| (format!("script `{n}`"), b, false)));
+    for (id, talk) in &story.talks {
+        out.push((format!("talk `{id}`: `open`"), &talk.open, true));
+        out.extend(talk.options.iter().map(|c| (format!("talk `{id}`: option \"{}\"", c.line.text), &c.body, true)));
+    }
+    for (id, room) in &story.rooms {
+        out.push((format!("room `{id}`: `enter`"), &room.enter, false));
+        out.push((format!("room `{id}`: `leave`"), &room.leave, false));
+    }
+    let things = story.rooms.values().flat_map(|r| &r.objects).map(|(id, o)| (id, &o.answers));
+    let others = story.actors.iter().map(|(id, a)| (id, &a.answers)).chain(story.items.iter().map(|(id, i)| (id, &i.answers)));
+    out.extend(things.chain(others).flat_map(|(id, list)| list.iter().map(move |a| (answer_name(id, a), &a.body, false))));
+    out
+}
+
 fn every_block<'a>(story: &'a Story, found: &mut dyn FnMut(&'a Block)) {
-    found(&story.start);
-    story.fallback.values().flatten().for_each(&mut *found);
-    story.scripts.values().for_each(&mut *found);
-    for talk in story.talks.values() {
-        found(&talk.open);
-        talk.options.iter().for_each(|c| found(&c.body));
-    }
-    for room in story.rooms.values() {
-        found(&room.enter);
-        found(&room.leave);
-        room.objects.values().flat_map(|o| &o.answers).for_each(|a| found(&a.body));
-    }
-    story.actors.values().flat_map(|a| &a.answers).for_each(|a| found(&a.body));
-    story.items.values().flat_map(|i| &i.answers).for_each(|a| found(&a.body));
+    blocks(story).into_iter().for_each(|b| found(b.1));
 }

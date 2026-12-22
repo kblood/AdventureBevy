@@ -51,9 +51,13 @@ pub struct Build {
     pub exprs: Vec<(At, Want, Expr)>,
     /// Every state an object is given anywhere.
     pub states: BTreeMap<Name, Vec<Name>>,
-    has_story: bool,
-    has_start: bool,
+    /// Verbs that have an answer for an item: verb, item.
+    pub pairs: Vec<(At, Name, Name)>,
+    pub has_story: bool,
+    pub has_start: bool,
     ids: HashSet<u32>,
+    /// How many lines and turns there are in each place, in whatever file.
+    counts: BTreeMap<String, usize>,
 }
 
 const TOP: [&str; 10] = ["story", "start", "verb", "var", "actor", "item", "room", "talk", "script", "fallback"];
@@ -78,16 +82,15 @@ pub struct Reader<'a> {
     build: &'a mut Build,
     /// Room, object, verb: the front part of the keys of the lines in there.
     path: Vec<String>,
-    counts: BTreeMap<String, usize>,
 }
 
 pub fn file(build: &mut Build, file: &str, text: &str) {
     let toks = tokens(file, text, &mut build.faults);
-    let mut reader = Reader { file, toks, at: 0, build, path: Vec::new(), counts: BTreeMap::new() };
+    let mut reader = Reader { file, toks, at: 0, build, path: Vec::new() };
     while *reader.next() != Tok::End {
         let start = reader.at;
         if reader.top().is_err() {
-            reader.recover(start);
+            reader.recover(start, &[]);
             if reader.at == start {
                 reader.step(); // a `}` too many
             }
@@ -99,7 +102,7 @@ pub fn file(build: &mut Build, file: &str, text: &str) {
 pub fn expression(file: &str, text: &str, faults: &mut Vec<Fault>) -> Option<Expr> {
     let mut build = Build::default();
     let toks = tokens(file, text, &mut build.faults);
-    let mut reader = Reader { file, toks, at: 0, build: &mut build, path: Vec::new(), counts: BTreeMap::new() };
+    let mut reader = Reader { file, toks, at: 0, build: &mut build, path: Vec::new() };
     let expr = reader.expr();
     if expr.is_ok() && *reader.next() != Tok::End {
         let _ = reader.expected::<()>("nothing more");
@@ -182,10 +185,13 @@ impl Reader<'_> {
     }
 
     /// After a fault in what began at `start`: on to the next line, past any `{ ... }` that belongs to this one, but not
-    /// past a closing `}`.
-    fn recover(&mut self, start: usize) {
+    /// past a closing `}` nor past one of the words in `known`, where the next part begins.
+    fn recover(&mut self, start: usize, known: &[&str]) {
         let mut line = if self.at == start { self.line() } else { self.toks[self.at - 1].1 };
         while *self.next() != Tok::End && self.line() == line && *self.next() != Tok::Sign('}') {
+            if self.at > start && known.iter().any(|w| self.is_word(w)) {
+                return;
+            }
             let mut depth = 0;
             loop {
                 match self.next() {
@@ -246,6 +252,7 @@ impl Reader<'_> {
                 self.step();
                 Ok(w)
             }
+            Tok::Number(n) if self.same_line() => self.fail(format!("expected {what}, found `{n}`: a name cannot begin with a digit")),
             _ => self.expected(what),
         }
     }
@@ -295,6 +302,16 @@ impl Reader<'_> {
             }
             _ => self.expected(what),
         }
+    }
+
+    /// A number that makes no sense at 0 or below.
+    fn size(&mut self, what: &str) -> Res<f32> {
+        let line = self.line();
+        let n = self.number(what)?;
+        if n <= 0.0 {
+            self.fault_at(line, format!("`{n}` cannot be {what}, it must be more than 0"));
+        }
+        Ok(n)
     }
 
     fn whole(&mut self) -> Res<i32> {
@@ -354,7 +371,7 @@ impl Reader<'_> {
 
     fn key(&mut self) -> String {
         let place = self.path.join(".");
-        let count = self.counts.entry(place.clone()).or_default();
+        let count = self.build.counts.entry(place.clone()).or_default();
         *count += 1;
         format!("{place}.{count}")
     }
@@ -362,7 +379,7 @@ impl Reader<'_> {
     /// Made from the place, so that a saved game still fits after other parts of the story changed.
     fn id(&mut self) -> u32 {
         let place = format!("{}.turns", self.path.join("."));
-        let count = self.counts.entry(place.clone()).or_default();
+        let count = self.build.counts.entry(place.clone()).or_default();
         *count += 1;
         let mut id = format!("{place}.{count}").bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
         while !self.build.ids.insert(id) {
@@ -469,9 +486,16 @@ impl Reader<'_> {
         }
     }
 
-    /// Reads parts until the closing `}`. `part` gets the word; it answers `None` when it does not know it.
-    fn parts(&mut self, inside: &str, known: &[&str], inner: &[&str], mut part: impl FnMut(&mut Self, &str) -> Option<Res<()>>) -> Res<()> {
-        let open = self.line();
+    /// Reads parts until the closing `}`. `part` gets the word; it answers `None` when it does not know it. Gives back whether
+    /// all were understood: if not, nothing can be said about what is missing.
+    fn parts(
+        &mut self,
+        inside: &str,
+        known: &[&str],
+        inner: &[&str],
+        mut part: impl FnMut(&mut Self, &str) -> Option<Res<()>>,
+    ) -> Res<bool> {
+        let (open, mut clear) = (self.line(), true);
         self.need_sign('{')?;
         while !self.closed(open, inner) {
             let start = self.at;
@@ -486,10 +510,11 @@ impl Reader<'_> {
                 _ => self.unknown(inside, known),
             };
             if done.is_err() {
-                self.recover(start);
+                clear = false;
+                self.recover(start, known);
             }
         }
-        Ok(())
+        Ok(clear)
     }
 
     /// `on use with a, b { }`: the same body for every verb and item named.
@@ -514,6 +539,10 @@ impl Reader<'_> {
             place.push(item);
         }
         let body = self.within(&place, |r| r.block())?;
+        if let Some(item) = &withs[0] {
+            let at = (self.file.to_string(), line);
+            self.build.pairs.extend(verbs.iter().map(|v| (at.clone(), v.clone(), item.clone())));
+        }
         for verb in &verbs {
             for with in &withs {
                 if answers.iter().any(|a| a.verb == *verb && a.with == *with) {
@@ -535,7 +564,7 @@ impl Reader<'_> {
                 Some(match word {
                     "look" => r.text("a folder under assets/actors").map(|t| actor.look = t),
                     "color" => r.color().map(|c| actor.color = c),
-                    "speed" => r.number("a speed").map(|n| actor.speed = n),
+                    "speed" => r.size("a speed").map(|n| actor.speed = n),
                     "default" => r.uses(&[Kind::Verb], "a verb").map(|v| actor.default_verb = Some(v)),
                     "on" => r.answers(&id, &mut actor.answers),
                     _ => return None,
@@ -580,23 +609,25 @@ impl Reader<'_> {
         let line = self.line();
         let id = self.declare(Kind::Room)?;
         let label = self.text("the name to show")?;
-        let kind = if self.word("space") {
-            RoomKind::Space
-        } else if self.word("flat") {
-            RoomKind::Flat
-        } else {
-            return self.expected("`flat` or `space`");
-        };
+        let told = self.is_word("space") || self.is_word("flat");
+        let kind = if self.is_word("space") { RoomKind::Space } else { RoomKind::Flat };
+        if !told {
+            // The rest is read all the same.
+            let _ = self.expected::<()>("`flat` or `space`");
+        }
+        if matches!(self.next(), Tok::Word(_)) {
+            self.step();
+        }
         let mut room = Room { label, kind, look: id.clone(), ..Default::default() };
         if kind == RoomKind::Flat {
             room.width = 320.0;
         }
         let known = ["look", "width", "walk", "hole", "scale", "camera", "object", "exit", "enter", "leave"];
-        self.within(&[&id], |r| {
+        let clear = self.within(&[&id], |r| {
             r.parts("a room", &known, &["object", "exit", "enter", "leave"], |r, word| {
                 Some(match word {
                     "look" => r.text("a folder under assets/rooms").map(|t| room.look = t),
-                    "width" => r.number("a width").map(|n| room.width = n),
+                    "width" => r.size("a width").map(|n| room.width = n),
                     "walk" => r.polygon().map(|p| room.walk.push(p)),
                     "hole" => r.polygon().map(|p| room.holes.push(p)),
                     "scale" => r.scale().map(|s| room.scale = s),
@@ -609,11 +640,14 @@ impl Reader<'_> {
                 })
             })
         })?;
-        if room.walk.is_empty() {
+        if clear && room.walk.is_empty() {
             self.fault_at(line, format!("the room `{id}` has no `walk`, so nobody can stand in it"));
         }
-        if kind == RoomKind::Space && room.camera.is_none() {
+        if clear && kind == RoomKind::Space && room.camera.is_none() {
             self.fault_at(line, format!("the room `{id}` is in space and needs a `camera`"));
+        }
+        if told && kind == RoomKind::Flat && room.camera.is_some() {
+            self.fault_at(line, format!("the room `{id}` is flat and has no use for a `camera`"));
         }
         self.build.story.rooms.insert(id, room);
         Ok(())
@@ -623,10 +657,10 @@ impl Reader<'_> {
     fn scale(&mut self) -> Res<Vec<(f32, f32)>> {
         let mut out: Vec<(f32, f32)> = Vec::new();
         let line = self.line();
-        while out.is_empty() || matches!(self.next(), Tok::Number(_)) {
+        while out.is_empty() || matches!(self.next(), Tok::Number(_) | Tok::Sign('-')) {
             let y = self.number("a height `y:size`")?;
             self.need_sign(':')?;
-            out.push((y, self.number("a size")?));
+            out.push((y, self.size("a size")?));
         }
         if !out.is_sorted_by(|a, b| a.0 < b.0) {
             self.fault_at(line, "the heights of a scale must grow from left to right");
@@ -640,7 +674,15 @@ impl Reader<'_> {
         self.need_word("to")?;
         let to = self.row("a place `x,y,z`")?;
         self.need_word("fov")?;
-        Ok(Camera { from, to, fov: self.number("an angle in degrees")? })
+        let line = self.line();
+        let fov = self.number("an angle in degrees")?;
+        if fov <= 0.0 || fov >= 180.0 {
+            self.fault_at(line, format!("`fov {fov}`: the angle must be more than 0 and less than 180, 30 to 60 is usual"));
+        }
+        if from == to {
+            self.fault_at(line, "the camera looks at the very place where it stands");
+        }
+        Ok(Camera { from, to, fov })
     }
 
     fn object(&mut self, is_exit: bool, objects: &mut BTreeMap<Name, Object>) -> Res<()> {
@@ -650,13 +692,19 @@ impl Reader<'_> {
         let mut object = Object { label, ..Default::default() };
         let (mut area, mut stand) = (false, false);
         let known = ["area", "tall", "stand", "look", "state", "hidden", "default", "to", "on"];
-        self.within(&[&id], |r| {
+        let clear = self.within(&[&id], |r| {
             r.parts("an object", &known, &["on"], |r, word| {
                 Some(match word {
-                    "area" => r.row("an area `x,y,w,h`").map(|[x, y, w, h]| {
-                        object.area = Area { x, y, w, h };
-                        area = true;
-                    }),
+                    "area" => {
+                        let line = r.line();
+                        r.row("an area `x,y,w,h`").map(|[x, y, w, h]| {
+                            if w <= 0.0 || h <= 0.0 {
+                                r.fault_at(line, "an area `x,y,w,h` needs a width and a height of more than 0");
+                            }
+                            object.area = Area { x, y, w, h };
+                            area = true;
+                        })
+                    }
                     "tall" => r.number("a height").map(|n| object.tall = n),
                     "stand" => r.spot().map(|s| {
                         object.stand = s;
@@ -676,13 +724,13 @@ impl Reader<'_> {
                 })
             })
         })?;
-        if !area {
+        if clear && !area {
             self.fault_at(line, format!("`{id}` has no `area`, so it cannot be clicked"));
         }
-        if !stand {
+        if clear && !stand {
             self.fault_at(line, format!("`{id}` has no `stand`, the place from where it is used"));
         }
-        if is_exit && object.exit.is_none() {
+        if clear && is_exit && object.exit.is_none() {
             self.fault_at(line, format!("the exit `{id}` leads nowhere: `to room x,y` is missing"));
         }
         self.build.states.entry(id.clone()).or_default().push(object.state.clone());
@@ -746,7 +794,7 @@ impl Reader<'_> {
             let start = self.at;
             match self.statement() {
                 Ok(statement) => out.push(statement),
-                Err(Wrong) => self.recover(start),
+                Err(Wrong) => self.recover(start, &[]),
             }
         }
         Ok(out)
@@ -764,7 +812,7 @@ impl Reader<'_> {
                 let start = self.at;
                 let found = self.next().to_string();
                 self.fault_at(self.line(), format!("expected a block `{{ ... }}` for each turn, found {found}"));
-                self.recover(start);
+                self.recover(start, &[]);
             }
         }
         if out.is_empty() {
