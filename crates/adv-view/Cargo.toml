@@ -12,7 +12,7 @@ publish = false
 default = ["show"]
 # The half with Bevy. Without it (`cargo test -p adv-view --no-default-features`) everything that draws dots still
 # compiles in seconds: letters, flat rooms, verbs, inventory, the runner of shot files.
-show = ["dep:bevy"]
+show = ["dep:bevy", "dep:winit"]
 
 [dependencies]
 adv-contract.workspace = true
@@ -22,6 +22,10 @@ bevy = { workspace = true, optional = true }
 png = "0.18"
 serde.workspace = true
 serde_json.workspace = true
+
+# As Bevy has it; only for the icon of the window.
+[target.'cfg(windows)'.dependencies]
+winit = { version = "0.30", default-features = false, optional = true }
 
 [lints]
 workspace = true

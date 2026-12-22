@@ -1,6 +1,8 @@
 //! The half that knows Bevy: a window or none, the enlarged picture, mouse and keys. The room in space is in `space`, the sound in
 //! `sound`, pictures for shot files in `shots`.
 
+#[cfg(windows)]
+mod face;
 mod shots;
 mod sound;
 mod space;
@@ -123,6 +125,8 @@ pub fn run(options: Options) -> u8 {
             primary_cursor_options: Some(CursorOptions { visible: story.is_err(), ..default() }),
             ..default()
         }));
+        #[cfg(windows)]
+        app.add_systems(Update, face::face);
     }
     app.insert_resource(ClearColor(Color::BLACK));
     let headless = shots.is_some();
