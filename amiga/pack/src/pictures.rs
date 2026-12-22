@@ -2,28 +2,30 @@
 
 use crate::{
     Made, Res,
-    palette::{Count, Palette, Rgb},
-    story::Names,
+    palette::{Dots, Goal, Mixer, Palettes, Rgb, pointer},
+    story::{Names, every},
 };
-use adv_contract::{Layer, Room, Story};
+use adv_contract::{Facing, Layer, Name, Room, Stmt, Story};
 use adv_view::{
-    art::{Art, Figure, frame},
-    pixels::{Ink, Pic, blend},
+    art::{Art, Figure, frame, view},
+    flat,
+    pixels::{Ink, Pic, Rect},
 };
 use ami_contract::{
-    HERO, Machine, ROOM_HIGH,
+    BLACK, HERO, Machine, POINTER, ROOM_HIGH, WIDE, WORDS,
     disk::Kind,
     figure::{self, View},
     room::{self, ANY},
-    story::CLIPS,
+    story::NO,
 };
+use std::collections::{BTreeMap, BTreeSet};
 
-/// A room as the machine will show it, to look at on the PC.
+/// What became of the colours of a room.
 pub struct Shown {
     pub name: String,
-    pub pics: Vec<Pic>,
     pub before: usize,
-    pub colours: Vec<Rgb>,
+    /// How far all is from the pictures of the PC; only to compare one try with another.
+    pub cost: f64,
 }
 
 /// The colour of a dot, or none where nothing is.
@@ -31,307 +33,378 @@ fn solid(i: Ink) -> Option<Rgb> {
     (i[3] >= 128).then_some([i[0], i[1], i[2]])
 }
 
-/// Rows of all planes one after another. `None` is colour 0.
-fn planar(w: usize, h: usize, planes: usize, row: usize, dot: impl Fn(usize, usize) -> Option<u8>) -> Vec<u8> {
+/// Rows of all planes one after another.
+fn planar(w: usize, h: usize, planes: usize, row: usize, number: impl Fn(usize, usize) -> u8) -> Vec<u8> {
     let mut out = vec![0; row * planes * h];
-    for y in 0..h {
-        for x in 0..w {
-            let c = dot(x, y).unwrap_or(0);
-            for p in (0..planes).filter(|p| c >> p & 1 != 0) {
-                out[(y * planes + p) * row + x / 8] |= 0x80 >> (x % 8);
-            }
-        }
-    }
-    out
-}
-
-/// The box of a picture that is not empty: x, y, w, h.
-fn trim(pic: &Pic) -> (i32, i32, i32, i32) {
-    let full = |x: i32, y: i32| solid(pic.at(x, y)).is_some();
-    let dots = || (0..pic.h).flat_map(|y| (0..pic.w).map(move |x| (x, y))).filter(|d| full(d.0, d.1));
-    let Some(first) = dots().next() else { return (0, 0, 1, 1) };
-    let (mut l, mut t, mut r, mut b) = (first.0, first.1, first.0, first.1);
-    for (x, y) in dots() {
-        (l, t, r, b) = (l.min(x), t.min(y), r.max(x), b.max(y));
-    }
-    (l, t, r - l + 1, b - t + 1)
-}
-
-fn part(pic: &Pic, x: i32, y: i32, w: i32, h: i32) -> Pic {
-    let mut out = Pic::new(w, h);
-    out.lay(pic, adv_view::pixels::Rect::new(x, y, w, h), 0, 0);
-    out
-}
-
-/// A cut of the room: its layer, and its pictures one after another.
-struct Piece {
-    layer: Layer,
-    frames: Vec<Pic>,
-    x: i32,
-    y: i32,
-}
-
-/// Layers with an owner that cover more than this share of the room are grounds of their own.
-const LARGE: f32 = 0.5;
-
-/// The hero is in every room, so the hero's colours have the same numbers in all of them: one figure for all rooms, on the disk
-/// and in memory.
-pub fn hero(story: &Story, art: &mut Art, machine: Machine) -> Res<(Vec<(u8, Rgb)>, Made)> {
-    let f = art.figure(story, &story.hero);
-    let mut count = Count::default();
-    f.pic.dots.iter().filter_map(|d| solid(*d)).for_each(|c| count.add(c, 1.0));
-    let own: Vec<(u8, Rgb)> = (HERO..).zip(count.reduce(&[], machine.hero_colours())).collect();
-    let mut colours = Palette::new(machine, machine.colours(), &own, &Count::default()).only(&own);
-    let id = story.actors.keys().position(|a| *a == story.hero).unwrap_or(0) as u8;
-    let bytes = figure_part(&f, machine, &mut colours)?;
-    Ok((own, Made { kind: Kind::Figure, id, sub: ANY, name: story.hero.clone(), bytes }))
-}
-
-/// Grounds, pieces, palettes and figures of a room. `actors`: without the hero, whose colours are `own`.
-pub fn room(
-    story: &Story,
-    art: &mut Art,
-    machine: Machine,
-    nr: u8,
-    room: &Room,
-    actors: &[&String],
-    own: &[(u8, Rgb)],
-) -> Res<(Vec<Made>, Shown)> {
-    let name = &room.look;
-    // A room that is still one in space has no width.
-    let wide = if room.width > 0.0 { room.width as i32 } else { 320 };
-    let high = ROOM_HIGH as i32;
-    let back = art.backdrop(name);
-    let layers: Vec<(&Layer, &Pic)> = back.layers.iter().filter_map(|(l, p)| Some((l, p.as_ref()?))).collect();
-    let place = |l: &Layer| (l.at[0].round() as i32, l.at[1].round() as i32);
-    let still = |l: &Layer| l.of.is_none() && l.baseline.is_none() && l.frames <= 1;
-    let large = |l: &Layer, p: &Pic| l.of.is_some() && (p.w * p.h) as f32 > LARGE * (wide * high) as f32;
-
-    // The ground: what is always there, and once more with each large layer.
-    let flat = |with: Option<usize>, upto: usize| {
-        let mut pic = Pic::new(wide, high);
-        pic.fill([0, 0, 0, 255]);
-        for (i, (l, p)) in layers.iter().enumerate().take(upto) {
-            if still(l) || with == Some(i) {
-                let (x, y) = place(l);
-                pic.lay(p, p.whole(), x, y);
-            }
-        }
-        pic
-    };
-    let whole: Vec<Option<usize>> =
-        layers.iter().enumerate().filter(|(_, (l, p))| large(l, p)).map(|(i, _)| Some(i)).chain([None]).collect();
-    let grounds: Vec<Pic> = whole.iter().map(|w| flat(*w, layers.len())).collect();
-
-    let mut pieces = vec![];
-    for (i, (l, p)) in layers.iter().enumerate() {
-        if still(l) || large(l, p) {
-            continue;
-        }
-        let under = flat(None, i);
-        let (x0, y0) = place(l);
-        let frames = l.frames.max(1) as i32;
-        let (w, h) = (p.w / frames, p.h);
-        let mut pics = vec![];
-        for f in 0..frames {
-            let mut pic = Pic::new(w, h);
-            for y in 0..h {
-                for x in 0..w {
-                    let ink = p.at(f * w + x, y);
-                    let (rx, ry) = (x0 + x, y0 + y);
-                    // What lies in front of it for good hides it, unless it stands in the room itself.
-                    let hidden = l.baseline.is_none()
-                        && layers[i + 1..].iter().any(|(o, op)| {
-                            let (ox, oy) = place(o);
-                            still(o) && op.at(rx - ox, ry - oy)[3] >= 128
-                        });
-                    if ink[3] >= 8 && !hidden && (0..wide).contains(&rx) && (0..high).contains(&ry) {
-                        let mut c = under.at(rx, ry);
-                        blend(&mut c, ink);
-                        pic.dot(x, y, c);
-                    }
-                }
-            }
-            pics.push(pic);
-        }
-        // All frames in the box of all of them.
-        let boxes: Vec<_> = pics.iter().map(trim).collect();
-        let (l0, t0) = (boxes.iter().map(|b| b.0).min().unwrap_or(0), boxes.iter().map(|b| b.1).min().unwrap_or(0));
-        let r = boxes.iter().map(|b| b.0 + b.2).max().unwrap_or(1);
-        let b = boxes.iter().map(|b| b.1 + b.3).max().unwrap_or(1);
-        let frames = pics.iter().map(|p| part(p, l0, t0, r - l0, b - t0)).collect();
-        pieces.push(Piece { layer: (*l).clone(), frames, x: x0 + l0, y: y0 + t0 });
-    }
-
-    let figures: Vec<_> = actors.iter().map(|a| ((*a).clone(), art.figure(story, a))).collect();
-    let mut count = Count::default();
-    let mut add = |pic: &Pic, much: f64| pic.dots.iter().filter_map(|d| solid(*d)).for_each(|c| count.add(c, much));
-    grounds.iter().for_each(|g| add(g, 1.0));
-    pieces.iter().for_each(|p| p.frames.iter().for_each(|f| add(f, 1.0 / p.frames.len() as f64)));
-    for (_, f) in &figures {
-        // People are what one looks at: they count as if they stood there three times.
-        let frames = f.sheet.clips.values().flat_map(|c| &c.frames).max().map_or(1, |n| n + 1);
-        add(&f.pic, 3.0 / frames as f64);
-    }
-    let mut colours = Palette::new(machine, machine.colours(), own, &count);
-
-    let mut made = vec![];
-    let mut shown = Shown { name: name.clone(), pics: vec![], before: count.0.len(), colours: colours.used() };
-    let row = machine.row(wide as usize);
-    for (i, g) in grounds.iter().enumerate() {
-        let dots: Vec<u8> = g.dots.iter().map(|d| colours.nearest([d[0], d[1], d[2]])).collect();
-        let at = |x: usize, y: usize| dots[y * wide as usize + x];
-        let bytes = planar(wide as usize, ROOM_HIGH, machine.planes(), row, |x, y| Some(at(x, y)));
-        assert_eq!(bytes.len(), machine.ground(wide as usize));
-        made.push(Made { kind: Kind::Ground, id: nr, sub: i as u8, name: format!("{name} {i}"), bytes });
-        let mut pic = Pic::new(wide, high);
-        for (d, c) in pic.dots.iter_mut().zip(&dots) {
-            let [r, g, b] = colours.colours[*c as usize];
-            *d = [r, g, b, 255];
-        }
-        shown.pics.push(pic);
-    }
-
-    // The part with the small pictures.
-    let objects: Vec<&String> = room.objects.keys().collect();
-    let first = story.rooms.values().take(nr as usize).map(|r| r.objects.len()).sum::<usize>();
-    let states = Names::new(story).states;
-    let owner = |l: &Layer| {
-        let object = l.of.as_ref().and_then(|o| objects.iter().position(|n| *n == o)).map_or(ANY, |i| (first + i) as u8);
-        let state = l.state.as_ref().and_then(|s| states.iter().position(|n| n == s)).map_or(ANY, |i| i as u8);
-        [object, state]
-    };
-    let mut table = vec![];
-    let mut dots = vec![];
-    for p in &pieces {
-        let (w, h) = (p.frames[0].w as usize, p.frames[0].h as usize);
-        let [object, state] = owner(&p.layer);
-        let layer = room::Layer {
-            object,
-            state,
-            frames: p.frames.len() as u8,
-            ticks: if p.layer.fps > 0.0 { (50.0 / p.layer.fps).round() as u8 } else { 0 },
-            x: p.x as i16,
-            y: p.y as i16,
-            baseline: p.layer.baseline.map_or(0, |b| b as i16),
-            words: w.div_ceil(16) as u8,
-            rows: h as u8,
-            at: dots.len() as u32,
-        };
-        table.extend(layer.write());
-        for f in &p.frames {
-            dots.extend(cut(f, machine, &mut colours));
-        }
-    }
-    let palettes = 16 + whole.len() * 4;
-    let bytes = colours.bytes();
-    let layers_at = palettes + bytes.len();
-    let dots_at = layers_at + table.len();
-    let mut out = vec![];
-    out.extend((wide as u16).to_be_bytes());
-    out.extend([whole.len() as u8, 1, pieces.len() as u8, 0]);
-    out.extend((palettes as u16).to_be_bytes());
-    out.extend((layers_at as u16).to_be_bytes());
-    out.extend([0, 0]);
-    out.extend((dots_at as u32).to_be_bytes());
-    for w in &whole {
-        let [object, state] = w.map_or([ANY, ANY], |i| owner(layers[i].0));
-        out.extend([object, state, 0, 0]);
-    }
-    out.extend(bytes);
-    out.extend(table);
-    out.extend(dots);
-    made.push(Made { kind: Kind::Room, id: nr, sub: 0, name: name.clone(), bytes: out });
-
-    for (id, f) in &figures {
-        let actor = story.actors.keys().position(|a| a == id).unwrap_or(0) as u8;
-        let bytes = figure_part(f, machine, &mut colours)?;
-        shown.pics.push(as_shown(&part(&f.pic, 0, 0, f.pic.w.min(960), f.sheet.h as i32), &mut colours));
-        made.push(Made { kind: Kind::Figure, id: actor, sub: nr, name: format!("{id} in {name}"), bytes });
-    }
-    let f = art.figure(story, &story.hero);
-    shown.pics.push(as_shown(&part(&f.pic, 0, 0, f.pic.w.min(960), f.sheet.h as i32), &mut colours.only(own)));
-    Ok((made, shown))
-}
-
-fn as_shown(pic: &Pic, colours: &mut Palette) -> Pic {
-    let mut out = Pic::new(pic.w, pic.h);
-    for (o, d) in out.dots.iter_mut().zip(&pic.dots) {
-        if let Some(c) = solid(*d) {
-            let nr = colours.nearest(c);
-            let [r, g, b] = colours.colours[nr as usize];
-            *o = [r, g, b, 255];
+    for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+        let c = number(x, y);
+        for p in (0..planes).filter(|p| c >> p & 1 != 0) {
+            out[(y * planes + p) * row + x / 8] |= 0x80 >> (x % 8);
         }
     }
     out
 }
 
 /// A picture with holes, see `ami_contract::room::Cut`.
-fn cut(pic: &Pic, machine: Machine, colours: &mut Palette) -> Vec<u8> {
-    let numbers: Vec<Option<u8>> = pic.dots.iter().map(|d| solid(*d).map(|c| colours.nearest(c))).collect();
-    let (w, h) = (pic.w as usize, pic.h as usize);
-    planar(w, h, machine.planes(), w.div_ceil(16) * 2, |x, y| numbers[y * w + x])
+fn cut(d: &Dots, machine: Machine, colours: &Palettes) -> Vec<u8> {
+    planar(d.w, d.h, machine.planes(), d.w.div_ceil(16) * 2, d.numbers(colours))
 }
 
-/// A sheet, see `ami_contract::figure`.
-fn figure_part(f: &Figure, machine: Machine, colours: &mut Palette) -> Res<Vec<u8>> {
+/// The smallest box round all dots that are there: x, y, w, h.
+fn bounds(w: i32, h: i32, full: impl Fn(i32, i32) -> bool) -> (i32, i32, usize, usize) {
+    let (mut l, mut t, mut r, mut b) = (w, h, 0, 0);
+    for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).filter(|d| full(d.0, d.1)) {
+        (l, t, r, b) = (l.min(x), t.min(y), r.max(x + 1), b.max(y + 1));
+    }
+    if l < r { (l, t, (r - l) as usize, (b - t) as usize) } else { (0, 0, 1, 1) }
+}
+
+// ---------- people ----------
+
+/// Which clips of an actor the story can show, by name and view: the rest would only take memory.
+pub fn acts(story: &Story, actor: &str) -> BTreeSet<(Name, &'static str)> {
+    let (mut hero, mut walks) = (story.hero == actor, false);
+    let (mut clips, mut views) = (BTreeSet::from([Name::from("stand")]), BTreeSet::new());
+    every(story, &mut |s| match s {
+        Stmt::Hero(who) if who == actor => hero = true,
+        Stmt::Walk { who, .. } if who == actor => walks = true,
+        Stmt::Say { who, .. } if who == actor => {
+            clips.insert("talk".into());
+        }
+        Stmt::Play { who, clip, .. } if who == actor => {
+            clips.insert(clip.clone());
+        }
+        Stmt::Put { who, facing: to, .. } | Stmt::Face { who, to } if who == actor => {
+            views.insert(view(*to));
+        }
+        _ => {}
+    });
+    if hero || walks {
+        clips.insert("walk".into());
+        views.extend([Facing::Front, Facing::Back, Facing::Left].map(view));
+    }
+    if hero {
+        // Options of a talk are said by whoever leads.
+        clips.insert("talk".into());
+    }
+    clips.iter().flat_map(|c| views.iter().map(move |v| (c.clone(), *v))).collect()
+}
+
+/// An actor's pictures before they have colours.
+struct Person {
+    wide: f32,
+    tall: f32,
+    clips: Vec<u8>,
+    order: Vec<u8>,
+    /// Left and top, seen from the foot.
+    frames: Vec<(i32, i32, Dots)>,
+}
+
+/// A head counts for more than the rest: this many times, and so much of the figure is one.
+const HEAD: (f64, usize) = (3.0, 4);
+
+fn person(story: &Story, names: &Names, actor: &str, f: &Figure, mixer: &mut Mixer, group: usize, palettes: usize) -> Res<Person> {
     let sheet = &f.sheet;
     let foot = (sheet.foot[0].round() as i32, sheet.foot[1].round() as i32);
-    let mut clips = vec![];
-    let mut order: Vec<u8> = vec![];
-    let mut numbers: Vec<u32> = vec![];
-    for (name, c) in sheet.clips.iter().filter(|c| !c.1.frames.is_empty()) {
-        let (clip, view) = name.rsplit_once('_').unwrap_or((name, "front"));
-        let view = match view {
-            "front" => View::Front,
-            "back" => View::Back,
-            _ => View::Side,
-        };
-        let clip = CLIPS.iter().position(|n| *n == clip).ok_or_else(|| format!("{}: a clip `{clip}`", f.name))?;
-        let rate = if CLIPS[clip] == "walk" && sheet.pace > 0.0 { c.fps / sheet.pace } else { c.fps / 50.0 };
+    let mut out = Person { wide: f.wide, tall: f.tall, clips: vec![], order: vec![], frames: vec![] };
+    let mut known: BTreeMap<Vec<Ink>, u8> = BTreeMap::new();
+    for (clip, view) in acts(story, actor) {
+        // What the sheet does not have looks like standing, on the Amiga too.
+        let Some(c) = sheet.clips.get(&format!("{clip}_{view}")).filter(|c| !c.frames.is_empty()) else { continue };
+        let nr = names.clips.iter().position(|n| *n == clip).ok_or_else(|| format!("{actor}: a clip `{clip}`"))?;
+        let rate = if clip == "walk" && sheet.pace > 0.0 { c.fps / sheet.pace } else { c.fps / 50.0 };
         let made = figure::Clip {
-            clip: clip as u8,
-            view: view as u8,
-            count: c.frames.len() as u8,
+            clip: nr as u8,
+            view: match view {
+                "front" => View::Front,
+                "back" => View::Back,
+                _ => View::Side,
+            } as u8,
+            count: u8::try_from(c.frames.len())?,
             again: c.again as u8,
-            first: order.len() as u16,
+            first: out.order.len() as u16,
             rate: (rate as f64 * 65536.0).ceil().min(65535.0) as u16,
         };
-        clips.extend(made.write());
+        out.clips.extend(made.write());
         for n in &c.frames {
-            let at = numbers.iter().position(|m| m == n).unwrap_or_else(|| {
-                numbers.push(*n);
-                numbers.len() - 1
+            let r = frame(sheet, *n);
+            let mut pic = Pic::new(r.w, r.h);
+            pic.lay(&f.pic, r, 0, 0);
+            let next = u8::try_from(out.frames.len()).ok().filter(|n| *n < NO).ok_or("more than 254 pictures of one person")?;
+            let nr = *known.entry(pic.dots.clone()).or_insert(next);
+            out.order.push(nr);
+            if nr < next {
+                continue;
+            }
+            let (x0, y0, w, h) = bounds(r.w, r.h, |x, y| solid(pic.at(x, y)).is_some());
+            let dots = mixer.picture(group, w, h, |x, y| {
+                let c = solid(pic.at(x as i32 + x0, y as i32 + y0))?;
+                Some((vec![Some(c); palettes], if y < h / HEAD.1 { HEAD.0 } else { 1.0 }))
             });
-            order.push(u8::try_from(at)?);
+            out.frames.push((x0 - foot.0, y0 - foot.1, dots));
         }
     }
-    if order.len() % 2 != 0 {
-        order.push(0);
+    if !out.order.len().is_multiple_of(2) {
+        out.order.push(0);
     }
-    let (mut frames, mut dots) = (vec![], vec![]);
-    for n in &numbers {
-        let r = frame(sheet, *n);
-        let pic = part(&f.pic, r.x, r.y, r.w, r.h);
-        let (x, y, w, h) = trim(&pic);
-        let pic = part(&pic, x, y, w, h);
-        frames.extend((dots.len() as u32).to_be_bytes());
-        frames.extend([(x - foot.0) as i8 as u8, (y - foot.1) as i8 as u8, (w as usize).div_ceil(16) as u8, h as u8]);
-        dots.extend(cut(&pic, machine, colours));
+    Ok(out)
+}
+
+impl Person {
+    /// See `ami_contract::figure`.
+    fn part(&self, machine: Machine, colours: &Palettes) -> Res<Vec<u8>> {
+        let (mut frames, mut dots) = (vec![], vec![]);
+        for (x, y, pic) in &self.frames {
+            frames.extend((dots.len() as u32).to_be_bytes());
+            let corner = |v: i32| i8::try_from(v).map(|v| v as u8);
+            frames.extend([corner(*x)?, corner(*y)?, u8::try_from(pic.w.div_ceil(16))?, u8::try_from(pic.h)?]);
+            dots.extend(cut(pic, machine, colours));
+        }
+        let order_at = 16 + self.clips.len();
+        let frames_at = order_at + self.order.len();
+        let dots_at = frames_at + frames.len();
+        let mut out = vec![(self.clips.len() / figure::CLIP) as u8, 0];
+        out.extend((self.frames.len() as u16).to_be_bytes());
+        out.extend([self.wide.round() as u8, self.tall.round() as u8]);
+        out.extend((order_at as u16).to_be_bytes());
+        out.extend((frames_at as u16).to_be_bytes());
+        out.extend([0, 0]);
+        out.extend((dots_at as u32).to_be_bytes());
+        for more in [&self.clips, &self.order, &frames, &dots] {
+            out.extend(more);
+        }
+        Ok(out)
     }
-    let order_at = 16 + clips.len();
-    let frames_at = order_at + order.len();
-    let dots_at = frames_at + frames.len();
-    let mut out = vec![(clips.len() / figure::CLIP) as u8, 0];
-    out.extend((numbers.len() as u16).to_be_bytes());
-    out.extend([f.wide.round() as u8, f.tall.round() as u8]);
-    out.extend((order_at as u16).to_be_bytes());
-    out.extend((frames_at as u16).to_be_bytes());
+}
+
+/// The hero is in every room, so the hero's colours have the same numbers in all of them: one figure for all rooms, on the disk
+/// and in memory.
+pub fn hero(story: &Story, names: &Names, art: &mut Art, machine: Machine) -> Res<(Vec<(u8, Rgb)>, Made)> {
+    let f = art.figure(story, &story.hero);
+    let mut mixer = Mixer::new(machine, machine.colours(), 1);
+    let group = mixer.group(1.0, false);
+    let person = person(story, names, &story.hero, &f, &mut mixer, group, 1)?;
+    let own: Vec<u8> = (HERO..).take(machine.hero_colours()).collect();
+    let colours = mixer.solve(&pointer(), &own);
+    let id = Names::nr(&names.actors, &story.hero)?;
+    let made = Made { kind: Kind::Figure, id, sub: ANY, name: story.hero.clone(), bytes: person.part(machine, &colours)? };
+    Ok((own.iter().map(|nr| (*nr, colours.colours[0][*nr as usize])).collect(), made))
+}
+
+// ---------- rooms ----------
+
+/// Layers with an owner that cover more than this share of the room make a ground of their own.
+const LARGE: f32 = 0.5;
+
+/// All layers of a room and what they do here.
+struct Layers<'a> {
+    list: Vec<(&'a Layer, &'a Pic, [u8; 2])>,
+    wide: i32,
+    /// Object and state of each ground; the last one is always there.
+    grounds: Vec<[u8; 2]>,
+}
+
+impl Layers<'_> {
+    fn still(&self, i: usize) -> bool {
+        let (l, _, owner) = self.list[i];
+        owner == [ANY; 2] && l.baseline.is_none() && l.frames <= 1
+    }
+    fn large(&self, i: usize) -> bool {
+        let (_, p, owner) = self.list[i];
+        owner[0] != ANY && (p.w * p.h) as f32 > LARGE * (self.wide * ROOM_HIGH as i32) as f32
+    }
+    /// Whether a layer is part of a ground.
+    fn belongs(&self, i: usize, ground: usize) -> bool {
+        self.still(i) || self.large(i) && self.list[i].2 == self.grounds[ground]
+    }
+    /// A ground as the PC shows it, perhaps with one small thing in its place.
+    fn draw(&self, ground: usize, with: Option<(usize, i32)>) -> Pic {
+        let mut pic = Pic::new(self.wide, ROOM_HIGH as i32);
+        pic.fill([0, 0, 0, 255]);
+        let mut lay = |i: usize, frame: i32| {
+            let (l, p, _) = self.list[i];
+            let w = p.w / l.frames.max(1) as i32;
+            pic.lay(p, Rect::new(frame * w, 0, w, p.h), l.at[0].round() as i32, l.at[1].round() as i32);
+        };
+        let stands = with.filter(|w| self.list[w.0].0.baseline.is_some());
+        for i in 0..self.list.len() {
+            match with {
+                Some((nr, frame)) if nr == i && stands.is_none() => lay(i, frame),
+                _ if self.belongs(i, ground) => lay(i, 0),
+                _ => {}
+            }
+        }
+        stands.into_iter().for_each(|(i, frame)| lay(i, frame));
+        pic
+    }
+}
+
+/// A small thing before it has colours.
+struct Piece {
+    nr: usize,
+    x: i32,
+    y: i32,
+    frames: Vec<Dots>,
+}
+
+/// Grounds, pieces, palettes and figures of a room. `actors`: without the hero, whose colours are `own`.
+pub fn room(
+    story: &Story,
+    names: &Names,
+    art: &mut Art,
+    machine: Machine,
+    nr: u8,
+    actors: &[&String],
+    own: &[(u8, Rgb)],
+) -> Res<(Vec<Made>, Shown)> {
+    let id = &names.rooms[nr as usize];
+    let room = &story.rooms[id];
+    let look = if room.look.is_empty() { id } else { &room.look };
+    // A room that is still one in space has no width.
+    let wide = if room.width > 0.0 { room.width as i32 } else { 320 };
+    let back = art.backdrop(look);
+    let layers = layers(names, room, wide, &back.layers);
+    let count = layers.grounds.len();
+
+    let mut mixer = Mixer::new(machine, machine.colours(), count);
+    let mut grounds = vec![];
+    for g in 0..count {
+        let group = mixer.group(1.0, true);
+        let pic = layers.draw(g, None);
+        let goal =
+            |x: usize, y: usize| -> Goal { (0..count).map(|k| (k == g).then(|| solid(pic.at(x as i32, y as i32))).flatten()).collect() };
+        grounds.push(mixer.picture(group, wide as usize, ROOM_HIGH, |x, y| Some((goal(x, y), 1.0))));
+    }
+    let mut pieces = vec![];
+    let mut things = BTreeMap::new();
+    for i in (0..layers.list.len()).filter(|i| !layers.still(*i) && !layers.large(*i)) {
+        // All states of a thing together, and a large one counts for more.
+        let (l, p, owner) = layers.list[i];
+        let share = (p.w / l.frames.max(1) as i32 * p.h) as f64 / (WIDE * ROOM_HIGH) as f64;
+        let group = *things.entry(owner[0]).or_insert_with(|| mixer.group((share.powf(0.25) * 1.3).clamp(0.4, 1.0), false));
+        pieces.push(piece(&layers, i, &mut mixer, group));
+    }
+    let mut people = vec![];
+    for a in actors {
+        let group = mixer.group(1.0, false);
+        let f = art.figure(story, a);
+        people.push((*a, person(story, names, a, &f, &mut mixer, group, count)?));
+    }
+
+    let taken = |n: u8| n == BLACK || (POINTER..POINTER + 3).contains(&n) || WORDS.contains(&n) || own.iter().any(|o| o.0 == n);
+    let free: Vec<u8> = (0..=(machine.colours() - 1) as u8).filter(|n| !taken(*n)).collect();
+    let fixed: Vec<(u8, Rgb)> = pointer().into_iter().chain(own.iter().copied()).collect();
+    let before = mixer.colours();
+    let mut colours = mixer.solve(&fixed, &free);
+    // `ami-screen` sets these two; until then they can be read.
+    colours.colours.iter_mut().for_each(|p| WORDS.iter().for_each(|w| p[*w as usize] = p[POINTER as usize + 1]));
+
+    let mut made = vec![];
+    for (i, g) in grounds.iter().enumerate() {
+        let bytes = planar(g.w, g.h, machine.planes(), machine.row(g.w), g.numbers(&colours));
+        assert_eq!(bytes.len(), machine.ground(wide as usize));
+        made.push(Made { kind: Kind::Ground, id: nr, sub: i as u8, name: format!("{id} {i}"), bytes });
+    }
+    let bytes = small_things(machine, wide, &layers, &pieces, &colours)?;
+    made.push(Made { kind: Kind::Room, id: nr, sub: 0, name: id.clone(), bytes });
+    for (a, p) in &people {
+        let bytes = p.part(machine, &colours)?;
+        made.push(Made { kind: Kind::Figure, id: Names::nr(&names.actors, a)?, sub: nr, name: format!("{a} in {id}"), bytes });
+    }
+    Ok((made, Shown { name: id.clone(), before, cost: colours.cost }))
+}
+
+fn layers<'a>(names: &Names, room: &Room, wide: i32, list: &'a [(Layer, Option<Pic>)]) -> Layers<'a> {
+    let owner = |l: &Layer| -> [u8; 2] {
+        let nr = |list: &[Name], n: &Name| list.iter().position(|o| o == n).map(|i| i as u8);
+        // A layer of something that the room does not have is always there, as on the PC.
+        let Some(object) = flat::owner(l, room).and_then(|o| nr(&names.objects, o)) else { return [ANY; 2] };
+        // A state that the story never uses is no name of it: such a layer is never seen.
+        [object, l.state.as_ref().map_or(ANY, |s| nr(&names.states, s).unwrap_or(ANY - 1))]
+    };
+    let list = list.iter().filter_map(|(l, p)| Some((l, p.as_ref()?, owner(l)))).filter(|l| l.2[1] != ANY - 1).collect();
+    let mut out = Layers { list, wide, grounds: vec![] };
+    for i in 0..out.list.len() {
+        let owner = out.list[i].2;
+        if out.large(i) && !out.grounds.contains(&owner) {
+            out.grounds.push(owner);
+        }
+    }
+    out.grounds.push([ANY; 2]);
+    out
+}
+
+fn piece(layers: &Layers, nr: usize, mixer: &mut Mixer, group: usize) -> Piece {
+    let (l, p, owner) = layers.list[nr];
+    let count = l.frames.max(1) as i32;
+    let (w, h) = (p.w / count, p.h);
+    let (x0, y0) = (l.at[0].round() as i32, l.at[1].round() as i32);
+    let cover = |i: usize, x: i32, y: i32| {
+        let (l, p, _) = layers.list[i];
+        p.at(x - l.at[0].round() as i32, y - l.at[1].round() as i32)[3]
+    };
+    // Under which grounds it can be seen at all: not under one that belongs to another state of the same thing.
+    let met: Vec<bool> = layers.grounds.iter().map(|g| g[0] != owner[0] || g[1] == owner[1] || g[0] == ANY).collect();
+    // A dot, unless something hides it for good.
+    let there = |frame: i32, x: i32, y: i32| {
+        let (rx, ry) = (x0 + x, y0 + y);
+        let hidden =
+            |g: usize| l.baseline.is_none() && (nr + 1..layers.list.len()).any(|i| layers.belongs(i, g) && cover(i, rx, ry) >= 128);
+        let least = if l.baseline.is_some() { 128 } else { 8 };
+        p.at(frame * w + x, y)[3] >= least
+            && (0..layers.wide).contains(&rx)
+            && (0..ROOM_HIGH as i32).contains(&ry)
+            && !(0..met.len()).all(|g| !met[g] || hidden(g))
+    };
+    // All frames in the box of all of them.
+    let (l0, t0, wide, high) = bounds(w, h, |x, y| (0..count).any(|f| there(f, x, y)));
+    let one = |f: i32| {
+        let pics: Vec<Pic> = (0..met.len()).map(|g| layers.draw(g, Some((nr, f)))).collect();
+        mixer.picture(group, wide, high, |x, y| {
+            let (x, y) = (x as i32 + l0, y as i32 + t0);
+            let goal = || pics.iter().zip(&met).map(|(p, met)| met.then(|| solid(p.at(x0 + x, y0 + y))).flatten()).collect();
+            there(f, x, y).then(|| (goal(), 1.0))
+        })
+    };
+    Piece { nr, x: x0 + l0, y: y0 + t0, frames: (0..count).map(one).collect() }
+}
+
+/// The part of kind `Room`, see `ami_contract::room`.
+fn small_things(machine: Machine, wide: i32, layers: &Layers, pieces: &[Piece], colours: &Palettes) -> Res<Vec<u8>> {
+    let (mut table, mut dots) = (vec![], vec![]);
+    for p in pieces {
+        let (l, _, [object, state]) = layers.list[p.nr];
+        let layer = room::Layer {
+            object,
+            state,
+            frames: u8::try_from(p.frames.len())?,
+            ticks: if l.fps > 0.0 { (50.0 / l.fps).round().min(255.0) as u8 } else { 0 },
+            x: p.x as i16,
+            y: p.y as i16,
+            baseline: l.baseline.map_or(0, |b| b.round() as i16),
+            words: u8::try_from(p.frames[0].w.div_ceil(16))?,
+            rows: p.frames[0].h as u8,
+            at: dots.len() as u32,
+        };
+        table.extend(layer.write());
+        p.frames.iter().for_each(|f| dots.extend(cut(f, machine, colours)));
+    }
+    let count = layers.grounds.len();
+    let palettes_at = 16 + count * 4;
+    let bytes = colours.bytes();
+    let layers_at = palettes_at + bytes.len();
+    let mut out = vec![];
+    out.extend((wide as u16).to_be_bytes());
+    out.extend([count as u8, count as u8, u8::try_from(pieces.len())?, 0]);
+    out.extend((palettes_at as u16).to_be_bytes());
+    out.extend((layers_at as u16).to_be_bytes());
     out.extend([0, 0]);
-    out.extend((dots_at as u32).to_be_bytes());
-    out.extend(clips);
-    out.extend(order);
-    out.extend(frames);
-    out.extend(dots);
+    out.extend(((layers_at + table.len()) as u32).to_be_bytes());
+    for (i, [object, state]) in layers.grounds.iter().enumerate() {
+        out.extend([*object, *state, i as u8, 0]);
+    }
+    for more in [bytes, table, dots] {
+        out.extend(more);
+    }
     Ok(out)
 }

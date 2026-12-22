@@ -6,6 +6,7 @@ mod floor;
 mod palette;
 mod panel;
 pub mod pictures;
+pub mod preview;
 pub mod story;
 
 use adv_contract::{Stmt, Story};
@@ -14,6 +15,11 @@ use ami_contract::{Machine, disk::Kind};
 use std::{collections::BTreeSet, error::Error, path::Path};
 
 pub type Res<T> = Result<T, Box<dyn Error>>;
+
+/// 0xRRGGBB.
+fn read_big(c: u32) -> [u8; 3] {
+    [(c >> 16) as u8, (c >> 8) as u8, c as u8]
+}
 
 /// A part before it goes to the disk.
 #[derive(Clone, Debug)]
@@ -62,17 +68,18 @@ pub fn cast(story: &Story) -> BTreeSet<(String, String)> {
 pub fn make(story: &Story, assets: &Path, machine: Machine) -> Res<(Vec<Made>, Vec<pictures::Shown>)> {
     let mut art = Art::new(assets);
     let words = story::pack(story, &story::told(story, &mut art))?;
+    let names = &words.names;
     let cast = cast(story);
     let mut parts = words.parts().to_vec();
     parts.extend([panel::letters(&words.codes.0)?, panel::panel(story, &mut art, machine)]);
-    let (own, made) = pictures::hero(story, &mut art, machine)?;
+    let (own, made) = pictures::hero(story, names, &mut art, machine)?;
     parts.push(made);
     let mut shown = vec![];
-    for (nr, (id, room)) in story.rooms.iter().enumerate() {
+    for (nr, id) in names.rooms.iter().enumerate() {
         let actors: Vec<&String> = cast.iter().filter(|c| c.1 == *id && c.0 != story.hero).map(|c| &c.0).collect();
-        let made = pictures::room(story, &mut art, machine, nr as u8, room, &actors, &own)?;
-        parts.extend(made.0);
-        shown.push(made.1);
+        let (made, colours) = pictures::room(story, names, &mut art, machine, nr as u8, &actors, &own)?;
+        parts.extend(made);
+        shown.push(colours);
     }
     for w in &art.warnings {
         eprintln!("warning: {w}");

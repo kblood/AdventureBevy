@@ -31,8 +31,8 @@ fn roots(story: &Story) -> Vec<&Block> {
 }
 
 /// Every statement of the story, also those inside of others.
-pub fn every(story: &Story, f: &mut dyn FnMut(&Stmt)) {
-    fn go(block: &Block, f: &mut dyn FnMut(&Stmt)) {
+pub fn every<'a>(story: &'a Story, f: &mut dyn FnMut(&'a Stmt)) {
+    fn go<'a>(block: &'a Block, f: &mut dyn FnMut(&'a Stmt)) {
         for s in block {
             f(s);
             match s {

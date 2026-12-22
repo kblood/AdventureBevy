@@ -2,7 +2,7 @@
 
 use crate::{
     Made, Res,
-    palette::{Count, Palette},
+    palette::{Dots, Mixer, pointer},
 };
 use adv_contract::Story;
 use adv_view::{
@@ -82,11 +82,6 @@ const POINTERS: [((u8, u8), [&str; POINTER_ROWS]); 2] = [
 ];
 
 pub fn panel(story: &Story, art: &mut Art, machine: Machine) -> Made {
-    let icons: Vec<_> = story.items.keys().map(|i| art.icon(story, i)).collect();
-    let mut count = Count::default();
-    for d in icons.iter().flat_map(|i| &i.dots).filter(|d| d[3] >= 128) {
-        count.add([d[0], d[1], d[2]], 1.0);
-    }
     let fixed = [
         (NIGHT, [0x14, 0x12, 0x2a]),
         (LINE, [0x4a, 0x44, 0x70]),
@@ -94,7 +89,19 @@ pub fn panel(story: &Story, art: &mut Art, machine: Machine) -> Made {
         (PALE, [0xe8, 0xe0, 0xd0]),
         (WARM, [0xff, 0xc8, 0x60]),
     ];
-    let mut colours = Palette::new(machine, 32, &fixed, &count);
+    let mut mixer = Mixer::new(machine, 32, 1);
+    let icon = |item: &String| {
+        let pic = art.icon(story, item);
+        let group = mixer.group(1.0, false);
+        mixer.picture(group, ICON, ICON, |x, y| {
+            let d = pic.at(x as i32, y as i32);
+            (d[3] >= 128).then(|| (vec![Some([d[0], d[1], d[2]])], 1.0))
+        })
+    };
+    let icons: Vec<Dots> = story.items.keys().map(icon).collect();
+    let fixed: Vec<_> = fixed.into_iter().chain(pointer()).collect();
+    let free: Vec<u8> = (1..32).filter(|n| fixed.iter().all(|f| f.0 != *n)).collect();
+    let colours = mixer.solve(&fixed, &free);
     let mut bytes = vec![icons.len() as u8, POINTERS.len() as u8, 0, 0];
     bytes.extend(colours.bytes());
     for ((x, y), rows) in POINTERS {
@@ -110,12 +117,7 @@ pub fn panel(story: &Story, art: &mut Art, machine: Machine) -> Made {
     let planes = machine.panel_planes();
     for icon in &icons {
         for y in 0..ICON {
-            let numbers: Vec<u8> = (0..ICON)
-                .map(|x| {
-                    let d = icon.at(x as i32, y as i32);
-                    if d[3] >= 128 { colours.nearest([d[0], d[1], d[2]]) } else { 0 }
-                })
-                .collect();
+            let numbers: Vec<u8> = (0..ICON).map(|x| icon.numbers(&colours)(x, y)).collect();
             for p in 0..planes {
                 let bits = numbers.iter().enumerate().fold(0u32, |w, (x, n)| w | ((n >> p & 1) as u32) << (31 - x));
                 bytes.extend(bits.to_be_bytes());

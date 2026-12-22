@@ -7,8 +7,8 @@
 //! `--story` and `--assets` name other folders than those of this repository.
 
 use adv_contract::Story;
-use ami_contract::{Machine, ROOM_HIGH, disk::SECTOR};
-use ami_pack::{Made, Res, adf, elf, pictures};
+use ami_contract::{Machine, disk::SECTOR};
+use ami_pack::{Made, Res, adf, elf, pictures, preview};
 use std::path::PathBuf;
 
 struct Args {
@@ -70,7 +70,7 @@ fn numbers(a: &Args) -> Res<()> {
     }
     println!("all parts {size}, on the disk {stored}");
     for s in &shown {
-        println!("{}: {} colours in the pictures, {} shown", s.name, s.before, s.colours.len());
+        println!("{}: {} colours in the pictures, {:.5} off", s.name, s.before, s.cost);
     }
     for (name, rate) in [("8 kHz", 8000.0), ("5.5 kHz", 5500.0)] {
         let seconds = |s: &str| adv_view::tone::sound(s).map_or(0.0, |v| v.len() as f64 / adv_view::tone::RATE as f64);
@@ -87,11 +87,8 @@ fn main() -> Res<()> {
         "look" => {
             let out = a.out.as_ref().ok_or("--out FOLDER is missing")?;
             std::fs::create_dir_all(out)?;
-            for s in make(&a)?.1 {
-                for (i, pic) in s.pics.iter().enumerate() {
-                    assert!(pic.h >= ROOM_HIGH as i32 || i > 0);
-                    pic.save(&out.join(format!("{}-{:?}-{i}.png", s.name, a.machine).to_lowercase()))?;
-                }
+            for (name, pic) in preview::all(&ami_pack::read_story(&a.story)?, &a.assets, a.machine)? {
+                pic.save(&out.join(format!("{name}-{:?}.png", a.machine).to_lowercase()))?;
             }
             Ok(())
         }
