@@ -5,6 +5,8 @@ from pathlib import Path
 
 from PIL import Image
 
+import lamp
+
 ROOT = Path(__file__).resolve().parents[2] / "assets"
 INK = {
     ".": None, "o": 0x1A1428, "W": 0xC4C0DC, "w": 0x8E8AB4, "g": 0x8A8498, "d": 0x544E66,
@@ -75,6 +77,8 @@ HUNG_HERRING = [
 THINGS = {
     "quay": [("gannets", stamp(GANNETS), (188, 107), "gannets", None, 0.4)],
     "shed": [("herring", edged(stamp(HUNG_HERRING)), (218, 42), "hung_herring", None, 1.0)],
+    "lamproom": [("light", lamp.room_light(), (0, 0), "lens", "lit", 1.0),
+                 ("gallery-door-lit", lamp.channel(), (217, 60), "gallery_door", "lit", 1.0)],
 }
 
 
@@ -88,6 +92,8 @@ def main():
         for file, pic, at, of, state, drift in things:
             pic.save(folder / f"{file}.png")
             layers.append({"file": f"{file}.png", "at": at, "baseline": None, "drift": drift, "of": of, "state": state})
+            if room == "lamproom":
+                continue  # nothing by itself: see it in the room
             big = pic.resize((pic.width * 5, pic.height * 5), 0)
             look.paste(big, (x, y), big)
             x += big.width + 12

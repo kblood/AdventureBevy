@@ -29,7 +29,8 @@ The lighthouse has gone dark and the keeper says it is not broken. Three rooms, 
 2. `shed` (flat, 320): boat shed inside: workbench, stove, shelves, trapdoor.
 3. `lamproom` (flat, 320; it was 3D until the owner found the change of style odd, 2026-12-22): the lamp room of the
    lighthouse: great lens, winch, gallery door, keeper Odile Marsh. One story keeps one style.
-   The engine can still do rooms in space; the old room lives on as the small story `story/space`, to try that half.
+   The engine can still do rooms in space; the old room lives on as the small story `story/space`, to try that half: it is
+   played in the tests, and CI takes a picture of it. Its model is `assets/rooms/old_lamproom`, made by `art/space`.
 Verbs: look, use, take, talk. A click does the likely thing, right click looks; no dead ends, no deaths.
 
 ## Actor clips (names used by scripts and pictures)
@@ -39,7 +40,7 @@ ground), use (4), shrug (5). Views: side, front, back. Files: assets/actors/<id>
 ## Looks of an actor: a setting (the owner's decision, 2026-12-22)
 The player chooses how the hero is drawn in flat rooms. This replaces "take the better one": ALL looks are shipped.
 - Folders `assets/actors/<id>/<look>/sheet.png` + `sheet.json`. Nell has `painted` (ChatGPT, the default), `code` and `forge`
-  (both Opus). An actor without such folders keeps the plain `assets/actors/<id>/sheet.png`. Rooms in space use `model.glb`.
+  (both Opus). An actor without such folders keeps the plain `assets/actors/<id>/sheet.png`, as Odile and Barnaby do (both painted). Rooms in space use `model.glb`.
 - The program finds the looks by itself (a new folder is a new choice), shows them on a small settings page (Esc or a
   corner button) by a readable name, changes at once in the middle of a room, and remembers the choice in a settings file
   beside the saves, not in the saved game. For tests: `--look painted|code|forge`.
@@ -83,17 +84,15 @@ one is misspelt. Line keys are made from place and order, stable when other line
     }
 
 ## The lamp room, painted: places in dots (x, y, w, h)
-Floor to walk on: y 150-179, free of things from edge to edge but for the stair hatch. The painting may differ by a few dots;
-the true places go to `art/rooms/places.json` under `lamproom`, and the story follows them.
-- `lens` 128,34,64,112: the great lens on its iron stand, middle of the room, standing on the back of the floor. States dark, lit.
-- `pane` 150,84,20,20: a red pane in the brass ring round the lens. Hidden until fitted.
-- `winch` 84,104,32,42, left of the lens. States bare, fitted (with handle).
-- `chair` 14,100,38,48 with its back to the lens. `keeper_lantern` 10,46,16,26, hanging, warm.
-- `big_window` 44,30,64,58: moon, sea, the small quay far below.
-- `gallery_door` 206,50,40,96. States closed, open (the channel and a row of standing gannets in the moonlight).
-- `logbook` on a shelf 262,66,46,72.
-- `stairs` 254,150,48,16: a hatch in the floor, open, with a low rail behind it.
-- Odile stands at about 62,158.
+The true places of the painting are in `art/rooms/places.json` under `lamproom`; `story/first/lamproom.adv` follows them.
+- Floor to walk on: y 150-178, edge to edge, but for the stair hatch: a hole reaches from the back wall to y 166 there, so
+  that one walks round in front of it. The low rail behind the hatch belongs to its click area.
+- `lens` stands in the middle: dark, lit. `winch` left of it: bare, fitted (with handle). `pane`: the red pane in the lens, hidden
+  until fitted. The chair has its back to the lens. Odile stands at 62,158, between chair and winch.
+- `gallery_door`: closed, open (the channel and a row of standing gannets), lit (the same by the light of the lamp, with the red
+  stripe; only in the last scene).
+- The light of the lit lamp (beams behind the windows, warm floor, glowing pane) and the state lit of the door are made from the
+  painting by `art/things/lamp.py`, into `assets/things/lamproom`. After a change of the painting run `art/things/build.py` again.
 
 ## Old machines (the owner's wish, 2026-12-22)
 The same story on two Amigas, from one source: `a500` (68000 at 7 MHz, OCS, Kickstart 1.3, 512 KB chip + 512 KB more, two

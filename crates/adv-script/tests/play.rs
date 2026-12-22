@@ -1,18 +1,23 @@
-//! Plays the story that ships, with the rules of adv-core, and tries every pair of thing and item.
+//! Plays the stories that ship, with the rules of adv-core, and tries every pair of thing and item.
 use adv_contract::*;
 use adv_core::Game;
 use adv_script::*;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
+/// `file` with its folder below `story`.
 fn read(file: &str) -> String {
-    std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../story/first").join(file)).unwrap()
+    std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../story").join(file)).unwrap()
 }
 
-fn story() -> Arc<Story> {
-    let files = ["story", "people", "items", "quay", "shed", "lamproom"].map(|f| (f.to_string(), read(&format!("{f}.adv"))));
+static FIRST: LazyLock<Arc<Story>> = LazyLock::new(|| {
+    let files = ["story", "people", "items", "quay", "shed", "lamproom"].map(|f| (f.to_string(), read(&format!("first/{f}.adv"))));
     Arc::new(parse(&files).unwrap_or_else(|f| panic!("{f:#?}")))
+});
+
+fn story() -> Arc<Story> {
+    FIRST.clone()
 }
 
 fn rest(game: &mut Game) -> Vec<Event> {
@@ -23,10 +28,21 @@ fn rest(game: &mut Game) -> Vec<Event> {
         }
         game.tick(0.1);
         events.extend(game.events());
+        off_the_hatch(game);
     }
     assert!(!game.busy(), "nothing comes to an end in `{}`", game.scene().room);
     assert_eq!(game.faults(), Vec::<String>::new());
     events
+}
+
+/// Nobody walks over the open stairs of the painted lamp room.
+fn off_the_hatch(game: &Game) {
+    let scene = game.scene();
+    if scene.room == "lamproom" {
+        let hatch = FIRST.rooms["lamproom"].objects["stairs"].area;
+        let over = |s: Spot| s.x > hatch.x && s.x < hatch.x + hatch.w && s.y > hatch.y && s.y < hatch.y + hatch.h;
+        assert!(scene.actors.iter().all(|a| !over(a.at)), "{:?}", scene.actors);
+    }
 }
 
 /// Every input and every `expect` waits until the story has come to rest.
@@ -68,13 +84,17 @@ fn run(game: &mut Game, file: &str, mut after: impl FnMut(&Game)) {
 }
 
 #[test]
-fn both_lists_play_to_the_end() {
+fn all_lists_play_to_the_end() {
     let story = story();
     for file in ["walkthrough.txt", "shots.txt"] {
         let mut game = Game::new(story.clone(), 1);
-        run(&mut game, file, |_| {});
+        run(&mut game, &format!("first/{file}"), |_| {});
         assert!(game.scene().ended, "{file} does not reach the end: {:#?}", game.scene());
     }
+    let space = parse(&[("space".into(), read("space/space.adv"))]).unwrap_or_else(|f| panic!("{f:#?}"));
+    let mut game = Game::new(Arc::new(space), 1);
+    run(&mut game, "space/shots.txt", |_| {});
+    assert!(game.scene().ended);
 }
 
 /// At every `expect` of the walkthrough: each verb on each thing, and each item on each thing, gets an answer in words
@@ -84,7 +104,7 @@ fn nothing_goes_unanswered() {
     let story = story();
     let mut game = Game::new(story.clone(), 1);
     let (mut tried, mut fallbacks, mut pairs) = (BTreeSet::new(), BTreeSet::new(), 0);
-    run(&mut game, "walkthrough.txt", |game| {
+    run(&mut game, "first/walkthrough.txt", |game| {
         let scene = game.scene();
         if scene.ended || !scene.choices.is_empty() {
             return;

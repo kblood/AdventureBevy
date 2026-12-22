@@ -66,10 +66,14 @@ use winch with handle
 use lens with red_glass
 use winch
 use winch
+wait 1.2
+shot 19-lamproom-winch-and-red-glass
 use lens with lit_lantern
 wait 6
-shot 19-lamproom-lamp-lit
-wait 38
-shot 20-quay-lamp-lit
+shot 20-lamproom-lamp-lit
+wait 5
+shot 21-lamproom-gannets-in-red
+wait 33
+shot 22-quay-lamp-lit
 expect state lens is lit and nell in quay
-shot 21-the-end
+shot 23-the-end

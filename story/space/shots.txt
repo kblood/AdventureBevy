@@ -1,0 +1,16 @@
+# One picture of the half of the engine that shows models: people before and behind things, a door, a lamp that is lit.
+take shelf
+expect has handle
+use gallery_door
+expect state gallery_door is open
+use winch with handle
+expect state winch is fitted
+talk odile
+choose What is different up here?
+choose I'll look round it.
+use lens
+expect state lens is lit
+go -0.8 -1.2                  # half behind the lens
+expect not has handle
+shot space-old-lamproom
+use hatch

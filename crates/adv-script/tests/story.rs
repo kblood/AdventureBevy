@@ -2,19 +2,18 @@ use adv_contract::*;
 use adv_script::*;
 use std::path::PathBuf;
 
-fn folder() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../story/first")
+fn folder(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../story").join(name)
 }
 
 fn faults(text: &str) -> Vec<String> {
     parse(&[("a.adv".into(), text.into())]).err().unwrap_or_default().iter().map(Fault::to_string).collect()
 }
 
-/// The story that ships has no faults and nothing out of reach, and both lists of steps speak of things it has.
-#[test]
-fn the_first_story_is_sound() {
+/// A story that ships has no faults and nothing out of reach, and its lists of steps speak of things it has.
+fn sound(name: &str, lists: &[&str]) -> Story {
     let mut files = Vec::new();
-    for entry in std::fs::read_dir(folder()).unwrap() {
+    for entry in std::fs::read_dir(folder(name)).unwrap() {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|e| e == "adv") {
             files.push((path.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&path).unwrap()));
@@ -22,11 +21,21 @@ fn the_first_story_is_sound() {
     }
     let story = parse(&files).unwrap_or_else(|f| panic!("{}", f.iter().map(|f| format!("{f}\n")).collect::<String>()));
     assert_eq!(warnings(&story), Vec::<String>::new());
-    assert_eq!(story.rooms.len(), 3);
-    for file in ["walkthrough.txt", "shots.txt"] {
-        let steps = parse_steps(&std::fs::read_to_string(folder().join(file)).unwrap()).unwrap_or_else(|f| panic!("{file}: {f:#?}"));
+    for file in lists {
+        let steps = parse_steps(&std::fs::read_to_string(folder(name).join(file)).unwrap()).unwrap_or_else(|f| panic!("{file}: {f:#?}"));
         assert_eq!(check_steps(&story, file, &steps), vec![], "{file}");
     }
+    story
+}
+
+/// One story keeps one style: the first is painted, `space` keeps the other half of the engine in use.
+#[test]
+fn the_stories_are_sound() {
+    let first = sound("first", &["walkthrough.txt", "shots.txt", "looks.txt"]);
+    assert_eq!(first.rooms.len(), 3);
+    assert!(first.rooms.values().all(|r| r.kind == RoomKind::Flat));
+    let space = sound("space", &["shots.txt"]);
+    assert!(space.rooms.values().all(|r| r.kind == RoomKind::Space));
 }
 
 /// One of everything the contract knows.

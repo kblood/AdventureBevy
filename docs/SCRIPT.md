@@ -2,7 +2,7 @@
 
 A story is a folder of `.adv` files. Their order and number do not matter. The reader is `crates/adv-script`: `parse`
 gives the story or every fault in it, `warnings` lists what is allowed but probably not meant. `story/first` uses nearly
-everything on this page.
+everything on this page, `story/space` shows a room in space.
 
 - Words, `{ }`, and texts in straight quotes. In a text `\"` is a quote, `\n` a new line, `\\` a backslash. A text ends in
   its own line.
