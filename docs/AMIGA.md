@@ -117,10 +117,10 @@ and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 
 | Copper lists, pointer | 1 | 1 | 6 | 6 |
 | Clean ground and two pages | 158 | 105 | 270 | 169 |
 | Figures and words ready for the blitter, e | 14 | 14 | 25 | 25 |
-| Sounds (5.5 and 8 kHz) and waves, e | 114 | 114 | 165 | 165 |
+| All sounds, and one tune (23 to 25, 34 to 37) | 112 | 112 | 154 | 154 |
 | Odile, who has no place elsewhere | 113 | 113 | | |
 | Buffer for the disk: the largest part, Nell or Barnaby | 56 | 56 | 102 | 102 |
-| Sum | 470 | 417 | 582 | 481 |
+| Sum | 468 | 415 | 571 | 470 |
 
 | Other memory | `a500` | `aga` |
 |---|---|---|
@@ -216,7 +216,7 @@ List: head of 16 bytes, then 16 bytes for each part, at most 63.
 | 5 ground | room, number of the ground | |
 | 6 room | room, 0 | |
 | 7 figure | actor, room; or 255: fits in every room (the hero) | |
-| 8 sound | number of the sound, 0 | not packed yet |
+| 8 sound | number of the sound, 0; id 255: `pickup` once more, for every thing that was got (may point to the same sectors) | not packed yet |
 | 9 music | number of the piece, 0 | not packed yet |
 
 Rooms, actors, items, talks, scripts and vars have the number of their place in the alphabet, as in the maps of `adv-contract`
@@ -267,12 +267,12 @@ rounded up to 8. 480 wide: 60 or 64 bytes.
 Who looks left is the side view in a mirror. All frames are at size 1; the first version draws everybody at size 1 and leaves
 `ActorNow::size` to the rules (walking, clicks).
 
-**Sound** (`sound.rs`). 0..2 period; 2..4 length in words; 4 volume to 64; 5..8 0; signed samples, the first word is silence. Samples a second are 3,546,895 by
-the period.
+**Sound** (`sound.rs`). 0..2 period; 2..4 length in words; 4 volume to 64; 5 how many times it is played again; 6..8 0; signed samples, the first word is silence.
+Samples a second are 3,546,895 by the period.
 
-**Music** (`sound.rs`). 0..2 ticks of a round; 2 waves; 3 voices, at most 3; 4..6 where the waves begin; 6..12 where the notes of each voice begin; 12..16 0.
+**Music** (`sound.rs`). 0..2 ticks of a round; 2 waves; 3 voices, at most 4; 4..6 where the waves begin; 6..14 where the notes of each voice begin; 14..16 0.
 A wave: where its samples begin, its length in words (a word each). A note, 8 bytes: 0..2 ticks since the last one; 2..4 period, 0 ends the voice; 4 wave;
-5 volume; 6 ticks to rise; 7 ticks for each step down, 0 holds.
+5 volume; 6 ticks to rise, or 255: the voice does not begin anew, only period, volume and wave change; 7 ticks for each step down, 0 holds.
 
 **Words** (`story.rs`). 0..2 number n; 2..4 0; n + 1 places (a word, from the beginning of the letters); the letters. Spoken lines are already broken for the
 screen: 10 begins a row, 12 the next part. A part is shown for max(60, (123 + 11 x letters) / 4) ticks, as on the PC.
@@ -325,6 +325,41 @@ and a 0 if c x c is odd; c x c words: length of that way; the rims (four words).
 20..32 0; 32 on up to 4096 bytes from `Game::save`. There is one game, in two tracks by turns: the older one is written over, so a disk that is taken out too early costs only the
 last save. A protected disk (`Fault::Protected`) is said in the panel, and the game goes on.
 
+## Sounds and music
+The PC makes its sounds and tunes from sums (`crates/adv-view/src/tone.rs`). `amiga/sound/make` starts from the same sums and the same notes, so a change there
+reaches the Amiga by itself.
+
+| Channel | Music | Sounds |
+|---|---|---|
+| 0, left | the melody: one turn of a string of 32 samples, in five waves that get duller as it dies away; never begun anew, so nothing clicks | |
+| 1 and 2, right | the chords by turns, so that one fades while the next one comes. A whole chord is one wave of about a second, with the slow beating of the PC | a second sound at once takes 2 |
+| 3, left | the sea: a second of noise that swells twice in a round | the first sound |
+
+A voice whose channel was taken goes on unheard and is back after the sound. A third sound takes the place of the one that is nearer to its end. A piece comes and goes in 1.3 seconds, the
+old one before the new one (the PC lets them overlap). A channel must be off for a while before it can begin anew: one tick switches it off, the next one on, so
+nobody waits for the beam, and a sound begins 20 to 40 ms after it was asked for.
+
+A sound has as few samples a second as leave 3 % (`a500`, at most 8,000) or 1 % (`aga`, 12,500) of its strength away.
+
+| Bytes | `a500` | `aga` |
+|---|---|---|
+| bell, cat, click, door | 11,986, 4,974, 1,134, 3,410 | 11,986, 7,752, 1,246, 3,410 |
+| fire, lamp, oars, pickup | 9,498, 9,574, 9,216, 3,172 | 14,806, 9,574, 14,370, 3,550 |
+| pour, splash, trapdoor | 6,532, 8,948, 3,084 | 11,506, 13,950, 3,084 |
+| wind, winch | 11,162, 6,436 | 17,548, 7,198 |
+| harbour, home, lamp | 23,174, 24,620, 24,872 | 34,598, 37,750, 36,402 |
+
+The story does not use `door`, so it need not be on the disk. They hardly get smaller when packed. With all sounds in memory and one tune at a time: `quiet()` says when the old
+tune has faded out and its place may be used again.
+
+Time in the vertical blank, measured on the emulated machines: with a tune 7 lines a tick on average and 18 at most (`a500`).
+
+How it is compared: `cargo test -p ami-sound-make` runs the same player on the PC with a sound chip made of sums, the filters of the machine behind it. The sounds are the PC's to
+0.97 and more (1: the same wave), and within 1.2 dB as loud. The tunes are within 0.5 dB as loud and have the colour of the PC's within 3 dB in each third of an octave.
+The WAV files, with those of the PC beside them, lie in `tmp/heard` of the target folder; nothing is played. In an emulator the music and four sounds came out of the sockets as these sums say
+(branch `lane/amiga-sound-proof`, with an order for the test program that keeps the sound; not merged).
+What is different: a note of the melody ends when the next one begins, the bass does not swell, and the sea does not get brighter as it swells.
+
 ## The parts and who talks to whom
 ```
 ami-pack (PC) --files--> ami-game --Input--> ami-rules --Scene, Event--> ami-game --Now, Board--> ami-screen
@@ -337,7 +372,8 @@ ami-contract: formats and types for all        ami-machine: memory, disk, mouse,
 | `amiga/pack` | packer | `ami-pack disk, numbers, look` |
 | `amiga/rules` | rules | `Game::new, tick, input, event, scene, hit, likely, save, load`; runs on the PC too |
 | `amiga/screen` | screen | `Screen::new, colours, board, write, stop`; `Stage::new, renew, draw`; `pointer::change` |
-| `amiga/sound` | sound | `start, play, music, allow, stop`; runs in hook 1 of the vertical blank |
+| `amiga/sound` | sound | `start, play, music, allow, quiet, stop`; runs in hook 1 of the vertical blank |
+| `amiga/sound/make` | sound | for the packer: `sound(name, machine)`, `music(name, machine)`: the whole part, or None if there is none of this name |
 | `amiga/game` | joiner | main loop, loading, clicks, menu, saved games |
 | `amiga/machine`, `start`, `test`, `make.py`, `made` | joiner | `Machine { chip, other, disk }`, `input::mouse, press`, `time::ticks, lines, wait_tick, hook` |
 
@@ -364,7 +400,7 @@ chance is splitmix64 with the seed. Pictures do not drift here (`hit_moved` with
 
 ## Tests
 `.github/workflows/amiga.yml`, for every push that touches the Amiga, the story or the pictures:
-- `rules`: tests of `contract`, `pack`, `rules` on the PC, and `make.py check`.
+- `rules`: tests of `contract`, `pack`, `rules`, `sound` on the PC, and `make.py check`.
 - `disks`: makes both disks (artifact `amiga-disks`) and starts them (artifact `amiga-pictures`). The emulator is the core of vAmiga (MPL-2.0) without a
   window and without sound, driven by `amiga/test/look.cpp`; the ROM is AROS (its own free licence). Both are fetched there and never shipped. The same orders
   give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys and keeps pictures; `test/look.py` has
@@ -379,5 +415,5 @@ Looked at and not taken: the console programs of vAmiga alone (no order to move 
 ## Next
 1. Packer: story, words, sounds, music; a floor for each room; checks (sizes, `look` is verb 0). `lamproom.adv` here still counts in metres (`space`); its painted
    form in dots must be merged first, for the Amiga knows only dots.
-2. Rules, with the test above. 3. Screen: `Stage`, `Board`, quicker figures. 4. Sound. 5. Game: main loop, loading with what stays in memory, menu, saved games.
+2. Rules, with the test above. 3. Screen: `Stage`, `Board`, quicker figures. 4. Sound: done, but for the packer's and the game's calls. 5. Game: main loop, loading with what stays in memory, menu, saved games.
 6. On a real Kickstart 1.3 and 3: start, speed, keys, saving.
