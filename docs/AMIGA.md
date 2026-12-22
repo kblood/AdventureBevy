@@ -129,8 +129,8 @@ each with the place of the pointer at that moment; keys come from a handler of i
 
 ## Memory
 KB of 1024 bytes. Measured on the emulated machine with a program of 32 KB: the game gets 484 KB chip and 467 KB other (`a500`)
-and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). The trial has 71 KB. Not measured with Kickstart 1.3, which should leave
-about the same. `e` is an estimate. **Free in the trial** at the quay with Nell, Barnaby and everything the screen needs: `a500` 264 chip and 192 other, `aga` 241 and 243.
+and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). The trial has about 78 KB. Not measured with Kickstart 1.3, which should leave
+about the same. `e` is an estimate. **Free in the trial** at the quay with Nell, Barnaby and everything the screen needs: `a500` 264 chip and 185 other, `aga` 234 and 235.
 Still to come: rules, story, words and sounds.
 
 | Chip memory | `a500` quay | `a500` others | `aga` quay | `aga` others |
@@ -182,10 +182,10 @@ line of the beam is 64 microseconds, a tick has 313.
 
 | A walk across the quay, with the panel | `a500` | `aga` |
 |---|---|---|
-| Nell alone, 420 dots, all of it scrolling | 38 pictures a second | 47 |
-| Nell and Barnaby, who meet | 28 | 47 |
-| Work for a picture: alone, two | 335, 438 lines | 192, 245 |
-| The longest one: alone (the first two pages), two | 1965, 1158 | 1661, 620 |
+| Nell alone, 420 dots, most of it scrolling | 40 pictures a second | 48 |
+| Nell and Barnaby, who meet | 30 | 47 |
+| Work for a picture: alone, two | 323, 418 lines | 180, 232 |
+| The longest one: alone (the first two pages), two | 1931, 1025 | 1534, 590 |
 
 50 is the most there can be. Where the lines go, `a500` alone / two (one run with clocks inside; that code is not kept):
 
@@ -201,7 +201,7 @@ blank two people still walk at about 20 pictures a second. Do not work out the s
 
 | Disk, with all waiting | `a500` | `aga` |
 |---|---|---|
-| From the program's start to the quay with Nell and Barnaby | 9.7 s | 13.3 s |
+| From the program's start to the quay with Nell and Barnaby | 9.8 s | 12.8 s |
 | Shed | 3.4 s | 3.4 s |
 | Lamp room with Odile | 6.3 s | 6.3 s |
 | Save, read again and compared | 2.8 s | 2.4 s |
