@@ -11,5 +11,14 @@ publish = false
 [dependencies]
 ami-contract.workspace = true
 
+# Only for the test, which plays on the PC's rules and on these.
+[dev-dependencies]
+ami-pack = { path = "../pack" }
+adv-contract = { path = "../../crates/adv-contract" }
+adv-core = { path = "../../crates/adv-core" }
+adv-script = { path = "../../crates/adv-script" }
+adv-view = { path = "../../crates/adv-view", default-features = false }
+serde_json = "1"
+
 [lints]
 workspace = true
