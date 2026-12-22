@@ -553,3 +553,45 @@ fn sizes() {
     println!("the game takes {} bytes, a script {}", size_of::<Game>(), size_of::<crate::state::Thread>());
     assert!(size_of::<crate::state::Frame>() == 4 && What::Lead as u8 == 5);
 }
+
+#[path = "../../game/src/proof.rs"]
+#[allow(clippy::all)]
+mod proof;
+
+/// Writes what the Amiga plays, and what it must come to.
+#[test]
+fn write_the_proof() {
+    let b = shipped();
+    let mut p = Pair::new(&b, 1);
+    let mut all: Vec<u8> = vec![];
+    for (_, step) in parse_steps(&walkthrough()).unwrap() {
+        p.rest();
+        let (kind, verb, a, c, input) = match step {
+            Step::Go(s) => (1, 0, s.x as u16, s.y as u16, pc::Input::Go(s)),
+            Step::Act { verb, target, with } => (
+                0,
+                verb.as_ref().map_or(255, |v| Names::nr(&p.names().verbs, v).unwrap()),
+                p.thing(&target).0,
+                with.as_ref().map_or(0xffff, |w| p.thing(w).0),
+                pc::Input::Act { verb, target, with },
+            ),
+            Step::Choose(words) => {
+                let n = p.core.scene().choices.iter().position(|c| c.text.starts_with(&words)).unwrap();
+                (2, n as u8, 0, 0, pc::Input::Choose(n))
+            }
+            Step::Next => (3, 0, 0, 0, pc::Input::NextLine),
+            _ => continue,
+        };
+        all.extend([kind, verb, (a >> 8) as u8, a as u8, (c >> 8) as u8, c as u8, 0, 0]);
+        p.input(input);
+    }
+    all.extend([3, 0, 0, 0, 0, 0, 0, 0]);
+    let r = proof::play(&b.packed.story, &b.packed.words, &all, || 0);
+    println!("{r:?}");
+    assert!(r.ended && !r.fault);
+    let to = home().join("amiga/game/src/proof");
+    std::fs::create_dir_all(&to).unwrap();
+    std::fs::write(to.join("story.bin"), &b.packed.story).unwrap();
+    std::fs::write(to.join("words.bin"), &b.packed.words).unwrap();
+    std::fs::write(to.join("inputs.bin"), &all).unwrap();
+}

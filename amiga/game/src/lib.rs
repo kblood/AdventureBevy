@@ -3,10 +3,10 @@
 #![no_std]
 
 // Not used yet, but they must build for this machine.
-use ami_rules as _;
 use ami_sound as _;
 
 mod check;
+mod proof;
 mod parts;
 
 use ami_contract::{
@@ -52,6 +52,28 @@ fn begin(machine: &mut Machine) -> Option<(Parts, Screen)> {
 }
 
 fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<core::convert::Infallible> {
+    static STORY: &[u8] = include_bytes!("proof/story.bin");
+    static WORDS: &[u8] = include_bytes!("proof/words.bin");
+    static INPUTS: &[u8] = include_bytes!("proof/inputs.bin");
+    let from = time::lines();
+    let r = proof::play(STORY, WORDS, INPUTS, time::lines);
+    let whole = time::lines() - from;
+    let mut line = Line::new();
+    line.text(b"mark ").number(r.mark as usize).text(b" ticks ").number(r.ticks as usize).text(if r.ended { b" ended" } else { b" NOT ENDED" });
+    line.text(if r.fault { b" FAULT" } else { b" no fault" });
+    screen.write(4, 25, line.bytes(), WARM);
+    line.clear().text(b"lines: all ").number(r.all as usize).text(b" most ").number(r.most as usize);
+    line.text(b" over 40: ").number(r.over[0] as usize).text(b", 80: ").number(r.over[1] as usize).text(b", 313: ").number(r.over[2] as usize);
+    screen.write(4, 36, line.bytes(), WARM);
+    line.clear().text(b"input ").number(r.input as usize).text(b" scene ").number(r.scene as usize).text(b" hit ").number(r.hit as usize);
+    line.text(b" save ").number(r.save as usize).text(b" bytes ").number(r.saved as usize);
+    screen.write(4, 47, line.bytes(), WARM);
+    line.clear().text(b"whole ").number(whole as usize);
+    screen.write(4, 58, line.bytes(), WARM);
+    if r.ticks > 0 {
+        loop {}
+    }
+
     let room = Room(parts.load(machine, Kind::Room, QUAY, 0)?);
     let grounds = Grounds::new(&mut machine.chip, room.width())?;
     // SAFETY: nobody draws there yet.

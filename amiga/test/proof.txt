@@ -1,19 +1,7 @@
-# The foundation: the disk starts by itself, the quay is there, the pointer moves, buttons and keys arrive.
-run 750
-picture 1-start 3
-run 750
-picture 2-quay 20
-move 100 -40
-picture 3-pointer 20
-left
-picture 4-left 20
-right
-key 40
-key 45
-picture 5-keys 20
-move 200 0
-run 100
-picture 6-scrolled 20
-move -400 100
-run 150
-picture 7-back 20
+# The walkthrough on the rules alone, with its measures in the panel.
+run 1500
+picture 1-early 3
+run 6000
+picture 2-later 3
+run 7000
+picture 3-last 3
