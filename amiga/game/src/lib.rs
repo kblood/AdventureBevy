@@ -4,7 +4,6 @@
 
 // Not used yet, but they must build for this machine.
 use ami_rules as _;
-use ami_sound as _;
 
 mod check;
 mod parts;
@@ -13,6 +12,7 @@ use ami_contract::{
     disk::Kind,
     figure::{Figure, View},
     letters::Letters,
+    sound::{Music, Sound},
     panel::{PALE, Pictures, WARM},
     room::{ANY, Room},
     story::{STAND, WALK},
@@ -57,6 +57,17 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
     // SAFETY: nobody draws there yet.
     parts.load_into(machine, Kind::Ground, QUAY, 0, unsafe { grounds.clean.bytes() })?;
     let figure = Figure(parts.load(machine, Kind::Figure, NELL, ANY)?);
+    let mut chip = |machine: &mut Machine, kind: Kind, id: u8| -> Option<&'static [u8]> {
+        let to = machine.chip.take(parts.find(kind, id, 0)?.size as usize)?;
+        parts.load_into(machine, kind, id, 0, to)?;
+        Some(to)
+    };
+    let mut sounds = [Sound(&[]); 4];
+    for (i, s) in sounds.iter_mut().enumerate() {
+        *s = Sound(chip(machine, Kind::Sound, i as u8)?);
+    }
+    let pieces = [Music(chip(machine, Kind::Music, 0)?), Music(chip(machine, Kind::Music, 2)?)];
+    ami_sound::start();
     machine.disk.motor(false);
 
     let palette = room.palette(0, MACHINE.colours() * MACHINE.colour_bytes());
@@ -80,7 +91,7 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
     line.text(b"; words: ").number(row).text(b" lines");
     screen.write(4, 25, line.bytes(), PALE);
     line.clear().text(b"Wrong sums: ").number(check::sums()).text(b", wrong moves: ").number(check::moves());
-    screen.write(150, 58, line.bytes(), PALE);
+    screen.write(4, 3, line.bytes(), PALE);
 
     let (mut x, mut mirror) = (60i32, false);
     let mut old = [(0usize, 0usize); 2];
@@ -123,6 +134,12 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
                 Press::Key(k) => line.text(b"key ").number(k as usize),
             };
             line.text(b"                    ");
+            match press {
+                Press::Key(k @ 1..=4) => ami_sound::play(sounds[k as usize - 1]),
+                Press::Key(k @ 0x10..=0x11) => ami_sound::music(Some(pieces[k as usize - 0x10])),
+                Press::Key(0x12) => ami_sound::music(None),
+                _ => {}
+            }
             screen.write(4, 47, line.bytes(), WARM);
             pointer::change(screen.pictures, presses & 1);
         }
@@ -130,7 +147,8 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
             line.clear().text(b"Pictures a second: ").number(pages).text(b"; figure: ");
             line.number((made - from) as usize).text(b" lines, drawing: ").number((drawn - made) as usize).text(b"    ");
             screen.write(4, 36, line.bytes(), PALE);
-            line.clear().text(b"Mouse ").number(mx as usize).text(b", ").number(my as usize).text(b"     ");
+            let (sum, most) = ami_sound::took();
+            line.clear().text(b"Sound ").number(sum as usize).text(b" clocks in 50, most ").number(most as usize).text(b"; ").text(if ami_sound::quiet() { b"quiet" } else { b"heard" });
             screen.write(4, 58, line.bytes(), PALE);
             (pages, second) = (0, time::ticks());
         }

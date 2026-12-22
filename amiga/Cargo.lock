@@ -73,6 +73,7 @@ dependencies = [
  "adv-script",
  "adv-view",
  "ami-contract",
+ "ami-sound-make",
  "lz4_flex",
 ]
 

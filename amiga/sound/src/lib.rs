@@ -64,7 +64,21 @@ mod machine {
         chips::set(ADKCON, 0x00ff);
         stop();
         // SAFETY: only here, in the interrupt.
-        time::hook(1, || unsafe { (*PLAYER.0.get()).tick(&mut Paula) });
+        time::hook(1, || unsafe {
+            let from = beam();
+            (*PLAYER.0.get()).tick(&mut Paula);
+            let took = beam() - from;
+            TIMES[0] += took;
+            TIMES[1] = TIMES[1].max(took);
+        });
+    }
+    static mut TIMES: [u32; 2] = [0; 2];
+    fn beam() -> u32 {
+        let b = unsafe { (0xdff004 as *const u32).read_volatile() };
+        (b >> 8 & 0x1ff) * 227 + (b & 0xff)
+    }
+    pub fn took() -> (u32, u32) {
+        with(|_| unsafe { core::mem::take(&mut *(&raw mut TIMES)) }.into())
     }
     /// On channel 3, or on 2 while 3 is busy.
     pub fn play(sound: Sound<'static>) {

@@ -135,6 +135,12 @@ fn make(a: &Args) -> Res<(Vec<Made>, Vec<pictures::Shown>)> {
         parts.extend(made.0);
         shown.push(made.1);
     }
+    for (i, n) in ["bell", "click", "oars", "pickup"].iter().enumerate() {
+        parts.push(Made { kind: Kind::Sound, id: i as u8, sub: 0, name: n.to_string(), bytes: ami_sound_make::sound(n, a.machine).unwrap() });
+    }
+    for (i, n) in ["harbour", "home", "lamp"].iter().enumerate() {
+        parts.push(Made { kind: Kind::Music, id: i as u8, sub: 0, name: n.to_string(), bytes: ami_sound_make::music(n, a.machine).unwrap() });
+    }
     for w in &art.warnings {
         eprintln!("warning: {w}");
     }

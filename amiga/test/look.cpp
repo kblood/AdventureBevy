@@ -22,6 +22,7 @@
 #include <iostream>
 #include <set>
 #include <sstream>
+#include <vector>
 
 using namespace vamiga;
 
@@ -49,6 +50,20 @@ static int picture(VAmiga &v, const std::filesystem::path &file) {
     return int(colours.size());
 }
 
+// What came out of the sockets, both sides, 44100 a second.
+static std::vector<float> heard;
+static void hear(VAmiga &v) {
+    v.call([&] {
+        auto &port = v.getAmiga().audioPort;
+        int n = int(port.stream.count());
+        std::vector<float> l(n), r(n);
+        if (n) port.copyStereo(l.data(), r.data(), n);
+        for (int i = 0; i < n; i++) { heard.push_back(l[i]); heard.push_back(r[i]); }
+    });
+}
+
+static bool listening = false;
+
 static int work(char **a) {
     VAmiga v;
     v.launch();
@@ -75,7 +90,11 @@ static int work(char **a) {
     if (!orders) throw std::runtime_error("no such file with orders");
     int faults = 0, at = 0;
     auto start = std::chrono::steady_clock::now();
-    auto go = [&](int frames) { run(v, frames); at += frames; };
+    auto go = [&](int frames) {
+        for (int i = 0; listening && i < frames; i++) { run(v, 1); hear(v); }
+        if (!listening) run(v, frames);
+        at += frames;
+    };
     for (std::string line; std::getline(orders, line);) {
         std::istringstream words(line);
         std::string what;
@@ -125,6 +144,21 @@ static int work(char **a) {
                 std::cout << std::dec << std::endl;
                 faults++;
             }
+        } else if (what == "listen") {
+            v.set(Opt::AUD_ASR, false);
+            v.call([&] { v.getAmiga().audioPort.setSampleRate(44100); v.getAmiga().audioPort.unmute(1); });
+            hear(v);
+            heard.clear();
+            listening = true;
+        } else if (what == "heard") {
+            std::string name;
+            words >> name;
+            std::ofstream out(folder / (name + ".f32"), std::ios::binary);
+            out.write(reinterpret_cast<const char *>(heard.data()), std::streamsize(heard.size() * 4));
+            float most = 0;
+            for (float s : heard) most = std::max(most, std::abs(s));
+            std::cout << name << ": " << heard.size() / 88200.0 << " s, loudest " << most << std::endl;
+            listening = false;
         } else if (what == "disk") {
             std::string name;
             words >> name;

@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 ami-contract.workspace = true
+ami-sound-make = { path = "../sound/make" }
 adv-contract = { path = "../../crates/adv-contract" }
 adv-script = { path = "../../crates/adv-script" }
 adv-view = { path = "../../crates/adv-view", default-features = false }
