@@ -16,7 +16,6 @@
 #include "Emulator.h"
 #include "Amiga.h"
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -26,47 +25,7 @@
 
 using namespace vamiga;
 
-// TEMPORARY: every blit, and who writes into the panel where nobody should.
-template <auto P, int N> struct Open { friend auto peek(std::integral_constant<int, N>) { return P; } };
-auto peek(std::integral_constant<int, 0>);
-auto peek(std::integral_constant<int, 1>);
-template struct Open<&Blitter::bltsizeH, 0>;
-template struct Open<&Blitter::bltsizeV, 1>;
-static bool watching = false;
-static void watch(VAmiga &v, int frames) {
-    v.call([&] {
-        Amiga &a = v.getAmiga();
-        Blitter &b = a.agnus.blitter;
-        static u32 panel = 0;
-        static u16 was[7];
-        bool busy = b.isBusy();
-        auto word = [&](u32 at) { return u16(a.mem.chip[at & 0x7ffff] << 8 | a.mem.chip[(at + 1) & 0x7ffff]); };
-        for (i64 end = a.agnus.pos.frame + frames; a.agnus.pos.frame < end;) {
-            a.cpu.execute();
-            auto print = [&](const char *what, int n) {
-                auto i = b.cacheInfo();
-                printf("%s %d f%d v%d h%d pc %x con %04x %04x mask %04x %04x size %d x %d mod %d %d %d %d ptr %x %x %x %x new %04x hold %04x busy %d\n", what, n,
-                       int(a.agnus.pos.frame), int(a.agnus.pos.v), int(a.agnus.pos.h), a.cpu.getPC0(), i.bltcon0, i.bltcon1, i.bltafwm, i.bltalwm,
-                       int(b.*peek(std::integral_constant<int, 0>())), int(b.*peek(std::integral_constant<int, 1>())),
-                       i.bltamod, i.bltbmod, i.bltcmod, i.bltdmod, i.bltapt, i.bltbpt, i.bltcpt, i.bltdpt, i.anew, i.dhold, int(i.bbusy));
-            };
-            if (b.isBusy() && !busy) {
-                print("blit", 0);
-                if (b.*peek(std::integral_constant<int, 0>()) == 20 && b.*peek(std::integral_constant<int, 1>()) == 72 && b.cacheInfo().bltcon0 == 0x030a && !panel)
-                    panel = b.cacheInfo().bltdpt;
-            }
-            busy = b.isBusy();
-            if (panel) for (int n = 0; n < 7; n++) {
-                u16 now = word(panel + (28 + 43 * n) * 40);
-                if (now != was[n]) print("PANEL", n), was[n] = now;
-            }
-        }
-    });
-    fflush(stdout);
-}
-
 static void run(VAmiga &v, int frames) {
-    if (watching) return watch(v, frames);
     // Whole pictures, one after the other: the same orders always give the same pictures.
     v.call([&] { for (int i = 0; i < frames; i++) v.getAmiga().computeFrame(); });
 }
@@ -122,9 +81,7 @@ static int work(char **a) {
         std::string what;
         if (!(words >> what) || what[0] == '#') continue;
         auto &mouse = v.controlPort1.mouse;
-        if (what == "watch") {
-            watching = !watching;
-        } else if (what == "run") {
+        if (what == "run") {
             int frames = 0;
             words >> frames;
             go(frames);

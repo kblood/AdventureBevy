@@ -12,7 +12,6 @@ from pathlib import Path
 # This AROS does not start on 1 MB, so the A500 gets 2 MB more; our boot block puts the game into the slow memory all the same.
 # The older AROS starts on 1 MB, but takes half of it: there the game must say that it is not enough.
 TRIES = [
-    ("debug", "a500", "aros-20260820", 2048, "debug.txt"),
     ("a500", "a500", "aros-20260820", 2048, "proof.txt"),
     ("aga", "aga", "aros-20260820", 0, "proof.txt"),
     ("a500-1mb", "a500", "aros-svn55696", 0, "small.txt"),

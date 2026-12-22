@@ -16,6 +16,7 @@ Environment:
 """
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,10 +27,11 @@ TARGET = Path(os.environ.get("CARGO_TARGET_DIR", HOME / "target"))
 MACHINES = {"a500": ["-m68000"], "aga": ["-m68020", "-msoft-float"]}
 # What GCC may ask for and only Rust has.
 KEEP = "amiga_main,vertical_blank,input_events,__muldi3,__udivdi3,__umoddi3,__divdi3,__moddi3,__ashldi3,__lshrdi3,__ashrdi3"
-# The meaning of LLVM's code, not of C; the last two keep GCC from faults of its own on this processor.
+# The meaning of LLVM's code, not of C; the last three keep GCC from faults of its own on this processor.
 FLAGS = """-O2 -ffreestanding -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -fno-math-errno
  -fno-finite-loops -fno-stack-protector -fno-tree-loop-distribute-patterns -fomit-frame-pointer -ffunction-sections
- -fdata-sections -fno-common -w -fno-auto-inc-dec -fno-caller-saves""".split()
+ -fdata-sections -fno-common -w -fno-auto-inc-dec -fno-caller-saves
+ -fno-forward-propagate""".split()
 
 
 def run(*command, **more):
@@ -50,10 +52,20 @@ def stamp():
     files = [HOME / "Cargo.lock", HOME / "Cargo.toml", HOME / "amiga.json"]
     for crate in ["contract", "rules", "screen", "sound", "machine", "game"]:
         files += [HOME / crate / "Cargo.toml", *sorted((HOME / crate / "src").rglob("*.rs"))]
-    h = hashlib.sha256()
+    h = hashlib.sha256(" ".join(FLAGS).encode())
     for f in files:
         h.update(f.relative_to(HOME).as_posix().encode() + b"\0" + f.read_bytes().replace(b"\r\n", b"\n") + b"\0")
     return h.hexdigest()
+
+
+def right(steps):
+    """GCC can load a number of 8 bytes behind the place that reads a half of it. The flags above keep it from that; this looks."""
+    for f in steps.read_text(errors="replace").split("\n;; Function ")[1:]:
+        steps = [s for s in f.split("\n(") if s.startswith("insn")]
+        for one, two in zip(steps, steps[1:]):
+            late = re.match(r"[^\n]*\(set \(reg:DI (\d+) ", two)
+            if late and f"[orig:{late[1]}+" in one:
+                sys.exit(f"GCC made wrong code of {f.split()[0]}: say it in another way there, see docs/AMIGA.md")
 
 
 def code(machine):
@@ -75,7 +87,9 @@ def code(machine):
         joined, "-o", text)
     run(os.environ.get("AMIGA_IR2C") or sys.exit("AMIGA_IR2C is not set"), text, "-o", c)
     out = HOME / "made" / f"{machine}.s"
-    run(tool("AMIGA_GCC", "m68k-amiga-elf-gcc"), *MACHINES[machine], *FLAGS, "-S", c, "-o", out)
+    steps = work / "steps.txt"
+    run(tool("AMIGA_GCC", "m68k-amiga-elf-gcc"), *MACHINES[machine], *FLAGS, f"-fdump-rtl-reload={steps}", "-S", c, "-o", out)
+    right(steps)
     lines = [l for l in out.read_text().splitlines() if not l.startswith(("\t.file", "\t.ident", "#", "|"))]
     out.write_text(f"| Made by make.py from sources with this stamp: {stamp()}\n" + "\n".join(lines) + "\n", newline="\n")
 
