@@ -1,4 +1,4 @@
-"""Builds assets/rooms/lamproom/room.glb: the lamp room of a lighthouse, all from code, nothing taken from elsewhere.
+"""Builds assets/rooms/old_lamproom/room.glb: the lamp room of a lighthouse, all from code, nothing taken from elsewhere.
 Run: C:/Tools/Blender/blender.exe -b --factory-startup -P art/space/build.py
 Everything here is in contract space: metres, x right, y up, z towards the viewer, room centre at 0, floor at height 0.
 Nodes: `<object>` is always there, `<object>.<state>` only in that state. Meshes are called m_* on purpose: Bevy names the
@@ -8,7 +8,7 @@ from math import sin, cos, pi, radians as rad
 from pathlib import Path
 from mathutils import Matrix, Vector
 
-OUT = Path(__file__).resolve().parents[2] / 'assets/rooms/lamproom/room.glb'
+OUT = Path(__file__).resolve().parents[2] / 'assets/rooms/old_lamproom/room.glb'
 rnd = random.Random(7)
 SEG, R = 22.5, 3.3                 # wall pieces of 22.5 degrees; inner distance of the wall
 SIDES = range(-5, 6)               # the pieces that exist; the rest, towards the viewer, is open

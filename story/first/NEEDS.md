@@ -7,7 +7,8 @@ Names as written in the `.adv` files. A missing layer or sound does not stop the
   by one crate), bell, boat, sea, gannets, lighthouse (dark/lit)
 - shed objects: door, workbench (full/empty: the bundle of letters), shelves (full/empty: the boathook),
   hung_herring (hidden once hooked), stove (lit), trapdoor (closed/open), work_lamp (crooked/straight, only said so far)
-- lamproom objects: lens (dark/lit), pane (red pane in the lens ring; hidden until fitted), winch (bare/fitted: the
-  handle), gallery_door (closed/open), logbook, stairs
+- lamproom objects: lens (dark/lit: beams behind the windows, warm light on wall and floor), pane (red pane in the
+  lens; hidden until fitted), winch (bare/fitted: the handle), gallery_door (closed/open/lit: open, with the red stripe over the
+  gannets), chair, keeper_lantern, big_window, logbook, stairs (a hatch in the floor)
 - Sounds: bell, cat, door, trapdoor, splash, fire, pour, oars (the ferry), winch, click, lamp, wind, pickup
 - Music: harbour, lamp, home

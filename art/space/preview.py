@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 here = Path(__file__).resolve().parent; P = json.loads((here / 'places.json').read_text('utf8')); out = here / 'previews'; out.mkdir(exist_ok=True)
-raw = (here.parents[1] / 'assets/rooms/lamproom/room.glb').read_bytes(); n = struct.unpack('<I', raw[12:16])[0]; G = json.loads(raw[20:20 + n]); BIN = raw[28 + n:]
+raw = (here.parents[1] / 'assets/rooms/old_lamproom/room.glb').read_bytes(); n = struct.unpack('<I', raw[12:16])[0]; G = json.loads(raw[20:20 + n]); BIN = raw[28 + n:]
 def acc(i):
     a = G['accessors'][i]; v = G['bufferViews'][a['bufferView']]; t = {5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}[a['componentType']]; k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
     assert 'byteStride' not in v or v['byteStride'] == k * np.dtype(t).itemsize

@@ -87,7 +87,6 @@ dependencies = [
  "adv-view",
  "ami-contract",
  "ami-pack",
- "serde_json",
 ]
 
 [[package]]

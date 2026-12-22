@@ -1,7 +1,7 @@
 {
-  "note": "Object names are those of story/first/lamproom.adv; `look` is the node in room.glb.",
+  "note": "Object names are those of story/space/space.adv; `look` is the node in room.glb.",
   "about": "Lamp room in contract space: metres, x right, y up, z towards the viewer. Spot.y and Area.y are z; Area is the left/back corner plus size.",
-  "room": "lamproom",
+  "room": "old_lamproom",
   "kind": "Space",
   "camera": { "from": [0.0, 3.2, 8.5], "to": [0.0, 1.35, 0.0], "fov": 35.0 },
   "walk": [[

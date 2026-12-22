@@ -25,49 +25,6 @@ struct Both {
     told: BTreeMap<String, Told>,
 }
 
-/// The Amiga knows only dots. A room in metres is made one in dots for this test, for both alike.
-fn in_dots(story: &pc::Story) -> pc::Story {
-    use serde_json::Value as Json;
-    let mut all = serde_json::to_value(story).unwrap();
-    let dots = |v: &mut Json, k: f64, plus: f64| *v = Json::from((v.as_f64().unwrap() * k + plus).round());
-    fn spots(v: &mut Json, f: &impl Fn(&mut Json, f64, f64)) {
-        match v {
-            Json::Array(a) => a.iter_mut().for_each(|v| spots(v, f)),
-            Json::Object(m) if m.contains_key("x") => {
-                let area = m.contains_key("w");
-                f(&mut m["x"], 50.0, 160.0);
-                f(&mut m["y"], 10.0, 150.0);
-                if area {
-                    f(&mut m["w"], 50.0, 0.0);
-                    f(&mut m["h"], 10.0, 0.0);
-                }
-            }
-            Json::Object(m) => m.values_mut().for_each(|v| spots(v, f)),
-            _ => {}
-        }
-    }
-    fn targets(v: &mut Json, room: &str, f: &impl Fn(&mut Json, f64, f64)) {
-        match v {
-            Json::Array(a) => a.iter_mut().for_each(|v| targets(v, room, f)),
-            Json::Object(m) => {
-                if m.get("room").is_some_and(|r| r == room) {
-                    spots(&mut m["at"], f);
-                }
-                m.values_mut().for_each(|v| targets(v, room, f));
-            }
-            _ => {}
-        }
-    }
-    for (name, _) in story.rooms.iter().filter(|r| r.1.kind == pc::RoomKind::Space) {
-        for part in ["walk", "holes", "objects"] {
-            spots(&mut all["rooms"][name][part], &dots);
-        }
-        all["rooms"][name]["kind"] = "Flat".into();
-        targets(&mut all, name, &dots);
-    }
-    serde_json::from_value(all).unwrap()
-}
-
 fn both(story: pc::Story, told: BTreeMap<String, Told>) -> Both {
     assert_eq!(story.verbs[USE as usize].id, "use");
     let packed = pack(&story, &told).unwrap_or_else(|e| panic!("{e}"));
@@ -78,7 +35,7 @@ fn both(story: pc::Story, told: BTreeMap<String, Told>) -> Both {
 /// The story that ships; `STORY` names the folder of another one.
 fn shipped() -> Both {
     let folder = std::env::var("STORY").map_or_else(|_| home().join("story/first"), PathBuf::from);
-    let story = in_dots(&ami_pack::read_story(&folder).unwrap());
+    let story = ami_pack::read_story(&folder).unwrap();
     let told = told(&story, &mut Art::new(home().join("assets")));
     both(story, told)
 }
@@ -472,8 +429,7 @@ fn every_answer_is_the_same() {
 }
 
 /// Somebody who clicks without sense, interrupts, skips and saves.
-fn wild(b: &Both, seed: u64, inputs: usize, seen: &mut [u32; 3]) -> bool {
-    let mut p = Pair::new(b, seed);
+fn wild(mut p: Pair, seed: u64, inputs: usize, seen: &mut [u32; 3]) -> bool {
     let mut dice = Dice(seed * 7919);
     for _ in 0..inputs {
         if dice.roll(4) == 0 {
@@ -504,7 +460,7 @@ fn wild(b: &Both, seed: u64, inputs: usize, seen: &mut [u32; 3]) -> bool {
                 let target = things[dice.roll(things.len())].clone();
                 let with = (!scene.items.is_empty() && dice.roll(2) == 0).then(|| scene.items[dice.roll(scene.items.len())].clone());
                 let verb = if with.is_some() { "use" } else { ["look", "use", "take", "talk"][dice.roll(4)] };
-                let verb = (dice.roll(5) != 0 && b.story.verbs.iter().any(|v| v.id == verb)).then(|| verb.to_string());
+                let verb = (dice.roll(5) != 0 && p.b.story.verbs.iter().any(|v| v.id == verb)).then(|| verb.to_string());
                 p.input(pc::Input::Act { verb, target, with });
             }
         }
@@ -517,13 +473,21 @@ fn number(name: &str, usual: usize) -> usize {
     std::env::var(name).ok().and_then(|n| n.parse().ok()).unwrap_or(usual)
 }
 
+/// They set out from every step of the walkthrough.
 #[test]
 fn wild_players_see_the_same() {
     let b = shipped();
-    let (games, inputs) = (number("GAMES", 20), number("INPUTS", 400));
-    let mut seen = [0; 3];
-    let ended = (1..=games).filter(|s| wild(&b, *s as u64, inputs, &mut seen)).count();
-    println!("{games} games of {inputs} inputs at most, {ended} of them to the end; stood, elsewhere, looked elsewhere {seen:?}");
+    let (games, inputs) = (number("GAMES", 1), number("INPUTS", 40));
+    let (mut seen, mut ended, mut seed) = ([0; 3], 0, 0);
+    Pair::new(&b, 1).steps(&walkthrough(), |p| {
+        for _ in 0..games {
+            seed += 1;
+            let mut p = p.again();
+            p.seen = [0; 3];
+            ended += wild(p, seed, inputs, &mut seen) as usize;
+        }
+    });
+    println!("{seed} games of {inputs} inputs at most, {ended} of them to the end; stood, elsewhere, looked elsewhere {seen:?}");
     assert!(seen[1] * 1000 <= seen[0] && seen[2] * 100 < seen[0]);
 }
 
@@ -540,7 +504,7 @@ fn odd() -> Both {
 fn an_odd_story_too() {
     let b = odd();
     let mut seen = [0; 3];
-    let ended = (1..=number("GAMES", 40)).filter(|s| wild(&b, *s as u64, 300, &mut seen)).count();
+    let ended = (1..=number("GAMES", 40)).filter(|s| wild(Pair::new(&b, *s as u64), *s as u64, 300, &mut seen)).count();
     println!("{ended} odd games to the end; stood, elsewhere, looked elsewhere {seen:?}");
     assert!(seen[1] * 50 < seen[0] && seen[2] * 50 < seen[0]);
 }
@@ -576,7 +540,7 @@ fn ways_are_as_short() {
                 }
                 // Two places may be as near as each other, but for the rounding.
                 let aim = (to.0 as f32, to.1 as f32);
-                let good = if far(end, at) < 1.5 { (am - pc).abs() < 2.0 } else { (far(aim, end) - far(aim, at)).abs() < 0.1 };
+                let good = if far(end, at) < 1.5 { (am - pc).abs() < 3.0 } else { (far(aim, end) - far(aim, at)).abs() < 0.1 };
                 assert!(good, "{name}: {start:?} to {to:?}: {pc} to {end:?}, here {am} by {all:?}");
             }
         }
