@@ -74,6 +74,7 @@ dependencies = [
  "adv-script",
  "adv-view",
  "ami-contract",
+ "ami-sound-make",
  "lz4_flex",
 ]
 
@@ -98,6 +99,15 @@ version = "0.1.0"
 dependencies = [
  "ami-contract",
  "ami-machine",
+]
+
+[[package]]
+name = "ami-sound-make"
+version = "0.1.0"
+dependencies = [
+ "adv-view",
+ "ami-contract",
+ "ami-sound",
 ]
 
 [[package]]

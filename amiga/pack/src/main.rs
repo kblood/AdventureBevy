@@ -72,11 +72,6 @@ fn numbers(a: &Args) -> Res<()> {
     for s in &shown {
         println!("{}: {} colours in the pictures, {:.5} off", s.name, s.before, s.cost);
     }
-    for (name, rate) in [("8 kHz", 8000.0), ("5.5 kHz", 5500.0)] {
-        let seconds = |s: &str| adv_view::tone::sound(s).map_or(0.0, |v| v.len() as f64 / adv_view::tone::RATE as f64);
-        let all = ["bell", "cat", "door", "trapdoor", "splash", "fire", "pour", "oars", "winch", "click", "lamp", "wind", "pickup"];
-        println!("sounds at {name}: {:.0} bytes", all.iter().map(|s| seconds(s)).sum::<f64>() * rate);
-    }
     Ok(())
 }
 

@@ -257,15 +257,14 @@ pub fn pack(story: &Story, told: &BTreeMap<Name, Told>) -> Res<Packed> {
 fn check(story: &Story) -> Res<()> {
     let no = |bad: bool, why: String| if bad { Err(why) } else { Ok(()) };
     no(story.verbs.first().is_none_or(|v| v.id != "look"), "the first verb must be `look`: the right button has it".into())?;
+    no(story.verbs.get(1).is_none_or(|v| v.id != "use"), "the second verb must be `use`: things are put together with it".into())?;
     no(story.verbs.len() > 4, "the panel has place for four verbs".into())?;
     no(story.items.len() > ITEMS, format!("more than {ITEMS} items"))?;
     no(story.rooms.values().map(|r| r.objects.len()).sum::<usize>() > OBJECTS, format!("more than {OBJECTS} objects"))?;
     for (name, r) in &story.rooms {
-        if r.kind != RoomKind::Flat {
-            eprintln!("warning: room {name} is one in space, the Amiga knows only dots: nobody can walk there");
-        }
-        let here = crate::cast(story).iter().filter(|c| c.1 == *name).count();
-        no(here > ACTORS, format!("more than {ACTORS} people can meet in room {name}"))?;
+        no(r.kind != RoomKind::Flat, format!("room {name} is one in space, the Amiga knows only dots"))?;
+        let others = crate::cast(story).iter().filter(|c| c.1 == *name && c.0 != story.hero).count();
+        no(others >= ACTORS, format!("more than {ACTORS} people can meet in room {name}"))?;
     }
     for (name, t) in &story.talks {
         no(t.options.len() > CHOICES, format!("talk {name} has more than {CHOICES} options"))?;

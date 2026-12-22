@@ -5,6 +5,7 @@ use ami_contract::{
     Machine,
     disk::{HEAD, Head, Kind, LIST_AT, LIST_SECTORS, PARTS, PROGRAM_AT, Part, SAVES_AT, SECTOR, SECTORS, sum},
 };
+use std::collections::BTreeMap;
 
 /// Where the boot block has its numbers.
 const INFO: usize = 1008;
@@ -27,15 +28,18 @@ pub fn disk(machine: Machine, boot: &[u8], program: &Program, parts: &[Made]) ->
 
     let mut list = vec![];
     let mut stamp = 0u32;
+    // What is there twice lies on the disk once, so the game sees by the sector that it has it already.
+    let mut known = BTreeMap::new();
     for p in parts {
         disk.resize(disk.len().next_multiple_of(SECTOR), 0);
         let (packed, bytes) = pack(&p.bytes);
+        let sector = *known.entry(&p.bytes).or_insert(disk.len() / SECTOR);
         let part = Part {
             kind: p.kind as u8,
             id: p.id,
             sub: p.sub,
             disk: 0,
-            sector: (disk.len() / SECTOR) as u16,
+            sector: sector as u16,
             packed,
             stored: bytes.len() as u32,
             size: p.bytes.len() as u32,
@@ -45,7 +49,9 @@ pub fn disk(machine: Machine, boot: &[u8], program: &Program, parts: &[Made]) ->
         }
         println!("  {:5} {:8} {:24} {:7} of {:7}", part.sector, format!("{:?}", p.kind), p.name, part.stored, part.size);
         list.extend(part.write());
-        disk.extend(bytes);
+        if sector == disk.len() / SECTOR {
+            disk.extend(bytes);
+        }
     }
     println!("  {} KB of {} used", disk.len().div_ceil(1024), SAVES_AT * SECTOR / 1024);
     if disk.len() > SAVES_AT * SECTOR {

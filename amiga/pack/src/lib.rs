@@ -11,7 +11,7 @@ pub mod story;
 
 use adv_contract::{Stmt, Story};
 use adv_view::art::Art;
-use ami_contract::{Machine, disk::Kind};
+use ami_contract::{Machine, disk::Kind, sound::GOT};
 use std::{collections::BTreeSet, error::Error, path::Path};
 
 pub type Res<T> = Result<T, Box<dyn Error>>;
@@ -64,6 +64,20 @@ pub fn cast(story: &Story) -> BTreeSet<(String, String)> {
     out
 }
 
+/// The sounds and tunes that the story names, and the one for a thing that was got. A name that nobody has made is silent, as on the PC.
+fn heard(names: &story::Names, machine: Machine) -> (Vec<Made>, Vec<Made>) {
+    let made = |kind: Kind, id: u8, name: &str, bytes: Option<Vec<u8>>| {
+        if bytes.is_none() {
+            eprintln!("warning: nobody has made {kind:?} `{name}`");
+        }
+        bytes.map(|bytes| Made { kind, id, sub: 0, name: name.into(), bytes })
+    };
+    let sounds = (0..).zip(names.sounds.iter().map(String::as_str)).chain([(GOT, "pickup")]);
+    let sounds = sounds.filter_map(|(id, n)| made(Kind::Sound, id, n, ami_sound_make::sound(n, machine))).collect();
+    let music = (0..).zip(&names.music).filter_map(|(id, n)| made(Kind::Music, id, n, ami_sound_make::music(n, machine))).collect();
+    (sounds, music)
+}
+
 /// Everything that goes to the disk but the program, and the rooms to look at.
 pub fn make(story: &Story, assets: &Path, machine: Machine) -> Res<(Vec<Made>, Vec<pictures::Shown>)> {
     let mut art = Art::new(assets);
@@ -74,6 +88,9 @@ pub fn make(story: &Story, assets: &Path, machine: Machine) -> Res<(Vec<Made>, V
     parts.extend([panel::letters(&words.codes.0)?, panel::panel(story, &mut art, machine)]);
     let (own, made) = pictures::hero(story, names, &mut art, machine)?;
     parts.push(made);
+    // What stays in memory from the beginning lies together, and each room with its people.
+    let (sounds, music) = heard(names, machine);
+    parts.extend(sounds);
     let mut shown = vec![];
     for (nr, id) in names.rooms.iter().enumerate() {
         let actors: Vec<&String> = cast.iter().filter(|c| c.1 == *id && c.0 != story.hero).map(|c| &c.0).collect();
@@ -81,6 +98,7 @@ pub fn make(story: &Story, assets: &Path, machine: Machine) -> Res<(Vec<Made>, V
         parts.extend(made);
         shown.push(colours);
     }
+    parts.extend(music);
     for w in &art.warnings {
         eprintln!("warning: {w}");
     }

@@ -1,10 +1,11 @@
-//! Sounds and music for the four channels: 0, 1 and 2 play music, 3 plays sounds; a second sound at once takes 2 from the music.
+//! Sounds and music for the four channels: all four play music, but sounds go first: one takes channel 3, a second one at once
+//! takes 2. So the fourth voice of a piece should be the one that is missed least (the sea).
 //!
-//! A sound: 0..2 period, 2..4 length in words, 4 volume (0 to 64), 5..8 0, then signed samples. The first word is silence, for
-//! the channel stays on it at the end.
+//! A sound: 0..2 period, 2..4 length in words, 4 volume (0 to 64), 5 how many times it is played again, 6..8 0,
+//! then signed samples. The first word is silence, for the channel stays on it at the end.
 //!
-//! Music: 0..2 ticks of a whole round, 2 number of waves, 3 number of voices (up to 3), 4..6 where the waves begin,
-//! 6..12 where the notes of each voice begin, 12..16 0. Waves: 4 bytes each: where its samples begin (a word, from the beginning
+//! Music: 0..2 ticks of a whole round, 2 number of waves, 3 number of voices (up to 4), 4..6 where the waves begin,
+//! 6..14 where the notes of each voice begin, 14..16 0. Waves: 4 bytes each: where its samples begin (a word, from the beginning
 //! of the part, even) and their length in words; a wave is repeated as long as its note lasts. Notes: see [`Note`]; a voice ends
 //! with a note of period 0 and begins again when the round is over.
 
@@ -25,10 +26,19 @@ impl<'a> Sound<'a> {
     pub fn volume(&self) -> u8 {
         self.0[4]
     }
+    pub fn again(&self) -> u8 {
+        self.0[5]
+    }
     pub fn samples(&self) -> &'a [u8] {
         &self.0[8..8 + word(self.0, 2) as usize * 2]
     }
 }
+
+/// The sound for every thing that was got is on the disk under this number too; the story does not name it.
+pub const GOT: u8 = 255;
+/// In place of [`Note::attack`]: the voice does not begin anew. Period and volume change at once, the wave at the end of the
+/// round it is in.
+pub const GO_ON: u8 = 255;
 
 /// Eight bytes. Within `attack` ticks the volume rises from 0 to `volume`, then it falls by one every `fall` ticks; 0 holds it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +47,7 @@ pub struct Note {
     pub wait: u16,
     /// 2..4: 0 ends the voice.
     pub period: u16,
-    /// 4, 5, 6, 7
+    /// 4, 5, 6 (or [`GO_ON`]), 7
     pub wave: u8,
     pub volume: u8,
     pub attack: u8,

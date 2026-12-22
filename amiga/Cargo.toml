@@ -1,8 +1,8 @@
 # The story on two Amigas. A workspace of its own: the game builds for another processor, with another compiler.
 # See docs/AMIGA.md.
 [workspace]
-members = ["contract", "pack", "rules", "screen", "sound", "machine", "game"]
-default-members = ["contract", "pack", "rules"]
+members = ["contract", "pack", "rules", "screen", "sound", "sound/make", "machine", "game"]
+default-members = ["contract", "pack", "rules", "sound", "sound/make"]
 resolver = "3"
 
 [workspace.package]
@@ -27,3 +27,8 @@ missing_safety_doc = "allow"
 opt-level = 3
 panic = "abort"
 debug = false
+
+# Sums over whole pieces of music: a minute without this.
+[profile.dev.package]
+ami-sound-make.opt-level = 2
+adv-view.opt-level = 2

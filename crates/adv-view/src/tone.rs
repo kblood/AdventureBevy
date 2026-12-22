@@ -90,7 +90,8 @@ impl Wave {
 
 const BELL: [(f32, f32, f32); 7] =
     [(0.5, 0.5, 1.1), (1.0, 1.0, 1.7), (1.19, 0.6, 2.2), (1.5, 0.35, 2.8), (2.0, 0.6, 3.2), (2.74, 0.3, 5.0), (4.1, 0.2, 9.0)];
-const PLUCK: [(f32, f32, f32); 4] = [(1.0, 1.0, 2.6), (2.0, 0.35, 4.5), (3.0, 0.14, 7.0), (4.02, 0.08, 10.0)];
+/// How a string rings: see `Wave::ring`.
+pub const PLUCK: [(f32, f32, f32); 4] = [(1.0, 1.0, 2.6), (2.0, 0.35, 4.5), (3.0, 0.14, 7.0), (4.02, 0.08, 10.0)];
 
 /// A sound that is heard once. `None`: nobody has made one of this name.
 pub fn sound(name: &str) -> Option<Vec<f32>> {
@@ -185,19 +186,19 @@ pub fn sound(name: &str) -> Option<Vec<f32>> {
 }
 
 /// A piece that goes round: chords with a melody over them. Each number is a half tone, 69 is the tuning A.
-struct Piece {
-    beat: f32,
+pub struct Piece {
+    pub beat: f32,
     /// Beats a chord lasts, and its notes.
-    bar: usize,
-    chords: &'static [&'static [i32]],
+    pub bar: usize,
+    pub chords: &'static [&'static [i32]],
     /// Beat, length in beats, note.
-    tune: &'static [(f32, f32, i32)],
+    pub tune: &'static [(f32, f32, i32)],
     /// How bright the tune is, and how much sea there is.
-    bright: f32,
-    sea: f32,
+    pub bright: f32,
+    pub sea: f32,
 }
 
-const PIECES: [(&str, Piece); 3] = [
+pub const PIECES: [(&str, Piece); 3] = [
     (
         "harbour",
         Piece {
@@ -283,6 +284,14 @@ const PIECES: [(&str, Piece); 3] = [
 
 /// A piece of music that can be repeated without a seam.
 pub fn music(name: &str) -> Option<Vec<f32>> {
+    let mut out = mix(name)?;
+    let most = out.iter().fold(0.0f32, |m, s| m.max(s.abs())).max(1e-6);
+    out.iter_mut().for_each(|s| *s *= 0.4 / most);
+    Some(out)
+}
+
+/// The same, as loud as its parts add up to.
+pub fn mix(name: &str) -> Option<Vec<f32>> {
     let piece = &PIECES.iter().find(|p| p.0 == name)?.1;
     let long = piece.beat * (piece.bar * piece.chords.len()) as f32;
     let count = (long * R) as usize;
@@ -331,8 +340,6 @@ pub fn music(name: &str) -> Option<Vec<f32>> {
         b += (a - b) * 0.2;
         *s += b * swell * 0.7 * piece.sea;
     }
-    let most = out.iter().fold(0.0f32, |m, s| m.max(s.abs())).max(1e-6);
-    out.iter_mut().for_each(|s| *s *= 0.4 / most);
     Some(out)
 }
 

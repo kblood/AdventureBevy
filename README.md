@@ -15,4 +15,26 @@ Play: `cargo run --release`, or take `AdventureBevy-windows` from the last run u
 thing, right click looks, Tab opens the satchel, 1-9 answer, Esc skips a scene, F5 saves, F9 loads, F1 shows all keys.
 Esc at any other moment, or the wheel in the corner, opens the settings: there the hero can be drawn in other ways.
 
+## On an Amiga
+The same story runs on two kinds of Amiga, each from one disk that starts by itself. Under Actions, the last run of `amiga` has both in `amiga-disks`:
+
+| Disk | For |
+|---|---|
+| `gannet-a500.adf` | A500, A500+, A600, A2000: from Kickstart 1.3, 512 KB chip memory and 512 KB more. 32 colours |
+| `gannet-aga.adf` | A1200, A4000: Kickstart 3.0 or later, 2 MB chip memory. 256 colours |
+
+Leave the disk writable: saved games are kept on it. Mouse in port 1. Left click does the likely thing, right click looks, Esc skips a scene, F5 saves, F9 loads, M turns the
+sound off, Help shows the keys.
+
+- **A real Amiga.** Write the file to a double density disk as a whole, track by track; with a Greaseweazle: `gw write --format=amiga.amigados gannet-a500.adf`.
+  Or copy it to the USB stick of a Gotek drive. Put it into DF0 and switch on. An A500 needs its memory expansion.
+- **MiSTer**, core Minimig. Copy the file to `games/Amiga`, press F12, choose it for drive df0 and set the machine:
+  for `a500` processor 68000, chipset OCS, 512 KB chip and 512 KB slow memory, a Kickstart 1.3;
+  for `aga` processor 68020, chipset AGA, 2 MB chip memory, a Kickstart 3.1. Then reset. Video PAL.
+- **An emulator.** WinUAE: Quickstart, A500 with 512 KB chip and 512 KB slow memory, or A1200, and the file in DF0. FS-UAE:
+  `fs-uae --amiga_model=A500 --floppy_drive_0=gannet-a500.adf` or `--amiga_model=A1200 --floppy_drive_0=gannet-aga.adf`. Exact speed, not the fastest one.
+
+A Kickstart ROM belongs to a real Amiga or is bought; there is none here. So far the disks were only seen on emulated machines with the free ROM of AROS, not with a real
+Kickstart and not on a real Amiga. How they are made: `docs/AMIGA.md`.
+
 Code: MIT or Apache-2.0. Art and story: CC0-1.0.
