@@ -26,7 +26,8 @@ LLVM makes wrong code for the 68000 family, so its last step is not used. `ir2c`
 public; therefore its result, the assembler in `amiga/made/`, is kept here, and GitHub starts from there. The head of `amiga/make.py`
 says which programs it needs. **`made/` is never merged by hand:** after a merge run `make.py code a500 aga` and commit. The first
 line has a stamp of the sources; `make.py check` compares it, and GitHub refuses a stale one. Changes in `pack`, `start` and `test`
-need no new `made/`. Two features beside each other: `ami-game` with `aga` is the A1200, without it the A500.
+need no new `made/`. One source, one feature: `ami-game` with `aga` is the
+A1200, without it the A500 (`ami_screen::MACHINE`). Everybody who builds needs a `CARGO_TARGET_DIR` of his own.
 
 Rules for code that runs there: `no_std`, no floating point, no allocation behind the start, no `core::fmt` (it is larger than the
 game), packed data only through `word()` and `long()`.
@@ -158,10 +159,10 @@ line of the beam is 64 microseconds, a tick has 313.
 
 | | `a500` | `aga` |
 |---|---|---|
-| Quay with one walking figure | 15 pictures a second | 24 |
+| Quay with one walking figure | 15 pictures a second | 24 to 25 |
 | A frame of a figure made ready: mirror and mask, by the processor, byte by byte | 580 to 700 lines | 320 to 390 |
-| Old place made clean and figure drawn, blitter | 65 to 90 | 80 |
-| A row of 18 letters into the panel | 208 | 80 |
+| Old place made clean and figure drawn, blitter | 65 to 95 lines | 80 to 90 |
+| A row of 18 letters into the panel | 208 lines | 80 |
 | Disk, with all waiting | 14 KB a second | 19 |
 | Unpacking (LZ4) | 72 KB a second | 200 |
 
@@ -367,7 +368,7 @@ chance is splitmix64 with the seed. Pictures do not drift here (`hit_moved` with
 - `disks`: makes both disks (artifact `amiga-disks`) and starts them (artifact `amiga-pictures`). The emulator is the core of vAmiga (MPL-2.0) without a
   window and without sound, driven by `amiga/test/look.cpp`; the ROM is AROS (its own free licence). Both are fetched there and never shipped. The same orders
   give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys and keeps pictures; `test/look.py` has
-  the list of tries. 36 seconds of the Amiga take 2.
+  the list of tries. 36 seconds of the Amiga take 2 to 5.
 
 Honest limits: this AROS does not start on 1 MB, so the `a500` gets 2 MB more there. Our boot block puts the game into the slow memory at $C00000 and our pool takes only that, as on the real one. An older AROS starts on 1 MB but
 takes half of it; there the test is that the game says so. A real Kickstart 1.3, its trackdisk.device and a real drive are not in the
