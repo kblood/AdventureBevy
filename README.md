@@ -17,8 +17,8 @@ thing, right click looks, Tab opens the satchel, 1-9 answer, Esc skips a scene, 
 Esc at any other moment, or the wheel in the corner, opens the settings: there the hero can be drawn in other ways.
 
 ## On an Amiga
-The same story runs on two kinds of Amiga from **one disk**, `gannet.adf`. It starts by itself and finds out which one it is in. Under Actions, the last run of `amiga` has it in
-`amiga-disks`.
+The same story runs on two kinds of Amiga from **one disk**, `gannet.adf`. It starts by itself and finds out which one it is in. Get it under
+[Releases](https://github.com/kblood/AdventureBevy/releases); the newest one from every change is under Actions, `amiga`, in `amiga-disks`.
 
 | Machine | |
 |---|---|
@@ -36,7 +36,7 @@ sound off, Help shows the keys.
 - **An emulator.** WinUAE: Quickstart, A500 with 512 KB chip and 512 KB slow memory, or A1200, and the file in DF0. FS-UAE:
   `fs-uae --amiga_model=A500 --floppy_drive_0=gannet.adf` or `--amiga_model=A1200 --floppy_drive_0=gannet.adf`. Exact speed, not the fastest one.
 
-A Kickstart ROM belongs to a real Amiga or is bought; there is none here. So far the whole story was only played on emulated machines with the free ROM of AROS, not with a real
-Kickstart and not on a real Amiga. How they are made: `docs/AMIGA.md`.
+A Kickstart ROM belongs to a real Amiga or is bought; there is none here. The whole story was played on emulated machines with the free ROM of AROS. On a MiSTer
+the disk starts and plays with Kickstart 1.3 as an A500 and 3.0 as an A1200. Nobody has tried it on a real Amiga yet. How they are made: `docs/AMIGA.md`.
 
 Code: MIT or Apache-2.0. Art and story: CC0-1.0.

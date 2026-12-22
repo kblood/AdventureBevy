@@ -13,10 +13,9 @@ same chance must give the same game. The story files and the pictures of the PC 
 | Panel | 5 planes | 5 planes |
 | Disk | one for both | the same |
 
-What works (seen on emulated machines on GitHub, see "Tests"): both disks start by themselves and play a trial written by hand
-(`amiga/game/src/trial.rs`): all three rooms, people who walk, turn, get smaller and stand behind things, talks, names, the whole panel, fades, a pointer
-at 50 Hz, saving, switching off and loading. It is the screen with everything under it, not the game: no rules, no sound.
-**Not seen yet:** any of it on a real Kickstart or a real machine.
+What works: the whole story from the title to the end, played by mouse on both emulated machines on GitHub for every push (see "Tests"), with saving, switching
+off and going on. On a MiSTer (the machine rebuilt in a chip) the same disk starts with Kickstart 1.3 as an A500 and with 3.0 as an A1200, and people walk and talk there.
+**Not seen yet:** a real Amiga, and the whole story with a real Kickstart.
 
 ## How it is built
 ```
@@ -141,9 +140,9 @@ each with the place of the pointer at that moment; keys come from a handler of i
 
 ## Memory
 KB of 1024 bytes. Measured on the emulated machine with a program of 32 KB: the game gets 484 KB chip and 467 KB other (`a500`)
-and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). The trial has about 78 KB. Not measured with Kickstart 1.3, which should leave
-about the same. `e` is an estimate. **Free in the trial** at the quay with Nell, Barnaby and everything the screen needs: `a500` 264 chip and 185 other, `aga` 234 and 235.
-Still to come: rules, story, words and sounds.
+and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). The game itself has 131 and 135 KB.
+`e` is an estimate. **Free in the game** at the quay with every part in memory: `a500` 97 KB chip and 110 other, `aga` under AROS 0.7 and 193. With Kickstart 1.3 on a MiSTer the
+`a500` has 90 and 94. What finds no place is read when it is needed (`game/src/store.rs`).
 
 | Chip memory | `a500` | `aga` |
 |---|---|---|
@@ -449,11 +448,11 @@ stage.draw(&mut screen, &Now { scene: &scene, room, figures, story, words, camer
 Everything that is played or shown must stay where it is until it is not used any more: `ami_sound::stop()` and `Screen::dark()` come
 before `Pool::back`.
 
-`trial.rs` does all this once and is the pattern for the game:
+`game/src/play.rs` does all this:
 - **Another room:** fade to 0 (`scene.fade`), `dark()`, `back()` to the marks of the pools, load the room, `Stage::new`, the ground with `load_into` straight into
   `stage.grounds.clean`, people, motor off. Another ground in the same room (the lamp): `load_into`, then `Stage::renew`.
 - **Order in chip memory:** first what stays (panel, `Saves`, sounds), then the mark, then the room. The ring of `Stage` takes less when less is left.
-- **`Trouble::Disk(n)`:** the disk is not in the drive. Say so, wait for `Parts::look(n)`, ask again; `wait_for` in the trial.
+- **`Trouble::Disk(n)`:** the disk is not in the drive. Say so, wait for `Parts::look(n)`, ask again.
 - **A state changes:** nothing to do, `draw` sees it. `figures` are in the order of `scene.actors`.
 - **Rows:** break long lines with `text::fit` once, when the board opens; the second half begins with a space.
 
@@ -501,7 +500,7 @@ Measured on the emulated 68000 with the whole walkthrough, 29,628 ticks (the end
 - `disks`: makes the disk (artifact `amiga-disks`) and starts the same file on both machines (artifact `amiga-pictures`). The emulator is the core of vAmiga (MPL-2.0) without a
   window and without sound, driven by `amiga/test/look.cpp`; the ROM is AROS (its own free licence). Both are fetched there and never shipped. The same orders
   give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys, takes the disk out, protects it and keeps pictures;
-  `test/look.py` has the list of tries. `proof.txt` goes through the trial: three minutes of the Amiga in 15 to 20 seconds.
+  `test/look.py` has the list of tries. `whole.txt` is the whole story, `proof.txt` pages, saving and the disk: three to six minutes of the Amiga in about one.
 
 Honest limits: this AROS does not start on 1 MB, so the `a500` gets 2 MB more there. Our boot block puts the game into the slow memory at $C00000 and our pool takes only that, as on the real one. An older AROS starts on 1 MB but
 takes half of it; there the test is that the game says so. A real Kickstart 1.3, its trackdisk.device and a real drive are not in the
