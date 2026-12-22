@@ -436,7 +436,7 @@ ami-contract: formats and types for all        ami-machine: memory, disk, mouse,
 |---|---|---|
 | `amiga/contract` | all; changes are told to all, `FORMAT` goes up | types and readers of all parts |
 | `amiga/pack` | packer | `ami-pack disk, numbers, look` |
-| `amiga/rules` | rules | `Game::new, tick, input, event, scene, hit, likely, save, load`; runs on the PC too |
+| `amiga/rules` | rules | `Game::empty, begin, load, save, tick, input, event, scene, hit, hit_hero, likely, joining, busy, skippable, fault`; `fits` for the packer; runs on the PC too |
 | `amiga/screen` | screen | `Screen::new, board, write, clear, dark, stop`; `Stage::new, renew, draw`; `Camera::at, follow`; `pointer::change, light`; `text::fit` |
 | `amiga/sound` | sound | `start, play, music, allow, quiet, stop`; runs in hook 1 of the vertical blank |
 | `amiga/sound/make` | sound | for the packer: `sound(name, machine)`, `music(name, machine)`: the whole part, or None if there is none of this name |
@@ -471,6 +471,35 @@ What `adv-core` has fixed: at most 20,000 statements a tick, 900 seconds for a s
 clips last 0.75 (take, low), 0.5 (use), 0.65 (shrug), else 0.8 seconds if the figure does not say (the packer writes the real lengths);
 the smallest object under a click wins, an actor if the feet are not above the object's lower rim; the hero is never in the way;
 chance is splitmix64 with the seed. Pictures do not drift here (`hit_moved` with 0).
+
+Play the walkthrough with `cargo test -p ami-rules whole`. `GAMES=8 INPUTS=60 cargo test -p ami-rules wild` plays longer: 752 games of players who click without
+sense, from every step of the walkthrough, with lines cut off, skipped cutscenes and saved games. `check/odd.adv` has what our story does not use. Where two places are as near as
+each other, one may end some dots elsewhere, and scripts that run beside the player may speak some ticks sooner or later; nothing else differs.
+
+### The rules
+- **The game is a `static`** (`Game::empty()`), and `begin` or `load` fills it where it lies. It has 2.5 KB and the stack 8: one that is handed over by value
+  breaks the program without a word. It needs no other memory.
+- Verb 0 is `look` and verb 1 is `use`. The right button and an exit's answer count on it.
+- The packer asks `ami_rules::fits(story)`; `Err` says what is too much: 8 actors, 64 vars, 128 `turns`, `any` and `fallback`, 32 items, 64 objects, 32 rooms, 16 options in a talk, 256 options,
+  4 scripts begun with `start`, 24 blocks within blocks with everything that is called, 64 corners of a floor. A script that calls itself is refused. At most 4
+  people are shown in one room.
+- `load` gives `Entered` and `Music` as its first events. `false`: damaged; then nothing runs until `begin`. A saved game has 322 bytes at most in our story, and never more than
+  `SAVED` = 4096. Both machines and the PC write the same bytes.
+- Skipping a cutscene jumps from event to event, not tick by tick.
+- `fault` is for tests: something in the story could not be done.
+
+Measured on the emulated 68000 with the whole walkthrough, 29,628 ticks (the end is the same as on the PC, byte for byte in the saved games at every step). Lines of the beam, the vertical blank included:
+
+| | `a500` | `aga` |
+|---|---|---|
+| A tick, on average | 13 | 6.5 |
+| A tick while somebody walks | 30 | |
+| The longest tick: ways are looked for | 267 | 77 |
+| Ticks over 80 lines | 88 of 29,628 | none |
+| `scene`, on average and at most | 29, 137 | at most 48 |
+| `input`, `hit`, `save`, at most | 257, 129, 177 | 71, 62, 99 |
+
+`time::lines` can go back by a picture when the beam has begun a new one and the interrupt has not run yet: take differences with care.
 
 ## Tests
 `.github/workflows/amiga.yml`, for every push that touches the Amiga, the story or the pictures:

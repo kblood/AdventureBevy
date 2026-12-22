@@ -82,7 +82,12 @@ dependencies = [
 name = "ami-rules"
 version = "0.1.0"
 dependencies = [
+ "adv-contract",
+ "adv-core",
+ "adv-script",
+ "adv-view",
  "ami-contract",
+ "ami-pack",
 ]
 
 [[package]]
