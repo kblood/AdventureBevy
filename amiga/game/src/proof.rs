@@ -26,26 +26,34 @@ pub struct Report {
     pub fault: bool,
 }
 
-pub fn play(story: &[u8], words: &[u8], inputs: &[u8], lines: impl Fn() -> u32) -> Report {
+static mut GAME: Game<'static> = Game::empty();
+static mut SCENE: Scene = Scene::new();
+static mut BYTES: [u8; 1024] = [0; 1024];
+
+#[allow(static_mut_refs)]
+pub fn play(story: &'static [u8], words: &'static [u8], inputs: &[u8], lines: impl Fn() -> u32) -> Report {
+    let since = |from: u32| {
+        let n = lines().wrapping_sub(from);
+        if n > 1 << 30 { 0 } else { n }
+    };
     let mut r = Report { mark: 0x811c9dc5, ..Report::default() };
-    let mut game = Game::new(Story(story), Words(words), 1);
-    let mut scene = Scene::new();
-    let mut bytes = [0u8; 1024];
+    let (game, scene, bytes) = unsafe { (&mut GAME, &mut SCENE, &mut BYTES) };
+    game.begin(Story(story), Words(words), 1);
     let word = |b: &[u8], i: usize| (b[i] as u16) << 8 | b[i + 1] as u16;
     for (nr, i) in inputs.chunks(8).enumerate() {
         let mut n = 0;
         while game.busy() && n < 45_000 {
             let from = lines();
             game.tick();
-            let took = lines() - from;
+            let took = since(from);
             (r.ticks, r.all, r.most, n) = (r.ticks + 1, r.all + took, r.most.max(took), n + 1);
             for (k, over) in [40, 80, 313].into_iter().enumerate() {
                 r.over[k] += (took > over) as u32;
             }
             if n % 16 == 0 {
                 let from = lines();
-                game.scene(&mut scene);
-                r.scene = r.scene.max(lines() - from);
+                game.scene(scene);
+                r.scene = r.scene.max(since(from));
             }
             while let Some(e) = game.event() {
                 r.mark = (r.mark ^ matches!(e, ami_contract::scene::Event::Sound(_)) as u32 ^ 5).wrapping_mul(0x0100_0193);
@@ -53,17 +61,17 @@ pub fn play(story: &[u8], words: &[u8], inputs: &[u8], lines: impl Fn() -> u32) 
         }
         let from = lines();
         game.hit(nr as i16 * 5, 150);
-        r.hit = r.hit.max(lines() - from);
+        r.hit = r.hit.max(since(from));
         let from = lines();
-        let saved = game.save(&mut bytes);
-        r.save = r.save.max(lines() - from);
+        let saved = game.save(bytes);
+        r.save = r.save.max(since(from));
         r.saved = r.saved.max(saved as u32);
         for b in &bytes[..saved] {
             r.mark = (r.mark ^ *b as u32).wrapping_mul(0x0100_0193);
         }
         // Every other time it goes on from the saved game.
         if nr % 2 == 1 {
-            game = Game::load(Story(story), Words(words), &bytes[..saved]).unwrap();
+            r.fault |= !game.load(Story(story), Words(words), &bytes[..saved]);
         }
         let (a, b) = (word(i, 2), word(i, 4));
         let from = lines();
@@ -73,10 +81,10 @@ pub fn play(story: &[u8], words: &[u8], inputs: &[u8], lines: impl Fn() -> u32) 
             2 => Input::Choose(i[1]),
             _ => Input::NextLine,
         });
-        r.input = r.input.max(lines() - from);
+        r.input = r.input.max(since(from));
         r.fault |= game.fault().is_some();
     }
-    game.scene(&mut scene);
+    game.scene(scene);
     r.ended = scene.ended;
     r
 }

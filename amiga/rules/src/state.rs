@@ -236,7 +236,7 @@ pub struct State {
 }
 
 impl State {
-    pub fn new(story: &Story, seed: u64) -> State {
+    pub const EMPTY: State = {
         const FREE: Thread = Thread {
             id: 0,
             kind: Kind::Start,
@@ -247,8 +247,9 @@ impl State {
         };
         const AWAY: Body =
             Body { room: NO, facing: 0, at: Spot { x: 0, y: 0 }, walk: None, clip: None, shown: STAND, shown_time: 0, stride: 0 };
-        let mut s = State {
-            hero: story.hero(),
+        const SILENT: Speech = Speech { id: 0, by: 0, who: 0, heard: false, part: 0, text: 0, left: 0 };
+        State {
+            hero: NO,
             room: NO,
             fresh: NO,
             ended: false,
@@ -265,10 +266,10 @@ impl State {
             act: Act { verb: NO, target: Thing(NONE), with: Thing(NONE), tries: 0, went: None },
             choice: [0; CHOICES],
             choices: 0,
-            speech: [Speech::default(); ACTORS],
+            speech: [SILENT; ACTORS],
             speaking: 0,
             next: 1,
-            random: seed,
+            random: 0,
             look: None,
             look_by: 0,
             fade: 0,
@@ -276,16 +277,20 @@ impl State {
             fade_rate: 0,
             fade_by: 0,
             music: NO,
-        };
-        for (nr, v) in s.vars.iter_mut().enumerate().take(story.vars() as usize) {
+        }
+    };
+
+    /// What the story says about its beginning.
+    pub fn begin(&mut self, story: &Story, seed: u64) {
+        (self.hero, self.random) = (story.hero(), seed);
+        for (nr, v) in self.vars.iter_mut().enumerate().take(story.vars() as usize) {
             *v = story.var(nr as u8);
         }
         for nr in 0..story.objects() {
             let o = story.object(nr);
-            s.states[nr as usize] = o.state;
-            s.hidden[nr as usize] = o.flags & ami_contract::story::HIDDEN != 0;
+            self.states[nr as usize] = o.state;
+            self.hidden[nr as usize] = o.flags & ami_contract::story::HIDDEN != 0;
         }
-        s
     }
     pub fn speech(&self) -> &[Speech] {
         &self.speech[..self.speaking as usize]

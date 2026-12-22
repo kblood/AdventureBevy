@@ -66,7 +66,8 @@ impl<'a> Pair<'a> {
             core.set_clips(id, pc::RoomKind::Flat, t.clips.clone());
         }
         core.set_parts(letters::parts);
-        let ami = Game::new(Story(&b.packed.story), Words(&b.packed.words), seed);
+        let mut ami = Game::empty();
+        ami.begin(Story(&b.packed.story), Words(&b.packed.words), seed);
         let mut p = Pair { b, core, ami, log: [vec![], vec![]], seen: [0; 3], done: vec![] };
         p.listen();
         p
@@ -77,8 +78,9 @@ impl<'a> Pair<'a> {
         let mut bytes = vec![0; crate::SAVED];
         let n = self.ami.save(&mut bytes);
         assert!(n > 0);
-        let ami = Game::load(self.ami.story, self.ami.words, &bytes[..n]).unwrap();
-        assert!(Game::load(self.ami.story, self.ami.words, &bytes[..n - 1]).is_none());
+        let mut ami = self.ami.clone();
+        assert!(!ami.load(self.ami.story, self.ami.words, &bytes[..n - 1]));
+        assert!(ami.load(self.ami.story, self.ami.words, &bytes[..n]));
         let mut p = Pair { b: self.b, core: self.core.clone(), ami, log: self.log.clone(), seen: self.seen, done: self.done.clone() };
         // It begins with the room and the music.
         while p.ami.event().is_some() {}
