@@ -13,9 +13,9 @@ pub mod sound;
 pub mod story;
 
 /// Changes whenever a byte of a format does.
-pub const FORMAT: u16 = 1;
+pub const FORMAT: u16 = 2;
 
-/// The two machines. A disk is made for one of them and says so.
+/// The two machines. One disk is for both, with a program and a list of parts for each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Machine {

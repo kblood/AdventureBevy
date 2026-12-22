@@ -11,7 +11,7 @@ same chance must give the same game. The story files and the pictures of the PC 
 | Kickstart | from 1.3 | from 3.0 |
 | Room | 5 planes, 32 colours of 4096 | 8 planes, 256 colours of 16 million |
 | Panel | 5 planes | 5 planes |
-| Disks | 1 | 1 |
+| Disk | one for both | the same |
 
 What works (seen on emulated machines on GitHub, see "Tests"): both disks start by themselves and play a trial written by hand
 (`amiga/game/src/trial.rs`): all three rooms, people who walk, turn, get smaller and stand behind things, talks, names, the whole panel, fades, a pointer
@@ -21,7 +21,7 @@ at 50 Hz, saving, switching off and loading. It is the screen with everything un
 ## How it is built
 ```
 Rust -> LLVM bitcode -> llvm-link, opt -> ir2c -> C -> GCC 15.1 -> amiga/made/<machine>.s    make.py code
-made/*.s + start/*.s -> as, ld -> ami-pack (story, pictures, program) -> gannet-<machine>.adf make.py disks
+made/*.s + start/*.s -> as, ld -> ami-pack (story, pictures, program) -> gannet.adf           make.py disk
 ```
 LLVM makes wrong code for the 68000 family, so its last step is not used. `ir2c` is our own tool of another project that is not
 public; therefore its result, the assembler in `amiga/made/`, is kept here, and GitHub starts from there. The head of `amiga/make.py`
@@ -234,9 +234,10 @@ A room that has its people in memory needs only its ground: 1.4 to 1.9 seconds o
 
 | Sector | |
 |---|---|
-| 0, 1 | boot block, `start/boot.s`. At byte 1008 four longs: where the program begins, its bytes on the disk (whole sectors), of its image, to clear behind it |
-| 2, 3 | list of parts |
-| 4 on | program: the image, then its addresses to correct: a long with their number, a long each |
+| 0, 1 | boot block, `start/boot.s`. At byte 992 four longs for the `a500`, at 1008 for the `aga`: where the program begins, its bytes on the disk (whole sectors), of its image, to clear behind it |
+| 2, 3 | list of parts for the `a500` |
+| 4, 5 | the same for the `aga` (`list_at`) |
+| 6 on | the two programs, each from the beginning of a sector: the image, then a word for each address in it that must be corrected: how far it is from the last one; 0 ends them |
 | behind it | parts, each from the beginning of a sector |
 | 1738 to 1759 | the last cylinder: two tracks for saved games |
 
@@ -245,7 +246,7 @@ List: head of 16 bytes, then 16 bytes for each part, at most 63.
 | Head | | Part | |
 |---|---|---|---|
 | 0..4 | `GANT` | 0 | kind |
-| 4..6 | format, 1 (`FORMAT`: one more whenever a byte changes) | 1, 2 | `id`, `sub` |
+| 4..6 | format, 2 (`FORMAT`: one more whenever a byte changes) | 1, 2 | `id`, `sub` |
 | 6 | machine, 0 `a500`, 1 `aga` | 3 | disk, from 0 |
 | 7, 8 | this disk, number of disks | 4..6 | sector |
 | 9 | number of parts | 6, 7 | 1: packed, 0 |
@@ -270,29 +271,22 @@ Rooms, actors, items, talks, scripts and vars have the number of their place in 
 Packing is LZ4 without a frame: a token (high half: letters, low half: length less 4; 15 goes on in further bytes until one is not 255),
 the letters, two bytes how far back, low byte first; the last piece has only letters.
 
-In this order: what is needed from the beginning, the sounds, each room with its people, the tunes. With everything 366 (`a500`) and 478 KB (`aga`) of 869, 25 of
-them the test program. The game itself will be e 50 larger. **One disk is enough** for each, with more than a third free.
+In this order: what is needed from the beginning, the sounds, each room with its people, the tunes. First all that the `a500` needs, then what the `aga` has for itself.
 
-## Decided by the owner: one disk for both machines
-Not built yet. **It is a step of its own after the join**, by whoever leads the project; until then the lanes and the joiner go on with two
-disks as described here. What follows says how, and what was measured on the disks of f4d1273.
+## One disk for both machines
+`gannet.adf` starts on both. It has two programs from one source and a list of parts for each; what is the same for both lies there once and stands in both lists (story, words, letters, sounds, tunes).
 
-- **One set of pictures.** Planes 0 to 4 are the picture with 32 colours, planes 5 to 7 only say which finer colour lies behind it: number on the
-  A1200 = number on the A500 + 32 x (0 to 7). The A500 loads the first five planes and never sees the others: no work, no memory, no loss. The
-  A1200 loads both parts and puts them together, row by row.
-- **What it costs in looks.** The A500: nothing, its colours are chosen first and alone. The A1200: next to nothing, for our paintings have few colours
-  themselves. In the lamp room and the shed at most 6 colours lie behind one of the 32. At the quay with its people there are more than 8 behind
-  some, by dots 306 of 455,984; those take the nearest of the 8. The three grounds measured (quay, shed, lamp room) come out the same dot for dot.
-- **Room on the disk**, pictures of all rooms and people: 253 KB for the five planes + 86 KB for the other three, in place of 253 + 409. With two
-  programs (e 72 each), story and words (e 30), letters and panel (4) and both sets of sounds (e 112 + 163) about 790 KB of 869; with one set of
-  sounds for both about 630.
-- **Which machine it is** the boot block asks the chips (`DENISEID`, $DFF07C) and loads that program. Two programs from one source, as now. An A500+
-  or A600 is an `a500`. Kickstart 3 can switch AGA off at the start: then the disk plays as on an `a500`, so that program must run there too.
-- **To change:** the packer chooses the A500's numbers first and then the finer ones; palettes for both in each room; the list of parts says which machine
-  a part is for (0, 1 or both); `FORMAT` goes up; colours 17 to 21 and the hero's have the same numbers on both. One saved game serves both.
-- **With today's packer:** its pictures take 169 KB (`a500`) and 238 (`aga`), and on the screens of `look` never more than 7 colours of the PC lie behind one of the
-  32, the quay with its people included (looked at frames only, not at all). `Palettes` knows the number of each source, so the finer number is its place among those that share one.
-- **To test:** the same disk file in both emulated machines through the whole story.
+- **Which machine it is** the boot block asks Agnus: bit 9 of `VPOSR` ($DFF004) is only in the numbers of Alice ($22, $23, with NTSC $32, $33). An A500+ or A600 is an `a500`. If
+  AGA is switched off in the menu of Kickstart 3, it is an `aga` all the same: the program sets the chips itself.
+- **Room:** 852 KB of 869. The **sounds and tunes are those of the `a500` on both** (`heard` in `pack/src/lib.rs`); with their own for the A1200, e 162 KB more, the disk is too small.
+- **Saved games:** one for both, for the rules and the story are the same.
+
+**Next, wanted by the owner: one set of pictures.** It makes room for the better sounds of the A1200 and for a longer story. Not built yet.
+- Planes 0 to 4 are the picture with 32 colours, planes 5 to 7 only say which finer colour lies behind it: number on the A1200 = number on the A500 + 32 x (0 to 7). The A500 loads the first five planes and never sees the
+  others. The A1200 loads both parts and puts them together, row by row.
+- The packer chooses the A500's numbers first and then the finer ones, at most 8 behind each; the rest takes the nearest. With today's pictures never more than 7 colours of the PC lie behind one of the 32 on the screens of
+  `look`. `Palettes` knows the number of each source, so the finer number is its place among those that share one. Palettes for both in each room; colours 17 to 21 and the hero's have the same numbers on both.
+- On the disks of f4d1273 the three planes took a third of the five. If that still holds, all pictures take e 225 KB in place of 169 + 238.
 
 ## Parts, to the byte
 The code in `amiga/contract/src` reads all of these and is the truth where the two differ.
@@ -504,7 +498,7 @@ Measured on the emulated 68000 with the whole walkthrough, 29,628 ticks (the end
 ## Tests
 `.github/workflows/amiga.yml`, for every push that touches the Amiga, the story or the pictures:
 - `rules`: tests of `contract`, `pack`, `rules`, `sound` on the PC, and `make.py check`.
-- `disks`: makes both disks (artifact `amiga-disks`) and starts them (artifact `amiga-pictures`). The emulator is the core of vAmiga (MPL-2.0) without a
+- `disks`: makes the disk (artifact `amiga-disks`) and starts the same file on both machines (artifact `amiga-pictures`). The emulator is the core of vAmiga (MPL-2.0) without a
   window and without sound, driven by `amiga/test/look.cpp`; the ROM is AROS (its own free licence). Both are fetched there and never shipped. The same orders
   give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys, takes the disk out, protects it and keeps pictures;
   `test/look.py` has the list of tries. `proof.txt` goes through the trial: three minutes of the Amiga in 15 to 20 seconds.

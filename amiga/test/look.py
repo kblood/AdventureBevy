@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Starts the disks on emulated Amigas and keeps pictures. Only for GitHub: python look.py <look> <roms> <disks> <out>
+"""Starts the disk on emulated Amigas and keeps pictures. Only for GitHub: python look.py <look> <roms> <disks> <out>
 
 The ROMs are AROS (free, AROS Public License), from the emulator's own sources; they are fetched for the test and never shipped."""
 import struct
@@ -39,7 +39,7 @@ def one(tried, look, roms, disks, out):
     folder = out / name
     folder.mkdir(parents=True, exist_ok=True)
     orders = disks / WHOLE if orders == "whole" else Path(__file__).with_name(orders)
-    command = [look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast), disks / f"gannet-{machine}.adf", orders, folder]
+    command = [look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast), disks / "gannet.adf", orders, folder]
     try:
         done = subprocess.run(command, timeout=900, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         code, said = done.returncode, done.stdout

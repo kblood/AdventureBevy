@@ -1,6 +1,6 @@
-//! Runs on the PC. Turns the story, its pictures and the program into a disk for each Amiga.
+//! Runs on the PC. Turns the story, its pictures and the program into one disk for both Amigas.
 //!
-//!     ami-pack disk --machine a500 --program game.elf --boot boot.o --out gannet-a500.adf
+//!     ami-pack disk --a500 game.elf --aga game.elf --boot boot.o --out gannet.adf
 //!     ami-pack numbers --machine a500        what everything takes, for docs/AMIGA.md
 //!     ami-pack look --machine a500 --out x   the pictures as that machine shows them, as PNG
 //!     ami-pack orders --more test/whole.txt --out x    the walkthrough for `test/look.cpp`
@@ -17,7 +17,8 @@ struct Args {
     machine: Machine,
     story: PathBuf,
     assets: PathBuf,
-    program: Option<PathBuf>,
+    a500: Option<PathBuf>,
+    aga: Option<PathBuf>,
     boot: Option<PathBuf>,
     out: Option<PathBuf>,
     more: Option<PathBuf>,
@@ -30,7 +31,8 @@ fn args() -> Res<Args> {
         machine: Machine::A500,
         story: home.join("story/first"),
         assets: home.join("assets"),
-        program: None,
+        a500: None,
+        aga: None,
         boot: None,
         out: None,
         more: None,
@@ -47,7 +49,8 @@ fn args() -> Res<Args> {
             "--machine" if v == "aga" => a.machine = Machine::Aga,
             "--story" => a.story = v.into(),
             "--assets" => a.assets = v.into(),
-            "--program" => a.program = Some(v.into()),
+            "--a500" => a.a500 = Some(v.into()),
+            "--aga" => a.aga = Some(v.into()),
             "--boot" => a.boot = Some(v.into()),
             "--out" => a.out = Some(v.into()),
             "--more" => a.more = Some(v.into()),
@@ -99,12 +102,16 @@ fn main() -> Res<()> {
             Ok(())
         }
         "disk" => {
-            let (Some(program), Some(boot), Some(out)) = (&a.program, &a.boot, &a.out) else {
-                return Err("--program, --boot and --out are needed".into());
+            let (Some(a500), Some(aga), Some(boot), Some(out)) = (&a.a500, &a.aga, &a.boot, &a.out) else {
+                return Err("--a500, --aga, --boot and --out are needed".into());
             };
-            let program = elf::program(&std::fs::read(program)?)?;
+            let story = ami_pack::read_story(&a.story)?;
+            let side = |machine, program| -> Res<adf::Side> {
+                let program = elf::program(&std::fs::read(program)?)?;
+                Ok(adf::Side { machine, program, parts: ami_pack::make(&story, &a.assets, machine)?.0 })
+            };
             let boot = elf::section(&std::fs::read(boot)?, ".text")?.1;
-            let disk = adf::disk(a.machine, &boot, &program, &make(&a)?.0)?;
+            let disk = adf::disk(&boot, &[side(Machine::A500, a500)?, side(Machine::Aga, aga)?])?;
             std::fs::write(out, disk)?;
             Ok(())
         }

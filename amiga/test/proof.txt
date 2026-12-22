@@ -92,7 +92,7 @@ picture 13-protected 20
 run 200
 key 58
 page 0 500
-run 60
+run 250
 lit 300
 picture 14-loaded-again 20
 numbers
