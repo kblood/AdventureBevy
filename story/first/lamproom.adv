@@ -67,7 +67,7 @@ room lamproom "Lamp Room" flat {
   }
 
   object winch "winch" {
-    area 77,95,34,52  stand 122,153 left  look "winch" state bare  default use
+    area 77,95,34,52  stand 127,153 left  look "winch" state bare  default use
     on look {
       if winch_ready { nell: "Brass, oiled, and willing. One turn of the handle moves the ring by one notch." }
       else if has handle { nell: "It turns the ring around the lens. It has a square hole, and I have a handle with a square end." }
