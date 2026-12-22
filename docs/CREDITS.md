@@ -1,6 +1,10 @@
 # Credits
 Everything here was made for this project: code MIT or Apache-2.0, art and story CC0-1.0. Bevy: MIT or Apache-2.0.
 
+The Amiga disks: our own code and, in the program, parts of Rust's core library (MIT or Apache-2.0). The tool on the PC uses `lz4_flex` (MIT). LZ4,
+FNV-1a and OKLab are public formulas, written anew here; nothing of the C library or of libgcc is linked. Only used to build and to test, never shipped:
+GCC and binutils (GPL), the emulator vAmiga (MPL-2.0), the ROM of AROS (AROS Public License).
+
 Drawn by programs in this repository: two looks of Nell (`art/tries/code`, `art/tries/forge`), the models and Odile (`art/forge`), the lamp room (`art/space`),
 small things (`art/things`). Painted for this project with an image generator, then cut and reduced by programs here: the quay,
 the shed, Barnaby, the icons and the painted look of Nell (`raw` pictures in `art/rooms`, `art/actors`, `art/icons`, `art/tries/painted`).

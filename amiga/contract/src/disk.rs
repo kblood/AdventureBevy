@@ -12,6 +12,8 @@ pub const LIST_SECTORS: usize = 2;
 pub const PROGRAM_AT: usize = LIST_AT + LIST_SECTORS;
 /// The last cylinder: two tracks, each a whole saved game. The older one is written over.
 pub const SAVES_AT: usize = SECTORS - 22;
+/// Before a saved game in its track.
+pub const SAVE_HEAD: usize = 32;
 pub const MAGIC: u32 = u32::from_be_bytes(*b"GANT");
 pub const HEAD: usize = 16;
 pub const PART: usize = 16;
@@ -117,5 +119,48 @@ impl<'a> List<'a> {
     }
     pub fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<Part> {
         (0..self.len()).map(|i| self.part(i)).find(|p| p.kind == kind as u8 && p.id == id && p.sub == sub)
+    }
+}
+
+/// Tells whether bytes are what they were (FNV-1a, a public formula). Also the stamp of the story.
+pub fn sum(bytes: &[u8]) -> u32 {
+    bytes.iter().fold(0x811c_9dc5, |h, b| (h ^ *b as u32).wrapping_mul(0x0100_0193))
+}
+
+/// Puts the head before a saved game that lies at [`SAVE_HEAD`] in a track of its own and is `long` bytes long:
+/// 0..4 "SAVE", 4..6 format, 6..8 length, 8..12 stamp of the story, 12..16 its number, 16..20 sum, 20..32 0.
+/// `number` is one more than that of the newer of the two tracks, and the older one is written over.
+pub fn seal(track: &mut [u8], stamp: u32, number: u32, long: usize) {
+    let check = sum(&track[SAVE_HEAD..SAVE_HEAD + long]);
+    track[..SAVE_HEAD].fill(0);
+    track[..4].copy_from_slice(b"SAVE");
+    track[4..6].copy_from_slice(&FORMAT.to_be_bytes());
+    track[6..8].copy_from_slice(&(long as u16).to_be_bytes());
+    for (at, n) in [(8, stamp), (12, number), (16, check)] {
+        track[at..at + 4].copy_from_slice(&n.to_be_bytes());
+    }
+}
+
+/// Number and bytes of the saved game in a track. None: nothing there, damaged, or of another story.
+pub fn open(track: &[u8], stamp: u32) -> Option<(u32, &[u8])> {
+    if &track[..4] != b"SAVE" || word(track, 4) != FORMAT || long(track, 8) != stamp {
+        return None;
+    }
+    let game = track.get(SAVE_HEAD..SAVE_HEAD + word(track, 6) as usize)?;
+    (sum(game) == long(track, 16)).then_some((long(track, 12), game))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_game_comes_back_or_not_at_all() {
+        let mut track = vec![7; TRACK];
+        seal(&mut track, 5, 9, 100);
+        assert_eq!(open(&track, 5), Some((9, &[7; 100][..])));
+        assert_eq!(open(&track, 6), None, "of another story");
+        track[SAVE_HEAD + 50] = 0;
+        assert_eq!(open(&track, 5), None, "damaged");
     }
 }

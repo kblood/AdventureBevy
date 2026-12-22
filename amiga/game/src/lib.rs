@@ -2,6 +2,10 @@
 //! blitter, words in the panel, and how long things take. The real loop comes in its place, see docs/AMIGA.md.
 #![no_std]
 
+// Not used yet, but they must build for this machine.
+use ami_rules as _;
+use ami_sound as _;
+
 mod check;
 mod parts;
 

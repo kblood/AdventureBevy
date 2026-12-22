@@ -63,6 +63,31 @@ pub const fn row(nr: usize) -> Box {
     Box::new(4, 3 + nr as i16 * 11, 292, 11)
 }
 
+/// What lies under a dot of the panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Nothing,
+    Verb(u8),
+    /// By its place in the panel, not by what lies there.
+    Cell(u8),
+    Row(u8),
+    Menu,
+    Back,
+    Forth,
+}
+
+/// `rows`: the panel shows rows in place of verbs and satchel; `y` from the top of the panel.
+pub fn place(x: i16, y: i16, rows: bool) -> Place {
+    let find = |n: usize, at: fn(usize) -> Box| (0..n).find(|i| at(*i).holds(x, y)).map(|i| i as u8);
+    match () {
+        _ if MENU.holds(x, y) => Place::Menu,
+        _ if BACK.holds(x, y) => Place::Back,
+        _ if FORTH.holds(x, y) => Place::Forth,
+        _ if rows => find(ROWS, row).map_or(Place::Nothing, Place::Row),
+        _ => find(4, verb).map(Place::Verb).or(find(CELLS, cell).map(Place::Cell)).unwrap_or(Place::Nothing),
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Pictures<'a> {
     bytes: &'a [u8],

@@ -1,7 +1,7 @@
 //! The story as numbers: what `ami-pack` makes of [`adv_contract::Story`] and `ami-rules` runs.
 //!
 //! One part, less than 64 KB; a "place" is a word that counts from its beginning. Rooms, actors, items, talks, scripts and vars have
-//! the numbers of their order in the maps of `adv-contract` (by name), verbs, sounds and music that of the packer's lists.
+//! the numbers of their order in the maps of `adv-contract` (by name), sounds and pieces of music too; verbs that of the story.
 //! Objects are numbered through all rooms, room after room. States and texts that a var can hold share one list of names.
 //! Speeds and sizes are in 1/256, times in ticks. What the tables hold is in [`Story`]'s functions and in `docs/AMIGA.md`.
 //!
@@ -134,7 +134,7 @@ impl Ex {
     }
 }
 
-/// The first 40 bytes.
+/// The first 40 bytes; 32..40 are 0.
 pub const HEAD: usize = 40;
 pub const VERB: usize = 6;
 pub const ACTOR: usize = 16;

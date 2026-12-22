@@ -3,7 +3,7 @@
 use crate::{Made, Res, elf::Program};
 use ami_contract::{
     Machine,
-    disk::{HEAD, Head, Kind, LIST_AT, LIST_SECTORS, PARTS, PROGRAM_AT, Part, SAVES_AT, SECTOR, SECTORS},
+    disk::{HEAD, Head, Kind, LIST_AT, LIST_SECTORS, PARTS, PROGRAM_AT, Part, SAVES_AT, SECTOR, SECTORS, sum},
 };
 
 /// Where the boot block has its numbers.
@@ -41,7 +41,7 @@ pub fn disk(machine: Machine, boot: &[u8], program: &Program, parts: &[Made]) ->
             size: p.bytes.len() as u32,
         };
         if p.kind == Kind::Story {
-            stamp = p.bytes.iter().fold(0x811c_9dc5, |h, b| (h ^ *b as u32).wrapping_mul(0x0100_0193));
+            stamp = sum(&p.bytes);
         }
         println!("  {:5} {:8} {:24} {:7} of {:7}", part.sector, format!("{:?}", p.kind), p.name, part.stored, part.size);
         list.extend(part.write());

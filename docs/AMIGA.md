@@ -1,0 +1,382 @@
+# The story on two Amigas
+
+"The Lamp at Gannet Point" from one source for two machines. The PC engine (`crates/adv-core`) is the truth: the same clicks and the
+same chance must give the same game. The story files and the pictures of the PC are the only source; a tool packs them.
+
+| | `a500` | `aga` |
+|---|---|---|
+| Processor | 68000, 7 MHz | 68EC020, 14 MHz |
+| Chips | OCS, PAL | AGA, PAL |
+| Memory | 512 KB chip + 512 KB other | 2 MB chip |
+| Kickstart | from 1.3 | from 3.0 |
+| Room | 5 planes, 32 colours of 4096 | 8 planes, 256 colours of 16 million |
+| Panel | 5 planes | 5 planes |
+| Disks | 1 | 1 |
+
+What works (seen on emulated machines on GitHub, see "Tests"): both disks start by themselves, load the quay and Nell, show the
+quay with fine scrolling, a pointer at 50 Hz, a walking Nell, words in the panel, buttons and keys. That is the proof in
+`amiga/game`, not the game. **Not seen yet:** any of it on a real Kickstart or a real machine.
+
+## How it is built
+```
+Rust -> LLVM bitcode -> llvm-link, opt -> ir2c -> C -> GCC 15.1 -> amiga/made/<machine>.s    make.py code
+made/*.s + start/*.s -> as, ld -> ami-pack (story, pictures, program) -> gannet-<machine>.adf make.py disks
+```
+LLVM makes wrong code for the 68000 family, so its last step is not used. `ir2c` is our own tool of another project that is not
+public; therefore its result, the assembler in `amiga/made/`, is kept here, and GitHub starts from there. The head of `amiga/make.py`
+says which programs it needs. **`made/` is never merged by hand:** after a merge run `make.py code a500 aga` and commit. The first
+line has a stamp of the sources; `make.py check` compares it, and GitHub refuses a stale one. Changes in `pack`, `start` and `test`
+need no new `made/`. Two features beside each other: `ami-game` with `aga` is the A1200, without it the A500.
+
+Rules for code that runs there: `no_std`, no floating point, no allocation behind the start, no `core::fmt` (it is larger than the
+game), packed data only through `word()` and `long()`.
+
+### What goes wrong on a 68000, and what settles it
+| Trouble | Settled by |
+|---|---|
+| No 32 bit multiply and divide | `__mulsi3`, `__udivsi3`, `__umodsi3`, `__divsi3`, `__modsi3`, `__clzsi2` in `start/start.s`; a divisor of 16 bits is quick (two `divu`), a larger one slow. 64 bit ones come from Rust's own library and are slow: only for the dice |
+| A word or long at an odd address stops the machine | `memcpy`, `memmove`, `memset`, `memcmp` in `start.s` look at the address; formats are read byte by byte |
+| GCC 15.1 makes a call of `memcpy` out of the loop of a `memcpy`, and wrong code out of some `-(a1)` (found in the other project, there is a test for it there) | flags in `make.py`: `-fno-tree-loop-distribute-patterns -fno-auto-inc-dec -fno-caller-saves` |
+| No compare-and-swap | target `amiga.json` has no `atomic-cas`; atomics are used with load and store only, `Disable()` where two could write |
+| Copies in ROM and boot block in chip memory are slow | the boot block puts the program at $C00000 if there is memory, else the fastest there is |
+| Instruction cache of a 68020 | `CacheClearU` after loading, on Kickstart from 2.0 |
+
+At its start the proof does 196 rows of sums, which the compiler had worked out on the PC, and 770 moves and 770 fills of memory. The
+panel shows how many went wrong; both numbers must be 0.
+
+### Traps of the machine
+- trackdisk.device of Kickstart 1.3 reads only into chip memory and decodes with the blitter. Whoever holds the blitter
+  (`blit::own`) while a read waits stands still for ever. The screen part holds it only while it draws.
+- Only calls of version 33 and 34, no dos.library: a disk has no file system.
+- On an OCS machine a sprite is not shown in lines without bitplanes. While a room is loaded its planes stay on, all colours black
+  but 17 to 19: then the pointer is seen.
+- A fetch that begins too early takes sprites their time. Behind a room that scrolls on the A1200 only sprite 0 is left.
+- The A1200 fetches 8 bytes at a time: planes begin at multiples of 8, rows are multiples of 8, the last fetch begins at $B8.
+
+## Screen
+320 x 256, PAL, from line 44 on. The copper changes colours, planes and addresses in the four lines between room and panel.
+
+| Lines | What |
+|---|---|
+| 0..180 | the room, up to 480 wide, scrolls dot by dot |
+| 180..184 | black |
+| 184..256 | the panel, 320 x 72, with 32 colours of its own |
+
+Places in the panel (`contract/src/panel.rs`; y from its top; `place()` finds what lies under a dot):
+
+| Place | x, y, w, h |
+|---|---|
+| Sentence, in the middle, big letters | 0, 0, 320, 12 |
+| Verb `n` of 4 | 2, 12 + 15n, 52, 14 |
+| Cell `n` of 16 | 57 + 30(n mod 8), 12 + 30(n div 8), 29, 29; the icon is 20 x 20 in its middle |
+| Menu | 299, 12, 20, 29 |
+| Back, forth (more than 16 things or 6 rows) | 299, 42, 20, 14 and 299, 57, 20, 14 |
+| Row `n` of 6: lines to say, or the menu | 4, 3 + 11n, 292, 11. A line that is too wide takes two rows; while they are there, verbs and satchel are not |
+
+Spoken words stand above the head of who speaks, in the room, as on the PC.
+
+### Colours
+The room and its people share one palette that is made for the room. The same number means the same everywhere:
+
+| Number | |
+|---|---|
+| 0 | black, and a hole in small pictures |
+| 17, 18, 19 | pointer: edge, fill, mark |
+| 20, 21 | words of the two who spoke last; `ami-screen` sets them |
+| 22 on, 10 (`a500`) or up to 32 (`aga`) | the hero, the same in every room: one figure on the disk and in memory for all rooms |
+| the rest: 16 or about 218 | the room and who else is in it, by weight and by what the eye sees (OKLab) |
+
+The panel has 1 night, 2 line, 3 dim, 4 pale, 5 warm; 17 to 19 again the pointer; the rest is for icons. The lit lamp room is a second ground (it is
+painted anew, not only recoloured); a fade writes the palette with less light.
+
+## Pointer, mouse, keys
+The pointer is sprite 0. The vertical blank reads the mouse and moves it, however long a picture takes. Presses wait in a ring, up to 15,
+each with the place of the pointer at that moment; keys come from a handler of input.device. What a press means is the same as on the PC: `left`, `right` and
+`key` in `crates/adv-view/src/play.rs`. In short:
+
+| | |
+|---|---|
+| Left button in the panel | that verb, thing, line to say or button; a thing is held, and the next click puts it together with another one; twice on the same: it is used by itself |
+| Left button in the room | while somebody speaks: next line and nothing else. On a thing: the chosen verb, or the likely one. On the floor: go there |
+| Right button | puts away what is held or chosen; else looks at the thing (verb 0 must be `look`; the packer checks that); else next line |
+| Space $40, `.` $39 | next line |
+| Esc $45 | skips a scene, else the menu |
+| 1 to 9 $01..$09 | line to say; when there is none, 1 to 4 a verb |
+| F5 $54, F9 $58 | save, load |
+| M $37, H $25, Help $5F | sound on and off, names of things, help |
+
+## Memory
+KB of 1024 bytes. Measured on the emulated machine: the game gets 484 KB chip and 467 KB other (`a500`; behind the program of now 32 KB)
+and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). Not measured with Kickstart 1.3, which should leave about the same.
+`e` is an estimate.
+
+| Chip memory | `a500` quay | `a500` others | `aga` quay | `aga` others |
+|---|---|---|---|---|
+| Panel | 14 | 14 | 14 | 14 |
+| Copper lists, pointer | 1 | 1 | 6 | 6 |
+| Clean ground and two pages | 158 | 105 | 270 | 169 |
+| Figures and words ready for the blitter, e | 14 | 14 | 25 | 25 |
+| Sounds (5.5 and 8 kHz) and waves, e | 114 | 114 | 165 | 165 |
+| Odile, who has no place elsewhere | 113 | 113 | | |
+| Buffer for the disk: the largest part, Nell or Barnaby | 56 | 56 | 102 | 102 |
+| Sum | 470 | 417 | 582 | 481 |
+
+| Other memory | `a500` | `aga` |
+|---|---|---|
+| Story and words, e | 56 | 56 |
+| Letters, panel | 6 | 6 |
+| Nell | 105 | 168 |
+| Barnaby | 120 | 191 |
+| Odile | see above | 181 |
+| Small pictures of all rooms | 21 | 36 |
+| State of the game, e | 8 | 8 |
+| More program than now, e | 40 | 40 |
+| Sum | 356 | 686: 32 too much, so the small pictures of the rooms go to the first pool (all of it is chip memory on this machine anyway) |
+
+So everything but the grounds can stay in memory once it was loaded. On the `a500` 110 KB are left, enough for all four grounds as they
+are on the disk (90 KB): then a room that was seen before needs no disk. A pool gives memory in a row and takes it back to a mark
+(`machine/src/memory.rs`): first what stays, then what belongs to the room. With less memory than this the game says so in the panel.
+
+Pictures, bytes in memory (packed on the disk):
+
+| | `a500` | `aga` |
+|---|---|---|
+| Ground quay | 54,000 (19,863) | 92,160 (52,631) |
+| Ground shed | 36,000 (26,018) | 57,600 (35,834) |
+| Ground lamp room lit, dark | 36,000 (24,796), 36,000 (21,075) | 57,600 (32,684), 57,600 (29,285) |
+| Room quay, shed, lamp room | 3,886 (2,844), 9,508 (6,742), 7,924 (5,546) | 7,060 (5,526), 16,036 (9,533), 13,528 (7,486) |
+| Nell | 107,774 (57,241) | 171,728 (81,295) |
+| Barnaby | 122,816 (52,403) | 195,986 (103,842) |
+| Odile | 116,176 (42,457) | 185,128 (60,519) |
+| Letters, panel | 2,474 (1,466), 3,404 (2,098) | 2,474 (1,466), 3,468 (2,138) |
+
+`cargo run -p ami-pack -- numbers --machine a500` prints them anew, `-- look --out FOLDER` writes the pictures as the machine shows them.
+
+## Time
+Measured in the emulator (68000 at 7 MHz with the program in the slow memory at $C00000; the A1200's memory is not timed exactly there). A
+line of the beam is 64 microseconds, a tick has 313.
+
+| | `a500` | `aga` |
+|---|---|---|
+| Quay with one walking figure | 15 pictures a second | 24 |
+| A frame of a figure made ready: mirror and mask, by the processor, byte by byte | 580 to 700 lines | 320 to 390 |
+| Old place made clean and figure drawn, blitter | 65 to 90 | 80 |
+| A row of 18 letters into the panel | 208 | 80 |
+| Disk, with all waiting | 14 KB a second | 19 |
+| Unpacking (LZ4) | 72 KB a second | 200 |
+
+Aim on the `a500`: 12 pictures a second with two people who move, that is 4 ticks or 1252 lines for a picture:
+
+| | Lines |
+|---|---|
+| Rules, 4 ticks | 160 |
+| Two figures made ready, only when the frame changes | 400: needs words in place of bytes, and the mask by the blitter |
+| Clean and draw them, and what stands before them | 250 |
+| Words above a head | 100, once made |
+| Sentence, when it changes | 200 |
+| Vertical blank: pointer, music, 4 times | 80 |
+| Left | 60 |
+
+Time in the game is the clock, not pictures: `Game::tick` is called for every tick that went by, at most ten times for one picture.
+
+Rooms on the `a500`: a ground needs 1.4 to 1.9 seconds of disk and 0.5 to 0.8 of unpacking; from memory only the unpacking. Barnaby and
+Odile need 5 seconds once, when their room is first entered. The start at the quay with Nell and Barnaby: about 20 seconds, estimated. A sound is loaded with the first
+room that needs it.
+
+## Disk
+880 KB, 1760 sectors of 512 bytes, no file system. All numbers are big-endian, here and in all parts.
+
+| Sector | |
+|---|---|
+| 0, 1 | boot block, `start/boot.s`. At byte 1008 four longs: where the program begins, its bytes on the disk (whole sectors), of its image, to clear behind it |
+| 2, 3 | list of parts |
+| 4 on | program: the image, then its addresses to correct: a long with their number, a long each |
+| behind it | parts, each from the beginning of a sector |
+| 1738 to 1759 | the last cylinder: two tracks for saved games |
+
+List: head of 16 bytes, then 16 bytes for each part, at most 63.
+
+| Head | | Part | |
+|---|---|---|---|
+| 0..4 | `GANT` | 0 | kind |
+| 4..6 | format, 1 (`FORMAT`: one more whenever a byte changes) | 1, 2 | `id`, `sub` |
+| 6 | machine, 0 `a500`, 1 `aga` | 3 | disk, from 0 |
+| 7, 8 | this disk, number of disks | 4..6 | sector |
+| 9 | number of parts | 6, 7 | 1: packed, 0 |
+| 10..12 | 0 | 8..12 | bytes on the disk |
+| 12..16 | stamp: sum of the story part | 12..16 | bytes in memory |
+
+| Kind | `id`, `sub` | |
+|---|---|---|
+| 1 story | 0, 0 | not packed by `ami-pack` yet |
+| 2 words | 0, 0 | not packed yet |
+| 3 letters | 0, 0 | |
+| 4 panel | 0, 0 | |
+| 5 ground | room, number of the ground | |
+| 6 room | room, 0 | |
+| 7 figure | actor, room; or 255: fits in every room (the hero) | |
+| 8 sound | number of the sound, 0 | not packed yet |
+| 9 music | number of the piece, 0 | not packed yet |
+
+Rooms, actors, items, talks, scripts and vars have the number of their place in the alphabet, as in the maps of `adv-contract`
+(quay 1, Nell 1). Verbs are in the order of the story. Sounds and music too are in the order of the alphabet.
+
+Packing is LZ4 without a frame: a token (high half: letters, low half: length less 4; 15 goes on in further bytes until one is not 255),
+the letters, two bytes how far back, low byte first; the last piece has only letters.
+
+On the disk now 286 (`a500`) and 441 KB (`aga`) of 869, without story, words and sounds. With those (e: 30 + 112 and 30 + 163) both fit on one disk.
+
+## Parts, to the byte
+The code in `amiga/contract/src` reads all of these and is the truth where the two differ.
+
+**Letters** (`letters.rs`). 0 first code, 32; 1 number of letters n; 2..4 0. Then for the big and again for the small ones: n widths, n x 12
+rows of a byte, left dot highest; row 2 is the top of a capital. One dot between letters. Codes 32 to 126 are ASCII; others of
+the story follow from 127 on.
+
+**Panel** (`panel.rs`). 0, 1 number of icons and of pointers; 2..4 0; 32 colours; pointers of 68 bytes: the dot that points x, y, 0, 0, 16 rows of two words for
+sprite 0; icons of 400 bytes in the order of the items: 20 rows of 5 planes of 2 words. A colour is a word 0x0RGB (`a500`) or a long 0x00RRGGBB (`aga`).
+
+**Ground.** The bytes of the screen: 180 rows, in each all planes one after another. A plane of a row has width / 8 bytes, on the `aga`
+rounded up to 8. 480 wide: 60 or 64 bytes.
+
+**Room** (`room.rs`).
+
+| | |
+|---|---|
+| 0..2 | width in dots |
+| 2, 3, 4, 5 | number of grounds, palettes, layers; 0 |
+| 6..8, 8..10, 10..12 | where the palettes and the layers begin; 0 |
+| 12..16 | where the dots begin |
+| 16 on | grounds, 4 bytes: object, state, palette, 0. The first one whose object is in its state is shown; the last has 255 and always is |
+| palettes | 32 or 256 colours each |
+| layers | 16 bytes: 0 object or 255; 1 state or 255; 2 frames; 3 ticks for each; 4..6 x; 6..8 y; 8..10 baseline, 0: lies on the ground, else it hides who stands further back; 10 words; 11 rows; 12..16 where in the dots |
+| dots | small pictures: rows, in each all planes one after another, `words` words a plane. No mask: where all planes are 0 is a hole |
+
+**Figure** (`figure.rs`).
+
+| | |
+|---|---|
+| 0, 1; 2..4 | number of clips, 0; number of frames |
+| 4, 5 | width and height of the standing figure |
+| 6..8, 8..10, 10..12, 12..16 | where the order and the frames begin; 0; where the dots begin |
+| 16 on | clips, 8 bytes: 0 name (stand walk talk take low use shrug, then the story's own); 1 view (front, back, side); 2 pictures; 3 1: again and again; 4..6 first in the order; 6..8 pictures a tick in 1/65536, for `walk`: pictures a dot of the way |
+| order | a byte for each picture of each clip: number of the frame |
+| frames | 8 bytes: 0..4 where in the dots; 4, 5 left and top seen from the foot, signed; 6 words; 7 rows |
+
+Who looks left is the side view in a mirror. All frames are at size 1; the first version draws everybody at size 1 and leaves
+`ActorNow::size` to the rules (walking, clicks).
+
+**Sound** (`sound.rs`). 0..2 period; 2..4 length in words; 4 volume to 64; 5..8 0; signed samples, the first word is silence. Samples a second are 3,546,895 by
+the period.
+
+**Music** (`sound.rs`). 0..2 ticks of a round; 2 waves; 3 voices, at most 3; 4..6 where the waves begin; 6..12 where the notes of each voice begin; 12..16 0.
+A wave: where its samples begin, its length in words (a word each). A note, 8 bytes: 0..2 ticks since the last one; 2..4 period, 0 ends the voice; 4 wave;
+5 volume; 6 ticks to rise; 7 ticks for each step down, 0 holds.
+
+**Words** (`story.rs`). 0..2 number n; 2..4 0; n + 1 places (a word, from the beginning of the letters); the letters. Spoken lines are already broken for the
+screen: 10 begins a row, 12 the next part. A part is shown for max(60, (123 + 11 x letters) / 4) ticks, as on the PC.
+
+**Story** (`story.rs`). One part below 64 KB; a place is a word from its beginning, a text is a number in the words, 0xffff none; a number of 255 none.
+
+| Head, 40 bytes | |
+|---|---|
+| 0 to 11 | hero; numbers of verbs, vars, actors, items, rooms, objects, talks, scripts, memories of `turns` and `any`, options, clips |
+| 12..14, 14..16 | places of the first block, text of the title |
+| 16..32 | where the tables begin: verbs, vars, actors, items, rooms, objects, talks, scripts |
+| 32..40 | 0 |
+
+| Table | Bytes of a row | |
+|---|---|---|
+| Verb | 6 | 0..2 text; 2..4 text before the second thing; 4..6 last answers: memory, count, places of blocks |
+| Var | 4 | value at the start |
+| Actor | 16 | 0..2 text; 2..4 dots a second in 1/256; 4..8 colour; 8 verb; 9, 10 width and height for clicks; 12..14 answers; 14..16 lengths of its clips, a word of ticks each |
+| Item | 4 | 0..2 text; 2..4 answers |
+| Room | 14 | 0..2 text; 2..4 width; 4..6, 6..8 blocks on entering and leaving; 8..10 floor; 10..12 sizes: a byte with their number, then words y and size in 1/256; 12, 13 first object and number of them |
+| Object | 26 | 0..2 text; 2..10 x y w h; 10..14 where to stand; 14 facing; 15 state; 16 flags: 1 hidden, 2 exit; 17 verb; 18..20 answers; 20 room, 21 facing, 22..26 spot of an exit |
+| Talk | 6 | 0..2 first block; 2 first option; 3 number of options; 4..6 where they are |
+| Option | 8 | 0..2 text; 2..4 condition, 0 always; 4..6 block; 6 flags: 1 once, 2 silent |
+| Script | 2 | block |
+| Answer | 6 | 0 verb, 255 ends the list; 2..4 second thing; 4..6 block |
+
+A thing is a word: the number of an object, 0x100 + item, 0x200 + actor. A block is a row of statements that ends with 0; a block inside of another lies
+elsewhere. b a byte, w a word, B place of a block, e an expression:
+
+| | | | |
+|---|---|---|---|
+| 1 say b who w text | 9 if B then B else e | 17 show b object | 25 end of talk |
+| 2 walk b who b flags w x w y | 10 while B e | 18 hide b object | 26 sound b |
+| 3 walk near b who b flags w thing | 11 turns b memory b count B... | 19 wait w ticks | 27 music b, 255 silence |
+| 4 face b who b facing | 12 any, as turns | 20 cutscene B | 28 look w x w y, x -32768: the hero |
+| 5 play b who b clip b flags | 13 put b who b room b facing w x w y | 21 start b script | 29 fade b 1 to black w ticks |
+| 6 get b item | 14 remove b who | 22 stop b script | 30 return |
+| 7 lose b item | 15 hero b who | 23 call b script | 31 end |
+| 8 set b var e | 16 state b object b state | 24 talk b | |
+
+Flags: 1 wait for it, 2 hold the last picture. An expression is read with a stack and ends with 0: 1 small number b; 2 number, 4 bytes; 3 var b; 4 has b item;
+5 state of b object; 6 b actor in b room; 7 visited b room; 8 not; 9 and; 10 or; 11 same; 12 differs; 13 less; 14 more; 15 plus; 16 minus.
+Yes is 1. States and texts of vars are numbers in one list of names in the order of the alphabet.
+
+A floor: 0 outlines to walk in, 1 holes, 2 corners c, 3 rims; the outlines: a byte points, a 0, the points; the corners (two words); c x c bytes: the corner to go to next, 255 none,
+and a 0 if c x c is odd; c x c words: length of that way; the rims (four words). Spots are in 1/16 dots. The packer works out the ways with
+`adv-core`'s own floor, so the Amiga only looks them up.
+
+**Saved game** (`disk.rs`: `seal`, `open`). A track of 5632 bytes: 0..4 `SAVE`; 4..6 format; 6..8 length; 8..12 stamp of the story; 12..16 its number; 16..20 sum (FNV-1a);
+20..32 0; 32 on up to 4096 bytes from `Game::save`. There is one game, in two tracks by turns: the older one is written over, so a disk that is taken out too early costs only the
+last save. A protected disk (`Fault::Protected`) is said in the panel, and the game goes on.
+
+## The parts and who talks to whom
+```
+ami-pack (PC) --files--> ami-game --Input--> ami-rules --Scene, Event--> ami-game --Now, Board--> ami-screen
+                                                                          \--Sound, Music--> ami-sound
+ami-contract: formats and types for all        ami-machine: memory, disk, mouse, keys, vertical blank
+```
+| Folder | Owner | Its face |
+|---|---|---|
+| `amiga/contract` | all; changes are told to all, `FORMAT` goes up | types and readers of all parts |
+| `amiga/pack` | packer | `ami-pack disk, numbers, look` |
+| `amiga/rules` | rules | `Game::new, tick, input, event, scene, hit, likely, save, load`; runs on the PC too |
+| `amiga/screen` | screen | `Screen::new, colours, board, write, stop`; `Stage::new, renew, draw`; `pointer::change` |
+| `amiga/sound` | sound | `start, play, music, allow, stop`; runs in hook 1 of the vertical blank |
+| `amiga/game` | joiner | main loop, loading, clicks, menu, saved games |
+| `amiga/machine`, `start`, `test`, `make.py`, `made` | joiner | `Machine { chip, other, disk }`, `input::mouse, press`, `time::ticks, lines, wait_tick, hook` |
+
+Nobody but the game knows all: rules do not draw, the screen does not load. One round:
+```rust
+while let Some(press) = input::press() { /* place(), Game::hit, Game::likely -> game.input(..) */ }
+for _ in 0..passed.min(10) { game.tick(); }
+game.scene(&mut scene);
+while let Some(event) = game.event() { /* Entered(room): fade, stop sounds, load, Stage::new; Sound, Music: play */ }
+screen.board(&board, place(x, y - PANEL_TOP, rows));
+stage.draw(&mut screen, &Now { scene: &scene, room, figures, story, words, camera });
+```
+Everything that is played or shown must stay where it is until it is not used any more: `ami_sound::stop()` and a black screen come
+before `Pool::back`.
+
+### Rules that must come out the same
+In whole numbers, but the same game. The test belongs to the rules (`cargo test -p ami-rules`): play `story/first/walkthrough.txt` in `adv-core` (tick 0.02 seconds) and
+in `ami-rules`, and after each step, when both are at rest, compare room, states, items, vars, lines to say, and the row of events
+and spoken lines since the last step. Places may differ by one dot, times by two ticks for each line or walk.
+What `adv-core` has fixed: at most 20,000 statements a tick, 900 seconds for a script; one stands 36 dots beside an actor; speed 60 dots a second at size 1;
+clips last 0.75 (take, low), 0.5 (use), 0.65 (shrug), else 0.8 seconds if the figure does not say (the packer writes the real lengths);
+the smallest object under a click wins, an actor if the feet are not above the object's lower rim; the hero is never in the way;
+chance is splitmix64 with the seed. Pictures do not drift here (`hit_moved` with 0).
+
+## Tests
+`.github/workflows/amiga.yml`, for every push that touches the Amiga, the story or the pictures:
+- `rules`: tests of `contract`, `pack`, `rules` on the PC, and `make.py check`.
+- `disks`: makes both disks (artifact `amiga-disks`) and starts them (artifact `amiga-pictures`). The emulator is the core of vAmiga (MPL-2.0) without a
+  window and without sound, driven by `amiga/test/look.cpp`; the ROM is AROS (its own free licence). Both are fetched there and never shipped. The same orders
+  give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys and keeps pictures; `test/look.py` has
+  the list of tries. 36 seconds of the Amiga take 2.
+
+Honest limits: this AROS does not start on 1 MB, so the `a500` gets 2 MB more there. Our boot block puts the game into the slow memory at $C00000 and our pool takes only that, as on the real one. An older AROS starts on 1 MB but
+takes half of it; there the test is that the game says so. A real Kickstart 1.3, its trackdisk.device and a real drive are not in the
+test. The emulator does not count the A1200's memory exactly.
+
+Looked at and not taken: the console programs of vAmiga alone (no order to move the mouse, one picture a run), libretro-uae (needs a front end of its own), FS-UAE and Amiberry (want a screen).
+
+## Next
+1. Packer: story, words, sounds, music; a floor for each room; checks (sizes, `look` is verb 0). `lamproom.adv` here still counts in metres (`space`); its painted
+   form in dots must be merged first, for the Amiga knows only dots.
+2. Rules, with the test above. 3. Screen: `Stage`, `Board`, quicker figures. 4. Sound. 5. Game: main loop, loading with what stays in memory, menu, saved games.
+6. On a real Kickstart 1.3 and 3: start, speed, keys, saving.

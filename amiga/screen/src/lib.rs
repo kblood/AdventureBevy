@@ -5,8 +5,10 @@
 #![no_std]
 
 pub mod blit;
+pub mod board;
 pub mod copper;
 pub mod pointer;
+pub mod stage;
 pub mod text;
 
 use ami_contract::{Machine, PANEL_HIGH, ROOM_HIGH, WIDE, letters::Letters, panel::Pictures};
