@@ -60,19 +60,13 @@ pub enum Fault {
 }
 
 impl<'a> Game<'a> {
-    /// A new game. The same `seed` gives the same chances as on the PC.
-    pub fn new(story: Story<'a>, words: Words<'a>, seed: u64) -> Game<'a> {
-        let mut game = Game::made(story, words, seed);
-        game.spawn(Kind::Start, NO, Frame::new(What::Block, ROOT, story.start()));
-        game.run();
-        game
-    }
-
-    fn made(story: Story<'a>, words: Words<'a>, seed: u64) -> Game<'a> {
+    /// Nothing yet: `begin` or `load` comes next. The game has 2.5 KB and the stack of an Amiga 8, so it must stay in one place, a
+    /// `static`, and is never given back by value.
+    pub const fn empty() -> Game<'a> {
         Game {
-            story,
-            words,
-            s: State::new(&story, seed),
+            story: Story(&[]),
+            words: Words(&[]),
+            s: State::EMPTY,
             events: [Event::Ended; EVENTS],
             first: 0,
             waiting: 0,
@@ -81,6 +75,20 @@ impl<'a> Game<'a> {
             #[cfg(test)]
             said: vec![],
         }
+    }
+
+    /// A new game. The same `seed` gives the same chances as on the PC.
+    pub fn begin(&mut self, story: Story<'a>, words: Words<'a>, seed: u64) {
+        self.clear(story, words);
+        self.s.begin(&story, seed);
+        self.spawn(Kind::Start, NO, Frame::new(What::Block, ROOT, story.start()));
+        self.run();
+    }
+
+    fn clear(&mut self, story: Story<'a>, words: Words<'a>) {
+        (self.story, self.words) = (story, words);
+        self.s = State::EMPTY;
+        (self.first, self.waiting, self.skip, self.fault) = (0, 0, None, 0);
     }
 
     /// What happened, the oldest first.
@@ -297,23 +305,24 @@ impl<'a> Game<'a> {
         if good { tape.at } else { 0 }
     }
 
-    /// Goes on from there. The first events are `Entered` with the room shown, and `Music` if there was any. None: damaged. Whether it
-    /// is of the same story is for `disk::open` to say.
-    pub fn load(story: Story<'a>, words: Words<'a>, from: &[u8]) -> Option<Game<'a>> {
-        let mut game = Game::made(story, words, 0);
+    /// Goes on from there. The first events are `Entered` with the room shown, and `Music` if there was any. `false`: damaged, and there
+    /// is no game now. Whether it is of the same story is for `disk::open` to say.
+    pub fn load(&mut self, story: Story<'a>, words: Words<'a>, from: &[u8]) -> bool {
+        self.clear(story, words);
         let mut tape = Tape::from(from);
-        let good = game.s.all(&mut tape, &story) && tape.at == from.len();
-        let s = &game.s;
-        if !good || s.hero >= story.actors() || (s.room >= story.rooms() && s.room != NO) {
-            return None;
+        let good = self.s.all(&mut tape, &story) && tape.at == from.len();
+        let (room, music) = (self.s.room, self.s.music);
+        if !good || self.s.hero >= story.actors() || (room >= story.rooms() && room != NO) {
+            self.clear(story, words);
+            return false;
         }
-        if s.room != NO {
-            game.tell(Event::Entered(s.room));
+        if room != NO {
+            self.tell(Event::Entered(room));
         }
-        if game.s.music != NO {
-            game.tell(Event::Music(Some(game.s.music)));
+        if music != NO {
+            self.tell(Event::Music(Some(music)));
         }
-        Some(game)
+        true
     }
 }
 
