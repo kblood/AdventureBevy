@@ -8,19 +8,46 @@ everything on this page.
   its own line.
 - `#` begins a comment. Indentation means nothing. Write one statement a line: a name must stand in the same line
   as the word it belongs to, and after a fault reading goes on in the next line.
-- A name is letters, digits and `_`. Rooms, talks, scripts, vars and verbs each have their own names. Objects, actors and
+- A name is letters, digits and `_`, and does not begin with a digit. Rooms, talks, scripts, vars and verbs each have their own names. Objects, actors and
   items share theirs, over all rooms: `use lamp` must mean one thing.
 - Not allowed as names: `yes no not and or is in has state visited off nowait hold`, and for rooms the words that begin a
   part of a file.
 - Places are `x,y`. In a `flat` room they are points of the picture, y down. In a `space` room they are metres on the
   floor: x to the right, y towards the viewer.
 
+## Start and files
+
+    AdventureBevy --story my/story              # plays it; without it: story/first
+    AdventureBevy --story my/story --shots my/story/shots.txt --out pictures    # plays a file of steps, see the end of this page
+
+Also `--size 1600x900`, `--sharp`, `--silent`, `--look code`; they hold for this one start. With `--story` the warnings are
+shown on a page before the game begins; faults always are. Both, and everything that is missing among the files below, go
+to `log.txt` in the folder of the saved games: `%LOCALAPPDATA%\AdventureBevy`, or `~/.local/share/AdventureBevy`.
+
+The folder `assets` is looked for beside the story folder and up to three folders above its files, then beside the program.
+Nothing in it is needed to begin with: a room without pictures is drawn from its areas, a person is a stand-in.
+
+    icons/<icon>.png                                 of an item, 16 to 20 dots
+    sounds/<name>.ogg, music/<name>.ogg              or `.wav`; without a file some names have a sound made by the program
+    actors/<look>/sheet.png, sheet.json              for flat rooms; actors/<look>/<any name>/... for a choice in the settings
+    actors/<look>/model.glb                          for rooms in space, with its clips: stand, walk, talk, take ...
+    rooms/<look>/room.json                           of a flat room, and the pictures it names
+    rooms/<look>/room.glb                            of a room in space
+
+`room.json` is `{"layers": [ ... ]}`, from the back to the front. A layer has a `file` and its place `at: [x, y]`, and
+where they are wanted: `drift` (1 goes with the room, less is farther away), `baseline` (who stands above this y is behind
+the layer; without it everybody is in front of it), `of` and `state` (shown only while this object is there and in this
+state), `frames` side by side in the file and `fps`. `sheet.json` is type `Sheet` in `crates/adv-contract`, which has every
+field explained. In `room.glb` a node belongs to an object when it has its name or its `look`; `door.open` is shown only in
+the state `open`.
+
 ## Parts of a file
 
     story "The Lamp at Gannet Point" hero nell       # once: the title and who the player leads
 
     start {                                          # once: runs when a new game begins
-      put nell in quay at 30,168 right               # it must bring the hero to a room
+      put barnaby in quay at 336,160 left            # first whoever is there already:
+      put nell in quay at 30,168 right               # it must bring the hero to a room, and that room's `enter` runs at once
     }
 
     verb look "Look at"                              # in the order in which they are shown
@@ -62,8 +89,17 @@ the first. They answer for things, items, people and pairs alike, so write sever
     on take, use { ... }                # the same for several verbs
     on use with rope, hook { ... }      # the item used ON this thing; several items share the block
 
-`on use with oil` in `lantern` answers "use oil with lantern". For two items write it on both, best with a `call` to one
-script. A thing can have only one answer for the same verb and item. Blocks that are shared also share their `turns`.
+`on use with oil` in `lantern` answers "use oil with lantern". For two items it is enough to write it on one of them. The
+verb needs a `joiner`. A thing can have only one answer for the same verb and item. Blocks that are shared also share
+their `turns`.
+
+The player can always do the next thing, and that cuts the answer off, at a line, a walk, a `wait` or a clip. What belongs
+together must stand together, without anything to wait for in between, or in a `cutscene`:
+
+    on take { hide coin  ida: "Mine now. It was nobody's before."  get rope }     # wrong: one click, and there is no rope
+    on take { hide coin  get rope  ida: "Mine now. It was nobody's before." }     # right
+
+The hero has answers too. They are reached with a verb or an item in hand; a plain click on the hero goes to the floor.
 
 Without an answer for just this pair, on either of two items, comes a `fallback use`, never the plain `on use` of one of
 them: a herring does not open the trapdoor because a hand does.
@@ -103,7 +139,10 @@ them: a herring does not open the trapdoor because a hand does.
       on look { nell: "The quay is out there, with all its weather." }
     }
 
-An exit is always open. For a door that is sometimes shut, use an object: `on use { if ... { put nell in quay at 5,160 } }`.
+An exit has no lock: a plain click always leads out. Its `on use` is only what is said when the player picks that verb by
+hand. With a `default` verb that has an answer of its own, the plain click runs that answer instead of leaving, and the
+answer must bring the hero out. For a door that is sometimes shut, better use an object:
+`on use { if ... { put nell in quay at 5,160 } }`. What `leave` of a room does is always done to its end.
 
 ### Talks
 
@@ -120,6 +159,8 @@ An exit is always open. For a door that is sometimes shut, use an object: `on us
       }
     }
 
+Put new options below the old ones once people have saved games: what was chosen is remembered by the number of the option.
+
 `once`, `silent` and `if` can stand in any order. After an option the same talk goes on, unless its block ends the talk or
 begins another one. Give every talk an option that is always there and ends it.
 
@@ -129,7 +170,7 @@ begins another one. Give every talk an option that is always there and ends it.
 
     walk nell to 200,165                # to a place, and waits until the actor is there
     walk nell to bell                   # to where one stands to use an object, or to an actor
-    walk cat to 90,160 nowait           # goes on at once
+    walk cat to 90,160 nowait           # goes on at once; so does a script started with `start`: its lines wait for each other
     face nell left                      # left, right, front, back
     play nell take                      # a clip once, and waits for its end: take, low, use, shrug, or one of your own
     play nell use hold                  # stays in the last picture until the next clip
@@ -168,13 +209,13 @@ begins another one. Give every talk an option that is always there and ends it.
     sound bell                          # names of files
     music harbour
     music off
-    look at 240                         # moves the view to this x; `240,90` in space
+    look at 240                         # moves the view to this x; only in flat rooms, the camera in space stands still
     look at hero                        # the view follows the hero again
     fade out 1                          # to black, in seconds
     fade in 1
 
     return                              # ends this script or answer
-    end story
+    end story                           # nothing after `end story`, `return`, `end talk` or a `talk` in an option is done
 
 ## Conditions
 
@@ -182,7 +223,7 @@ begins another one. Give every talk an option that is always there and ends it.
     has oil                             the hero has this item
     state trapdoor is open              also `is not`. The word must be a state the object is given somewhere
     nell in quay                        an actor is in a room
-    visited lamproom                    the hero has been in this room
+    visited lamproom                    the hero has been in this room; not yet yes in its first `enter`
     pane_at is 3                        also `is not`, `<`, `>`, and `+` `-` between numbers
     name is "Nell"
     not a      a and b      a or b      ( ... )
@@ -194,17 +235,18 @@ begins another one. Give every talk an option that is always there and ends it.
 Every spoken line and every option has a key made of its place and its number there: `quay.bell.use.2` is the second line of
 `on use` of the bell in the quay, `quay.crates.use.with.boathook.1` one in `on use with boathook`,
 `talk.barnaby_first.3` the third option and `talk.barnaby_first.3.1` the first line in it. Others begin with `actor.`,
-`item.`, `script.`, `fallback.` or `start`. Changes elsewhere leave a key as it is; a new line in the same block moves the
-ones after it. `turns` and `any` remember where they are by such a place too.
+`item.`, `script.`, `fallback.` or `start`. Changes elsewhere leave a key as it is; a new line in the same answer, also inside
+its inner blocks, moves the ones after it, and so does a new option in the same talk. `turns` and `any` remember where they are by such a place too.
 
 ## Faults and warnings
 
-A fault looks like `quay.adv:15: there is no room `hal`, did you mean `hall`?`. All faults come at once. When a `}` is
+A fault looks like `quay.adv:15: there is no room `hal`, did you mean `hall`?`. All faults come at once. One mistake is told once. When a `}` is
 missing, the reader sees it at the next word that cannot stand inside a block and goes on as if it were there. If the end
 of the file comes first, it names the `{` that was still open; the forgotten `}` is then somewhere after it.
 
 Warnings: rooms, actors, talks and scripts that no way leads to, items nobody can get or that fit nothing, vars that are
-never asked for or never change, hidden objects that are never shown, places to stand that are not on the floor, things
+never asked for or never change, answers that a click can cut in two, statements that are never reached, exits whose plain
+click leads nowhere, talks without an option that is always there and ends them, `look at` in space, hidden objects that are never shown, places to stand that are not on the floor, things
 without an answer to `look`, verbs without a `fallback`, a story that cannot end. They look at whether a way is written
 down, not at whether its conditions can come true: play the story for that.
 
@@ -217,7 +259,8 @@ story.
     click bell                          a plain click
     look bell                           any verb with a thing in the room or an item
     use lens with red_glass
-    choose Will you take me across      the option with these words, or the first that begins with them
+    choose Will you take me across      the option with these words, or the first that begins with them; a comment after it
+                                        needs two spaces before its `#`, so that `choose Cabin #2` works
     next                                ends the line that is being said, or the part of it that is shown
     skip                                to the end of the cutscene
     wait 1.5

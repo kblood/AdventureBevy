@@ -8,21 +8,28 @@ use std::{
 
 /// A file or folder that belongs to the program: as given, beside the program or up to three folders above it, or in the project.
 pub fn find(name: &Path) -> Option<PathBuf> {
+    let here = std::env::current_dir().ok().map(|p| p.join(name)).filter(|p| p.exists());
+    here.map(whole).or_else(|| beside(name))
+}
+
+/// The same without the current folder.
+fn beside(name: &Path) -> Option<PathBuf> {
     let program = std::env::current_exe().ok();
     let above = program.iter().flat_map(|p| p.ancestors().skip(1).take(4)).map(Path::to_path_buf);
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let here = std::env::current_dir().ok();
-    let found = here.into_iter().chain(above).chain([project]).map(|p| p.join(name)).find(|p| p.exists())?;
-    // Bevy joins a relative folder with a place of its own.
-    let whole = std::path::absolute(&found).unwrap_or(found);
-    Some(whole.components().collect())
+    above.chain([project]).map(|p| p.join(name)).find(|p| p.exists()).map(whole)
+}
+
+/// Bevy joins a relative folder with a place of its own.
+fn whole(found: PathBuf) -> PathBuf {
+    std::path::absolute(&found).unwrap_or(found).components().collect()
 }
 
 /// The folder with pictures, models and sounds: that of the story first, beside its files or up to three folders above them. Only
 /// then the one of the program, and never one that just happens to lie where it was started.
 pub fn assets(story: Option<&Path>) -> Option<PathBuf> {
     let own = story.into_iter().flat_map(|s| s.ancestors().take(4)).map(|p| p.join("assets")).find(|p| p.is_dir());
-    own.or_else(|| find(Path::new("assets")))
+    own.map(whole).or_else(|| beside(Path::new("assets")))
 }
 
 /// Writes a line into the file beside saved games: a program with a window often has nowhere else to say it.
