@@ -17,7 +17,7 @@ boot:
     move.l %a1,%a4              | the request
     moveq #1,%d7                | colour of the fault that stopped us
 
-    | VPOSR has the number of Agnus. Bit 9 is only in that of Alice ($22, $23, with NTSC $32, $33), so this is an A1200 or A4000,
+    | VPOSR tells which Agnus it is. Bit 9 is only in that of Alice ($22, $23, with NTSC $32, $33), so this is an A1200 or A4000,
     | also if Kickstart was told to play an older machine: the program sets the chips itself.
     move.w 0xdff004,%d0
     btst #9,%d0
