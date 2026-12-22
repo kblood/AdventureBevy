@@ -1,6 +1,7 @@
 //! All memory is taken at the start, in two pieces, and handed out one after another. What a room needs is given back at once.
 
 use crate::os;
+use core::mem::MaybeUninit;
 
 /// What the system keeps for itself: trackdisk.device has its buffers already.
 const LEFT_CHIP: u32 = 12 * 1024;
@@ -27,6 +28,12 @@ impl Pool {
         let part = unsafe { core::slice::from_raw_parts_mut(self.from.add(self.used), bytes) };
         self.used += size;
         Some(part)
+    }
+    /// Place for something that is too large for the stack.
+    pub fn place<T>(&mut self) -> Option<&'static mut MaybeUninit<T>> {
+        const { assert!(align_of::<T>() <= 8) }
+        // SAFETY: as large as it must be, and `MaybeUninit` may hold anything.
+        self.take(size_of::<T>()).map(|b| unsafe { &mut *b.as_mut_ptr().cast() })
     }
     pub fn mark(&self) -> Mark {
         Mark(self.used)

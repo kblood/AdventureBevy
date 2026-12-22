@@ -20,6 +20,7 @@ pub const BLTAMOD: usize = 0x064;
 pub const BLTDMOD: usize = 0x066;
 pub const BLTADAT: usize = 0x074;
 pub const COP1LC: usize = 0x080;
+pub const COPJMP1: usize = 0x088;
 pub const DIWSTRT: usize = 0x08e;
 pub const DIWSTOP: usize = 0x090;
 pub const DDFSTRT: usize = 0x092;

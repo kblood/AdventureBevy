@@ -103,6 +103,15 @@ impl<'a> List<'a> {
     pub fn read(b: &'a [u8]) -> Option<List<'a>> {
         (b.len() >= HEAD && long(b, 0) == MAGIC && word(b, 4) == FORMAT && b.len() >= HEAD + b[9] as usize * PART).then_some(List(b))
     }
+    /// The head alone, from the first sector. None: as in `read`.
+    pub fn head_of(b: &[u8]) -> Option<Head> {
+        (b.len() >= HEAD && long(b, 0) == MAGIC && word(b, 4) == FORMAT).then(|| Head {
+            machine: b[6],
+            disk: b[7],
+            disks: b[8],
+            stamp: long(b, 12),
+        })
+    }
     pub fn head(&self) -> Head {
         let b = self.0;
         Head { machine: b[6], disk: b[7], disks: b[8], stamp: long(b, 12) }

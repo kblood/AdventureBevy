@@ -98,6 +98,10 @@ impl<'a> Pictures<'a> {
     pub fn new(bytes: &'a [u8], machine: Machine) -> Pictures<'a> {
         Pictures { bytes, colours: 32 * machine.colour_bytes() }
     }
+    /// How many items have one.
+    pub fn icons(&self) -> usize {
+        self.bytes[0] as usize
+    }
     pub fn palette(&self) -> &'a [u8] {
         &self.bytes[4..4 + self.colours]
     }

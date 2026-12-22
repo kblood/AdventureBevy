@@ -39,7 +39,8 @@ impl Face {
 pub struct Letters<'a>(pub &'a [u8]);
 
 impl<'a> Letters<'a> {
-    fn face(&self, face: Face) -> (&'a [u8], &'a [u8]) {
+    /// All widths, and all rows of all letters.
+    pub fn face(&self, face: Face) -> (&'a [u8], &'a [u8]) {
         let n = self.0[1] as usize;
         let b = &self.0[4 + face as usize * n * (1 + ROWS)..];
         (&b[..n], &b[n..n + n * ROWS])

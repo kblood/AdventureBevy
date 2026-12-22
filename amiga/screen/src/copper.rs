@@ -1,7 +1,7 @@
 //! The copper list: colours, where the pictures lie, and the change from the room to the panel.
 
 use crate::{MACHINE, blit::Bitmap};
-use ami_contract::{GAP, Machine, ROOM_HIGH, WIDE};
+use ami_contract::{GAP, Machine, POINTER, ROOM_HIGH, WIDE, WORDS};
 use ami_machine::{chips::*, memory::Pool};
 
 /// First line and first dot of the picture on a PAL screen.
@@ -13,7 +13,7 @@ const FETCH: usize = if AGA { 64 } else { 16 };
 /// Where the last fetch of a line begins: that one is still made.
 const LAST: u16 = if AGA { 0xb8 } else { 0xd0 };
 /// Words of a list, with room to spare.
-const WORDS: usize = if AGA { 1400 } else { 240 };
+const LONG: usize = if AGA { 1400 } else { 240 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
@@ -27,6 +27,24 @@ pub struct List {
     /// Where the values begin that change.
     colours: [usize; 2],
     room: usize,
+    /// The colours that are written there now.
+    written: [Colours; 2],
+}
+
+/// A palette as it lies in a part, how dark it is, 0 clear to 64 black, and the colours of the two voices, 0x00RRGGBB. The
+/// pointer and the voices keep their light.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Colours {
+    pub palette: *const u8,
+    pub count: usize,
+    pub fade: u8,
+    pub voices: [u32; 2],
+}
+
+impl Colours {
+    pub fn new(palette: &[u8], fade: u8, voices: [u32; 2]) -> Colours {
+        Colours { palette: palette.as_ptr(), count: palette.len() / MACHINE.colour_bytes(), fade, voices }
+    }
 }
 
 const fn planes_on(count: usize) -> u16 {
@@ -40,10 +58,10 @@ const fn bank(nr: usize, low: bool) -> u16 {
 
 impl List {
     pub fn new(chip: &mut Pool, panel: &Bitmap, sprites: [u32; 2]) -> Option<List> {
-        let bytes = chip.take(WORDS * 2)?;
+        let bytes = chip.take(LONG * 2)?;
         // SAFETY: the pool gives even addresses.
-        let words = unsafe { core::slice::from_raw_parts_mut(bytes.as_mut_ptr().cast::<u16>(), WORDS) };
-        let mut l = List { words, used: 0, colours: [0; 2], room: 0 };
+        let words = unsafe { core::slice::from_raw_parts_mut(bytes.as_mut_ptr().cast::<u16>(), LONG) };
+        let mut l = List { words, used: 0, colours: [0; 2], room: 0, written: [Colours::new(&[], 0, [0; 2]); 2] };
         if AGA {
             l.put(FMODE, 3);
             l.put(BPLCON4, 0x0011);
@@ -124,21 +142,33 @@ impl List {
         unsafe { (&raw mut self.words[at + 1]).write_volatile(value) }
     }
 
-    /// Writes a palette as it lies in a part. `fade`: 0 clear to 64 black.
-    pub fn colours(&mut self, part: Part, palette: &[u8], fade: u8) {
+    /// Writes a palette, if it is not there yet.
+    pub fn colours(&mut self, part: Part, new: Colours) {
+        if core::mem::replace(&mut self.written[part as usize], new) == new {
+            return;
+        }
+        // SAFETY: a palette stays where it is as long as its room.
+        let palette = unsafe { core::slice::from_raw_parts(new.palette, new.count * MACHINE.colour_bytes()) };
         let first = self.colours[part as usize];
-        let light = 64 - fade.min(64) as u16;
+        let light = 64 - new.fade.min(64) as u16;
         for (i, c) in palette.chunks_exact(MACHINE.colour_bytes()).enumerate() {
+            let fixed = (POINTER as usize..POINTER as usize + 3).contains(&i);
+            let voice = WORDS.iter().position(|w| *w as usize == i).filter(|_| part == Part::Room);
+            let light = if fixed || voice.is_some() { 64 } else { light };
+            let c = match voice {
+                Some(v) if AGA => new.voices[v],
+                Some(v) => new.voices[v] >> 12 & 0xf00 | new.voices[v] >> 8 & 0xf0 | new.voices[v] >> 4 & 15,
+                None if AGA => u32::from_be_bytes([c[0], c[1], c[2], c[3]]),
+                None => u16::from_be_bytes([c[0], c[1]]) as u32,
+            };
+            let dim = |v: u32| if light == 64 { v as u16 } else { v as u16 * light >> 6 };
             if AGA {
-                let dim = |v: u8| if fade == 0 { v as u16 } else { v as u16 * light >> 6 };
-                let (r, g, b) = (dim(c[1]), dim(c[2]), dim(c[3]));
+                let (r, g, b) = (dim(c >> 16 & 255), dim(c >> 8 & 255), dim(c & 255));
                 let at = first + (i / 32) * 132 + 2 + (i % 32) * 2;
                 self.set(at, (r & 0xf0) << 4 | g & 0xf0 | b >> 4);
                 self.set(at + 66, (r & 15) << 8 | (g & 15) << 4 | b & 15);
             } else {
-                let c = u16::from_be_bytes([c[0], c[1]]);
-                let dim = |v: u16| if fade == 0 { v } else { v * light >> 6 };
-                self.set(first + i * 2, dim(c >> 8) << 8 | dim(c >> 4 & 15) << 4 | dim(c & 15));
+                self.set(first + i * 2, dim(c >> 8 & 15) << 8 | dim(c >> 4 & 15) << 4 | dim(c & 15));
             }
         }
     }
@@ -160,9 +190,23 @@ impl List {
         self.set(at + 10 + page.planes * 4, planes_on(page.planes));
     }
 
-    /// From the next picture of the beam on.
-    pub fn show(&self) {
-        set_long(COP1LC, address(self.words.as_ptr()));
+    /// No room: one empty row (address, bytes) again and again. With its planes on, the pointer is seen on the oldest chips too.
+    pub fn dark(&mut self, row: u32) {
+        let (start, _, shift) = fetch(0);
+        let step = -(WIDE as i16 / 8) as u16;
+        for (i, v) in [shift, start, LAST, step, step].into_iter().enumerate() {
+            self.set(self.room + i * 2, v);
+        }
+        for p in 0..MACHINE.planes() {
+            self.set(self.room + 10 + p * 4, (row >> 16) as u16);
+            self.set(self.room + 12 + p * 4, row as u16);
+        }
+        self.set(self.room + 10 + MACHINE.planes() * 4, planes_on(MACHINE.planes()));
+        self.written[Part::Room as usize].count = 0;
+    }
+
+    pub fn address(&self) -> u32 {
+        address(self.words.as_ptr())
     }
 }
 
