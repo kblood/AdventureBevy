@@ -1,0 +1,128 @@
+//! Letters, icons and pointers.
+
+use crate::{
+    Made,
+    palette::{Count, Palette},
+};
+use adv_contract::Story;
+use adv_view::{
+    art::Art,
+    letters::{self, Face},
+    pixels::{Pic, ink},
+};
+use ami_contract::{
+    Machine,
+    disk::Kind,
+    letters::{ABOVE, FIRST, ROWS},
+    panel::{DIM, ICON, LINE, NIGHT, PALE, POINTER_ROWS, WARM},
+};
+
+/// ASCII. A story with further letters needs them here, and the packer of texts must know their codes.
+const LAST: u8 = 126;
+
+pub fn letters() -> Made {
+    let count = LAST - FIRST + 1;
+    let mut bytes = vec![FIRST, count, 0, 0];
+    for face in [Face::Big, Face::Small] {
+        let mut rows = vec![];
+        for c in (FIRST..=LAST).map(char::from) {
+            let text = c.to_string();
+            bytes.push(letters::width(face, &text) as u8);
+            let mut pic = Pic::new(8, ROWS as i32);
+            letters::write(&mut pic, face, 0, ABOVE as i32, &text, ink(0xffffff));
+            rows.extend((0..ROWS as i32).map(|y| (0..8).fold(0u8, |b, x| b << 1 | (pic.at(x, y)[3] > 0) as u8)));
+        }
+        bytes.extend(rows);
+    }
+    Made { kind: Kind::Letters, id: 0, sub: 0, name: "letters".into(), bytes }
+}
+
+/// `.` nothing, `#` edge, `o` fill, `x` mark. The first number is the dot that points.
+const POINTERS: [((u8, u8), [&str; POINTER_ROWS]); 2] = [
+    (
+        (0, 0),
+        [
+            "#...............",
+            "##..............",
+            "#o#.............",
+            "#oo#............",
+            "#ooo#...........",
+            "#oooo#..........",
+            "#ooooo#.........",
+            "#oooooo#........",
+            "#ooooooo#.......",
+            "#oooo####.......",
+            "#o#oo#..........",
+            "##.#oo#.........",
+            "#..#oo#.........",
+            "....##..........",
+            "................",
+            "................",
+        ],
+    ),
+    (
+        (5, 7),
+        [
+            "###########.....",
+            "#ooooooooo#.....",
+            "###########.....",
+            ".#xxxxxxx#......",
+            ".#oxxxxxo#......",
+            "..#oxxxo#.......",
+            "...#oxo#........",
+            "....#x#.........",
+            "...#oxo#........",
+            "..#ooxoo#.......",
+            ".#oooxooo#......",
+            ".#ooxxxoo#......",
+            "###########.....",
+            "#ooooooooo#.....",
+            "###########.....",
+            "................",
+        ],
+    ),
+];
+
+pub fn panel(story: &Story, art: &mut Art, machine: Machine) -> Made {
+    let icons: Vec<_> = story.items.keys().map(|i| art.icon(story, i)).collect();
+    let mut count = Count::default();
+    for d in icons.iter().flat_map(|i| &i.dots).filter(|d| d[3] >= 128) {
+        count.add([d[0], d[1], d[2]], 1.0);
+    }
+    let fixed = [
+        (NIGHT, [0x14, 0x12, 0x2a]),
+        (LINE, [0x4a, 0x44, 0x70]),
+        (DIM, [0xa0, 0x98, 0xb0]),
+        (PALE, [0xe8, 0xe0, 0xd0]),
+        (WARM, [0xff, 0xc8, 0x60]),
+    ];
+    let mut colours = Palette::new(machine, 32, &fixed, &count);
+    let mut bytes = vec![icons.len() as u8, POINTERS.len() as u8, 0, 0];
+    bytes.extend(colours.bytes());
+    for ((x, y), rows) in POINTERS {
+        bytes.extend([x, y, 0, 0]);
+        for row in rows {
+            // Colour 1 of the sprite is the edge, 2 the fill, 3 the mark.
+            for plane in 0..2 {
+                let bit = |c| (".#ox".find(c).unwrap_or(0) >> plane & 1) as u16;
+                bytes.extend(row.chars().fold(0u16, |w, c| w << 1 | bit(c)).to_be_bytes());
+            }
+        }
+    }
+    let planes = machine.panel_planes();
+    for icon in &icons {
+        for y in 0..ICON {
+            let numbers: Vec<u8> = (0..ICON)
+                .map(|x| {
+                    let d = icon.at(x as i32, y as i32);
+                    if d[3] >= 128 { colours.nearest([d[0], d[1], d[2]]) } else { 0 }
+                })
+                .collect();
+            for p in 0..planes {
+                let bits = numbers.iter().enumerate().fold(0u32, |w, (x, n)| w | ((n >> p & 1) as u32) << (31 - x));
+                bytes.extend(bits.to_be_bytes());
+            }
+        }
+    }
+    Made { kind: Kind::Panel, id: 0, sub: 0, name: "panel".into(), bytes }
+}

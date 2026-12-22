@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Builds the Amiga program and the disks.
+
+    python make.py code  a500 aga    Rust to assembler, into made/ (needs ir2c, which is not in this repository)
+    python make.py disks a500 aga    made/ to disks, into the folder of --out (needs only as, ld and cargo)
+    python make.py check             whether made/ belongs to the sources as they are now
+
+Rust's own compiler makes wrong code for these processors. So `code` lets rustc write LLVM's bitcode, joins it, lets ir2c turn it
+into C and GCC turn that into assembler. The result is kept in the repository, for a machine without ir2c.
+
+Environment:
+  AMIGA_GCC      folder with m68k-amiga-elf-as, -ld and -gcc (15.1, from the MIT/GPL package vscode-amiga-debug 1.8.2)
+  AMIGA_RUST     folder of a nightly toolchain with rust-src and llvm-tools (tested: nightly-2026-12-22)
+  AMIGA_IR2C     the program ir2c
+  CARGO_TARGET_DIR, CARGO_HOME as always; AMIGA_JOBS for cargo's -j (default 2)
+"""
+import hashlib
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parent
+EXE = ".exe" if os.name == "nt" else ""
+TARGET = Path(os.environ.get("CARGO_TARGET_DIR", HOME / "target"))
+MACHINES = {"a500": ["-m68000"], "aga": ["-m68020", "-msoft-float"]}
+# What GCC may ask for and only Rust has.
+KEEP = "amiga_main,vertical_blank,input_events,__muldi3,__udivdi3,__umoddi3,__divdi3,__moddi3,__ashldi3,__lshrdi3,__ashrdi3"
+# The meaning of LLVM's code, not of C; the last two keep GCC from faults of its own on this processor.
+FLAGS = """-O2 -ffreestanding -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -fno-math-errno
+ -fno-finite-loops -fno-stack-protector -fno-tree-loop-distribute-patterns -fomit-frame-pointer -ffunction-sections
+ -fdata-sections -fno-common -w -fno-auto-inc-dec -fno-caller-saves""".split()
+
+
+def run(*command, **more):
+    command = [str(c) for c in command]
+    print("+", " ".join(command)[:200], flush=True)
+    subprocess.run(command, check=True, **more)
+
+
+def tool(variable, name):
+    folder = os.environ.get(variable)
+    if not folder:
+        sys.exit(f"{variable} is not set, see the head of make.py")
+    return Path(folder) / (name + EXE)
+
+
+def stamp():
+    """Of everything the assembler is made from. Line ends do not count."""
+    files = [HOME / "Cargo.lock", HOME / "Cargo.toml", HOME / "amiga.json"]
+    for crate in ["contract", "rules", "screen", "sound", "machine", "game"]:
+        files += [HOME / crate / "Cargo.toml", *sorted((HOME / crate / "src").rglob("*.rs"))]
+    h = hashlib.sha256()
+    for f in files:
+        h.update(f.relative_to(HOME).as_posix().encode() + b"\0" + f.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return h.hexdigest()
+
+
+def code(machine):
+    rust = Path(os.environ.get("AMIGA_RUST") or sys.exit("AMIGA_RUST is not set, see the head of make.py"))
+    work = TARGET / "code" / machine
+    work.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, RUSTC=str(rust / "bin" / f"rustc{EXE}"), CARGO_TARGET_DIR=str(TARGET / "amiga"))
+    # The way to the sources must not get into the program: it would differ from machine to machine.
+    env["RUSTFLAGS"] = f"--remap-path-prefix={HOME}= --remap-path-prefix={rust}=rust -Zlocation-detail=line"
+    more = ["--features", "aga"] if machine == "aga" else []
+    run(rust / "bin" / f"cargo{EXE}", "rustc", "-p", "ami-game", "--release", "--target", HOME / "amiga.json", "-j",
+        os.environ.get("AMIGA_JOBS", "2"), "-Zbuild-std=core,compiler_builtins", "-Zbuild-std-features=compiler-builtins-mem",
+        "-Zjson-target-spec", *more, cwd=HOME, env=env)
+    llvm = next((rust / "lib/rustlib").glob(f"*/bin/llvm-link{EXE}")).parent
+    joined, text, c = work / "all.bc", work / "all.ll", work / "all.c"
+    run(llvm / f"llvm-link{EXE}", TARGET / "amiga/amiga/release/libami_game.a", "-o", joined)
+    run(llvm / f"opt{EXE}", "-passes=internalize,globaldce,lto<O3>,function(scalarizer<load-store>),globaldce",
+        f"-internalize-public-api-list={KEEP}", "-vectorize-loops=false", "-vectorize-slp=false", "-strip-debug", "-S",
+        joined, "-o", text)
+    run(os.environ.get("AMIGA_IR2C") or sys.exit("AMIGA_IR2C is not set"), text, "-o", c)
+    out = HOME / "made" / f"{machine}.s"
+    run(tool("AMIGA_GCC", "m68k-amiga-elf-gcc"), *MACHINES[machine], *FLAGS, "-S", c, "-o", out)
+    lines = [l for l in out.read_text().splitlines() if not l.startswith(("\t.file", "\t.ident", "#NO_APP", "#APP"))]
+    out.write_text(f"| Made by make.py from sources with this stamp: {stamp()}\n" + "\n".join(lines) + "\n", newline="\n")
+
+
+def disk(machine, out):
+    work = TARGET / "disks" / machine
+    work.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    cpu = MACHINES[machine][0]
+    for name, file in [("boot", "start/boot.s"), ("start", "start/start.s"), ("game", f"made/{machine}.s")]:
+        # The boot block must do for every processor.
+        run(tool("AMIGA_GCC", "m68k-amiga-elf-as"), "-m68000" if name != "game" else cpu, HOME / file, "-o", work / f"{name}.o")
+    run(tool("AMIGA_GCC", "m68k-amiga-elf-ld"), "-T", HOME / "start/program.ld", "--emit-relocs", "--gc-sections", "-Map",
+        work / "map.txt", work / "start.o", work / "game.o", "-o", work / "game.elf")
+    run("cargo", "run", "--release", "--locked", "-p", "ami-pack", "-j", os.environ.get("AMIGA_JOBS", "2"), "--", "disk",
+        "--machine", machine, "--program", work / "game.elf", "--boot", work / "boot.o", "--out",
+        out / f"gannet-{machine}.adf", cwd=HOME)
+
+
+def main():
+    what, *names = sys.argv[1:] or ["help"]
+    out = TARGET / "disks"
+    if "--out" in names:
+        at = names.index("--out")
+        out = Path(names[at + 1]).resolve()
+        del names[at:at + 2]
+    names = names or list(MACHINES)
+    if what == "code":
+        for m in names:
+            code(m)
+    elif what == "disks":
+        for m in names:
+            disk(m, out)
+    elif what == "check":
+        for m in names:
+            head = (HOME / "made" / f"{m}.s").open().readline()
+            if stamp() not in head:
+                sys.exit(f"made/{m}.s was not made from these sources: run `python make.py code {m}` and commit it")
+        print("made/ belongs to these sources")
+    else:
+        sys.exit(__doc__)
+
+
+main()

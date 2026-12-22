@@ -2,7 +2,7 @@ name: build
 on:
   push:
     branches: [main, "try/**"]
-    paths-ignore: ["docs/**", "**.md"]
+    paths-ignore: ["docs/**", "**.md", "amiga/**", ".github/workflows/amiga.yml"]
   workflow_dispatch:
 concurrency:
   group: build-${{ github.ref }}

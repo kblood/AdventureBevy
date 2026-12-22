@@ -1,0 +1,62 @@
+name: amiga
+on:
+  push:
+    branches: [main, "try/**"]
+    paths: ["amiga/**", "story/**", "assets/**", "crates/**", ".github/workflows/amiga.yml"]
+  workflow_dispatch:
+concurrency:
+  group: amiga-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: never
+  # GCC for the 68000 and the emulator, both only used here and never shipped.
+  GCC: https://github.com/BartmanAbyss/vscode-amiga-debug/releases/download/1.8.2/amiga-debug-1.8.2.vsix
+  GCC_SHA256: c1e2b11175a5c5036d47eef095a21a616fbeb9f1a681364519c7910583d7ee3e
+  VAMIGA: https://github.com/dirkwhoffmann/vAmiga
+  VAMIGA_COMMIT: 6691bdd8687f3762bad7cab25feca662964dfb01
+jobs:
+  # What a PC can say about the Amiga's rules and files.
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: amiga, workspaces: amiga }
+      - run: cd amiga && cargo test --locked --no-fail-fast
+      - if: always()
+        run: python3 amiga/make.py check
+  # Both disks, started on emulated machines with a free ROM.
+  disks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: amiga-disks, workspaces: amiga }
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: /home/runner/tools
+          key: tools-${{ env.GCC_SHA256 }}-${{ env.VAMIGA_COMMIT }}-${{ hashFiles('amiga/test/look.cpp', 'amiga/test/CMakeLists.txt') }}
+      - name: Fetch as and ld, make the emulator
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/tools/gcc ~/tools/roms ~/vamiga && cd ~/tools
+          curl -sSfL -o /tmp/gcc.zip "$GCC" && echo "$GCC_SHA256  /tmp/gcc.zip" | sha256sum -c
+          unzip -q /tmp/gcc.zip 'extension/bin/linux/opt/bin/*' -d /tmp/gcc
+          cp /tmp/gcc/extension/bin/linux/opt/bin/m68k-amiga-elf-{as,ld} gcc/ && chmod 755 gcc/*
+          cd ~/vamiga && git init -q && git fetch -q --depth 1 "$VAMIGA" "$VAMIGA_COMMIT" && git checkout -q FETCH_HEAD
+          for rom in 20250219 20260820 svn55696; do for part in rom ext; do
+            cp Resources/Assets.xcassets/Binary/aros-$rom-$part.dataset/*.bin ~/tools/roms/aros-$rom-$part.bin
+          done; done
+          cmake -S "$GITHUB_WORKSPACE/amiga/test" -B /tmp/look -DVAMIGA="$HOME/vamiga" && cmake --build /tmp/look --target look -j 4
+          cp /tmp/look/look ~/tools/
+      - run: AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disks --out dist
+      - uses: actions/upload-artifact@v4
+        with: { name: amiga-disks, path: dist }
+      - run: python3 amiga/test/look.py ~/tools/look ~/tools/roms dist test-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: amiga-pictures, path: test-results, if-no-files-found: ignore }
