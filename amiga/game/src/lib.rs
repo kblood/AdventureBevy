@@ -40,7 +40,7 @@ unsafe extern "C" fn amiga_main(request: *mut os::Request) -> ! {
 
 /// What the panel needs, so that from here on everything can be said in words.
 fn begin(machine: &mut Machine) -> Result<(Store, Screen), Trouble> {
-    let mut store = Store::new(Parts::new(machine)?);
+    let mut store = Store::new(Parts::new(machine, MACHINE)?);
     let letters = Letters(store.need(machine, Kind::Letters, 0, 0)?);
     let pictures = Pictures::new(store.need(machine, Kind::Panel, 0, 0)?, MACHINE);
     let screen = Screen::new(&mut machine.chip, letters, pictures).ok_or(Trouble::NoMemory)?;

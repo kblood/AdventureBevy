@@ -3,12 +3,19 @@
 use crate::{Made, Res, elf::Program};
 use ami_contract::{
     Machine,
-    disk::{HEAD, Head, Kind, LIST_AT, LIST_SECTORS, PARTS, PROGRAM_AT, Part, SAVES_AT, SECTOR, SECTORS, sum},
+    disk::{HEAD, Head, Kind, PARTS, PROGRAM_AT, Part, SAVES_AT, SECTOR, SECTORS, list_at, sum},
 };
 use std::collections::BTreeMap;
 
-/// Where the boot block has its numbers.
-const INFO: usize = 1008;
+/// Where the boot block has its numbers, 16 bytes for each machine.
+const INFO: usize = 992;
+
+/// What the disk has for one machine.
+pub struct Side {
+    pub machine: Machine,
+    pub program: Program,
+    pub parts: Vec<Made>,
+}
 
 /// LZ4 if that is smaller.
 pub fn pack(bytes: &[u8]) -> (bool, Vec<u8>) {
@@ -16,58 +23,69 @@ pub fn pack(bytes: &[u8]) -> (bool, Vec<u8>) {
     if small.len() < bytes.len() { (true, small) } else { (false, bytes.to_vec()) }
 }
 
-pub fn disk(machine: Machine, boot: &[u8], program: &Program, parts: &[Made]) -> Res<Vec<u8>> {
-    if boot.len() != 2 * SECTOR || parts.len() > PARTS {
-        return Err(format!("a boot block of {} bytes, {} parts", boot.len(), parts.len()).into());
+/// One disk for all of them.
+pub fn disk(boot: &[u8], sides: &[Side]) -> Res<Vec<u8>> {
+    if boot.len() != 2 * SECTOR || sides.iter().any(|s| s.parts.len() > PARTS) {
+        return Err(format!("a boot block of {} bytes, or more than {PARTS} parts", boot.len()).into());
     }
     let mut disk = boot.to_vec();
     disk.resize(PROGRAM_AT * SECTOR, 0);
-    let code = program.bytes()?;
-    disk.extend(&code);
-    println!("{machine:?}: program {} bytes and {} to clear, {} addresses", program.image.len(), program.bss, program.addresses.len());
-
-    let mut list = vec![];
-    let mut stamp = 0u32;
-    // What is there twice lies on the disk once, so the game sees by the sector that it has it already.
-    let mut known = BTreeMap::new();
-    for p in parts {
+    for s in sides {
+        let (p, code) = (&s.program, s.program.bytes()?);
+        println!("{:?}: program {} bytes and {} to clear, {} addresses", s.machine, p.image.len(), p.bss, p.addresses.len());
+        let info = [disk.len(), code.len().next_multiple_of(SECTOR), p.image.len(), p.bss as usize];
+        for (i, n) in info.iter().enumerate() {
+            disk[INFO + s.machine as usize * 16 + i * 4..][..4].copy_from_slice(&(*n as u32).to_be_bytes());
+        }
+        disk.extend(&code);
         disk.resize(disk.len().next_multiple_of(SECTOR), 0);
-        let (packed, bytes) = pack(&p.bytes);
-        let sector = *known.entry(&p.bytes).or_insert(disk.len() / SECTOR);
-        let part = Part {
-            kind: p.kind as u8,
-            id: p.id,
-            sub: p.sub,
-            disk: 0,
-            sector: sector as u16,
-            packed,
-            stored: bytes.len() as u32,
-            size: p.bytes.len() as u32,
-        };
-        if p.kind == Kind::Story {
-            stamp = sum(&p.bytes);
-        }
-        println!("  {:5} {:8} {:24} {:7} of {:7}", part.sector, format!("{:?}", p.kind), p.name, part.stored, part.size);
-        list.extend(part.write());
-        if sector == disk.len() / SECTOR {
-            disk.extend(bytes);
-        }
     }
-    println!("  {} KB of {} used", disk.len().div_ceil(1024), SAVES_AT * SECTOR / 1024);
+
+    // What is there twice lies on the disk once, for one machine or for both, so the game sees by the sector that it has it already.
+    let mut known = BTreeMap::new();
+    let mut stamps = vec![];
+    for s in sides {
+        println!("{:?}", s.machine);
+        let (mut list, mut stamp) = (vec![], 0);
+        for p in &s.parts {
+            let (packed, bytes) = pack(&p.bytes);
+            let end = disk.len() / SECTOR;
+            let sector = *known.entry(&p.bytes).or_insert(end);
+            let part = Part {
+                kind: p.kind as u8,
+                id: p.id,
+                sub: p.sub,
+                disk: 0,
+                sector: sector as u16,
+                packed,
+                stored: bytes.len() as u32,
+                size: p.bytes.len() as u32,
+            };
+            if p.kind == Kind::Story {
+                stamp = sum(&p.bytes);
+            }
+            println!("  {:5} {:8} {:24} {:7} of {:7}", part.sector, format!("{:?}", p.kind), p.name, part.stored, part.size);
+            list.extend(part.write());
+            if sector == end {
+                disk.extend(bytes);
+                disk.resize(disk.len().next_multiple_of(SECTOR), 0);
+            }
+        }
+        let at = list_at(s.machine) * SECTOR;
+        let head = Head { machine: s.machine as u8, disk: 0, disks: 1, stamp }.write(s.parts.len());
+        disk[at..at + HEAD].copy_from_slice(&head);
+        disk[at + HEAD..at + HEAD + list.len()].copy_from_slice(&list);
+        stamps.push(stamp);
+    }
+    println!("{} KB of {} used", disk.len().div_ceil(1024), SAVES_AT * SECTOR / 1024);
     if disk.len() > SAVES_AT * SECTOR {
         return Err("too much for one disk".into());
     }
-    disk.resize(SECTORS * SECTOR, 0);
-    let head = Head { machine: machine as u8, disk: 0, disks: 1, stamp }.write(parts.len());
-    let at = LIST_AT * SECTOR;
-    disk[at..at + HEAD].copy_from_slice(&head);
-    disk[at + HEAD..at + HEAD + list.len()].copy_from_slice(&list);
-    const _: () = assert!(LIST_AT + LIST_SECTORS == PROGRAM_AT);
-
-    let info = [PROGRAM_AT * SECTOR, code.len().next_multiple_of(SECTOR), program.image.len(), program.bss as usize];
-    for (i, n) in info.iter().enumerate() {
-        disk[INFO + i * 4..][..4].copy_from_slice(&(*n as u32).to_be_bytes());
+    if stamps.windows(2).any(|s| s[0] != s[1]) {
+        return Err("the machines do not have the same story, so they could not have the same saved games".into());
     }
+    disk.resize(SECTORS * SECTOR, 0);
+
     // Kickstart starts a boot block whose longs add up to all ones, with what overflows added again.
     let sum = disk[..2 * SECTOR].chunks_exact(4).fold(0u32, |sum, b| {
         let (n, over) = sum.overflowing_add(u32::from_be_bytes([b[0], b[1], b[2], b[3]]));

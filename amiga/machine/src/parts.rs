@@ -6,7 +6,7 @@ use crate::{
     disk::{Disk, Fault},
 };
 use ami_contract::{
-    disk::{Kind, LIST_AT, LIST_SECTORS, List, Part, SECTOR, TRACK},
+    disk::{Kind, LIST_AT, LIST_SECTORS, List, Part, SECTOR, TRACK, list_at},
     lz4::{OVER, Unpack},
 };
 
@@ -57,11 +57,11 @@ const LIST: usize = LIST_SECTORS * SECTOR;
 pub const ALL: usize = 2 * TRACK;
 
 impl Parts {
-    /// The disk in the drive is the first one: the program has just come from it.
-    pub fn new(machine: &mut Machine) -> Result<Parts, Trouble> {
+    /// The disk in the drive is the first one: the program has just come from it. `kind`: whose list.
+    pub fn new(machine: &mut Machine, kind: ami_contract::Machine) -> Result<Parts, Trouble> {
         let mut track = || machine.chip.take(OVER + TRACK).map(|t| t.as_mut_ptr());
         let tracks = [track().ok_or(Trouble::NoMemory)?, track().ok_or(Trouble::NoMemory)?];
-        read_well(&mut machine.disk, LIST_AT, tracks[0], LIST_SECTORS).map_err(|_| Trouble::Broken)?;
+        read_well(&mut machine.disk, list_at(kind), tracks[0], LIST_SECTORS).map_err(|_| Trouble::Broken)?;
         let list = machine.other.take(LIST).ok_or(Trouble::NoMemory)?;
         // SAFETY: a track is larger than the list.
         list.copy_from_slice(unsafe { core::slice::from_raw_parts(tracks[0], LIST) });
@@ -220,7 +220,7 @@ impl Load {
 /// Whether the disk in the drive is number `nr` of the game with this stamp.
 pub(crate) fn ours(disk: &mut Disk, read: &mut [u8], stamp: u32, nr: u8) -> Result<(), Fault> {
     disk.read(LIST_AT, &mut read[..SECTOR])?;
-    // The list goes on in the next sector; its head is enough here.
+    // The head is enough here, and that of the other machine has the same number and stamp.
     let head = List::head_of(read).ok_or(Fault::WrongDisk)?;
     if head.disk == nr && head.stamp == stamp { Ok(()) } else { Err(Fault::WrongDisk) }
 }

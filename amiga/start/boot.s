@@ -1,4 +1,4 @@
-| The boot block: loads the program behind it, gives it memory, corrects its addresses and starts it.
+| The boot block: finds out which machine it is, loads the program for it, gives it memory, corrects its addresses and starts it.
 | Written for this project. `amiga/pack` puts the numbers at the end, and the check sum.
 | Kickstart calls it with the request of the disk device in A1 and exec.library in A6. Only calls of version 33.
 
@@ -16,6 +16,14 @@ boot:
     lea info(%pc),%a5
     move.l %a1,%a4              | the request
     moveq #1,%d7                | colour of the fault that stopped us
+
+    | VPOSR has the number of Agnus. Bit 9 is only in that of Alice ($22, $23, with NTSC $32, $33), so this is an A1200 or A4000,
+    | also if Kickstart was told to play an older machine: the program sets the chips itself.
+    move.w 0xdff004,%d0
+    btst #9,%d0
+    jeq known
+    lea aga-info(%a5),%a5
+known:
 
     | The whole program into chip memory: an old disk device reads to no other.
     move.l load-info(%a5),%d0
@@ -119,9 +127,10 @@ fault:                          | 1 red: no memory to load, 2 green: disk, 3 blu
 colours:
     .word 0xf00,0, 0x0f0,0, 0x00f,0
 
-    .org 1008
-info:
+    .org 992
+info:                           | for the A500
 from:  .long 0                  | where the program lies on the disk, in bytes
 load:  .long 0                  | bytes to read: image, list of addresses, up to a whole sector
 image: .long 0                  | bytes of the image, a multiple of 4
 bss:   .long 0                  | bytes to clear behind it, a multiple of 4
+aga:   .long 0,0,0,0            | the same for the A1200

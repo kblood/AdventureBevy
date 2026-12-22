@@ -1,15 +1,20 @@
-//! A disk has no file system: boot block, list of parts, program, parts, saved games.
+//! A disk has no file system: boot block, a list of parts and a program for each machine, parts, saved games. What both machines
+//! need lies there once and stands in both lists; the boot block asks the chips which program it has to load.
 
-use crate::{FORMAT, long, word};
+use crate::{FORMAT, Machine, long, word};
 
 pub const SECTOR: usize = 512;
 /// 80 cylinders, 2 sides, 11 sectors.
 pub const SECTORS: usize = 1760;
 pub const TRACK: usize = 11 * SECTOR;
-/// The list lies behind the boot block, the program behind the list.
+/// The lists lie behind the boot block, the programs behind the lists.
 pub const LIST_AT: usize = 2;
 pub const LIST_SECTORS: usize = 2;
-pub const PROGRAM_AT: usize = LIST_AT + LIST_SECTORS;
+pub const PROGRAM_AT: usize = list_at(Machine::Aga) + LIST_SECTORS;
+/// The list of a machine.
+pub const fn list_at(machine: Machine) -> usize {
+    LIST_AT + machine as usize * LIST_SECTORS
+}
 /// The last cylinder: two tracks, each a whole saved game. The older one is written over.
 pub const SAVES_AT: usize = SECTORS - 22;
 /// Before a saved game in its track.

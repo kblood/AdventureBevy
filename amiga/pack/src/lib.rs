@@ -66,7 +66,8 @@ pub fn cast(story: &Story) -> BTreeSet<(String, String)> {
 }
 
 /// The sounds and tunes that the story names, and the one for a thing that was got. A name that nobody has made is silent, as on the PC.
-fn heard(names: &story::Names, machine: Machine) -> (Vec<Made>, Vec<Made>) {
+/// Those of the A500 are for both: with others for the A1200 one disk is not enough.
+fn heard(names: &story::Names) -> (Vec<Made>, Vec<Made>) {
     let made = |kind: Kind, id: u8, name: &str, bytes: Option<Vec<u8>>| {
         if bytes.is_none() {
             eprintln!("warning: nobody has made {kind:?} `{name}`");
@@ -74,8 +75,8 @@ fn heard(names: &story::Names, machine: Machine) -> (Vec<Made>, Vec<Made>) {
         bytes.map(|bytes| Made { kind, id, sub: 0, name: name.into(), bytes })
     };
     let sounds = (0..).zip(names.sounds.iter().map(String::as_str)).chain([(GOT, "pickup")]);
-    let sounds = sounds.filter_map(|(id, n)| made(Kind::Sound, id, n, ami_sound_make::sound(n, machine))).collect();
-    let music = (0..).zip(&names.music).filter_map(|(id, n)| made(Kind::Music, id, n, ami_sound_make::music(n, machine))).collect();
+    let sounds = sounds.filter_map(|(id, n)| made(Kind::Sound, id, n, ami_sound_make::sound(n, Machine::A500))).collect();
+    let music = (0..).zip(&names.music).filter_map(|(id, n)| made(Kind::Music, id, n, ami_sound_make::music(n, Machine::A500))).collect();
     (sounds, music)
 }
 
@@ -91,7 +92,7 @@ pub fn make(story: &Story, assets: &Path, machine: Machine) -> Res<(Vec<Made>, V
     let (own, made) = pictures::hero(story, names, &mut art, machine)?;
     parts.push(made);
     // What stays in memory from the beginning lies together, and each room with its people.
-    let (sounds, music) = heard(names, machine);
+    let (sounds, music) = heard(names);
     parts.extend(sounds);
     let mut shown = vec![];
     for (nr, id) in names.rooms.iter().enumerate() {

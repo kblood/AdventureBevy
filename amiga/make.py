@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Builds the Amiga program and the disks.
+"""Builds the Amiga programs and the disk.
 
     python make.py code  a500 aga    Rust to assembler, into made/ (needs ir2c, which is not in this repository)
-    python make.py disks a500 aga    made/ to disks, into the folder of --out (needs only as, ld and cargo)
+    python make.py disk              made/ to one disk for both, into the folder of --out (needs only as, ld and cargo)
     python make.py check             whether made/ belongs to the sources as they are now
 
 Rust's own compiler makes wrong code for these processors. So `code` lets rustc write LLVM's bitcode, joins it, lets ir2c turn it
@@ -94,19 +94,23 @@ def code(machine):
     out.write_text(f"| Made by make.py from sources with this stamp: {stamp()}\n" + "\n".join(lines) + "\n", newline="\n")
 
 
-def disk(machine, out):
+def program(machine):
     work = TARGET / "disks" / machine
     work.mkdir(parents=True, exist_ok=True)
-    out.mkdir(parents=True, exist_ok=True)
     cpu = MACHINES[machine][0]
     for name, file in [("boot", "start/boot.s"), ("start", "start/start.s"), ("game", f"made/{machine}.s")]:
         # The boot block must do for every processor.
         run(tool("AMIGA_GCC", "m68k-amiga-elf-as"), "-m68000" if name != "game" else cpu, HOME / file, "-o", work / f"{name}.o")
     run(tool("AMIGA_GCC", "m68k-amiga-elf-ld"), "-T", HOME / "start/program.ld", "--emit-relocs", "--gc-sections", "-Map",
         work / "map.txt", work / "start.o", work / "game.o", "-o", work / "game.elf")
+    return work
+
+
+def disk(out):
+    out.mkdir(parents=True, exist_ok=True)
+    a500, aga = map(program, MACHINES)
     run("cargo", "run", "--release", "--locked", "-p", "ami-pack", "-j", os.environ.get("AMIGA_JOBS", "2"), "--", "disk",
-        "--machine", machine, "--program", work / "game.elf", "--boot", work / "boot.o", "--out",
-        out / f"gannet-{machine}.adf", cwd=HOME)
+        "--a500", a500 / "game.elf", "--aga", aga / "game.elf", "--boot", a500 / "boot.o", "--out", out / "gannet.adf", cwd=HOME)
 
 
 def main():
@@ -120,9 +124,8 @@ def main():
     if what == "code":
         for m in names:
             code(m)
-    elif what == "disks":
-        for m in names:
-            disk(m, out)
+    elif what == "disk":
+        disk(out)
     elif what == "check":
         for m in names:
             head = (HOME / "made" / f"{m}.s").open().readline()
