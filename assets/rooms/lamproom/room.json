@@ -1,0 +1,108 @@
+{
+  "layers": [
+    {
+      "file": "lamproom.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "lens-dark.png",
+      "at": [
+        123,
+        35
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "lens",
+      "state": "dark",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "lens-lit.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "lens",
+      "state": "lit",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "winch-bare.png",
+      "at": [
+        89,
+        103
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "winch",
+      "state": "bare",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "winch-fitted.png",
+      "at": [
+        93,
+        106
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "winch",
+      "state": "fitted",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "gallery-door-closed.png",
+      "at": [
+        217,
+        60
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "gallery_door",
+      "state": "closed",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "gallery-door-open.png",
+      "at": [
+        217,
+        60
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "gallery_door",
+      "state": "open",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "pane.png",
+      "at": [
+        150,
+        77
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "pane",
+      "state": null,
+      "frames": 1,
+      "fps": 0.0
+    }
+  ]
+}
