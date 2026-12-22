@@ -64,11 +64,22 @@ run 1900
 key 58
 run 300
 picture 18-loaded 20
+# Half outside of the room, at its left and at its right rim.
+move -400 60
+left
+run 150
+picture 18a-left 20
+move 400 0
+left
+run 300
+left
+run 250
+picture 18b-right 20
 # A protected disk is said in the panel; without a disk the game waits for it.
 out
 run 100
 in after.adf protected
-run 100
+run 250
 key 54
 run 200
 picture 19-protected 20

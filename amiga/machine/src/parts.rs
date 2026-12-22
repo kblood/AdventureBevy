@@ -60,12 +60,16 @@ impl Parts {
         if changes == self.changes && self.disk == nr {
             return true;
         }
+        if !machine.disk.there() {
+            // It may still turn from a read that failed.
+            machine.disk.motor(false);
+            return false;
+        }
         let mark = machine.chip.mark();
-        let good = machine.disk.there()
-            && machine.chip.take(SECTOR).is_some_and(|read| {
-                machine.disk.forget();
-                ours(&mut machine.disk, read, self.stamp(), nr).is_ok()
-            });
+        let good = machine.chip.take(SECTOR).is_some_and(|read| {
+            machine.disk.forget();
+            ours(&mut machine.disk, read, self.stamp(), nr).is_ok()
+        });
         // SAFETY: what was read is not used any more.
         unsafe { machine.chip.back(mark) }
         if good {

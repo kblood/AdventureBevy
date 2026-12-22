@@ -27,6 +27,7 @@ const CLEAR: u16 = 5;
 const MOTOR: u16 = 9;
 const CHANGES: u16 = 13;
 const CHANGED: u16 = 14;
+const PROTECTED: u16 = 15;
 
 impl Disk {
     pub(crate) unsafe fn new(request: *mut os::Request) -> Disk {
@@ -45,9 +46,11 @@ impl Disk {
     }
     fn go(&mut self, command: u16, sector: usize, data: *mut u8, bytes: usize) -> Result<u32, Fault> {
         self.ask(command, sector, data, bytes);
+        // Not `DoIO`: with that AROS does some orders in our own task, and there we wait for ever if the drive's task is busy.
         // SAFETY: as above.
         unsafe {
-            match os::DoIO(self.request) as i8 {
+            os::SendIO(self.request);
+            match os::WaitIO(self.request) as i8 {
                 0 => Ok((*self.request).actual),
                 n => Err(fault(n)),
             }
@@ -84,6 +87,9 @@ impl Disk {
     /// Whether a disk is in the drive.
     pub fn there(&mut self) -> bool {
         self.go(CHANGED, 0, core::ptr::null_mut(), 0) == Ok(0)
+    }
+    pub fn protected(&mut self) -> bool {
+        self.go(PROTECTED, 0, core::ptr::null_mut(), 0).is_ok_and(|n| n != 0)
     }
     /// How often a disk was put in or taken out.
     pub fn changes(&mut self) -> u32 {

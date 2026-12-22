@@ -63,6 +63,9 @@ impl Saves {
     }
     fn put(&mut self, disk: &mut Disk, write: impl FnOnce(&mut [u8]) -> usize) -> Result<(), Fault> {
         let last = self.newest(disk)?;
+        if disk.protected() {
+            return Err(Fault::Protected);
+        }
         let (nr, number) = last.map_or((0, 1), |(nr, number)| (1 - nr, number + 1));
         let long = write(&mut self.track[SAVE_HEAD..]).min(ROOM);
         seal(self.track, self.stamp, number, long);
