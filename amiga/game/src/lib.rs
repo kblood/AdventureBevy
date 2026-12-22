@@ -68,9 +68,12 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
     }
 
     let mut line = Line::new();
-    line.text(b"Still free: chip ").number(machine.chip.free()).text(b", other ").number(machine.other.free());
-    screen.write(150, 2, line.bytes(), PALE);
+    line.text(b"free ").number(machine.chip.free()).text(b", ").number(machine.other.free());
+    let from = time::lines();
+    screen.write(180, 14, line.bytes(), PALE);
+    let row = (time::lines() - from) as usize;
     line.clear().text(b"Ticks for the disk: ").number(parts.reading as usize).text(b", to unpack: ").number(parts.unpacking as usize);
+    line.text(b"; lines for the words above: ").number(row);
     screen.write(4, 25, line.bytes(), PALE);
     line.clear().text(b"Wrong sums: ").number(check::sums()).text(b", wrong moves: ").number(check::moves());
     screen.write(150, 58, line.bytes(), PALE);
@@ -120,7 +123,7 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
             pointer::change(screen.pictures, presses & 1);
         }
         if time::ticks() - second >= 50 {
-            line.clear().text(b"Pictures a second: ").number(pages).text(b"; lines to turn a figure: ");
+            line.clear().text(b"Pictures a second: ").number(pages).text(b"; lines to take a figure: ");
             line.number((made - from) as usize).text(b", to draw: ").number((drawn - made) as usize).text(b"    ");
             screen.write(4, 36, line.bytes(), PALE);
             line.clear().text(b"Mouse ").number(mx as usize).text(b", ").number(my as usize).text(b"     ");

@@ -60,8 +60,9 @@ impl List {
             l.colour_moves(b);
         }
         l.room = l.used;
-        for r in [BPLCON1, DDFSTRT, DDFSTOP, BPL1MOD, BPL2MOD] {
-            l.put(r, 0);
+        // A fetch from the beginning of the line would take the pointer its time, even without planes.
+        for (r, v) in [(BPLCON1, 0), (DDFSTRT, 0x38), (DDFSTOP, LAST), (BPL1MOD, 0), (BPL2MOD, 0)] {
+            l.put(r, v);
         }
         for p in 0..MACHINE.planes() {
             l.long(BPL1PT + p * 4, 0);
