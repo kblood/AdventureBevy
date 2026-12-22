@@ -7,6 +7,9 @@ use crate::*;
 const BESIDE: (f32, f32) = (36.0, 0.9);
 /// For actors without a speed.
 const SPEED: f32 = 60.0;
+/// How often the hero sets out after somebody who does not stand still, and how often when scripts keep leading them away.
+const AFTER: u8 = 4;
+const TRIES: u8 = 20;
 
 pub(crate) enum Found {
     Object,
@@ -117,20 +120,24 @@ impl Game {
         }
     }
 
-    pub(crate) fn eval(&self, hint: Option<&Name>, e: &Expr) -> Value {
+    /// `th`: the script that asks.
+    pub(crate) fn eval(&self, th: Option<&Thread>, e: &Expr) -> Value {
         let s = &self.s;
         Value::Flag(match e {
             Expr::Is(v) => return v.clone(),
             Expr::Var(n) => return s.vars.get(n).cloned().unwrap_or(Value::Flag(false)),
-            Expr::StateOf(o) => return Value::Text(self.room_of(hint, o).map_or(String::new(), |r| self.thing(&r, o).state)),
+            Expr::StateOf(o) => {
+                return Value::Text(self.room_of(th.and_then(Thread::room), o).map_or(String::new(), |r| self.thing(&r, o).state));
+            }
             Expr::Has(i) => s.items.contains(i),
             Expr::In { who, room } => s.actors.get(who).is_some_and(|b| b.room.as_ref() == Some(room)),
-            Expr::Visited(r) => s.visited.contains(r) && s.fresh.as_ref() != Some(r),
-            Expr::Not(e) => !truth(&self.eval(hint, e)),
-            Expr::Two { a, op: Op::And, b } => truth(&self.eval(hint, a)) && truth(&self.eval(hint, b)),
-            Expr::Two { a, op: Op::Or, b } => truth(&self.eval(hint, a)) || truth(&self.eval(hint, b)),
+            // For the first `enter` itself this is the first visit.
+            Expr::Visited(r) => s.visited.contains(r) && !(s.fresh.as_ref() == Some(r) && th.is_some_and(|t| t.kind == Kind::Room)),
+            Expr::Not(e) => !truth(&self.eval(th, e)),
+            Expr::Two { a, op: Op::And, b } => truth(&self.eval(th, a)) && truth(&self.eval(th, b)),
+            Expr::Two { a, op: Op::Or, b } => truth(&self.eval(th, a)) || truth(&self.eval(th, b)),
             Expr::Two { a, op, b } => {
-                let (a, b) = (self.eval(hint, a), self.eval(hint, b));
+                let (a, b) = (self.eval(th, a), self.eval(th, b));
                 let words = matches!((&a, &b), (Value::Text(_), _) | (_, Value::Text(_)));
                 let same = if words { a == b } else { number(&a) == number(&b) };
                 match op {
@@ -208,9 +215,26 @@ impl Game {
 
     /// Ends the player's action for the sake of script `by`, unless it is what `by` works for.
     fn kill_action(&mut self, by: u64) {
-        if self.s.threads.iter().any(|t| t.kind == Kind::Player && t.id != by && t.wait != Wait::Enter(by)) {
-            self.kill_where(|t| t.kind == Kind::Player && t.id != by && t.wait != Wait::Enter(by));
+        let mut ended = vec![0];
+        ended.extend(self.s.threads.iter().filter(|t| t.kind == Kind::Player && t.id != by && !self.serves(t, by)).map(|t| t.id));
+        self.kill_where(|t| ended.contains(&t.id));
+        // What the player ordered is over, the walk too.
+        let hero = self.s.hero.clone();
+        if let Some(b) = self.s.actors.get_mut(&hero) {
+            b.walk.take_if(|w| ended.contains(&w.by));
         }
+    }
+
+    /// Whether `t` waits for script `me`: for the `enter` of a room it brought the hero to, or that `enter` for the next one.
+    fn serves<'a>(&'a self, mut t: &'a Thread, me: u64) -> bool {
+        while let Wait::Enter(id) = t.wait {
+            if id == me {
+                return true;
+            }
+            let Some(next) = self.s.threads.iter().find(|t| t.id == id) else { return false };
+            t = next;
+        }
+        false
     }
 
     pub(crate) fn locked(&self) -> bool {
@@ -227,7 +251,26 @@ impl Game {
 
     /// Whether another script has the stage.
     fn barred(&self, me: u64) -> bool {
-        self.s.threads.iter().any(|t| t.id != me && t.holds() && t.wait != Wait::Enter(me))
+        self.s.threads.iter().any(|t| t.id != me && t.holds() && !self.serves(t, me))
+    }
+
+    /// Whether a script that runs by the way has to let another one speak first: the words of one actor would wipe each other out.
+    fn hushed(&self, me: u64, who: &str) -> bool {
+        let mut first = self.s.threads.iter().filter(|t| t.id != me && (t.kind == Kind::Player || t.holds()) && !self.serves(t, me));
+        // The hero is wanted all the time, but for pauses: a cutscene may wait for just this script.
+        let wanted = |t: &Thread| who == self.s.hero && !matches!(t.wait, Wait::Time(_) | Wait::Enter(_));
+        self.s.speech.iter().any(|p| p.who == who && p.by != me) || first.any(|t| wanted(t) || self.ready(t))
+    }
+
+    /// Whether the `enter` of a room, and of every room it leads on to, is done with the player.
+    fn lets_go(&self, id: u64) -> bool {
+        let Some(t) = self.s.threads.iter().find(|t| t.id == id) else { return true };
+        match t.wait {
+            _ if t.holds() => false,
+            Wait::Line(_) | Wait::Turn | Wait::Voice(_) => false,
+            Wait::Enter(next) => self.lets_go(next),
+            _ => true,
+        }
     }
 
     fn ready(&self, th: &Thread) -> bool {
@@ -237,13 +280,14 @@ impl Game {
             Wait::Time(left) => *left <= 0.0,
             Wait::Line(id) => self.s.speech.iter().all(|p| p.id != *id),
             Wait::Walk(who, id) => body(who).and_then(|b| b.walk.as_ref()).is_none_or(|w| w.id != *id),
-            Wait::Clip(who, id) => body(who).and_then(|b| b.clip.as_ref()).is_none_or(|c| c.id != *id || c.time >= self.clip_length(who, &c.name)),
+            Wait::Clip(who, id) => {
+                body(who).and_then(|b| b.clip.as_ref()).is_none_or(|c| c.id != *id || c.time >= self.clip_length(who, &c.name))
+            }
             Wait::Fade => self.s.fade.now == self.s.fade.goal,
             Wait::Choice(_) => false,
-            Wait::Enter(id) => {
-                (self.s.threads.iter().find(|t| t.id == *id)).is_none_or(|t| !t.holds() && !matches!(t.wait, Wait::Line(_) | Wait::Turn))
-            }
+            Wait::Enter(id) => self.lets_go(*id),
             Wait::Turn => !self.barred(th.id),
+            Wait::Voice(who) => !self.hushed(th.id, who),
         }
     }
 
@@ -306,37 +350,38 @@ impl Game {
                 }
                 let options = story.talks.get(&name).map_or(&[][..], |t| &t.options);
                 let open = |(i, o): &(usize, &Choice)| {
-                    !(o.once && self.s.used.contains(&once(&name, *i, o))) && o.when.as_ref().is_none_or(|w| truth(&self.eval(None, w)))
+                    !(o.once && self.s.used.contains(&once(&name, *i, o))) && o.when.as_ref().is_none_or(|w| truth(&self.eval(Some(th), w)))
                 };
                 let list: Vec<usize> = options.iter().enumerate().filter(open).map(|(i, _)| i).collect();
                 if list.is_empty() { self.shrink(th, top) } else { th.wait = Wait::Choice(list) }
             }
-            Frame::Act { verb, target, with, walked } => {
-                let (verb, target, with, first) = (verb.clone(), target.clone(), with.clone(), !std::mem::replace(walked, true));
-                match self.find(&target) {
+            Frame::Act { verb, target, with, .. } => {
+                let (verb, target, with) = (verb.clone(), target.clone(), with.clone());
+                match self.find(&target).filter(|_| with.as_ref().is_none_or(|w| self.find(w).is_some())) {
                     Some(Found::Item) => {}
-                    Some(_) if first => {
-                        let hero = self.s.hero.clone();
-                        if let Some((spot, facing, exact)) = self.beside(&hero, &target) {
-                            if let Some(id) = self.walk_to(&hero, spot, facing, exact) {
-                                th.wait = Wait::Walk(hero, id);
-                            }
-                            return;
-                        }
-                    }
-                    Some(_) => {}
+                    Some(_) => match self.approach(th, &target) {
+                        Some(true) => {}
+                        Some(false) => return,
+                        None => return self.shrink(th, top),
+                    },
                     // It went away while the hero was on the way.
                     None => return self.shrink(th, top),
                 }
                 self.shrink(th, top);
                 th.frames.extend(self.answer(verb, &target, with));
             }
-            Frame::Move { who, to, left } => {
+            Frame::Move { who, to, .. } => {
                 let who = who.clone();
                 let to = to.clone();
                 let room = to.as_ref().map(|t| t.room.clone()).or_else(|| self.s.actors.get(&who)?.room.clone());
                 let leads = to.is_none() || who == self.s.hero;
                 let goes = leads && room.as_ref().is_some_and(|r| *r != self.s.room);
+                if goes && !th.holds() && self.barred(th.id) {
+                    // Whoever has the stage would lose it with the room.
+                    th.wait = Wait::Turn;
+                    return;
+                }
+                let Some(Frame::Move { left, .. }) = th.frames.last_mut() else { return };
                 if goes && !std::mem::replace(left, true) && !self.s.room.is_empty() {
                     th.frames.push(root_frame(Root::Leave(self.s.room.clone())));
                     return;
@@ -352,6 +397,47 @@ impl Game {
                     self.enter(th, room);
                 }
             }
+        }
+    }
+
+    /// Brings the hero to what the action on top is about. `Some(true)`: there. `Some(false)`: on the way. `None`: given up.
+    fn approach(&mut self, th: &mut Thread, target: &Name) -> Option<bool> {
+        let hero = self.s.hero.clone();
+        let Some(Frame::Act { tries, went, .. }) = th.frames.last_mut() else { return None };
+        let body = self.s.actors.get(&hero)?;
+        let there = self.s.actors.get(target).map_or(Spot::default(), |b| b.at);
+        if let Some((end, then)) = went {
+            if dist(body.at, *end) < 0.01 && (*then == there || *tries >= AFTER) {
+                self.turn_to(&hero, target);
+                return Some(true);
+            }
+            if *tries >= TRIES {
+                return None;
+            }
+            // Another script leads the hero somewhere or has them do something: that first.
+            *tries += 1;
+            if let Some(w) = &body.walk {
+                th.wait = Wait::Walk(hero.clone(), w.id);
+            } else if let Some(c) = body.clip.as_ref().filter(|c| c.time < self.clip_length(&hero, &c.name)) {
+                th.wait = Wait::Clip(hero.clone(), c.id);
+            }
+            if th.wait != Wait::No {
+                return Some(false);
+            }
+        }
+        let Some((spot, facing, exact)) = self.beside(&hero, target) else { return Some(true) };
+        let Some(id) = self.walk_to(&hero, spot, facing, exact, th.id) else { return Some(true) };
+        let end = self.s.actors.get(&hero).and_then(|b| b.walk.as_ref()?.path.last().copied());
+        *went = end.map(|e| (e, there));
+        th.wait = Wait::Walk(hero, id);
+        Some(false)
+    }
+
+    /// Turns an actor towards another one; who walks looks where they go.
+    fn turn_to(&mut self, who: &str, other: &str) {
+        let Some(at) = self.s.actors.get(other).map(|b| b.at).filter(|_| who != other) else { return };
+        if let Some(b) = self.s.actors.get_mut(who) {
+            b.facing = toward(b.at, at).unwrap_or(b.facing);
         }
     }
 
@@ -371,7 +457,14 @@ impl Game {
     /// Does one statement. The frame on top already points at the next one; `i` is this one.
     fn statement(&mut self, th: &mut Thread, i: usize, stmt: &Stmt) {
         match stmt {
-            Stmt::Say { who, line } => self.say(th, who, line),
+            Stmt::Say { who, line } => {
+                if th.kind != Kind::Player && !th.holds() && self.hushed(th.id, who) {
+                    again(th, i);
+                    th.wait = Wait::Voice(who.clone());
+                    return;
+                }
+                self.say(th, who, line)
+            }
             Stmt::Walk { who, to, wait } => {
                 let Some((spot, facing, exact)) = (match to {
                     Place::Spot(s) => Some((*s, None, true)),
@@ -382,7 +475,7 @@ impl Game {
                 if self.s.actors.get(who).is_none_or(|b| b.room.is_none()) {
                     return self.fault(th, format!("{who} can not walk, being in no room"));
                 }
-                if let Some(id) = self.walk_to(who, spot, facing, exact)
+                if let Some(id) = self.walk_to(who, spot, facing, exact, th.id)
                     && *wait
                 {
                     th.wait = Wait::Walk(who.clone(), id);
@@ -421,15 +514,15 @@ impl Game {
                 }
             }
             Stmt::Set { var, to } => {
-                let v = self.eval(th.room(), to);
+                let v = self.eval(Some(th), to);
                 self.s.vars.insert(var.clone(), v);
             }
             Stmt::If { when, .. } => {
-                let which = !truth(&self.eval(th.room(), when)) as usize;
+                let which = !truth(&self.eval(Some(th), when)) as usize;
                 self.push(th, i, which, None);
             }
             Stmt::While { when, .. } => {
-                if truth(&self.eval(th.room(), when)) {
+                if truth(&self.eval(Some(th), when)) {
                     again(th, i);
                     self.push(th, i, 0, None);
                 }
@@ -573,12 +666,17 @@ impl Game {
         }
     }
 
-    fn say(&mut self, th: &mut Thread, who: &str, line: &Line) {
+    /// What a script says by the way in another room is not heard in this one.
+    fn heard(&self, th: &Thread, who: &str) -> bool {
         let away = self.s.actors.get(who).and_then(|b| b.room.as_ref()).is_some_and(|r| *r != self.s.room);
-        let heard = !(away && th.kind == Kind::Side && !th.holds());
+        !(away && th.kind == Kind::Side && !th.holds())
+    }
+
+    fn say(&mut self, th: &mut Thread, who: &str, line: &Line) {
+        let heard = self.heard(th, who);
         let id = self.id();
         self.s.speech.retain(|p| p.who != who);
-        let length = self.parts_of(&line.text).iter().map(|p| line_seconds(&p.1)).sum();
+        let length = self.long(&line.text);
         self.s.speech.push(Speech { id, by: th.id, who: who.into(), line: line.clone(), time: 0.0, length, heard });
         if heard && self.skip.is_none() {
             self.s.events.push(Event::Said(Saying { who: who.into(), line: line.clone(), time: 0.0 }));
@@ -616,8 +714,8 @@ impl Game {
         Some((end, toward(end, other.at), false))
     }
 
-    /// `exact`: end at that very spot, even off the floor. `None` when there is nothing to walk.
-    fn walk_to(&mut self, who: &str, to: Spot, arrive: Option<Facing>, exact: bool) -> Option<u64> {
+    /// `exact`: end at that very spot, even off the floor. `by`: the script. `None` when there is nothing to walk.
+    fn walk_to(&mut self, who: &str, to: Spot, arrive: Option<Facing>, exact: bool, by: u64) -> Option<u64> {
         let id = self.id();
         let b = self.s.actors.get_mut(who)?;
         let room = self.story.rooms.get(b.room.as_ref()?)?;
@@ -632,7 +730,7 @@ impl Game {
             return None;
         }
         b.clip = None;
-        b.walk = Some(Walk { id, path, arrive });
+        b.walk = Some(Walk { id, by, path, arrive });
         Some(id)
     }
 
@@ -701,9 +799,12 @@ impl Game {
         }
     }
 
-    /// Settles which clip each actor shows.
+    /// Settles whose words are heard, now that all are where they are, and which clip each actor shows.
     fn pose(&mut self) {
+        let by = |p: &Speech| self.s.threads.iter().find(|t| t.id == p.by);
+        let heard: Vec<bool> = self.s.speech.iter().map(|p| by(p).map_or(p.heard, |t| self.heard(t, &p.who))).collect();
         let s = &mut self.s;
+        s.speech.iter_mut().zip(heard).for_each(|(p, heard)| p.heard = heard);
         for (id, b) in &mut s.actors {
             let name = match &b.clip {
                 _ if b.walk.is_some() => "walk",
@@ -740,7 +841,7 @@ impl Game {
                 self.kill_where(|t| t.kind == Kind::Player);
                 let hero = self.s.hero.clone();
                 self.halt(&hero);
-                self.walk_to(&hero, to, None, false);
+                self.walk_to(&hero, to, None, false, 0);
                 self.s.actors.get(&hero).is_some_and(|b| b.room.is_some())
             }
             Input::Act { verb, mut target, mut with } => {
@@ -761,7 +862,7 @@ impl Game {
                 self.kill_where(|t| t.kind == Kind::Player);
                 let hero = self.s.hero.clone();
                 self.halt(&hero);
-                self.spawn(Kind::Player, None, Frame::Act { verb, target, with, walked: false });
+                self.spawn(Kind::Player, None, Frame::Act { verb, target, with, tries: 0, went: None });
                 true
             }
             Input::Choose(n) => {
@@ -827,6 +928,11 @@ impl Game {
         if let Some(b) = self.s.actors.get_mut(who) {
             b.walk = None;
         }
+    }
+
+    /// Whether `SkipScene` would do anything now.
+    pub fn skippable(&self) -> bool {
+        self.s.threads.iter().any(|t| t.cut().is_some()) && !self.s.threads.iter().any(|t| matches!(t.wait, Wait::Choice(_)))
     }
 
     /// Whether the player should wait: the hero acts or walks, or there is a talk or a cutscene. Not while choosing.

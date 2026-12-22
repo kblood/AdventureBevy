@@ -51,11 +51,36 @@ impl Root {
         Some(text.ok()?.bytes().fold(0xcbf29ce484222325, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3)))
     }
 
+    /// The same, but the answer of this number.
+    fn numbered(&self, nr: usize) -> Root {
+        let mut root = self.clone();
+        match &mut root {
+            Root::Object { answer: n, .. }
+            | Root::Actor { answer: n, .. }
+            | Root::Item { answer: n, .. }
+            | Root::Fallback { turn: n, .. } => *n = nr,
+            _ => {}
+        }
+        root
+    }
+
+    /// Where the block with this print is now. Answers have only a number, and another one may have been written above them.
+    pub fn found_again(&self, story: &Story, print: u64) -> Result<Root, String> {
+        let same = |r: &Root| r.print(story) == Some(print);
+        if same(self) {
+            return Ok(self.clone());
+        }
+        // Without a number, for people: the old one would name an answer that has nothing to do with it.
+        let bare = self.numbered(usize::MAX);
+        let mut others = (0..).map(|n| self.numbered(n)).take_while(|r| bare != *self && r.block(story).is_some());
+        others.find(same).ok_or_else(|| bare.describe(story))
+    }
+
     /// For people: where to look in the story.
     pub fn describe(&self, story: &Story) -> String {
         let on = |list: Option<&Vec<Answer>>, i: usize| match list.and_then(|l| l.get(i)) {
-            Some(Answer { verb, with: Some(w), .. }) => format!("on {verb} with {w}"),
-            Some(a) => format!("on {}", a.verb),
+            Some(Answer { verb, with: Some(w), .. }) => format!(", on {verb} with {w}"),
+            Some(a) => format!(", on {}", a.verb),
             None => String::new(),
         };
         match self {
@@ -65,10 +90,10 @@ impl Root {
             Root::Leave(r) => format!("room {r}, leave"),
             Root::Object { room, object, answer } => {
                 let list = story.rooms.get(room).and_then(|r| r.objects.get(object)).map(|o| &o.answers);
-                format!("room {room}, object {object}, {}", on(list, *answer))
+                format!("room {room}, object {object}{}", on(list, *answer))
             }
-            Root::Actor { actor, answer } => format!("actor {actor}, {}", on(story.actors.get(actor).map(|a| &a.answers), *answer)),
-            Root::Item { item, answer } => format!("item {item}, {}", on(story.items.get(item).map(|a| &a.answers), *answer)),
+            Root::Actor { actor, answer } => format!("actor {actor}{}", on(story.actors.get(actor).map(|a| &a.answers), *answer)),
+            Root::Item { item, answer } => format!("item {item}{}", on(story.items.get(item).map(|a| &a.answers), *answer)),
             Root::Fallback { verb, .. } => format!("fallback for {verb}"),
             Root::Open(t) => format!("talk {t}, open"),
             Root::Option { talk, option } => {
@@ -99,12 +124,16 @@ pub enum Frame {
         talk: Name,
         opened: bool,
     },
-    /// What the player asked for: walk there, then answer.
+    /// What the player asked for: walk there, then answer. `went`: where the last walk was to end, and where the target stood
+    /// then.
     Act {
         verb: Option<Name>,
         target: Name,
         with: Option<Name>,
-        walked: bool,
+        #[serde(default)]
+        tries: u8,
+        #[serde(default)]
+        went: Option<(Spot, Spot)>,
     },
     /// Changes an actor's room, or with `to: None` makes them the hero. `left`: the old room's `leave` has run.
     Move {
@@ -128,6 +157,8 @@ pub enum Wait {
     Enter(u64),
     /// Until nobody else has a cutscene or a talk.
     Turn,
+    /// Until this actor is not needed for the words of a script that goes first.
+    Voice(Name),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,9 +186,9 @@ impl Thread {
         self.frames.iter().find_map(|f| if let Frame::Block { cut, .. } = f { *cut } else { None })
     }
 
-    /// In a cutscene or a talk: the player can not walk away.
+    /// In a cutscene, a talk or on the way out of a room: the player can not walk away.
     pub fn holds(&self) -> bool {
-        self.cut().is_some() || self.frames.iter().any(|f| matches!(f, Frame::Talk { .. }))
+        self.cut().is_some() || self.frames.iter().any(|f| matches!(f, Frame::Talk { .. } | Frame::Move { left: true, .. }))
     }
 
     pub fn root(&self) -> Option<&Root> {
@@ -173,6 +204,9 @@ impl Thread {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Walk {
     pub id: u64,
+    /// The script that ordered it, 0 for a click on the floor.
+    #[serde(default)]
+    pub by: u64,
     pub path: Vec<Spot>,
     pub arrive: Option<Facing>,
 }

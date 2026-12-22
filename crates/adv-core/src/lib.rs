@@ -3,12 +3,14 @@
 //! What a script writer can count on:
 //! - The player's next action ends the last one at the spot, except in a cutscene or a talk. What must happen together
 //!   belongs in a `cutscene`. Held clips, a dark screen and a fixed look of an action cut short are undone.
+//! - An action is answered when the hero stands where it is done. When another script leads them away they set out again.
+//! - One voice each: what a script says by the way waits until the action, cutscene or talk needs that actor no more.
 //! - `enter` ends when the hero leaves the room. Scripts begun with `Start` go on in every room until `Stop`; starting one
 //!   that runs does nothing. What they say is heard only in the room of the one who speaks, unless in a cutscene.
-//! - Moving the hero runs `leave` of the old room to its end, then `enter` of the new one. The script that moved the hero
-//!   goes on when `enter` is not in a cutscene and not speaking.
-//! - `Visited(room)` stays false until the first `enter` of that room is over.
-//! - One cutscene or talk at a time: a second one waits for its turn.
+//! - Moving the hero runs `leave` of the old room to its end, whatever the player clicks, then `enter` of the new one. The
+//!   script that moved the hero goes on when `enter` is not in a cutscene and not speaking.
+//! - `Visited(room)` is false for the first `enter` of that room and true for everybody else from then on.
+//! - One cutscene or talk at a time: a second one waits for its turn, and so does whoever wants to move the hero elsewhere.
 //! - `use X with Y` never falls back to the plain `use` of either: without an answer of its own it gets a `fallback`.
 //! - Walks to a written spot, a stand place included, end exactly there, even off the floor. Clicks stay on the floor.
 mod play;
@@ -140,6 +142,14 @@ impl Game {
     /// How a line that is too long to be shown at once is broken. Without it every line is shown whole.
     pub fn set_parts(&mut self, parts: fn(&str) -> Vec<String>) {
         self.parts = Some(parts);
+        // The story has begun by now, and somebody may be speaking.
+        let long: Vec<f32> = self.s.speech.iter().map(|p| self.long(&p.line.text)).collect();
+        self.s.speech.iter_mut().zip(long).for_each(|(p, long)| p.length = long);
+    }
+
+    /// Seconds that a line takes with all its parts.
+    fn long(&self, text: &str) -> f32 {
+        self.parts_of(text).iter().map(|p| line_seconds(&p.1)).sum()
     }
 
     /// The parts of a line, and when each of them begins.
@@ -263,10 +273,13 @@ impl Game {
             return Err(format!("this game belongs to \"{}\", not to \"{}\"", saved.title, story.title));
         }
         let mut s = saved.state;
-        for root in s.threads.iter().flat_map(|t| &t.frames).filter_map(frame_root) {
-            let then = saved.prints.iter().find(|p| p.0 == root).map(|p| p.1);
-            if then.is_none() || root.print(&story) != then {
-                return Err(format!("the story has changed since in {}, which was running", root.describe(&story)));
+        for f in s.threads.iter_mut().flat_map(|t| &mut t.frames) {
+            let Some(root) = frame_root(f) else { continue };
+            let print = saved.prints.iter().find(|p| p.0 == root).map(|p| p.1);
+            let now = print.map_or_else(|| Err(root.describe(&story)), |p| root.found_again(&story, p));
+            let now = now.map_err(|place| format!("the story has changed since in {place}, which was running"))?;
+            if let Frame::Block { root, .. } = f {
+                *root = now;
             }
         }
         if !story.actors.contains_key(&s.hero) {
