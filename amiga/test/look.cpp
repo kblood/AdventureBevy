@@ -22,7 +22,7 @@
 //   act 2 4 6 150 103 ...   verb + 1 or 0, thing, item + 1 or 0, dots of the room where the thing may be: clicks all of them
 //   choose 0 7              the first of seven things to say
 //   row 200                 click on the row that does this (pages.rs, `Do`)
-//   go 100 160              click on the floor
+//   go 100 160              click on the floor, after some others if it is not in sight
 //   is 1 3 4                room, and what is in the satchel; anything else is a fault
 //   numbers                 what the game has measured
 //   watch walk.txt          note where the processor is while it works; `watch` alone ends it and writes them down. The first line
@@ -303,6 +303,7 @@ static int work(char **a) {
     v.set(Opt::MEM_SLOW_RAM, aga ? 0 : 512);
     v.set(Opt::MEM_FAST_RAM, std::atoi(a[4]));
     v.set(Opt::HDC_CONNECT, false, 0);
+    v.set(Opt::DENISE_FRAME_SKIPPING, 0); // else a picture may be 16 old
     v.mem.loadRom(std::filesystem::path(a[2]));
     v.mem.loadExt(std::filesystem::path(a[3]));
     v.warpOn(1);
@@ -412,7 +413,13 @@ static int work(char **a) {
             else if (what == "row") {
                 if (!player.row(x)) throw std::runtime_error("no such row");
             } else if (what == "go") {
-                player.point(x - player.place(Player::CAMERA), y);
+                int sx = x - player.place(Player::CAMERA);
+                for (int i = 0; i < 5 && (sx < 2 || sx > 317); i++) {
+                    player.nearer(x);
+                    go(50); // the camera comes after
+                    sx = x - player.place(Player::CAMERA);
+                }
+                player.point(sx, y);
                 player.click();
             } else throw std::runtime_error("unknown order");
         }

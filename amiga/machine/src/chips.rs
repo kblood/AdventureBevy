@@ -34,6 +34,7 @@ pub const BPLCON3: usize = 0x106;
 pub const BPL1MOD: usize = 0x108;
 pub const BPL2MOD: usize = 0x10a;
 pub const BPLCON4: usize = 0x10c;
+pub const BPL1DAT: usize = 0x110;
 pub const SPR0PT: usize = 0x120;
 pub const COLOR00: usize = 0x180;
 pub const BEAMCON0: usize = 0x1dc;

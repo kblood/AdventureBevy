@@ -13,7 +13,7 @@ const FETCH: usize = if AGA { 64 } else { 16 };
 /// Where the last fetch of a line begins: that one is still made.
 const LAST: u16 = if AGA { 0xb8 } else { 0xd0 };
 /// Words of a list, with room to spare.
-const LONG: usize = if AGA { 1400 } else { 240 };
+const LONG: usize = if AGA { 1420 } else { 260 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
@@ -94,8 +94,12 @@ impl List {
         l.put(BPLCON0, planes_on(0));
         l.wait(TOP + ROOM_HIGH);
         l.put(BPLCON0, planes_on(0));
+        // In a line without planes the pointer is seen only after this.
+        l.put(BPL1DAT, 0);
         l.colours[1] = l.used;
         l.colour_moves(0);
+        l.wait(TOP + ROOM_HIGH + 1);
+        l.put(BPL1DAT, 0);
         let (start, more, shift) = fetch(0);
         l.put(BPLCON1, shift);
         l.put(DDFSTRT, start);
@@ -105,6 +109,10 @@ impl List {
         l.put(BPL2MOD, step);
         for p in 0..panel.planes {
             l.long(BPL1PT + p * 4, panel.plane(0, p));
+        }
+        for line in 2..GAP {
+            l.wait(TOP + ROOM_HIGH + line);
+            l.put(BPL1DAT, 0);
         }
         l.wait(TOP + ROOM_HIGH + GAP);
         l.put(BPLCON0, planes_on(panel.planes));
