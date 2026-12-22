@@ -76,7 +76,7 @@ def code(machine):
     run(os.environ.get("AMIGA_IR2C") or sys.exit("AMIGA_IR2C is not set"), text, "-o", c)
     out = HOME / "made" / f"{machine}.s"
     run(tool("AMIGA_GCC", "m68k-amiga-elf-gcc"), *MACHINES[machine], *FLAGS, "-S", c, "-o", out)
-    lines = [l for l in out.read_text().splitlines() if not l.startswith(("\t.file", "\t.ident", "#NO_APP", "#APP"))]
+    lines = [l for l in out.read_text().splitlines() if not l.startswith(("\t.file", "\t.ident", "#", "|"))]
     out.write_text(f"| Made by make.py from sources with this stamp: {stamp()}\n" + "\n".join(lines) + "\n", newline="\n")
 
 

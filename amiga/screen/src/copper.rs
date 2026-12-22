@@ -10,6 +10,8 @@ pub const LEFT: usize = 128;
 const AGA: bool = matches!(MACHINE, Machine::Aga);
 /// What is fetched at a time, in dots.
 const FETCH: usize = if AGA { 64 } else { 16 };
+/// Where the last fetch of a line begins: that one is still made.
+const LAST: u16 = if AGA { 0xb8 } else { 0xd0 };
 /// Words of a list, with room to spare.
 const WORDS: usize = if AGA { 1400 } else { 240 };
 
@@ -73,7 +75,7 @@ impl List {
         let (start, more, shift) = fetch(0);
         l.put(BPLCON1, shift);
         l.put(DDFSTRT, start);
-        l.put(DDFSTOP, 0xd0);
+        l.put(DDFSTOP, LAST);
         let step = (panel.row * panel.planes - WIDE / 8 - more) as u16;
         l.put(BPL1MOD, step);
         l.put(BPL2MOD, step);
@@ -145,7 +147,7 @@ impl List {
         let (start, more, shift) = fetch(if page.width > WIDE { camera + FETCH } else { 0 });
         let step = (page.row * page.planes - WIDE / 8 - more) as u16;
         let at = self.room;
-        for (i, v) in [shift, start, 0xd0, step, step].into_iter().enumerate() {
+        for (i, v) in [shift, start, LAST, step, step].into_iter().enumerate() {
             self.set(at + i * 2, v);
         }
         let left = if more > 0 { camera.next_multiple_of(FETCH) / 8 } else { 0 };

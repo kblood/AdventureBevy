@@ -118,7 +118,11 @@ static int work(char **a) {
             std::cout << at / 50.0 << " s: " << name << ", " << colours << " colours, processor at $" << std::hex
                       << v.cpu.getInfo().pc0 << std::dec << std::endl;
             if (colours < least) {
-                std::cout << "  too few, at least " << least << " were asked for" << std::endl;
+                std::cout << "  too few, at least " << least << " were asked for; D0 to D7, A0 to A7:" << std::hex;
+                auto cpu = v.cpu.getInfo();
+                for (u32 d : cpu.d) std::cout << " " << d;
+                for (u32 r : cpu.a) std::cout << " " << r;
+                std::cout << std::dec << std::endl;
                 faults++;
             }
         } else if (what == "disk") {

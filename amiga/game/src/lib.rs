@@ -29,22 +29,30 @@ const NELL: u8 = 1;
 unsafe extern "C" fn amiga_main(request: *mut os::Request) -> ! {
     let mut machine = unsafe { ami_machine::start(request) };
     let memory = [machine.chip.size(), machine.other.size()];
-    run(&mut machine, memory).expect("something is missing on the disk")
+    let (mut parts, mut screen) = begin(&mut machine).expect("something is missing on the disk");
+    screen.write(4, 2, b"The Lamp at Gannet Point", WARM);
+    let mut line = Line::new();
+    line.text(b"Chip ").number(memory[0]).text(b", other ").number(memory[1]);
+    screen.write(4, 14, line.bytes(), PALE);
+    let _ = run(&mut machine, &mut parts, &mut screen);
+    line.clear().text(b"Not enough memory. Chip ").number(memory[0]).text(b", other ").number(memory[1]);
+    screen.stop(line.bytes())
 }
 
-fn run(machine: &mut Machine, memory: [usize; 2]) -> Option<core::convert::Infallible> {
+fn begin(machine: &mut Machine) -> Option<(Parts, Screen)> {
     let mut parts = Parts::new(machine)?;
     let letters = Letters(parts.load(machine, Kind::Letters, 0, 0)?);
     let pictures = Pictures::new(parts.load(machine, Kind::Panel, 0, 0)?, MACHINE);
-    let mut screen = Screen::new(&mut machine.chip, letters, pictures)?;
-    let began = time::ticks();
+    let screen = Screen::new(&mut machine.chip, letters, pictures)?;
+    Some((parts, screen))
+}
+
+fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<core::convert::Infallible> {
     let room = Room(parts.load(machine, Kind::Room, QUAY, 0)?);
     let grounds = Grounds::new(&mut machine.chip, room.width())?;
     // SAFETY: nobody draws there yet.
     parts.load_into(machine, Kind::Ground, QUAY, 0, unsafe { grounds.clean.bytes() })?;
-    let ground = time::ticks() - began;
     let figure = Figure(parts.load(machine, Kind::Figure, NELL, QUAY)?);
-    let all = time::ticks() - began;
     machine.disk.motor(false);
 
     let palette = room.palette(0, MACHINE.colours() * MACHINE.colour_bytes());
@@ -59,12 +67,10 @@ fn run(machine: &mut Machine, memory: [usize; 2]) -> Option<core::convert::Infal
         screen.show(&grounds, 0);
     }
 
-    screen.write(4, 2, b"The Lamp at Gannet Point", WARM);
     let mut line = Line::new();
-    line.text(b"Chip ").number(memory[0]).text(b", other ").number(memory[1]).text(b", free ");
-    line.number(machine.chip.free()).text(b" and ").number(machine.other.free());
-    screen.write(4, 14, line.bytes(), PALE);
-    line.clear().text(b"Ticks to load the ground: ").number(ground as usize).text(b", with the rest: ").number(all as usize);
+    line.text(b"Still free: chip ").number(machine.chip.free()).text(b", other ").number(machine.other.free());
+    screen.write(150, 2, line.bytes(), PALE);
+    line.clear().text(b"Ticks for the disk: ").number(parts.reading as usize).text(b", to unpack: ").number(parts.unpacking as usize);
     screen.write(4, 25, line.bytes(), PALE);
     line.clear().text(b"Wrong sums: ").number(check::sums()).text(b", wrong moves: ").number(check::moves());
     screen.write(150, 58, line.bytes(), PALE);

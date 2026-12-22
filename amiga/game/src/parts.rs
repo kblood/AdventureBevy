@@ -4,10 +4,13 @@ use ami_contract::{
     disk::{Kind, LIST_AT, LIST_SECTORS, List, Part, SECTOR},
     lz4,
 };
-use ami_machine::{Machine, memory::Pool};
+use ami_machine::{Machine, memory::Pool, time};
 
 pub struct Parts {
     list: List<'static>,
+    /// Ticks spent on the disk and on unpacking since the start.
+    pub reading: u32,
+    pub unpacking: u32,
 }
 
 impl Parts {
@@ -21,7 +24,7 @@ impl Parts {
         list.copy_from_slice(read);
         // SAFETY: `read` is not used any more.
         unsafe { machine.chip.back(mark) }
-        Some(Parts { list: List::read(list)? })
+        Some(Parts { list: List::read(list)?, reading: 0, unpacking: 0 })
     }
 
     pub fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<Part> {
@@ -40,7 +43,9 @@ impl Parts {
     pub fn load_into(&mut self, machine: &mut Machine, kind: Kind, id: u8, sub: u8, to: &mut [u8]) -> Option<()> {
         let part = self.find(kind, id, sub)?;
         let mark = machine.chip.mark();
+        let start = time::lines();
         let read = read(machine, &part);
+        let between = time::lines();
         let good = read.is_some_and(|r| {
             let r = &r[..part.stored as usize];
             if part.packed {
@@ -50,6 +55,8 @@ impl Parts {
                 true
             }
         });
+        self.reading += (between - start) / 313;
+        self.unpacking += (time::lines() - between) / 313;
         // SAFETY: what was read is not used any more.
         unsafe { machine.chip.back(mark) }
         good.then_some(())
