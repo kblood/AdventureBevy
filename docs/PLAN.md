@@ -27,8 +27,9 @@ The lighthouse has gone dark and the keeper says it is not broken. Three rooms, 
 1. `quay` (flat, 480 wide, scrolls): night quay with a boat shed, crates, a bell, a cat. Barnaby Tull, a ferryman who
    refuses to sail in the dark.
 2. `shed` (flat, 320): boat shed inside: workbench, stove, shelves, trapdoor.
-3. `lamproom` (space): the lamp room of the lighthouse, the same rules in 3D: great lens, winch, gallery door,
-   keeper Odile Marsh.
+3. `lamproom` (flat, 320; it was 3D until the owner found the change of style odd, 2026-12-22): the lamp room of the
+   lighthouse: great lens, winch, gallery door, keeper Odile Marsh. One story keeps one style.
+   The engine can still do rooms in space; the old room lives on as the small story `story/space`, to try that half.
 Verbs: look, use, take, talk. A click does the likely thing, right click looks; no dead ends, no deaths.
 
 ## Actor clips (names used by scripts and pictures)
@@ -80,3 +81,22 @@ one is misspelt. Line keys are made from place and order, stable when other line
       option "Will you take me across?" once { barnaby: "In this dark? No." }
       option "Never mind." silent { end talk }
     }
+
+## The lamp room, painted: places in dots (x, y, w, h)
+Floor to walk on: y 150-179, free of things from edge to edge but for the stair hatch. The painting may differ by a few dots;
+the true places go to `art/rooms/places.json` under `lamproom`, and the story follows them.
+- `lens` 128,34,64,112: the great lens on its iron stand, middle of the room, standing on the back of the floor. States dark, lit.
+- `pane` 150,84,20,20: a red pane in the brass ring round the lens. Hidden until fitted.
+- `winch` 84,104,32,42, left of the lens. States bare, fitted (with handle).
+- `chair` 14,100,38,48 with its back to the lens. `keeper_lantern` 10,46,16,26, hanging, warm.
+- `big_window` 44,30,64,58: moon, sea, the small quay far below.
+- `gallery_door` 206,50,40,96. States closed, open (the channel and a row of standing gannets in the moonlight).
+- `logbook` on a shelf 262,66,46,72.
+- `stairs` 254,150,48,16: a hatch in the floor, open, with a low rail behind it.
+- Odile stands at about 62,158.
+
+## Old machines (the owner's wish, 2026-12-22)
+The same story on two Amigas, from one source: `a500` (68000 at 7 MHz, OCS, Kickstart 1.3, 512 KB chip + 512 KB more, two
+880 KB disks at most, 32 colours) and `aga` (A1200, 256 colours). Everything is flat; pictures are the PC's own, reduced by a program for each
+machine, never painted twice. Details: `docs/AMIGA.md`. The story files stay the only source: a tool on the PC packs them, and a
+change in the story must not need work on the Amiga side.
