@@ -227,6 +227,25 @@ the letters, two bytes how far back, low byte first; the last piece has only let
 
 On the disk now 286 (`a500`) and 441 KB (`aga`) of 869, without story, words and sounds. With those (e: 30 + 112 and 30 + 163) both fit on one disk.
 
+## Decided by the owner: one disk for both machines
+Not built yet. **It is a step of its own after the join**, by whoever leads the project; until then the lanes and the joiner go on with two
+disks as described here. What follows says how, and what was measured on the disks of f4d1273.
+
+- **One set of pictures.** Planes 0 to 4 are the picture with 32 colours, planes 5 to 7 only say which finer colour lies behind it: number on the
+  A1200 = number on the A500 + 32 x (0 to 7). The A500 loads the first five planes and never sees the others: no work, no memory, no loss. The
+  A1200 loads both parts and puts them together, row by row.
+- **What it costs in looks.** The A500: nothing, its colours are chosen first and alone. The A1200: next to nothing, for our paintings have few colours
+  themselves. In the lamp room and the shed at most 6 colours lie behind one of the 32. At the quay with its people there are more than 8 behind
+  some, by dots 306 of 455,984; those take the nearest of the 8. The three grounds measured (quay, shed, lamp room) come out the same dot for dot.
+- **Room on the disk**, pictures of all rooms and people: 253 KB for the five planes + 86 KB for the other three, in place of 253 + 409. With two
+  programs (e 72 each), story and words (e 30), letters and panel (4) and both sets of sounds (e 112 + 163) about 790 KB of 869; with one set of
+  sounds for both about 630.
+- **Which machine it is** the boot block asks the chips (`DENISEID`, $DFF07C) and loads that program. Two programs from one source, as now. An A500+
+  or A600 is an `a500`. Kickstart 3 can switch AGA off at the start: then the disk plays as on an `a500`, so that program must run there too.
+- **To change:** the packer chooses the A500's numbers first and then the finer ones; palettes for both in each room; the list of parts says which machine
+  a part is for (0, 1 or both); `FORMAT` goes up; colours 17 to 21 and the hero's have the same numbers on both. One saved game serves both.
+- **To test:** the same disk file in both emulated machines through the whole story.
+
 ## Parts, to the byte
 The code in `amiga/contract/src` reads all of these and is the truth where the two differ.
 
