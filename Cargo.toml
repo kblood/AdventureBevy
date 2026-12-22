@@ -1,0 +1,61 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/kblood/AdventureBevy"
+
+[workspace.dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = [
+    "std", "async_executor", "multi_threaded", "bevy_asset", "bevy_log", "bevy_winit", "bevy_window",
+    "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_sprite", "bevy_sprite_render", "bevy_mesh", "bevy_shader",
+    "bevy_image", "bevy_camera", "bevy_light", "bevy_color", "png", "keyboard", "mouse",
+    "bevy_gltf", "bevy_animation", "gltf_animation", "bevy_post_process", "bevy_anti_alias",
+    "reflect_auto_register", "bevy_audio", "vorbis", "wav", "x11",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+adv-contract = { path = "crates/adv-contract" }
+adv-core = { path = "crates/adv-core" }
+adv-script = { path = "crates/adv-script" }
+adv-view = { path = "crates/adv-view" }
+
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+
+[package]
+name = "adventure-bevy"
+description = "An engine for point-and-click adventures in 2D and 3D, with a small story of its own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "AdventureBevy"
+path = "src/main.rs"
+
+[dependencies]
+bevy.workspace = true
+adv-contract.workspace = true
+adv-core.workspace = true
+adv-script.workspace = true
+adv-view.workspace = true
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3
+[profile.release]
+debug = false
+strip = true
+
+[lints]
+workspace = true

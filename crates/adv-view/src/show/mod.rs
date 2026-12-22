@@ -1,0 +1,397 @@
+//! The half that knows Bevy: a window or none, the enlarged picture, mouse and keys. The room in space is in `space`, the sound in
+//! `sound`, pictures for shot files in `shots`.
+
+mod shots;
+mod sound;
+mod space;
+
+use crate::{
+    HIGH, WIDE,
+    art::Art,
+    film::Film,
+    flat, hud,
+    open::Settings,
+    pixels::Pic,
+    play::{Key, Play},
+};
+use adv_contract::Story;
+use bevy::{
+    app::ScheduleRunnerPlugin,
+    asset::RenderAssetUsages,
+    audio::{AudioPlugin, AudioSource},
+    camera::{RenderTarget, visibility::RenderLayers},
+    core_pipeline::tonemapping::{DebandDither, Tonemapping},
+    image::ImageSampler,
+    prelude::*,
+    render::{
+        RenderPlugin,
+        render_resource::{Extent3d, TextureDimension, TextureFormat},
+    },
+    time::TimeUpdateStrategy,
+    window::{CursorOptions, ExitCondition, PrimaryWindow, WindowMode, WindowResolution},
+    winit::WinitPlugin,
+};
+use std::{path::PathBuf, sync::Arc, time::Duration};
+
+pub struct Options {
+    /// The faults are shown on a page of their own, in a window.
+    pub story: Result<Story, Vec<String>>,
+    /// The folder with pictures, models and sounds; a whole path.
+    pub assets: PathBuf,
+    /// For saved games and settings. `None`: nothing is kept.
+    pub own: Option<PathBuf>,
+    pub settings: Settings,
+    pub size: (u32, u32),
+    pub seed: u64,
+    /// Plays these steps without a window and without sound, puts the pictures in the folder and ends.
+    pub shots: Option<(Film, PathBuf)>,
+}
+
+/// The game, unless the story has faults.
+#[derive(Resource)]
+struct Sitting(Play);
+
+/// Where the picture is and how large.
+#[derive(Resource)]
+struct Screen {
+    /// `None`: the window.
+    output: Option<Handle<Image>>,
+    size: UVec2,
+    /// How many dots of the output one dot of the picture takes, and where the picture begins.
+    fit: (f32, f32, f32),
+    /// Dots of the drawn flat room for one of the picture.
+    zoom: i32,
+    /// The same for the room in space.
+    fine: i32,
+    glass: Handle<Image>,
+    room: Handle<Image>,
+    space: Handle<Image>,
+    canvas: Pic,
+    pane: Pic,
+}
+
+/// Where settings go, and what is in the file.
+#[derive(Resource)]
+struct Kept {
+    folder: Option<PathBuf>,
+    settings: Settings,
+}
+
+/// The enlarged pictures.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum Sheet {
+    Flat,
+    Space,
+    Glass,
+}
+
+/// The flat side of things has a layer of its own, so that no camera of the other side sees it.
+const STAGE: usize = 1;
+/// The finest a flat room is drawn at full resolution: this happens on the processor.
+const FINEST: i32 = 4;
+
+/// Runs until the window is closed or the last picture is taken. The number is the exit code.
+pub fn run(options: Options) -> u8 {
+    let Options { story, assets, own, settings, size, seed, shots } = options;
+    let title = story.as_ref().map_or("A story with faults".to_owned(), |s| s.title.clone());
+    let mut app = App::new();
+    let engine = DefaultPlugins
+        .set(AssetPlugin { file_path: assets.to_string_lossy().into_owned(), ..default() })
+        // Pictures of the first moment must not miss what the graphics card is still preparing.
+        .set(RenderPlugin { synchronous_pipeline_compilation: shots.is_some(), ..default() });
+    if shots.is_some() {
+        app.add_plugins((
+            engine
+                .set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() })
+                .disable::<WinitPlugin>()
+                .disable::<AudioPlugin>(),
+            ScheduleRunnerPlugin::run_loop(Duration::ZERO),
+        ));
+        app.init_asset::<AudioSource>();
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(1.0 / 60.0)));
+    } else {
+        let window = Window {
+            title,
+            resolution: WindowResolution::new(size.0, size.1).with_scale_factor_override(1.0),
+            mode: mode(settings.whole_screen),
+            ..default()
+        };
+        app.add_plugins(engine.set(WindowPlugin {
+            primary_window: Some(window),
+            primary_cursor_options: Some(CursorOptions { visible: story.is_err(), ..default() }),
+            ..default()
+        }));
+    }
+    app.insert_resource(ClearColor(Color::BLACK));
+    let headless = shots.is_some();
+    app.insert_resource(Screen {
+        output: None,
+        size: UVec2::new(size.0.max(1), size.1.max(1)),
+        fit: (0.0, 0.0, 0.0),
+        zoom: 1,
+        fine: 1,
+        glass: Handle::default(),
+        room: Handle::default(),
+        space: Handle::default(),
+        canvas: Pic::new(WIDE, HIGH),
+        pane: Pic::new(WIDE, HIGH),
+    });
+    app.add_systems(Startup, move |mut commands: Commands, mut images: ResMut<Assets<Image>>, mut screen: ResMut<Screen>| {
+        set_up(&mut commands, &mut images, &mut screen, headless);
+    });
+    match story {
+        Ok(story) => {
+            let mut play = Play::new(Arc::new(story), Art::new(assets), own.clone(), seed);
+            (play.sharp, play.sound) = (settings.sharp, settings.sound);
+            app.insert_resource(Sitting(play)).insert_resource(Kept { folder: own, settings });
+            app.add_plugins(space::SpacePlugin);
+            app.add_systems(Update, (fit, paint, tell).chain().after(Turn));
+            match shots {
+                Some((film, out)) => {
+                    app.add_plugins(shots::ShotsPlugin::new(film, out));
+                }
+                None => {
+                    app.add_plugins(sound::SoundPlugin);
+                    app.add_systems(Update, (hands, keep).chain().in_set(Turn));
+                }
+            }
+        }
+        Err(faults) => {
+            faults.iter().for_each(|f| error!("{f}"));
+            app.add_systems(PostStartup, move |mut screen: ResMut<Screen>, mut images: ResMut<Assets<Image>>| {
+                let screen = &mut *screen;
+                hud::faults(&mut screen.pane, "This story has faults", &faults);
+                upload(&mut images, &screen.glass, &screen.pane);
+            });
+            app.add_systems(Update, fit);
+        }
+    }
+    match app.run() {
+        AppExit::Success => 0,
+        AppExit::Error(code) => code.get(),
+    }
+}
+
+/// The part of a frame in which the game goes on; everything that shows it comes later.
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct Turn;
+
+fn mode(whole_screen: bool) -> WindowMode {
+    if whole_screen { WindowMode::BorderlessFullscreen(MonitorSelection::Current) } else { WindowMode::Windowed }
+}
+
+fn set_up(commands: &mut Commands, images: &mut Assets<Image>, screen: &mut Screen, headless: bool) {
+    screen.glass = images.add(empty(WIDE, HIGH, true));
+    screen.room = images.add(empty(WIDE, HIGH, true));
+    screen.space = images.add(target(WIDE as u32, HIGH as u32));
+    let camera = commands
+        .spawn((
+            Camera2d,
+            Camera { order: 10, clear_color: ClearColorConfig::Custom(Color::BLACK), ..default() },
+            Msaa::Off,
+            // The dots are finished colours.
+            Tonemapping::None,
+            DebandDither::Disabled,
+            RenderLayers::layer(STAGE),
+        ))
+        .id();
+    if headless {
+        let output = images.add(target(screen.size.x, screen.size.y));
+        commands.entity(camera).insert(RenderTarget::Image(output.clone().into()));
+        screen.output = Some(output);
+    }
+    for (sheet, image, z) in [(Sheet::Flat, &screen.room, 0.0), (Sheet::Space, &screen.space, 0.0), (Sheet::Glass, &screen.glass, 1.0)] {
+        commands.spawn((
+            sheet,
+            Sprite::from_image(image.clone()),
+            Transform::from_xyz(0.0, 0.0, z),
+            if sheet == Sheet::Glass { Visibility::Inherited } else { Visibility::Hidden },
+            RenderLayers::layer(STAGE),
+        ));
+    }
+}
+
+/// A picture that comes from the processor.
+fn empty(w: i32, h: i32, hard: bool) -> Image {
+    let size = Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 };
+    let data = vec![0; (w * h * 4) as usize];
+    let usage = RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD;
+    let mut image = Image::new(size, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, usage);
+    image.sampler = if hard { ImageSampler::nearest() } else { ImageSampler::linear() };
+    image
+}
+
+/// A picture that a camera draws into.
+fn target(w: u32, h: u32) -> Image {
+    let mut image = Image::new_target_texture(w, h, TextureFormat::Rgba8UnormSrgb, None);
+    image.sampler = ImageSampler::nearest();
+    image
+}
+
+/// Only what has changed goes to the graphics card.
+fn upload(images: &mut Assets<Image>, to: &Handle<Image>, pic: &Pic) {
+    if images.get(to).is_none_or(|i| i.data.as_deref() == Some(pic.bytes())) {
+        return;
+    }
+    if let Some(mut image) = images.get_mut(to) {
+        image.data = Some(pic.bytes().to_vec());
+    }
+}
+
+/// Keeps the picture in the middle, enlarged by a whole number.
+fn fit(
+    mut screen: ResMut<Screen>,
+    mut images: ResMut<Assets<Image>>,
+    sitting: Option<Res<Sitting>>,
+    window: Option<Single<&Window, With<PrimaryWindow>>>,
+    mut sheets: Query<(&Sheet, &mut Sprite, &mut Transform)>,
+) {
+    let screen = &mut *screen;
+    if let Some(window) = window {
+        let now = window.physical_size();
+        // Minimised.
+        if now.x == 0 || now.y == 0 {
+            return;
+        }
+        screen.size = now;
+    }
+    let size = screen.size.as_vec2();
+    let to = flat::fit((size.x, size.y));
+    let sharp = sitting.is_some_and(|s| s.0.sharp);
+    let (zoom, fine) = if sharp { ((to.0 as i32).clamp(1, FINEST), (to.0 as i32).max(1)) } else { (1, 1) };
+    if (to, zoom, fine) == (screen.fit, screen.zoom, screen.fine) {
+        return;
+    }
+    if zoom != screen.zoom || fine != screen.fine {
+        // When the enlargement is no multiple of the drawing, hard edges would make some dots wider than others.
+        screen.room = images.add(empty(WIDE * zoom, HIGH * zoom, fine % zoom == 0));
+        screen.space = images.add(target((WIDE * fine) as u32, (HIGH * fine) as u32));
+        screen.canvas = Pic::new(WIDE * zoom, HIGH * zoom);
+    }
+    (screen.fit, screen.zoom, screen.fine) = (to, zoom, fine);
+    let (k, left, top) = to;
+    let whole = Vec2::new(WIDE as f32, HIGH as f32) * k;
+    // The camera looks at the middle of the output; the corner of the picture must lie on a whole dot.
+    let middle = Vec2::new(left + whole.x / 2.0 - size.x / 2.0, size.y / 2.0 - top - whole.y / 2.0);
+    for (sheet, mut sprite, mut at) in &mut sheets {
+        sprite.custom_size = Some(whole);
+        sprite.image = match sheet {
+            Sheet::Flat => screen.room.clone(),
+            Sheet::Space => screen.space.clone(),
+            Sheet::Glass => screen.glass.clone(),
+        };
+        at.translation = middle.extend(at.translation.z);
+    }
+}
+
+/// Draws the flat room and the glass, and chooses between flat and space.
+fn paint(
+    mut screen: ResMut<Screen>,
+    mut images: ResMut<Assets<Image>>,
+    mut sitting: ResMut<Sitting>,
+    space: Res<space::Space>,
+    mut sheets: Query<(&Sheet, &mut Visibility)>,
+) {
+    let (screen, play) = (&mut *screen, &mut sitting.0);
+    let deep = play.in_space();
+    if !deep {
+        play.draw_room(&mut screen.canvas, screen.zoom);
+        upload(&mut images, &screen.room, &screen.canvas);
+    }
+    play.draw_glass(&mut screen.pane);
+    upload(&mut images, &screen.glass, &screen.pane);
+    for (sheet, mut seen) in &mut sheets {
+        let on = match sheet {
+            Sheet::Flat => !deep,
+            // Until the models are there the picture stays black.
+            Sheet::Space => deep && space.ready(play),
+            Sheet::Glass => true,
+        };
+        seen.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+/// What a person does with mouse and keys, then time goes on.
+fn hands(
+    time: Res<Time>,
+    mut sitting: ResMut<Sitting>,
+    screen: Res<Screen>,
+    space: Res<space::Space>,
+    keys: Res<ButtonInput<KeyCode>>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    window: Option<Single<&mut Window, With<PrimaryWindow>>>,
+) {
+    let play = &mut sitting.0;
+    let Some(mut window) = window else { return };
+    let (k, left, top) = screen.fit;
+    play.point(window.cursor_position().filter(|_| k > 0.0).map(|p| ((p.x - left) / k, (p.y - top) / k)));
+    if buttons.just_pressed(MouseButton::Left) {
+        play.left();
+    }
+    if buttons.just_pressed(MouseButton::Right) {
+        play.right();
+    }
+    for key in keys.get_just_pressed() {
+        let done = match key {
+            KeyCode::Space | KeyCode::Period => Key::Space,
+            KeyCode::Escape => Key::Escape,
+            KeyCode::KeyI | KeyCode::Tab => Key::Satchel,
+            KeyCode::F1 => Key::Help,
+            KeyCode::F3 => Key::Sharp,
+            KeyCode::F5 => Key::Save,
+            KeyCode::F9 => Key::Load,
+            KeyCode::KeyM => Key::Sound,
+            KeyCode::F11 => {
+                let whole = window.mode == WindowMode::Windowed;
+                window.mode = mode(whole);
+                continue;
+            }
+            other => match DIGITS.iter().position(|d| d.contains(other)) {
+                Some(nr) => Key::Digit(nr + 1),
+                None => continue,
+            },
+        };
+        play.key(done);
+    }
+    let names = keys.pressed(KeyCode::KeyH);
+    if names != play.names {
+        play.key(Key::Names(names));
+    }
+    // The story waits for the models of a room.
+    let waits = play.in_space() && !space.ready(play);
+    play.tick(if waits { 0.0 } else { time.delta_secs().min(0.1) });
+}
+
+const DIGITS: [[KeyCode; 2]; 9] = [
+    [KeyCode::Digit1, KeyCode::Numpad1],
+    [KeyCode::Digit2, KeyCode::Numpad2],
+    [KeyCode::Digit3, KeyCode::Numpad3],
+    [KeyCode::Digit4, KeyCode::Numpad4],
+    [KeyCode::Digit5, KeyCode::Numpad5],
+    [KeyCode::Digit6, KeyCode::Numpad6],
+    [KeyCode::Digit7, KeyCode::Numpad7],
+    [KeyCode::Digit8, KeyCode::Numpad8],
+    [KeyCode::Digit9, KeyCode::Numpad9],
+];
+
+/// Settings are written down whenever they change.
+fn keep(mut kept: ResMut<Kept>, sitting: Res<Sitting>, window: Option<Single<&Window, With<PrimaryWindow>>>) {
+    let Some(window) = window else { return };
+    let now = Settings { sharp: sitting.0.sharp, sound: sitting.0.sound, whole_screen: window.mode != WindowMode::Windowed };
+    if now == kept.settings {
+        return;
+    }
+    kept.settings = now;
+    if let Some(folder) = &kept.folder
+        && let Err(e) = now.write(folder)
+    {
+        warn!("{}: {e}", folder.display());
+    }
+}
+
+/// Everything that is missing, once.
+fn tell(mut sitting: ResMut<Sitting>) {
+    for text in sitting.0.art.warnings.drain(..) {
+        warn!("{text}");
+    }
+}

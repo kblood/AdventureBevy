@@ -1,0 +1,71 @@
+//! Finding folders and reading a story from disk.
+
+use adv_contract::Story;
+use std::path::{Path, PathBuf};
+
+/// A file or folder that belongs to the program: as given, beside the program or up to three folders above it, or in the project.
+pub fn find(name: &Path) -> Option<PathBuf> {
+    let program = std::env::current_exe().ok();
+    let above = program.iter().flat_map(|p| p.ancestors().skip(1).take(4)).map(Path::to_path_buf);
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let here = std::env::current_dir().ok();
+    let found = here.into_iter().chain(above).chain([project]).map(|p| p.join(name)).find(|p| p.exists())?;
+    // Bevy joins a relative folder with a place of its own.
+    let whole = std::path::absolute(&found).unwrap_or(found);
+    Some(whole.components().collect())
+}
+
+/// Every `.adv` file of a folder as one story, with the things in it that are allowed but probably not meant; or all its faults.
+pub fn story(folder: &Path) -> Result<(Story, Vec<String>), Vec<String>> {
+    let trouble = |e: std::io::Error| vec![format!("{}: {e}", folder.display())];
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(folder).map_err(trouble)?.filter_map(|e| Some(e.ok()?.path())).collect();
+    paths.retain(|p| p.extension().is_some_and(|e| e == "adv"));
+    paths.sort();
+    if paths.is_empty() {
+        return Err(vec![format!("{}: no .adv file in this folder", folder.display())]);
+    }
+    let mut files = Vec::new();
+    for path in paths {
+        let text = std::fs::read_to_string(&path).map_err(|e| vec![format!("{}: {e}", path.display())])?;
+        files.push((path.file_name().unwrap_or_default().to_string_lossy().into_owned(), text));
+    }
+    let story = adv_script::parse(&files).map_err(|list| list.iter().map(ToString::to_string).collect::<Vec<_>>())?;
+    let warnings = adv_script::warnings(&story);
+    Ok((story, warnings))
+}
+
+/// Where saved games and settings go: the user's own folder for programs.
+pub fn own_folder() -> Option<PathBuf> {
+    let set = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = set("LOCALAPPDATA").or(set("XDG_DATA_HOME")).or(set("HOME").map(|h| h.join(".local/share")))?;
+    Some(base.join("AdventureBevy"))
+}
+
+/// What the player has set, one word for each thing that is not as usual.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Settings {
+    pub sharp: bool,
+    pub sound: bool,
+    pub whole_screen: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { sharp: false, sound: true, whole_screen: false }
+    }
+}
+
+impl Settings {
+    pub fn read(folder: Option<&Path>) -> Settings {
+        let text = folder.and_then(|f| std::fs::read_to_string(f.join("settings.txt")).ok()).unwrap_or_default();
+        let has = |word| text.split_whitespace().any(|w| w == word);
+        Settings { sharp: has("sharp"), sound: !has("silent"), whole_screen: has("whole-screen") }
+    }
+
+    pub fn write(&self, folder: &Path) -> std::io::Result<()> {
+        let words = [(self.sharp, "sharp"), (!self.sound, "silent"), (self.whole_screen, "whole-screen")];
+        let text: Vec<&str> = words.iter().filter(|w| w.0).map(|w| w.1).collect();
+        std::fs::create_dir_all(folder)?;
+        std::fs::write(folder.join("settings.txt"), text.join("\n"))
+    }
+}

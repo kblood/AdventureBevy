@@ -1,0 +1,188 @@
+# Barnaby's boat shed: boathook, herring, fire, letters, and red glass under the floor
+room shed "Boat Shed" flat {
+  look "shed"  width 320
+  walk (14,150) (306,150) (314,178) (6,178)
+  scale 150:0.9 178:1.05
+
+  exit door "door to the quay" {
+    area 22,38,45,91  stand 46,153 back
+    to quay 112,154 front
+    on look { nell: "The quay is out there, with all its weather." }
+    on take { nell: "It is the only thing in here still on its hinges. Leave it be." }
+  }
+
+  object rope "coil of rope" {
+    area 72,38,20,36  stand 82,153 back  default look
+    on look { nell: "A good rope, hung up in a figure of eight. It is the only thing in here that's been put away." }
+    on take { nell: "There's nobody here I want to tie up, and nothing I want to climb." }
+  }
+
+  object work_lamp "work lamp" {
+    area 92,23,23,27  stand 104,153 back  default look
+    on look { nell: "It hangs a little crooked. I'm not going to touch it. ...I'm not going to touch it." }
+    on use { play nell use  nell: "There. Straight." }
+    on take { nell: "Take a lamp away? I'd have to hand in my cap." }
+    on use with lantern { nell: "I'd have to climb the bench and take it apart. There is a perfectly good stove." }
+  }
+
+  object harbour_window "window" {
+    area 135,32,64,41  stand 176,153 back  default look
+    on look { nell: "The harbour, cut into ten neat pieces. It is easier to look at that way." }
+    on use { nell: "Painted shut. Several times, to be sure." }
+  }
+
+  object hanging_boat "little boat" {
+    area 118,2,96,27  stand 188,153 back  default look
+    on look { nell: "A rowing boat, hung up to dry. By the dust, it has been dry for years. No lamps on her, red or green." }
+    on use { nell: "He keeps his boats under the ceiling and under the floor. He's missing a trick with the middle." }
+    on use with boathook { nell: "If it comes down, I'm the one underneath it. I've thought that through." }
+  }
+
+  object pulley "hook and tackle" {
+    area 231,15,15,36  stand 240,153 back  default look
+    on look { nell: "A hook on a chain, for lifting engines. Too short for the floor, too heavy for me." }
+    on use { nell: "I pull. The roof says something. I stop." }
+  }
+
+  object workbench "workbench" {
+    area 76,74,106,55  stand 108,153 back  state full  default look
+    on look {
+      if state workbench is full {
+        set letters_seen to yes
+        nell: "A hammer, some files, a chart, and three letters tied with string, all to the Harbour Office."
+        nell: "The first says 'Urgent'. The second says 'Urgent, again'. The third only says 'SAND', underlined twice."
+      } else {
+        turns {
+          { nell: "The chart shows the channel: deep water, straight in under the light. It was drawn sixty years ago."
+            nell: "Paper stays where you put it. I couldn't say the same for the sea." }
+          { nell: "A hammer, files, a jar of brushes. Good tools. They look a little unemployed." }
+        }
+      }
+    }
+    on take {
+      if state workbench is full {
+        play nell take
+        state workbench to empty
+        sound pickup
+        get letters
+        set letters_seen to yes
+        nell: "Stamped, sealed, and never posted. I won't open them. But I will take them for a walk."
+      } else { nell: "The hammer has his thumb worn into it, and the chart is out of date. He can keep both." }
+    }
+    on use { nell: "I would, but my work is on the other side of the water. The bench doesn't float." }
+    on use with boathook { nell: "Shorten the boathook? Its length is the best thing about it." }
+    on use with lantern { nell: "I had it apart in my hands already. Nothing is broken. It's only thirsty, or cold." }
+    on use with red_glass { nell: "Next to a hammer? Glass has feelings, and they are all sharp." }
+    on use with herring { nell: "It is smoked, gutted and flat. There is nothing left to improve." }
+  }
+
+  object shelves "shelves" {
+    area 247,32,67,98  stand 276,153 back  state full  default look
+    on look {
+      if state shelves is full {
+        nell: "Rope, a spare propeller, forty jars of one screw each. And a boathook, leaning at the end."
+      } else { nell: "Rope, a spare propeller, an oil can full of dust, forty jars of one screw each. A man who believes in someday." }
+    }
+    on take {
+      if state shelves is full {
+        play nell take
+        state shelves to empty
+        sound pickup
+        get boathook
+        nell: "One boathook. Long, with an opinion at the end."
+      } else { nell: "I could take a screw. Then he'd have thirty-nine jars and a grievance." }
+    }
+    on use { nell: "I put one jar straight. Now the others look wrong. This is how it starts." }
+    on use with lantern { nell: "There is an oil can on the bottom shelf. I tip it. A spider comes out, and gives me a look." }
+    on use with letters { nell: "That is how they were forgotten the first time." }
+  }
+
+  object stove "stove" {
+    area 200,56,40,75  stand 216,153 back  state lit  default look
+    on look {
+      if not herring_down {
+        nell: "Burning low and steady. High up on the pipe hangs a herring, being smoked to a fine old age."
+      } else { nell: "Burning low and steady. The hook on the pipe is empty, and smells as if it weren't." }
+    }
+    on take {
+      if not herring_down {
+        nell: "The herring hangs at chimney height, and I stand at Nell height. I'd need something long, with a hook."
+      } else { nell: "Too hot, too heavy, and too busy." }
+    }
+    on use { nell: "I hold out my hands to it. That's all I need a stove for. The lamps are another matter." }
+    on talk { nell: "It crackles. That's the best conversation I have had since the coach." }
+    on use with boathook {
+      if not herring_down { call hook_herring }
+      else { nell: "There was only the one herring. I check anyway. One does." }
+    }
+    on use with lantern { call light_lantern }
+    on use with lit_lantern { nell: "Fire, meet fire. You've met." }
+    on use with oil { nell: "Oil straight into the stove would give a lovely light. Very briefly, and from quite far away." }
+    on use with letters { nell: "Someone underlined 'urgent' in there. I don't burn that sort of word." }
+    on use with herring { nell: "It has been up there once. It wouldn't thank me." }
+    on use with red_glass { nell: "Glass, heat, and the word 'suddenly'. No." }
+  }
+
+  object hung_herring "herring on the pipe" {
+    area 216,40,10,19  stand 216,153 back  default look
+    on look { nell: "A herring, high up on the stovepipe, being smoked to a fine old age. It looks as if it knows something." }
+    on use, take { nell: "It hangs at chimney height, and I stand at Nell height. I'd need something long, with a hook." }
+    on use with boathook { call hook_herring }
+  }
+
+  object trapdoor "trapdoor" {
+    area 134,129,57,13  stand 162,153 back  look "trapdoor" state closed  default use
+    on look {
+      if state trapdoor is closed { nell: "A trapdoor to the old slipway. The ring is worn smooth. The sign says 'Mind the Sea'." }
+      else if glass_out { nell: "Mud, black water, and the ribs of an old boat. She has nothing more to give." }
+      else {
+        nell: "Under the floor lies what is left of an old boat, on her right side, up to the ribs in mud."
+        nell: "Something on her port side is winking at me. Red. It's out of reach of my arm."
+      }
+    }
+    on use {
+      if state trapdoor is closed {
+        play nell low
+        state trapdoor to open
+        sound trapdoor
+        nell: "Low tide, high smell. There's an old boat down there, and something red on her port side."
+      } else if glass_out {
+        nell: "I'll leave it open. It's the only window he has."
+      } else { nell: "I lie down and reach. My arm is a good arm, but it stops too early." }
+    }
+    on take {
+      if state trapdoor is closed or glass_out { nell: "A hole with a lid. I would only be taking the lid." }
+      else { nell: "I can see the red thing, but I can't reach it. My arms were made for lamps." }
+    }
+    on use with boathook {
+      if state trapdoor is closed { nell: "It has a ring for that, and I have fingers." }
+      else if glass_out { nell: "I stir the mud once more, for luck. The luck smells." }
+      else {
+        cutscene {
+          play nell low
+          sound splash
+          set glass_out to yes
+          get red_glass
+          wait 0.3
+          nell: "A port lamp. The brass has gone green, but the glass is whole, and as red as the day it was poured."
+        }
+      }
+    }
+    on use with lit_lantern {
+      if state trapdoor is closed { nell: "I already know what the lid looks like." }
+      else { nell: "Down in the mud, the light comes back red. That's glass." }
+    }
+  }
+}
+
+script hook_herring {
+  cutscene {
+    play nell use
+    set herring_down to yes
+    hide hung_herring
+    sound pickup
+    get herring
+    nell: "Got it. It landed in my hand like a wet handshake."
+    nell: "You could smell this from the quay. Some would even come running."
+  }
+}

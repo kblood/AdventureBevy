@@ -1,0 +1,62 @@
+# What fits in a satchel
+item lantern "ferry lantern" {
+  icon "lantern"
+  on look {
+    if lantern_full { nell: "Full, trimmed and cold. All it wants now is a flame." }
+    else { nell: "A decent ferry lantern. Good wick, clean glass, and a tank as dry as a sermon." }
+  }
+  on use { nell: "I turn the little wheel. Up goes the wick, and nothing else happens." }
+  on use with oil { call fill_lantern }
+  on use with herring { nell: "Herring oil does burn. So does the memory of it." }
+}
+
+item lit_lantern "lit lantern" {
+  icon "lit_lantern"
+  on look { nell: "A steady flame, about the size of a thumb. I've seen big lamps do worse." }
+  on use { nell: "It's already doing it." }
+  on use with letters, herring { nell: "I'd get a brief light and a long apology." }
+  on use with red_glass { nell: "I hold it before the flame, and the whole world says 'keep off'. That's what red is for." }
+}
+
+item oil "can of lamp oil" {
+  icon "oil"
+  on look { nell: "Lamp oil, best quality. Returned unopened, with a note: 'Not wanted.' That isn't what one writes when a lamp is dry." }
+  on use { nell: "It wants to go into a lamp. Preferably not all over one." }
+  on use with lantern { call fill_lantern }
+}
+
+item herring "smoked herring" {
+  icon "herring"
+  on look { nell: "One herring, smoked for so long that it has stopped being a fish and become a rumour." }
+  on use { nell: "I sniff it. My eyes water. Somewhere outside, somebody with whiskers wakes up." }
+  on use with letters { nell: "They're late already. They needn't smell late." }
+}
+
+item letters "bundle of letters" {
+  icon "letters"
+  on look {
+    nell: "Three letters from the keeper to the Harbour Office. 'Urgent.' 'Urgent, again.' And 'SAND'."
+    nell: "Never posted. So the Office doesn't know, and the keeper doesn't know that they don't know."
+  }
+  on use { nell: "Open somebody else's letters? I take lamps apart, not people." }
+}
+
+item boathook "boathook" {
+  icon "boathook"
+  on look { nell: "Two yards of ash with an iron hook. For everything that is just out of reach." }
+  on use { nell: "I prod the air. The air has had worse." }
+  on use with herring { nell: "I could hang it up again. But we've only just got it down." }
+  on use with red_glass { nell: "It has been hooked once tonight. Once is an adventure, twice is an accident." }
+}
+
+item red_glass "red glass" {
+  icon "red_glass"
+  on look { nell: "The glass from a port lamp. Red to port: 'here is my side, keep off it.' A whole sentence in one colour." }
+  on use { nell: "I look at the night through it. The night looks embarrassed." }
+}
+
+item handle "winch handle" {
+  icon "handle"
+  on look { nell: "Brass, square at one end and worn smooth at the other. That's thirty years of one hand." }
+  on use { nell: "I turn it in the air. Very smooth. It needs a winch to be of any use." }
+}

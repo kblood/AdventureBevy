@@ -1,0 +1,204 @@
+# The Lamp at Gannet Point. Frame of the story: verbs, memory, beginning, shared scripts, last answers.
+story "The Lamp at Gannet Point" hero nell
+
+verb look "Look at"
+verb use "Use" joiner "with"
+verb take "Take"
+verb talk "Talk to"
+
+# What Nell knows
+var asked_crossing = no    # Barnaby has refused, so his own lantern can be mentioned
+var scrape_seen = no       # the fresh scrape on the boat
+var sand_seen = no         # gannets standing where the water should be deep
+var letters_seen = no
+var met_odile = no
+var knows_why = no         # Nell has told Odile why the lamp is dark
+var needs_glass = no       # Odile has said what she wrote for
+
+# What Nell has done
+var cat_moved = no
+var lantern_full = no
+var ferry = no             # Barnaby sails
+var letters_given = no
+var trusted = no           # Odile has given the handle away
+var winch_ready = no
+var herring_down = no
+var glass_out = no         # the port lamp has been fished out of the mud
+var pane_at = 0            # 0 not fitted, 1 harbour mouth, 2 hen-house, 3 the new sand
+
+start {
+  put barnaby in quay at 336,160 left
+  put odile in lamproom at -1.75,1.3 right
+  put nell in quay at 30,168 right
+  cutscene {
+    fade in 1.5
+    walk nell to 150,166
+    wait 0.4
+    face nell front
+    nell: "Gannet Point. The last coach has gone, and the only light out there is the moon."
+    nell: "The Harbour Office wrote: 'Lamp out. Keeper says not broken. Kindly mend.'"
+    nell: "I have mended a good many broken lamps. This will be something new."
+  }
+}
+
+# Lantern and oil, whichever is used on the other
+script fill_lantern {
+  if lantern_full {
+    nell: "It is full. More would only be spilling."
+    return
+  }
+  play nell use
+  sound pour
+  set lantern_full to yes
+  lose oil
+  nell: "One lantern, full to the line. One can, empty. That is bookkeeping."
+  nell: "Now it wants a flame."
+}
+
+# The stove or the lantern on the shed wall will do for a flame
+script light_lantern {
+  if lantern_full {
+    cutscene {
+      play nell use
+      sound fire
+      lose lantern
+      get lit_lantern
+      wait 0.4
+      nell: "There. A small light is still a light. Ask anyone who has been without."
+    }
+  } else { nell: "Light a dry wick, and all you get is smoke and regret. It needs oil first." }
+}
+
+# From the quay to the lamp room
+script cross_over {
+  if met_odile {
+    cutscene {
+      barnaby: "Dead slow, and you hold the lantern."
+      fade out 0.8
+      sound oars
+      wait 1
+      put nell in lamproom at 1.75,0.7 left
+      fade in 0.8
+    }
+  } else {
+    cutscene {
+      barnaby: "Dead slow, and round the long way. You hold the lantern. If it goes out, I want it to be your fault."
+      nell: "I have been trusted with worse."
+      fade out 1
+      sound oars
+      wait 1.5
+      put nell in lamproom at 1.75,0.7 left
+      fade in 1
+      nell: "One hundred and sixty-two steps. Somebody ought to mend those."
+      odile: "Whoever you are, wipe your boots."
+    }
+  }
+}
+
+# From the lamp room to the quay
+script cross_back {
+  cutscene {
+    fade out 0.8
+    sound oars
+    wait 1
+    put nell in quay at 372,164 left
+    fade in 0.8
+    turns {
+      { barnaby: "Quay. Mind the step. There isn't one." }
+      { barnaby: "Quay again. You could just move in with me and Purser." }
+      { barnaby: "Quay." }
+    }
+  }
+}
+
+# Odile gives the handle once she knows that Nell knows, and that nobody ever read her letters
+script trust {
+  if trusted or not knows_why or not letters_given { return }
+  cutscene {
+    set trusted to yes
+    odile: "So they never said no. They never even knew."
+    odile: "Three weeks I have sat up here in the dark, being angry with people who were only uninformed."
+    nell: "It is an easy mistake. They look the same from a distance."
+    play odile take
+    sound pickup
+    get handle
+    odile: "Here. The winch handle. I took it off so that nobody helpful could light her."
+    if has red_glass {
+      nell: "And I happen to have some red glass."
+      odile: "Then the winch turns the ring, the ring turns the glass, and you know where the red should go."
+    } else {
+      odile: "Find me red glass. Any boat that ever floated wore some, on its port side."
+    }
+  }
+}
+
+script lamp_lit {
+  cutscene {
+    walk nell to lens
+    face nell back
+    play nell use
+    sound fire
+    wait 0.6
+    state lens to lit
+    state lighthouse to lit
+    sound lamp
+    music lamp
+    wait 1.5
+    odile: "There she goes."
+    walk nell to gallery_door
+    face nell back
+    state gallery_door to open
+    sound wind
+    nell: "White over the channel, and one red stripe across the gannets. They look furious."
+    odile: "They look visible. That is all I ever asked of them."
+    wait 0.6
+    sound bell
+    wait 1
+    sound bell
+    nell: "That's the bell on the quay."
+    odile: "He rings it when the light is lit. Thirty years, and I have never told him I can hear it."
+    nell: "You could write to him."
+    odile: "I think, from now on, I shall take my letters over myself."
+    fade out 1.5
+    put nell in quay at 270,166 right
+    state cat to asleep
+    music home
+    fade in 1.5
+    walk nell to 304,164
+    barnaby: "White, come on in. Red, keep off. A child could sail by that."
+    nell: "Then you'll take me home?"
+    barnaby: "Now? It's the middle of the night."
+    nell: "It is not dark, though."
+    barnaby: "...No. No, it isn't, is it?"
+    nell: "I shall put it in the report: 'Keeper was right. Lamp not broken. Mended anyway.'"
+    wait 0.5
+    fade out 2
+  }
+  end story
+}
+
+# When a thing has no answer of its own. These must fit a hand, an item and a person alike.
+fallback look {
+  { nell: "I have looked. It has been looked at. We are even." }
+  { nell: "Nothing there that wants mending." }
+  { nell: "It is exactly what it seems to be. That's rarer than you'd think." }
+}
+fallback use {
+  { nell: "That does nothing, and does it thoroughly." }
+  { nell: "No. I can hear my old master sighing from here." }
+  { nell: "If I force it, I will have two things to mend." }
+  { play nell shrug nowait  nell: "Those two have nothing to say to each other. Or to me." }
+  { nell: "I'm stubborn, not hopeful." }
+  { nell: "A good idea for some other night." }
+}
+fallback take {
+  { nell: "It is better off where it is, and so is my back." }
+  { nell: "The satchel has limits. So have I." }
+  { nell: "I mend things. I don't collect them." }
+  { nell: "No. Somebody would miss it. Possibly me, later, when I had to carry it." }
+}
+fallback talk {
+  { nell: "Good evening. ...No? Suit yourself." }
+  { nell: "It keeps its own counsel. I wish more things did." }
+  { nell: "I talk to lamps. One has to draw a line somewhere." }
+}

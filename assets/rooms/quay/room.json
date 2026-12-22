@@ -1,0 +1,108 @@
+{
+  "layers": [
+    {
+      "file": "harbour.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 0.4,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "lighthouse-lit.png",
+      "at": [
+        291,
+        24
+      ],
+      "baseline": null,
+      "drift": 0.4,
+      "of": "lighthouse",
+      "state": "lit",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "quay.png",
+      "at": [
+        0,
+        25
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "crates-closed.png",
+      "at": [
+        147,
+        116
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "crates",
+      "state": "closed",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "crates-open.png",
+      "at": [
+        144,
+        104
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "crates",
+      "state": "open",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "cat-asleep.png",
+      "at": [
+        148,
+        101
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "cat",
+      "state": "asleep",
+      "frames": 3,
+      "fps": 1.4
+    },
+    {
+      "file": "cat-eating.png",
+      "at": [
+        173,
+        112
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "cat",
+      "state": "eating",
+      "frames": 3,
+      "fps": 2.8
+    },
+    {
+      "file": "bollard.png",
+      "at": [
+        438,
+        166
+      ],
+      "baseline": 175.0,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 0.0
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "note": "Object names are those of story/first/lamproom.adv; `look` is the node in room.glb.",
+  "about": "Lamp room in contract space: metres, x right, y up, z towards the viewer. Spot.y and Area.y are z; Area is the left/back corner plus size.",
+  "room": "lamproom",
+  "kind": "Space",
+  "camera": { "from": [0.0, 3.2, 8.5], "to": [0.0, 1.35, 0.0], "fov": 35.0 },
+  "walk": [[
+    {"x": -1.35, "y": -2.55}, {"x": 0.0, "y": -2.9}, {"x": 1.13, "y": -2.7}, {"x": 2.05, "y": -2.05}, {"x": 2.25, "y": -1.75},
+    {"x": 2.5, "y": -0.75}, {"x": 2.75, "y": 0.1}, {"x": 2.55, "y": 0.78}, {"x": 1.03, "y": 0.78}, {"x": 1.03, "y": 2.3},
+    {"x": 0.4, "y": 2.45}, {"x": -1.2, "y": 2.45}, {"x": -1.9, "y": 2.15}, {"x": -1.9, "y": 0.35}, {"x": -2.5, "y": 0.3}, {"x": -2.5, "y": -0.45}, {"x": -1.35, "y": -0.6}
+  ]],
+  "holes": [[
+    {"x": 0.38, "y": -0.92}, {"x": 0.92, "y": -0.38}, {"x": 0.92, "y": 0.38}, {"x": 0.38, "y": 0.92},
+    {"x": -0.38, "y": 0.92}, {"x": -0.92, "y": 0.38}, {"x": -0.92, "y": -0.38}, {"x": -0.38, "y": -0.92}
+  ]],
+  "objects": {
+    "lens":    { "label": "great lens", "area": {"x": -0.72, "y": -0.72, "w": 1.44, "h": 1.44}, "tall": 3.0, "stand": {"x": -0.55, "y": 1.25}, "facing": "Back", "look": "lens", "state": "dark", "states": ["dark", "lit"] },
+    "pane":    { "label": "red pane", "area": {"x": -0.3, "y": 0.75, "w": 0.6, "h": 0.17}, "tall": 2.17, "stand": {"x": 0.2, "y": 1.3}, "facing": "Back", "look": "pane", "state": "", "hidden": true },
+    "winch":   { "label": "hand winch", "area": {"x": -2.6, "y": -1.8, "w": 1.0, "h": 0.95}, "tall": 1.1, "stand": {"x": -1.2, "y": -1.0}, "facing": "Left", "look": "winch", "state": "bare", "states": ["bare", "fitted"] },
+    "gallery_door":    { "label": "gallery door", "area": {"x": 1.95, "y": -2.8, "w": 0.8, "h": 0.8}, "tall": 2.15, "stand": {"x": 1.9, "y": -2.0}, "facing": "Back", "look": "door", "state": "closed", "states": ["closed", "open"] },
+    "stairs":   { "label": "stair hatch", "area": {"x": 1.2, "y": 0.95, "w": 1.3, "h": 1.1}, "tall": 0.5, "stand": {"x": 1.75, "y": 0.7}, "facing": "Front", "look": "hatch", "state": "" },
+    "chair":   { "label": "keeper's chair", "area": {"x": -2.85, "y": 0.6, "w": 0.8, "h": 0.8}, "tall": 1.25, "stand": {"x": -1.75, "y": 0.85}, "facing": "Left", "look": "chair", "state": "" },
+    "keeper_lantern": { "label": "lantern", "area": {"x": -3.1, "y": 0.35, "w": 0.45, "h": 0.45}, "tall": 2.1, "stand": {"x": -2.2, "y": 0.1}, "facing": "Left", "look": "lantern", "state": "" },
+    "logbook":   { "label": "shelf", "area": {"x": 2.6, "y": -1.7, "w": 0.6, "h": 1.0}, "tall": 1.65, "stand": {"x": 2.3, "y": -1.05}, "facing": "Right", "look": "shelf", "state": "" },
+    "big_window":  { "label": "window", "area": {"x": -1.95, "y": -3.4, "w": 1.2, "h": 0.4}, "tall": 3.0, "stand": {"x": -1.15, "y": -2.5}, "facing": "Back", "look": null, "state": "" }
+  },
+  "actors": {
+    "hero_enters":   { "at": {"x": 1.75, "y": 0.7}, "facing": "Left" },
+    "keeper":        { "at": {"x": -1.75, "y": 1.3}, "facing": "Right" },
+    "talk_to_keeper": { "stand": {"x": -0.85, "y": 1.4}, "facing": "Left" }
+  },
+  "lights": {
+    "about": "Not in room.glb. Used by art/space/preview.py; colours are 0..1 linear, power is only relative to one another.",
+    "ambient": [0.20, 0.21, 0.42],
+    "moon": { "towards": [0.35, -0.55, 0.75], "color": [0.16, 0.22, 0.48] },
+    "points": [
+      { "name": "lantern", "at": [-2.6, 1.75, 0.75], "color": [1.0, 0.62, 0.28], "power": 2.6 },
+      { "name": "fill", "at": [0.6, 3.1, 3.4], "color": [1.0, 0.66, 0.42], "power": 4.2 },
+      { "name": "hatch", "at": [1.75, 0.35, 1.5], "color": [1.0, 0.5, 0.2], "power": 0.45 },
+      { "name": "lamp", "at": [0.0, 1.85, 0.0], "color": [1.0, 0.8, 0.45], "power": 7.0, "of": "lens", "state": "lit" }
+    ]
+  }
+}

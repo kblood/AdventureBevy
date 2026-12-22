@@ -1,0 +1,202 @@
+# The night quay: Barnaby, the cat, the oil, and the first two clues
+room quay "Gannet Quay" flat {
+  look "quay"  width 480
+  walk (10,150) (470,150) (475,178) (5,178)
+  scale 150:0.8 178:1.0
+
+  exit shed_door "shed door" {
+    area 96,82,34,62  stand 112,153 back
+    to shed 52,160 front
+    on look { nell: "B. Tull, boats and other matters. The blue paint is mostly another matter by now." }
+    on take { nell: "Then I'd have a door, and he'd have a draught." }
+    on talk { nell: "Knock, knock. ...I should have thought that one through." }
+  }
+
+  object wall_lantern "wall lantern" {
+    area 76,67,16,29  stand 90,153 back  default look
+    on look { nell: "The only lit lamp at Gannet Point. It is bolted to the wall, and the bolts are newer than the lamp." }
+    on use { nell: "It works. I leave it alone. That's the first thing they teach you." }
+    on take { nell: "Four bolts. Somebody has thought about people like me." }
+    on use with lantern { call light_lantern }
+    on use with oil { nell: "It's had its supper. There is a hungrier one about." }
+    on use with boathook { nell: "I could only make things darker with that." }
+  }
+
+  object shed_window "shed window" {
+    area 47,84,23,31  stand 60,153 back  default look
+    on look { nell: "Firelight, a workbench, and more shelves than sense. It looks warm in there." }
+    on use { nell: "There is a door. I was brought up to use the door." }
+    on use with boathook { nell: "Breaking a window next to an open door is just showing off." }
+  }
+
+  object bell "brass bell" {
+    area 212,70,20,28  stand 222,153 back  default use
+    on look { nell: "Polished every day. By someone with nothing else to do." }
+    on take { nell: "Stealing a bell is a crime that announces itself." }
+    on talk { nell: "It is waiting to be asked properly." }
+    on use {
+      play nell use
+      sound bell
+      turns {
+        { barnaby: "We're closed." }
+        { barnaby: "Still closed." }
+        { barnaby: "That bell is for when the light is lit. Every evening for thirty years. Not once this month." }
+        { nell: "Once more, and he'll charge me for it." }
+      }
+    }
+    on use with boathook { sound bell  nell: "A longer way to ring the same bell." }
+  }
+
+  object crates "stack of crates" {
+    area 146,117,47,27  stand 170,153 back  state closed  default look
+    on look {
+      if state crates is open {
+        nell: "An open crate, some straw, and a cat with opinions."
+      } else {
+        nell: "'Gannet Point Light. Lamp oil, one can.' And in red ink: 'Returned by keeper. Not wanted.'"
+        nell: "A keeper who sends back oil has plenty of it, or no plans to burn any."
+        if not cat_moved { nell: "There is a cat on the lid, of the heavy sort." }
+      }
+    }
+    on take, use {
+      if state crates is open {
+        nell: "Only straw left. I have never yet mended anything with straw."
+      } else if not cat_moved {
+        turns {
+          { nell: "I lift the lid a little. The cat gets heavier. I don't know how they do that." }
+          { nell: "Not while the cat is on it. It has the look of a cat that has won this before." }
+          { nell: "The cat has to want to leave. What does a cat want? Something that smells worse than the quay." }
+        }
+      } else {
+        play nell take
+        state crates to open
+        sound pickup
+        get oil
+        nell: "One can of lamp oil. The light doesn't want it. I do."
+      }
+    }
+    on use with boathook {
+      if cat_moved { nell: "The lid isn't nailed. I can use my hands, like a person." }
+      else { nell: "Poke a sleeping cat with a boathook? I would like to keep the boathook." }
+    }
+    on use with herring { call feed_cat }
+    on use with lantern { nell: "Setting it down on the oil crate won't fill it. Lamps don't work by hinting." }
+  }
+
+  object cat "cat" {
+    area 148,101,43,22  stand 176,153 back  look "cat" state asleep  default look
+    on look {
+      if cat_moved { nell: "It has moved over by exactly one crate. A cat doesn't retreat, it extends." }
+      else { nell: "Fast asleep, on top of the one crate with writing on it. That's not luck. That's talent." }
+    }
+    on use {
+      sound cat
+      nell: "I scratch it behind the ear. It allows this. Nothing else changes."
+    }
+    on take { nell: "I take hold of the cat. The cat takes hold of the crate. We leave it at that." }
+    on talk {
+      turns {
+        { nell: "Would you mind moving?"  sound cat  nell: "It would mind." }
+        { nell: "I could offer you a career in lamps."  nell: "It already has a position, and it's lying in it." }
+      }
+    }
+    on use with herring { call feed_cat }
+    on use with boathook { nell: "One of us would lose an eye, and the cat looks practised." }
+    on use with oil { nell: "An oiled cat is a rumour, not a pet." }
+    on use with letters { nell: "It sits down on them. I take them back. This could go on all night." }
+    on use with lantern, lit_lantern { nell: "Cats can see in the dark. It's the rest of us who are the trouble." }
+    on use with red_glass { nell: "Through this it looks like a very small sunset with teeth." }
+  }
+
+  object mooring_post "mooring post" {
+    area 319,123,13,19  stand 312,153 back  default look
+    on look { nell: "One rope, three knots, and a fourth knot on top to keep the others company." }
+    on use { nell: "If I untie her, she'll be the first ferry to leave here in three weeks. And the last." }
+    on use with boathook { nell: "They'd make a handsome couple, but no." }
+  }
+
+  object boat "ferry boat" {
+    area 344,66,131,76  stand 372,154 back  default use
+    on look {
+      nell: "The 'Second Thoughts'. Twenty seats, one stove, and a hook at the bow with no lantern on it."
+      if not scrape_seen {
+        set scrape_seen to yes
+        nell: "There is a long fresh scrape along the keel. Not rock, that would have splintered. Something softer."
+      } else {
+        nell: "And that scrape along the keel. Smooth, like sandpaper would do it."
+      }
+    }
+    on use {
+      if ferry { call cross_over }
+      else {
+        barnaby: "Hands off. She doesn't sail in the dark, and neither do I."
+        if has lit_lantern { nell: "What if it isn't dark?"  call show_lantern }
+      }
+    }
+    on take { nell: "I could start her. Stopping her is the other half, and I don't have the other half." }
+    on talk { nell: "'Second Thoughts.' I have those too. They never got me across any water." }
+    on use with lit_lantern {
+      if ferry { call cross_over } else { call show_lantern }
+    }
+    on use with lantern { nell: "It would hang on the bow very nicely, and be just as dark there." }
+    on use with boathook { nell: "Pushing off without the ferryman is called something else, and there's a fine for it." }
+  }
+
+  object sea "dark water" {
+    area 234,106,84,36  stand 276,153 back  default look
+    on look {
+      if sand_seen {
+        nell: "The gannets are still standing out there, in the middle of the deep channel. Ankle-deep."
+      } else {
+        set sand_seen to yes
+        nell: "Black water, all the way to the Point. And a row of gannets, out in the channel in the moonlight, asleep on their feet."
+        wait 0.5
+        nell: "On their feet. In the deep channel."
+      }
+    }
+    on use { nell: "Too cold to swim, too wet to walk. Although the gannets seem to manage." }
+    on take { nell: "I have some in my boots already." }
+    on talk { nell: "It says 'hush'. It started it." }
+    on use with boathook { nell: "I can't feel the bottom from here. It's deep by the wall. It ought to be deep out there too." }
+    on use with lit_lantern { nell: "The light goes about as far as I could throw the lantern. Let's not compare." }
+    on use with oil { nell: "Oil on troubled waters? These aren't troubled. They're smug." }
+  }
+
+  object lighthouse "lighthouse" {
+    area 296,26,128,60  stand 312,153 back  look "lighthouse" state dark  default look
+    on look {
+      nell: "Gannet Point Light. Tall, white and dark, like a candle somebody is saving."
+      if ferry { nell: "Barnaby will take me over now. The boat is right there." }
+    }
+    on use { nell: "It is half a mile away. I have long arms, but no." }
+    on take { nell: "They'd notice. Or, this month, perhaps they wouldn't." }
+    on talk { nell: "What's wrong with you, then? ...It's always the quiet ones." }
+  }
+
+  enter { music harbour }
+}
+
+script show_lantern {
+  cutscene {
+    nell: "One lantern, full, trimmed and lit."
+    if state cat is eating { barnaby: "Hm. Smells of oil and herring. That's a working lantern." }
+    else { barnaby: "Hm. That's a working lantern." }
+    barnaby: "Then it isn't dark, strictly speaking. Not within six feet."
+    nell: "And how far ahead do you usually look?"
+    barnaby: "...About six feet. All right. Get in when you're ready."
+    set ferry to yes
+  }
+}
+
+script feed_cat {
+  cutscene {
+    play nell use
+    sound cat
+    lose herring
+    set cat_moved to yes
+    state cat to eating
+    wait 0.6
+    nell: "It opens one eye. It thinks about the terms."
+    nell: "And it moves over. One crate. Not a whisker more."
+  }
+}

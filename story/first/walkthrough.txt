@@ -1,0 +1,106 @@
+# The whole story, from the first line to the last. How a line is run: `Step` in crates/adv-script/src/steps.rs
+# --- the quay: what is the matter here?
+expect nell in quay and barnaby in quay
+look lighthouse
+look sea
+expect sand_seen
+look boat
+expect scrape_seen
+look crates
+use crates
+expect not has oil
+talk barnaby
+choose Will you take me across
+expect asked_crossing
+choose There is a moon.
+choose What did your boat scrape against?
+choose Do gannets usually
+choose Your boat has a lantern hook.
+expect has lantern
+choose I'll look around a bit.
+
+# --- the shed: boathook, herring, letters
+click shed_door
+expect nell in shed
+look workbench
+expect letters_seen
+take workbench
+expect has letters
+take shelves
+expect has boathook
+take stove
+expect not has herring
+use stove with boathook
+expect has herring
+use stove with lantern        # dry: smoke and regret
+expect has lantern
+use trapdoor
+expect state trapdoor is open
+take trapdoor
+expect not has red_glass
+
+# --- the cat, the oil, the flame
+click door
+expect nell in quay
+use cat with herring
+expect cat_moved and not has herring
+take crates
+expect has oil
+use lantern with oil
+expect lantern_full and not has oil
+use wall_lantern with lantern
+expect has lit_lantern and not has lantern
+use barnaby with lit_lantern
+expect ferry
+
+# --- across: the lamp is not broken
+use boat
+expect nell in lamproom
+talk odile
+expect met_odile
+choose You have run out of oil.
+choose Something in the lens
+choose What should I be looking at?
+choose I'll think about it.
+use gallery_door
+expect state gallery_door is open
+look logbook
+use lens with lit_lantern     # not yet
+expect state lens is dark
+talk odile
+choose The lamp works.
+expect knows_why
+choose They never read your letters.
+expect trusted and has handle and not has letters
+use winch with handle
+expect winch_ready
+talk odile
+choose What do I do now?
+choose Back to work.
+
+# --- back for the red glass
+use stairs
+expect nell in quay
+talk barnaby
+choose Where would I find red glass?
+choose Not just yet.
+click shed_door
+expect nell in shed
+use trapdoor with boathook
+expect has red_glass
+click door
+expect nell in quay
+use boat
+expect nell in lamproom
+
+# --- white means come, red means keep off
+use lens with red_glass
+expect pane_at is 1 and not has red_glass
+use lens with lit_lantern     # the harbour mouth in red
+expect state lens is dark
+use winch
+expect pane_at is 2
+use winch
+expect pane_at is 3
+use lens with lit_lantern
+expect state lens is lit and nell in quay

@@ -1,0 +1,27 @@
+[package]
+name = "adv-view"
+description = "Shows a running story with Bevy: flat rooms with sprites, rooms in space with models, words and verbs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = ["show"]
+# The half with Bevy. Without it (`cargo test -p adv-view --no-default-features`) everything that draws dots still
+# compiles in seconds: letters, flat rooms, verbs, inventory, the runner of shot files.
+show = ["dep:bevy"]
+
+[dependencies]
+adv-contract.workspace = true
+adv-core.workspace = true
+adv-script.workspace = true
+bevy = { workspace = true, optional = true }
+png = "0.18"
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

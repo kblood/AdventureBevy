@@ -1,0 +1,223 @@
+# The story language
+
+A story is a folder of `.adv` files. Their order and number do not matter. The reader is `crates/adv-script`: `parse`
+gives the story or every fault in it, `warnings` lists what is allowed but probably not meant. `story/first` uses nearly
+everything on this page.
+
+- Words, `{ }`, and texts in straight quotes. In a text `\"` is a quote, `\n` a new line, `\\` a backslash. A text ends in
+  its own line.
+- `#` begins a comment. Indentation means nothing. Write one statement a line: a name must stand in the same line
+  as the word it belongs to, and after a fault reading goes on in the next line.
+- A name is letters, digits and `_`. Rooms, talks, scripts, vars and verbs each have their own names. Objects, actors and
+  items share theirs, over all rooms: `use lamp` must mean one thing.
+- Not allowed as names: `yes no not and or is in has state visited off nowait hold`, and for rooms the words that begin a
+  part of a file.
+- Places are `x,y`. In a `flat` room they are points of the picture, y down. In a `space` room they are metres on the
+  floor: x to the right, y towards the viewer.
+
+## Parts of a file
+
+    story "The Lamp at Gannet Point" hero nell       # once: the title and who the player leads
+
+    start {                                          # once: runs when a new game begins
+      put nell in quay at 30,168 right               # it must bring the hero to a room
+    }
+
+    verb look "Look at"                              # in the order in which they are shown
+    verb use "Use" joiner "with"                     # joiner: this verb can take a second thing
+
+    var lantern_full = no                            # yes or no, a whole number, or a text
+    var pane_at = 0                                  # a var keeps its kind
+
+    script fill_lantern { ... }                      # for `call`, `start` and `stop`
+
+    fallback use {                                   # the answers when a thing has none for this verb
+      { nell: "That does nothing, and does it thoroughly." }
+      { nell: "If I force it, I will have two things to mend." }
+    }
+
+`fallback` must have one block for each turn. A second `fallback use` adds to the first.
+
+### Actors and items
+
+    actor barnaby "Barnaby Tull" {
+      look "barnaby"            # folder under assets/actors; without it: the name
+      color "8fc7e8"            # of the spoken words; without it: white
+      speed 50                  # floor units a second at size 1; in space metres a second are speed / 32; without it: 60
+      default talk              # the verb of a plain click
+      on look { nell: "A big man, folded up small." }
+      on use with lantern { barnaby: "I know it's empty." }
+    }
+
+    item lantern "ferry lantern" {
+      icon "lantern"            # without it: the name
+      on look { nell: "As dry as a sermon." }
+      on use with oil { call fill_lantern }
+    }
+
+### Answers
+
+    on take { ... }                     # one verb
+    on take, use { ... }                # the same for several verbs
+    on use with rope, hook { ... }      # the item used ON this thing; several items share the block
+
+`on use with oil` in `lantern` answers "use oil with lantern". For two items write it on both, best with a `call` to one
+script. A thing can have only one answer for the same verb and item. Blocks that are shared also share their `turns`.
+
+### Rooms
+
+    room shed "Boat Shed" flat {                             # or `space`
+      look "shed"                                            # folder under assets/rooms; without it: the name
+      width 480                                              # without it: 320 for flat rooms, 0 in space
+      walk (14,150) (306,150) (314,178) (6,178)              # an outline of the floor; several `walk` add up
+      hole (90,160) (110,160) (110,166) (90,166)             # an outline that is taken out of the floor
+      scale 150:0.8 178:1.0                                  # y:size, smallest y first; without it: always 1
+      camera from 0,3.2,8.5 to 0,1.35,0 fov 35               # only and always in space: x right, y up, z to the viewer
+      object stove "stove" { ... }
+      exit door "door to the quay" { ... }
+      enter { music harbour }                                # each time the hero comes in
+      leave { sound door }                                   # each time the hero goes
+    }
+
+### Objects and exits
+
+    object trapdoor "trapdoor" {
+      area 134,129,57,13               # x,y,width,height; needed. In space its footprint on the floor
+      tall 1.1                         # its height in space, for clicking
+      stand 162,153 back               # needed: where one stands to use it, and the way one looks (without it: back)
+      look "trapdoor"                  # the layer or model node that belongs to it
+      state closed                     # its state at the start: any word
+      hidden                           # not there until `show`
+      default use                      # the verb of a plain click
+      on use { state trapdoor to open }
+    }
+
+    exit door "door to the quay" {     # an object with a way out; a plain click walks there and changes room
+      area 22,38,45,91  stand 46,153 back
+      to quay 112,154 front            # the room, the place in it, and the way one looks (without it: front)
+      on look { nell: "The quay is out there, with all its weather." }
+    }
+
+An exit is always open. For a door that is sometimes shut, use an object: `on use { if ... { put nell in quay at 5,160 } }`.
+
+### Talks
+
+    talk barnaby_first {
+      open { barnaby: "Hm?" }                                      # runs once each time the talk is opened
+      option "Will you take me across?" once {                     # gone after it was chosen
+        barnaby: "In this dark? No."
+      }
+      option "Where is the lantern?" if asked_crossing once {      # only offered while this is so
+        get lantern
+      }
+      option "Never mind." silent {                                # the hero does not say these words aloud
+        end talk
+      }
+    }
+
+`once`, `silent` and `if` can stand in any order. After an option the same talk goes on, unless its block ends the talk or
+begins another one. Give every talk an option that is always there and ends it.
+
+## Statements
+
+    nell: "It isn't broken."            # an actor speaks
+
+    walk nell to 200,165                # to a place, and waits until the actor is there
+    walk nell to bell                   # to where one stands to use an object, or to an actor
+    walk cat to 90,160 nowait           # goes on at once
+    face nell left                      # left, right, front, back
+    play nell take                      # a clip once, and waits for its end: take, low, use, shrug, or one of your own
+    play nell use hold                  # stays in the last picture until the next clip
+    play nell shrug nowait              # goes on at once; `hold nowait` for both
+
+    get lantern                         # the hero gets or loses an item
+    lose lantern
+
+    set lantern_full to yes
+    set pane_at to pane_at + 1
+
+    if has oil { ... }
+    if state trapdoor is open { ... } else if lantern_full { ... } else { ... }
+    while pane_at < 3 { ... }
+
+    turns { { barnaby: "We're closed." } { barnaby: "Still closed." } }      # the first, then the next; the last one stays
+    any { { nell: "Hm." } { nell: "Well." } }                                # by chance, never the same twice in a row
+
+    put nell in shed at 52,160 front    # into a room; for the hero the picture goes along. Without a word: front
+    remove barnaby                      # out of every room
+    hero barnaby                        # the player leads another actor
+
+    state trapdoor to open              # changes the state of an object, in any room
+    show pane                           # makes an object visible and usable, or takes it away
+    hide pane
+
+    wait 1.5                            # seconds
+    cutscene { ... }                    # the player only watches, and can skip the block
+    call fill_lantern                   # runs a script and waits for its end
+    start tide                          # runs a script beside this one
+    stop tide
+
+    talk barnaby_first                  # begins a talk; inside an option: goes over to another one
+    end talk
+
+    sound bell                          # names of files
+    music harbour
+    music off
+    look at 240                         # moves the view to this x; `240,90` in space
+    look at hero                        # the view follows the hero again
+    fade out 1                          # to black, in seconds
+    fade in 1
+
+    return                              # ends this script or answer
+    end story
+
+## Conditions
+
+    lantern_full                        a var that is yes or no
+    has oil                             the hero has this item
+    state trapdoor is open              also `is not`. The word must be a state the object is given somewhere
+    nell in quay                        an actor is in a room
+    visited lamproom                    the hero has been in this room
+    pane_at is 3                        also `is not`, `<`, `>`, and `+` `-` between numbers
+    name is "Nell"
+    not a      a and b      a or b      ( ... )
+
+`not` binds before `and`, `and` before `or`. A condition must be yes or no: write `n > 0`, not `n`.
+
+## Keys and saved games
+
+Every spoken line and every option has a key made of its place and its number there: `quay.bell.use.2` is the second line of
+`on use` of the bell in the quay, `quay.crates.use.with.boathook.1` one in `on use with boathook`,
+`talk.barnaby_first.3` the third option and `talk.barnaby_first.3.1` the first line in it. Others begin with `actor.`,
+`item.`, `script.`, `fallback.` or `start`. Changes elsewhere leave a key as it is; a new line in the same block moves the
+ones after it. `turns` and `any` remember where they are by such a place too.
+
+## Faults and warnings
+
+A fault looks like `quay.adv:15: there is no room `hal`, did you mean `hall`?`. All faults come at once. When a `}` is
+missing, the reader sees it at the next word that cannot stand inside a block and goes on as if it were there. If the end
+of the file comes first, it names the `{` that was still open; the forgotten `}` is then somewhere after it.
+
+Warnings: rooms, actors, talks and scripts that no way leads to, items nobody can get or that fit nothing, vars that are
+never asked for or never change, hidden objects that are never shown, places to stand that are not on the floor, things
+without an answer to `look`, verbs without a `fallback`, a story that cannot end. They look at whether a way is written
+down, not at whether its conditions can come true: play the story for that.
+
+## Playing without a player
+
+`walkthrough.txt` and `shots.txt` have one step a line. `parse_steps` reads them, `check_steps` compares the names with a
+story.
+
+    go 200 165                          walk there
+    click bell                          a plain click
+    look bell                           any verb with a thing in the room or an item
+    use lens with red_glass
+    choose Will you take me across      the option with these words, or the first that begins with them
+    next                                ends the line that is being said
+    skip                                to the end of the cutscene
+    wait 1.5
+    expect has oil and not cat_moved    any condition
+    shot 03-quay-bell                   a picture
+
+Before an input and before `expect` the story comes to rest: nobody speaks or walks and no cutscene runs, or an option must
+be chosen. `next`, `skip`, `wait` and `shot` act at once, so that a picture can show the middle of a sentence.

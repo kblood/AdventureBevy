@@ -1,0 +1,57 @@
+name: build
+on:
+  push:
+    branches: [main, "try/**"]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: never
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: rules }
+      - run: cargo rules-test --locked --no-fail-fast
+      - run: cargo test -p adv-view --no-default-features --locked --no-fail-fast
+  # Every error of the Bevy half as fast as possible.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libudev-dev libx11-dev libxkbcommon-dev
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: check }
+      - run: cargo check --workspace --locked --keep-going --message-format=short
+  # The story with pictures, drawn by the processor.
+  pictures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libudev-dev libx11-dev libxkbcommon-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: linux-release }
+      - run: cargo build --release --locked --message-format=short
+      - run: mkdir -p test-results && timeout 400 ./target/release/AdventureBevy --shots story/first/shots.txt --out test-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: test-results, if-no-files-found: ignore }
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: windows-release }
+      - run: cargo build --release --locked
+      - shell: bash
+        run: mkdir dist && cp target/release/AdventureBevy.exe dist/ && cp -r assets story LICENSE-* README.md dist/
+      - uses: actions/upload-artifact@v4
+        with: { name: AdventureBevy-windows, path: dist }

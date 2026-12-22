@@ -1,0 +1,73 @@
+# Pictures over all three rooms. Run like walkthrough.txt; `shot` pictures the moment it stands at.
+wait 4
+shot 01-quay-arrival
+look crates
+wait 1.5
+shot 02-quay-crates-and-cat
+use bell
+wait 2
+shot 03-quay-bell
+talk barnaby
+wait 3
+shot 04-quay-barnaby-speaks
+choose Will you take me across
+wait 1.5
+next
+shot 05-quay-the-ferryman-refuses
+choose Your boat has a lantern hook.
+expect has lantern            # comes to rest: the choices are open
+shot 06-quay-talk-with-choices
+choose I'll look around a bit.
+look lighthouse
+wait 2.5
+shot 07-quay-lighthouse
+click shed_door
+expect nell in shed
+shot 08-shed
+take shelves
+look workbench
+wait 2
+shot 09-shed-workbench
+take workbench
+use stove with boathook
+wait 1.2
+shot 10-shed-herring
+use trapdoor
+wait 2
+shot 11-shed-trapdoor-open
+use trapdoor with boathook
+expect has red_glass
+shot 12-shed-full-satchel
+click door
+use cat with herring
+wait 1.5
+shot 13-quay-the-cat-moves-over
+take crates
+use lantern with oil
+use wall_lantern with lantern
+wait 2
+shot 14-quay-lit-lantern
+use boat with lit_lantern
+use boat
+expect nell in lamproom
+shot 15-lamproom
+use gallery_door
+wait 3
+shot 16-lamproom-gallery-door
+talk odile
+wait 2
+shot 17-lamproom-odile-speaks
+choose You have run out of oil.
+expect met_odile
+shot 18-lamproom-talk-with-choices
+choose The lamp works.
+choose They never read your letters.
+use winch with handle
+use lens with red_glass
+use winch
+use winch
+use lens with lit_lantern
+wait 6
+shot 19-lamproom-lamp-lit
+expect state lens is lit and nell in quay
+shot 20-the-end
