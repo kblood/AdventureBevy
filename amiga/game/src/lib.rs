@@ -10,7 +10,7 @@ use ami_contract::{
     figure::{Figure, View},
     letters::Letters,
     panel::{PALE, Pictures, WARM},
-    room::Room,
+    room::{ANY, Room},
     story::{STAND, WALK},
 };
 use ami_machine::{
@@ -52,7 +52,7 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
     let grounds = Grounds::new(&mut machine.chip, room.width())?;
     // SAFETY: nobody draws there yet.
     parts.load_into(machine, Kind::Ground, QUAY, 0, unsafe { grounds.clean.bytes() })?;
-    let figure = Figure(parts.load(machine, Kind::Figure, NELL, QUAY)?);
+    let figure = Figure(parts.load(machine, Kind::Figure, NELL, ANY)?);
     machine.disk.motor(false);
 
     let palette = room.palette(0, MACHINE.colours() * MACHINE.colour_bytes());
@@ -72,8 +72,8 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
     let from = time::lines();
     screen.write(180, 14, line.bytes(), PALE);
     let row = (time::lines() - from) as usize;
-    line.clear().text(b"Ticks for the disk: ").number(parts.reading as usize).text(b", to unpack: ").number(parts.unpacking as usize);
-    line.text(b"; lines for the words above: ").number(row);
+    line.clear().text(b"Disk: ").number(parts.reading as usize).text(b" ticks, unpacking: ").number(parts.unpacking as usize);
+    line.text(b"; words: ").number(row).text(b" lines");
     screen.write(4, 25, line.bytes(), PALE);
     line.clear().text(b"Wrong sums: ").number(check::sums()).text(b", wrong moves: ").number(check::moves());
     screen.write(150, 58, line.bytes(), PALE);
@@ -123,8 +123,8 @@ fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Option<
             pointer::change(screen.pictures, presses & 1);
         }
         if time::ticks() - second >= 50 {
-            line.clear().text(b"Pictures a second: ").number(pages).text(b"; lines to take a figure: ");
-            line.number((made - from) as usize).text(b", to draw: ").number((drawn - made) as usize).text(b"    ");
+            line.clear().text(b"Pictures a second: ").number(pages).text(b"; figure: ");
+            line.number((made - from) as usize).text(b" lines, drawing: ").number((drawn - made) as usize).text(b"    ");
             screen.write(4, 36, line.bytes(), PALE);
             line.clear().text(b"Mouse ").number(mx as usize).text(b", ").number(my as usize).text(b"     ");
             screen.write(4, 58, line.bytes(), PALE);

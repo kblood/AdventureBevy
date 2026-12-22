@@ -1,4 +1,4 @@
-//! All pictures of an actor, in the colours of one room, at size 1.
+//! All pictures of an actor at size 1, in the colours of one room; the hero's fit in every room.
 //!
 //! | bytes | |
 //! |---|---|

@@ -32,7 +32,7 @@ pub enum Kind {
     Ground = 5,
     /// Palettes and small pictures of a room. `id` the room.
     Room = 6,
-    /// An actor in the colours of one room. `id` the actor, `sub` the room.
+    /// An actor in the colours of one room. `id` the actor, `sub` the room, or 255: fits in every room (the hero).
     Figure = 7,
     /// See [`crate::sound`]. `id` the sound.
     Sound = 8,
@@ -40,7 +40,7 @@ pub enum Kind {
     Music = 9,
 }
 
-/// One entry of the list. Two entries may name the same place: a figure whose colours are the same in two rooms.
+/// One entry of the list.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Part {
     pub kind: u8,

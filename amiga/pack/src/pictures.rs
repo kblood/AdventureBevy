@@ -10,7 +10,7 @@ use adv_view::{
     pixels::{Ink, Pic, blend},
 };
 use ami_contract::{
-    Machine, ROOM_HIGH,
+    HERO, Machine, ROOM_HIGH,
     disk::Kind,
     figure::{self, View},
     room::{self, ANY},
@@ -73,8 +73,29 @@ struct Piece {
 /// Layers with an owner that cover more than this share of the room are grounds of their own.
 const LARGE: f32 = 0.5;
 
-/// Grounds, pieces, palettes and figures of a room.
-pub fn room(story: &Story, art: &mut Art, machine: Machine, nr: u8, room: &Room, actors: &[&String]) -> Res<(Vec<Made>, Shown)> {
+/// The hero is in every room, so the hero's colours have the same numbers in all of them: one figure for all rooms, on the disk
+/// and in memory.
+pub fn hero(story: &Story, art: &mut Art, machine: Machine) -> Res<(Vec<(u8, Rgb)>, Made)> {
+    let f = art.figure(story, &story.hero);
+    let mut count = Count::default();
+    f.pic.dots.iter().filter_map(|d| solid(*d)).for_each(|c| count.add(c, 1.0));
+    let own: Vec<(u8, Rgb)> = (HERO..).zip(count.reduce(&[], machine.hero_colours())).collect();
+    let mut colours = Palette::new(machine, machine.colours(), &own, &Count::default()).only(&own);
+    let id = story.actors.keys().position(|a| *a == story.hero).unwrap_or(0) as u8;
+    let bytes = figure_part(&f, machine, &mut colours)?;
+    Ok((own, Made { kind: Kind::Figure, id, sub: ANY, name: story.hero.clone(), bytes }))
+}
+
+/// Grounds, pieces, palettes and figures of a room. `actors`: without the hero, whose colours are `own`.
+pub fn room(
+    story: &Story,
+    art: &mut Art,
+    machine: Machine,
+    nr: u8,
+    room: &Room,
+    actors: &[&String],
+    own: &[(u8, Rgb)],
+) -> Res<(Vec<Made>, Shown)> {
     let name = &room.look;
     // A room that is still one in space has no width.
     let wide = if room.width > 0.0 { room.width as i32 } else { 320 };
@@ -151,7 +172,7 @@ pub fn room(story: &Story, art: &mut Art, machine: Machine, nr: u8, room: &Room,
         let frames = f.sheet.clips.values().flat_map(|c| &c.frames).max().map_or(1, |n| n + 1);
         add(&f.pic, 3.0 / frames as f64);
     }
-    let mut colours = Palette::new(machine, machine.colours(), &[], &count);
+    let mut colours = Palette::new(machine, machine.colours(), own, &count);
 
     let mut made = vec![];
     let mut shown = Shown { name: name.clone(), pics: vec![], before: count.0.len(), colours: colours.used() };
@@ -227,6 +248,8 @@ pub fn room(story: &Story, art: &mut Art, machine: Machine, nr: u8, room: &Room,
         shown.pics.push(as_shown(&part(&f.pic, 0, 0, f.pic.w.min(960), f.sheet.h as i32), &mut colours));
         made.push(Made { kind: Kind::Figure, id: actor, sub: nr, name: format!("{id} in {name}"), bytes });
     }
+    let f = art.figure(story, &story.hero);
+    shown.pics.push(as_shown(&part(&f.pic, 0, 0, f.pic.w.min(960), f.sheet.h as i32), &mut colours.only(own)));
     Ok((made, shown))
 }
 

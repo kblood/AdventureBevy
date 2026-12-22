@@ -37,24 +37,28 @@ impl Count {
         *self.0.entry(c).or_default() += much;
     }
 
-    /// Joins the two that harm the picture least until so many are left.
-    pub fn reduce(&self, most: usize) -> Vec<Rgb> {
+    /// Joins the two that harm the picture least until so many are left besides the `fixed` ones, which stay as they are and take
+    /// in what comes near them.
+    pub fn reduce(&self, fixed: &[Rgb], most: usize) -> Vec<Rgb> {
         let whole: f64 = self.0.values().sum::<f64>().max(1.0);
+        let mut list: Vec<([f64; 3], f64, [f64; 3])> = fixed.iter().map(|c| (seen(*c), 0.0, c.map(f64::from))).collect();
         // A small thing must not lose its colour altogether, so little counts for more than it is.
-        let mut list: Vec<([f64; 3], f64, [f64; 3])> =
-            self.0.iter().map(|(c, n)| (seen(*c), (n / whole).sqrt(), c.map(f64::from))).collect();
-        while list.len() > most {
+        list.extend(self.0.iter().map(|(c, n)| (seen(*c), (n / whole).sqrt(), c.map(f64::from))));
+        while list.len() > fixed.len() + most {
             let mut best = (f64::MAX, 0, 1);
             for i in 0..list.len() {
-                for j in i + 1..list.len() {
+                for j in (i + 1).max(fixed.len())..list.len() {
                     let ((a, m, _), (b, n, _)) = (list[i], list[j]);
-                    let cost = far(a, b) * m * n / (m + n);
+                    let cost = far(a, b) * if i < fixed.len() { n } else { m * n / (m + n) };
                     if cost < best.0 {
                         best = (cost, i, j);
                     }
                 }
             }
             let (b, n, bc) = list.remove(best.2);
+            if best.1 < fixed.len() {
+                continue;
+            }
             let (a, m, ac) = &mut list[best.1];
             let part = n / (*m + n);
             for i in 0..3 {
@@ -63,7 +67,7 @@ impl Count {
             }
             *m += n;
         }
-        list.iter().map(|l| l.2.map(|v| v.round() as u8)).collect()
+        list[fixed.len()..].iter().map(|l| l.2.map(|v| v.round() as u8)).collect()
     }
 }
 
@@ -93,7 +97,8 @@ impl Palette {
             taken.push(*nr);
         }
         let mut free: Vec<u8> = (0..size as u16).map(|n| n as u8).filter(|n| !taken.contains(n)).collect();
-        let found = count.reduce(free.len());
+        let kept: Vec<Rgb> = fixed.iter().map(|f| f.1).collect();
+        let found = count.reduce(&kept, free.len());
         for (nr, c) in free.iter().zip(&found) {
             colours[*nr as usize] = *c;
         }
@@ -102,6 +107,11 @@ impl Palette {
         let mut p = Palette { machine, colours, free, known: BTreeMap::new() };
         p.colours = p.colours.iter().map(|c| p.shown(*c)).collect();
         p
+    }
+
+    /// The same colours, but pictures get only these numbers.
+    pub fn only(&self, numbers: &[(u8, Rgb)]) -> Palette {
+        Palette { free: numbers.iter().map(|n| n.0).collect(), known: BTreeMap::new(), ..self.clone() }
     }
 
     /// As the machine shows it: the A500 has 16 steps.

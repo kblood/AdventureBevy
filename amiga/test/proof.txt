@@ -1,6 +1,6 @@
 # The foundation: the disk starts by itself, the quay is there, the pointer moves, buttons and keys arrive.
 run 750
-picture 1-start 4
+picture 1-start 3
 run 750
 picture 2-quay 20
 move 100 -40

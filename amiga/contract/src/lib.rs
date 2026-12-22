@@ -45,6 +45,13 @@ impl Machine {
             Machine::Aga => 4,
         }
     }
+    /// How many colours the hero has.
+    pub const fn hero_colours(self) -> usize {
+        match self {
+            Machine::A500 => 10,
+            Machine::Aga => 32,
+        }
+    }
     /// Bytes of one plane of one row of a picture so wide. The A1200 fetches eight bytes at a time.
     pub const fn row(self, dots: usize) -> usize {
         match self {
@@ -73,6 +80,9 @@ pub const BLACK: u8 = 0;
 pub const POINTER: u8 = 17;
 /// Spoken words. `ami-screen` sets them to the colour of who speaks; a third voice at once takes the older one.
 pub const WORDS: [u8; 2] = [20, 21];
+/// The first colour of the hero, who looks the same in every room: `Machine::hero_colours` of them. The pictures of a room and the
+/// other people may use them too.
+pub const HERO: u8 = 22;
 
 /// A word at a place that may be odd, which a 68000 can not read at once.
 #[inline]

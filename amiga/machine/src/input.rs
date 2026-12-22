@@ -17,7 +17,6 @@ static X: AtomicI32 = AtomicI32::new(160);
 static Y: AtomicI32 = AtomicI32::new(100);
 static COUNTERS: AtomicU16 = AtomicU16::new(0);
 static BUTTONS: AtomicU8 = AtomicU8::new(0);
-static SHIFTS: AtomicU16 = AtomicU16::new(0);
 
 /// The last presses, written in interrupts and by input.device, read by the game.
 const RING: usize = 16;
@@ -96,7 +95,6 @@ unsafe extern "C" fn input_events(mut event: *const Event) {
     unsafe {
         while !event.is_null() {
             if (*event).class == 1 {
-                SHIFTS.store((*event).qualifier, Relaxed);
                 // 0x200: it only repeats.
                 if (*event).code & 0x80 == 0 && (*event).qualifier & 0x200 == 0 {
                     os::Disable();

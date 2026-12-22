@@ -86,7 +86,7 @@ fn read_story(folder: &PathBuf) -> Res<Story> {
     adv_script::parse(&files).map_err(|faults| faults.iter().map(|f| f.to_string()).collect::<Vec<_>>().join("\n").into())
 }
 
-/// Who can be seen in which room: the hero everywhere, others where the story puts them.
+/// Who can be seen in which room: whoever the story puts there.
 fn cast(story: &Story) -> BTreeSet<(String, String)> {
     fn look(block: &Block, out: &mut BTreeSet<(String, String)>) {
         for s in block {
@@ -104,7 +104,7 @@ fn cast(story: &Story) -> BTreeSet<(String, String)> {
             }
         }
     }
-    let mut out: BTreeSet<_> = story.rooms.keys().map(|r| (story.hero.clone(), r.clone())).collect();
+    let mut out = BTreeSet::new();
     look(&story.start, &mut out);
     for r in story.rooms.values() {
         look(&r.enter, &mut out);
@@ -126,10 +126,12 @@ fn make(a: &Args) -> Res<(Vec<Made>, Vec<pictures::Shown>)> {
     let mut art = Art::new(&a.assets);
     let cast = cast(&story);
     let mut parts = vec![panel::letters(), panel::panel(&story, &mut art, a.machine)];
+    let (own, made) = pictures::hero(&story, &mut art, a.machine)?;
+    parts.push(made);
     let mut shown = vec![];
     for (nr, (id, room)) in story.rooms.iter().enumerate() {
-        let actors: Vec<&String> = cast.iter().filter(|c| c.1 == *id).map(|c| &c.0).collect();
-        let made = pictures::room(&story, &mut art, a.machine, nr as u8, room, &actors)?;
+        let actors: Vec<&String> = cast.iter().filter(|c| c.1 == *id && c.0 != story.hero).map(|c| &c.0).collect();
+        let made = pictures::room(&story, &mut art, a.machine, nr as u8, room, &actors, &own)?;
         parts.extend(made.0);
         shown.push(made.1);
     }
