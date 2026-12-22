@@ -32,12 +32,12 @@ pub unsafe fn draw(to: *mut u8, row: usize, letters: &Letters, face: Face, mut x
 /// How many letters of a text fit into so many dots, without breaking a word if that can be. What follows begins with a space,
 /// which tells [`crate::board::Board::Rows`] that it belongs to the row above.
 pub fn fit(letters: &Letters, face: Face, text: &[u8], wide: usize) -> usize {
-    let (mut x, mut space) = (0, 0);
+    let (widths, (mut x, mut space)) = (letters.face(face).0, (0, 0));
     for (i, &c) in text.iter().enumerate() {
         if c == b' ' {
             space = i;
         }
-        x += letters.letter(face, c).0 + 1;
+        x += Letters::one(widths, c) + 1;
         if x > wide + 1 {
             return if space > 0 { space } else { i };
         }

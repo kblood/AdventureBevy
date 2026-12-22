@@ -181,6 +181,7 @@ pub fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Res
     let (mut walk, mut times) = (1, Times::default());
     states(&here, &mut scene);
     people[0].go(450, 168);
+    let split = text::fit(&screen.letters, ami_contract::letters::Face::Big, LONG, 288);
     let mut last = time::ticks();
     loop {
         let passed = (time::ticks() - last).min(10);
@@ -329,7 +330,6 @@ pub fn run(machine: &mut Machine, parts: &mut Parts, screen: &mut Screen) -> Res
 
         pointer::light(screen.pictures, ARROW, over != Place::Nothing);
         let from = time::lines();
-        let split = text::fit(&screen.letters, ami_contract::letters::Face::Big, LONG, 288);
         let icons = screen.pictures.icons().min(CELLS) as u8;
         let items: [u8; CELLS] = core::array::from_fn(|i| i as u8);
         if quiet {
