@@ -4,9 +4,10 @@ on:
     branches: [main, "try/**"]
     paths: ["dos/**", "story/**", "assets/**", "crates/**", "docs/DOS.md", ".github/workflows/dos.yml"]
   workflow_dispatch:
+# One run per commit, and a later push to the same branch does not cancel it: the rooms job takes minutes and other lanes push often.
 concurrency:
-  group: dos-${{ github.ref }}
-  cancel-in-progress: true
+  group: dos-${{ github.sha }}
+  cancel-in-progress: false
 permissions:
   contents: read
 env:
