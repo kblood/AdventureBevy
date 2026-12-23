@@ -189,3 +189,30 @@ program. The ADF rule "byte-identical" is dropped, and the one-disk ADF's size n
 
 Next: T17 (the HDF section of `docs/AMIGA.md` and the hardware checklist for a real A1200 and a MiSTer Minimig: not tested by CI).
 
+
+## T16 attempts on `hdf-aga` (2026-12-23): stopped after two fixes, not playable
+
+- **Attempt 1, a probe** (fede92a, b3efcf5): `diagnose()` in `game/src/lib.rs` (hdf build only, to be removed) writes the open
+  result and the reads of sectors 0 and 2 into the probe words. The probe read garbage at 6 s and at 60 s. The harness finds the
+  game's words only by its eight marks (`look.cpp` `Player::find`), and they were never found, so the probe could not show anything.
+- **What the screens showed** (run 51430053363, `hdf-diag` pictures at 6, 30, 60 s): a Workbench screen with the guru-style box
+  **"Software Failure! Program failed. Task: 0x127F8 Exec Bootstrap Task. Error: 0x8000000B Line 1111 (F) Emulator/Coprocessor error.
+  PC: 0xFFFFFFE2."** PC 0xFFFFFFE2 is `0 - 30`: `Open` (dos.library LVO -30) called through a null library base. Only our HDF
+  code uses dos.library (`machine/src/os.rs`, `hdf.rs`); the boot block does not.
+- **Attempt 2, wait for dos.library** (d049a4a): `os::open_dos()` now returns whether dos.library opened; `Disk::use_hdf` retries
+  it every tick for a minute (3000 ticks) before it opens the image, and never calls through a null base. The crash dialog is gone.
+  The screen stays plain grey at 30 s and 60 s (run 51432315231, `hdf-diag` pictures), the probe still reads garbage, and
+  `hdf-aga` still says "page 1 3000: waited too long". So the game is waiting, not running: most likely dos.library is not
+  open during the boot block at all (the bootstrap task runs before DOS starts), which the retry cannot fix.
+- **Not settled:** whether dos.library ever opens during the boot block on AROS; whether the game's `begin` reads the image. Both
+  would be settled by a probe that the harness can find: the game's marks must be written before anything can block, or the
+  harness must search for them after a wait.
+- **Options for the next step** (not started; the parent decides):
+  1. Read the image without dos.library: the hard disk controller device (`scsi.device` or `ate/ide` on AROS) with
+     `HD_SCSICMD` and READ(10) through exec. Works during boot; more code, no dos.
+  2. Boot the game from the floppy, but do not open the image until DOS is up: the game waits in its own loop after
+     `startup-sequence` starts, which needs a different start (for example a Workbench task), not the boot block.
+  3. Keep the HDF build out of the plan and say so; the plain ADF stays as the only playable build.
+- **Plain build:** the plain tries (a500, aga, a500-more, aga-more, a500-1mb, a500-over, aga-over) pass in run 51425334484 and
+  in each later run. The split test (`split-a500`, `split-aga`) stays red and documented.
+- The diagnostic probe, the `hdf-diag` try and the `diagnose()` function are temporary and come out with the HDF work.
