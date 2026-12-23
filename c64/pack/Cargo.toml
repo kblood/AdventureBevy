@@ -1,5 +1,19 @@
 [package]
 name = "c64-pack"
+description = "Runs on the PC: turns story, pictures and the finished player into a cartridge for the Commodore 64"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish = false
+
+[dependencies]
+ami-contract.workspace = true
+ami-pack.workspace = true
+ami-rules.workspace = true
+adv-contract.workspace = true
+adv-view.workspace = true
+
+[lints]
+workspace = true

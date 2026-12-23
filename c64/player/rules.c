@@ -91,11 +91,24 @@ u8 rules_fault(void) {
 
 /* ---------- numbers ---------- */
 
+#if defined(__mos__)
+/* See math.s. `leaf`: they call nothing back, so that the compiler still knows that nothing here runs twice at once. */
+__attribute__((leaf)) u32 mul16(u16 a, u16 b);
+__attribute__((leaf)) u16 div32(u32 a, u16 b);
+#else
+static u32 mul16(u16 a, u16 b) { return (u32)a * b; }
+/* The result must fit. */
+static u16 div32(u32 a, u16 b) { return (u16)(a / b); }
+#endif
+static u16 size_of(i16 v) { return v < 0 ? -(u16)v : (u16)v; }
 static APART u32 square(i16 v) {
-    u16 a = v < 0 ? -(u16)v : (u16)v;
-    return (u32)a * a;
+    u16 a = size_of(v);
+    return mul16(a, a);
 }
-static APART i32 times(i16 a, i16 b) { return (i32)a * b; }
+static APART i32 times(i16 a, i16 b) {
+    u32 v = mul16(size_of(a), size_of(b));
+    return (i32)((a ^ b) < 0 ? 0 - v : v);
+}
 /* The square root, rounded down. */
 static u16 root(u32 n) {
     u32 r = 0, bit = (u32)1 << 30;
@@ -114,10 +127,9 @@ static u16 root(u32 n) {
 static u16 far(Spot a, Spot b) { return root(square(a.x - b.x) + square(a.y - b.y)); }
 /* The way up and down the picture counts for more: how long one walks. */
 static u16 effort(Spot a, Spot b) { return root(square(a.x - b.x) + square(a.y - b.y) / 4 * 25); }
-static APART u16 size_of_i16(i16 v) { return v < 0 ? -(u16)v : (u16)v; }
 /* a * b / c, towards 0; b <= c. */
 static i16 part_of(i16 a, u16 b, u16 c) {
-    u16 v = (u16)((u32)size_of_i16(a) * b / c);
+    u16 v = div32(mul16(size_of(a), b), c);
     return a < 0 ? -(i16)v : (i16)v;
 }
 static APART bool has_item(u8 item) {
@@ -166,7 +178,7 @@ static i16 size_at(u8 room, i16 y) {
         i16 y1 = (i16)(sw(at) * 16), s1 = (i16)sw(at + 2);
         if (y1 >= y) {
             if (!i || y1 <= y0) return s1;
-            return s0 + (i16)(times(s1 - s0, y - y0) / (y1 - y0));
+            return s0 + part_of(s1 - s0, y - y0, y1 - y0);
         }
         y0 = y1;
         s0 = s1;
@@ -205,7 +217,7 @@ static i16 share(u32 part, u32 whole) {
         part >>= 1;
         whole >>= 1;
     }
-    return whole ? (i16)((part << 14) / (u16)whole) : 0;
+    return whole ? (i16)div32(part << 14, (u16)whole) : 0;
 }
 static APART Spot mix(Spot a, Spot b, i16 t) {
     Spot p;
@@ -227,7 +239,7 @@ static bool near(Spot p, Spot a, Spot b) {
     i16 x = b.x - a.x, y = b.y - a.y;
     i32 off = times(p.x - a.x, y) - times(p.y - a.y, x);
     if (off < 0) off = -off;
-    u16 l = size_of_i16(x), h = size_of_i16(y);
+    u16 l = size_of(x), h = size_of(y);
     return off <= (i32)(l > h ? l : h) * NEAR;
 }
 
@@ -288,7 +300,7 @@ static bool on(Spot p) {
 /* Whether one can walk straight from a to b. */
 static bool is_free(Spot a, Spot b) {
     i16 rx = b.x - a.x, ry = b.y - a.y;
-    u16 l = size_of_i16(rx), h = size_of_i16(ry), longest = l > h ? l : h;
+    u16 l = size_of(rx), h = size_of(ry), longest = l > h ? l : h;
     if (longest <= NEAR) return true;
     /* Where the line meets outlines; between two such places it is wholly on the floor or wholly off it. */
     static i16 cuts[CUTS];
@@ -328,7 +340,7 @@ static bool is_free(Spot a, Spot b) {
     }
     /* What is shorter than a quarter of a dot is not looked at. */
     for (u8 i = 1; i < used; i++)
-        if ((u32)(u16)(cuts[i] - cuts[i - 1]) * longest > 4ul * WHOLE && !on(mix(a, b, (i16)((u16)(cuts[i - 1] + cuts[i]) / 2)))) return false;
+        if (mul16(cuts[i] - cuts[i - 1], longest) > 4ul * WHOLE && !on(mix(a, b, (i16)((u16)(cuts[i - 1] + cuts[i]) / 2)))) return false;
     return true;
 }
 
@@ -459,7 +471,7 @@ static bool goal(const Way *w, Spot *to) {
 static u8 toward(Spot a, Spot b) {
     i16 x = b.x - a.x, y = b.y - a.y;
     if (!x && !y) return NO;
-    if (size_of_i16(x) >= size_of_i16(y)) return x < 0 ? LEFT : RIGHT;
+    if (size_of(x) >= size_of(y)) return x < 0 ? LEFT : RIGHT;
     return y < 0 ? BACK : FRONT;
 }
 static void face(u8 who, u8 to) {
@@ -502,14 +514,14 @@ static u16 step_of(u8 who) {
         u16 speed = sw(actor_at(who) + A_SPEED);
         i16 size = size_at(A(room_, who), A(at, who).y);
         if (!speed) speed = 60 * 256;
-        pace[who].step = (u16)((u32)speed * (u16)(size < 26 ? 26 : size) / 800);
+        pace[who].step = div32(mul16(speed, size < 26 ? 26 : size > 800 ? 800 : size), 800);
     }
     return pace[who].step;
 }
 /* Goes on for some ticks. */
 static void go_on(u8 who, u8 ticks) {
     if (A(room_, who) == NO) return;
-    u32 left = (u32)step_of(who) * ticks;
+    u32 left = mul16(step_of(who), ticks);
     for (;;) {
         if (!A(far, who)) {
             /* The next straight piece. */
@@ -534,11 +546,11 @@ static void go_on(u8 who, u8 ticks) {
             /* Only what goes the way the actor looks moves the legs. */
             u16 speed = sw(actor_at(who) + A_SPEED);
             if (!speed) speed = 60 * 256;
-            u32 legs = A(facing, who) >= LEFT ? size_of_i16(A(along, who).x) : (u32)size_of_i16(A(along, who).y) * 5 / 2;
-            A(pace, who) = (u16)(legs * (speed / 4) / A(far, who) * 4 / 50);
+            u16 legs = A(facing, who) >= LEFT ? size_of(A(along, who).x) : (u16)(mul16(size_of(A(along, who).y), 5) / 2);
+            A(pace, who) = div32((u32)div32(mul16(legs, speed / 4), A(far, who)) * 4, 50);
         }
         u32 whole = (u32)A(far, who) << 8;
-        A(stride, who) += (u32)A(pace, who) * ticks;
+        A(stride, who) += mul16(A(pace, who), ticks);
         if (A(gone, who) + left < whole) {
             A(gone, who) += left;
             u16 done = (u16)(A(gone, who) >> 8);
@@ -592,7 +604,7 @@ static void pass(u8 ticks) {
             if (!T(wait, t)) stirred = true;
         }
     if (s.fade != s.fade_goal) {
-        u32 by = (u32)s.fade_rate * ticks;
+        u32 by = mul16(s.fade_rate, ticks);
         u16 step = by > DARK ? DARK : (u16)by;
         if (s.fade < s.fade_goal) {
             s.fade += step;
@@ -729,8 +741,8 @@ static bool beside(u8 who, u16 thing) {
     /* 36 dots at size 1. */
     i16 gap = (i16)(times(36 * 16, size_at(A(room_, who), A(at, nr).y)) / 256);
     i16 dx = A(at, who).x - A(at, nr).x;
-    u16 ax = size_of_i16(dx), ay = size_of_i16(A(at, who).y - A(at, nr).y);
-    if ((u32)ax * 10 >= (u32)gap * 7 && (u32)ax * 2 < (u32)gap * 3 && (u32)ay * 5 < (u32)gap * 2) {
+    u16 ax = size_of(dx), ay = size_of(A(at, who).y - A(at, nr).y);
+    if (mul16(ax, 10) >= mul16(gap, 7) && mul16(ax, 2) < mul16(gap, 3) && mul16(ay, 5) < mul16(gap, 2)) {
         stand.facing = toward(A(at, who), A(at, nr));
         return true;
     }
@@ -1416,7 +1428,7 @@ static void statement(u8 t, u8 top, u16 at) {
         } else {
             /* Out of black, also when nothing made it black before. */
             if (!a && !s.fade) s.fade = DARK;
-            s.fade_rate = (DARK + (u32)ticks - 1) / ticks;
+            s.fade_rate = div32(DARK + (u32)ticks - 1, ticks);
         }
         wait(t, Y_FADE, 0, 0);
         return;
@@ -1593,10 +1605,10 @@ static u16 covers(u8 who, i16 x, i16 y) {
     u16 a = actor_at(who);
     u16 size = (u16)size_at(A(room_, who), A(at, who).y);
     /* In 1/16 dots. */
-    u16 w = (u16)((u32)size * story[a + A_WIDE] / 16), h = (u16)((u32)size * story[a + A_TALL] / 16);
+    u16 w = (u16)(mul16(size, story[a + A_WIDE]) / 16), h = (u16)(mul16(size, story[a + A_TALL]) / 16);
     Spot p = dots(x, y);
     i16 dy = A(at, who).y - p.y;
-    if ((u32)size_of_i16(p.x - A(at, who).x) * 2 > w || dy < 0 || (u16)dy > h) return 0;
+    if (size_of(p.x - A(at, who).x) > w / 2 || dy < 0 || (u16)dy > h) return 0;
     u16 area = (w >> 4) * (h >> 4);
     return area ? area : 1;
 }
@@ -1613,7 +1625,7 @@ u16 rules_hit(i16 x, i16 y) {
         if (s.hidden[nr] || x < left || y < top) continue;
         i16 w = (i16)sw(o + O_W), h = (i16)sw(o + O_H);
         if (x >= left + w || y >= top + h) continue;
-        u32 large = (u32)(u16)w * (u16)h;
+        u32 large = mul16(w, h);
         if (large < size) {
             found = nr;
             size = large;
@@ -1635,7 +1647,7 @@ bool rules_hit_hero(i16 x, i16 y, u16 thing) {
     if (thing >> 8 > ACTOR) return true;
     if (thing >> 8 != OBJECT) return false;
     u16 o = object_at((u8)thing);
-    return (u32)sw(o + O_W) * sw(o + O_H) >= size;
+    return mul16(sw(o + O_W), sw(o + O_H)) >= size;
 }
 u8 rules_likely(u16 thing) {
     u8 own;

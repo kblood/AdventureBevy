@@ -105,6 +105,13 @@ dependencies = [
 [[package]]
 name = "c64-pack"
 version = "0.1.0"
+dependencies = [
+ "adv-contract",
+ "adv-view",
+ "ami-contract",
+ "ami-pack",
+ "ami-rules",
+]
 
 [[package]]
 name = "cc"

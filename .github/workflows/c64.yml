@@ -35,7 +35,7 @@ jobs:
         run: |
           cd c64 && cargo run -q --locked -p c64-check -- /tmp/sim && cd /tmp/sim
           C="$GITHUB_WORKSPACE/c64"
-          ~/llvm-mos/bin/mos-sim-clang -Oz -flto -I"$C/player" "$C/test/sim.c" "$C/test/dump.c" "$C/player/rules.c" -o sim
+          ~/llvm-mos/bin/mos-sim-clang -Oz -flto -I"$C/player" "$C/test/sim.c" "$C/test/dump.c" "$C/player/rules.c" "$C/player/math.s" -o sim
           timeout 600 ~/llvm-mos/bin/mos-sim sim | tee told; ok=${PIPESTATUS[0]}
           # A note can be read by anybody, the log only by who has signed in.
           echo "::notice title=6502::$(tr '\n' ' ' < told)"
