@@ -97,7 +97,25 @@ start:
         jmp pm16
 
 nohost:
-        RMARK 'N'
+        ; STAGE.TXT gets N and the AX the host check returned as four hex digits: 1687 means no handler answered INT 2Fh at all
+        mov bx, ax
+        mov cx, 4
+        mov di, mark_char+1
+.hex:
+        rol bx, 4
+        mov al, bl
+        and al, 0x0F
+        add al, '0'
+        cmp al, '9'
+        jbe .digit
+        add al, 7
+.digit:
+        mov [di], al
+        inc di
+        loop .hex
+        mov byte [mark_char], 'N'
+        mov word [mark_len], 5
+        call mark_body
         mov dx, msg_nohost
         mov ah, 0x09
         int 0x21
@@ -232,7 +250,7 @@ mark_body:
         jc .out
         mov bx, ax
         mov ah, 0x40
-        mov cx, 1
+        mov cx, [mark_len]
         mov dx, mark_char
         int 0x21
         mov ah, 0x3E
@@ -368,7 +386,8 @@ msg_nohost: db 'No DPMI host: load CWSDPMI first (CWSDPMI.EXE -p)', 13, 10, '$'
 msg_pm:     db 'DPMI failed in protected mode', 13, 10, '$'
 fname:      db 'SHOT.RAW', 0
 stage_name: db 'STAGE.TXT', 0
-mark_char:  db '?'
+mark_char:  db '?', '????'
+mark_len:   dw 1
 handle:     dw 0
 chunks:     dw 0
 vga_off:    dw 0
