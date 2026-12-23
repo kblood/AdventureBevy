@@ -129,4 +129,22 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
 |---|---|---|---|
 | 1 Docs | done, pushed 1592cf2 | none (no workflow) | none |
 | 2 Test card | done: CI run `51395244652` (job `card`, commit f5d716a) green; `shot.py` passed every pixel and palette entry | 51395244652 | artifact `dos-card`: `card.png` looked at: room bars on rows 0 to 179, 16-step ramp in the panel |
-| 3 to 15 | not started | none | none |
+| 3 Room packer: `dos-pack room` draws the start room of story/first (the quay) with adv-view, 320 x 180, `ROOM.BIN` 58,368 bytes | done: job `room-pack` green in run `51397061158` (commit ca824b3); tests pass | 51397061158 | artifact `dos-room`: `room.png` looked at, the quay with the shed, lamp, lighthouse and Nell |
+| 4 Show `ROOM.BIN`: `dos/room/room.asm` (NASM, uses `dos/lib/modex.inc`) in DOSBox; `shot.py ... ROOM.BIN` checks the dump dot by dot and the palette; panel black | done: job `room-show` green in run `51397980990` (commit dc12dbf); checker passed | 51397980990 | artifact `dos-room-show`: `room-shot.png` looked at, same quay as the packer's preview |
+| 5 to 15 | not started | none | none |
+
+Task 5 needs a decision first: the other rooms need the state they have in the walkthrough (lamp lit, crates open, cat moved).
+Starting only from `Game::new` gives the start room's states alone. Proposal: reach each room with the walkthrough steps
+(as `amiga/pack/src/orders.rs` does) and take the scene there; then `draw_start` becomes `draw_room(story, assets, room)`.
+
+## Licences of DPMI hosts (written before any link, as the owner asked)
+
+Nothing is linked yet. Task 7 must not start until each row below is checked against the licence text itself.
+
+| Host | What the search found (2026-12-23) | Verified? | May the game be sold with it? |
+|---|---|---|---|
+| CWSDPMI (DJGPP) | nothing found on its licence or on any exception | no | **unknown**. Do not ship it until its licence file is read |
+| DOS/32A (Liberty Edition, 2002, source included) | "Apache-like" licence, unrestricted royalty-free distribution including commercial products (per a project readme); conditions: keep the copyright notice and disclaimer in binaries, say in the end-user documentation that the product uses DOS/32 Advanced DOS Extender technology, derived products may not use the names "DOS/32A" or "DOS/32 Advanced". Last release 9.1.2 (2006), development inactive | no: from search summaries; the full text is at `scancode-licensedb.aboutcode.org/dos32a-extender.LICENSE` and the archived original at `dos32a.narechk.net` | **probably yes**, if those conditions are kept; to confirm from the full text |
+| DOSBox's own DPMI | not a DPMI host we can ship; only for CI | n/a | n/a |
+
+The next step for task 7a: read the full CWSDPMI licence file (from the DJGPP distribution, not from a summary) and the DOS/32A text; write the result here.
