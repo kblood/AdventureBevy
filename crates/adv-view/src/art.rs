@@ -118,6 +118,11 @@ impl Art {
         self.bytes(&file).ok().map(|b| (file, b))
     }
 
+    /// The text of a file of the folder, in memory first; `None` when it is not there or is not text.
+    pub fn text(&self, name: &str) -> Option<String> {
+        String::from_utf8(self.bytes(name).ok()?.to_vec()).ok()
+    }
+
     fn bytes(&self, name: &str) -> Result<Arc<[u8]>, String> {
         let path = self.folder.join(name);
         match self.over.get(name) {

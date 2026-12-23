@@ -7,10 +7,12 @@
 //!
 //! Colours are linear, power is relative. `of` and `state`: only while that object is in that state.
 
-use crate::lens::{V3, box_of, camera_of};
+use crate::{
+    art::Art,
+    lens::{V3, box_of, camera_of},
+};
 use adv_contract::{Name, Room, Scene};
 use serde::Deserialize;
-use std::path::Path;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
@@ -37,13 +39,14 @@ pub struct Lamp {
     pub state: Option<Name>,
 }
 
-/// The file, or a night with a warm light from the front. The second: what is wrong with the file.
-pub fn read(folder: &Path, room: &Room) -> (Lamps, Option<String>) {
-    let file = folder.join("lights.json");
-    let Ok(text) = std::fs::read_to_string(&file) else { return (usual(room), None) };
+/// The file, or a night with a warm light from the front. The second: what is wrong with the file. The file is read through
+/// `art`, so that one in memory (a browser) counts the same as one in the folder.
+pub fn read(art: &Art, room: &Room) -> (Lamps, Option<String>) {
+    let file = format!("rooms/{}/lights.json", room.look);
+    let Some(text) = art.text(&file) else { return (usual(room), None) };
     match serde_json::from_str(&text) {
         Ok(lamps) => (lamps, None),
-        Err(e) => (usual(room), Some(format!("{}: {e}", file.display()))),
+        Err(e) => (usual(room), Some(format!("{file}: {e}"))),
     }
 }
 

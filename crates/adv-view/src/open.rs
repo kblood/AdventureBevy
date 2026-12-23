@@ -53,7 +53,12 @@ pub fn story(folder: &Path) -> Result<(Story, Vec<String>), Vec<String>> {
         let text = std::fs::read_to_string(&path).map_err(|e| vec![format!("{}: {e}", path.display())])?;
         files.push((path.file_name().unwrap_or_default().to_string_lossy().into_owned(), text));
     }
-    let story = adv_script::parse(&files).map_err(|list| list.iter().map(ToString::to_string).collect::<Vec<_>>())?;
+    story_from(&files)
+}
+
+/// The same from the texts of the files, as `(file name, text)`: what a browser has fetched, or what `story` has read.
+pub fn story_from(files: &[(String, String)]) -> Result<(Story, Vec<String>), Vec<String>> {
+    let story = adv_script::parse(files).map_err(|list| list.iter().map(ToString::to_string).collect::<Vec<_>>())?;
     let warnings = adv_script::warnings(&story);
     Ok((story, warnings))
 }

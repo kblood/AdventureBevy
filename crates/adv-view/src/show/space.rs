@@ -227,7 +227,7 @@ fn enter(
 
     let root = commands.spawn((Transform::default(), Visibility::default())).id();
     (space.root, space.shown) = (Some(root), Some(play.scene.room.clone()));
-    let (lamps, fault) = lamps::read(&play.art.folder.join("rooms").join(&room.look), &room);
+    let (lamps, fault) = lamps::read(&play.art, &room);
     fault.into_iter().for_each(|f| play.art.warn(f));
     // Bevy's is the same from all sides; ours was made a little weaker from below.
     *ambient = AmbientLight { color: light(lamps.ambient), brightness: FULL * 0.85, ..default() };
