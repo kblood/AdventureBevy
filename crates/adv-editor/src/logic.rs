@@ -21,7 +21,7 @@ use adv_edit::{
 use egui::{
     Color32, DragValue, FontId, Label, RichText, Sense, TextEdit, TextFormat, Ui, collapsing_header::CollapsingState, text::LayoutJob, vec2,
 };
-use std::{collections::BTreeSet, ops::Range, rc::Rc};
+use std::{collections::BTreeSet, ops::Range, sync::Arc};
 
 #[derive(Default)]
 pub(crate) struct Logic {
@@ -1361,6 +1361,6 @@ impl Editor {
 fn drop_it(_: bool) {}
 
 /// The index of the story as it is now.
-pub(crate) fn index_of(now: &Rc<Index>, project: &adv_edit::Project) -> Rc<Index> {
-    if now.version == Some(project.version) { now.clone() } else { Rc::new(Index::make(project)) }
+pub(crate) fn index_of(now: &Arc<Index>, project: &adv_edit::Project) -> Arc<Index> {
+    if now.version == Some(project.version) { now.clone() } else { Arc::new(Index::make(project)) }
 }

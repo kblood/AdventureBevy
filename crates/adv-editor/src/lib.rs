@@ -41,7 +41,7 @@ use stage::{Figure, Shown};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    rc::Rc,
+    sync::Arc,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,7 +139,7 @@ pub struct Editor {
     home: home::Home,
     studio: studio::Studio,
     paint: icons::Paint,
-    index: Rc<index::Index>,
+    index: Arc<index::Index>,
     logic: logic::Logic,
     map: map::Map,
     /// The version of the project that was put aside in case the editor ends without a word, and the one that changed last, and when.
@@ -153,6 +153,12 @@ pub struct Editor {
     pub done: bool,
     title: String,
 }
+
+/// The window keeps it where several threads could reach it.
+const _: fn() = || {
+    fn goes_between_threads<T: Send>() {}
+    goes_between_threads::<Editor>();
+};
 
 const FAULT: Color32 = Color32::from_rgb(0xff, 0x70, 0x60);
 const WARNING: Color32 = Color32::from_rgb(0xf0, 0xc0, 0x50);
@@ -211,7 +217,7 @@ impl Editor {
             home: home::Home::default(),
             studio: studio::Studio::default(),
             paint: icons::Paint::default(),
-            index: Rc::default(),
+            index: Arc::default(),
             logic: logic::Logic::default(),
             map: map::Map::default(),
             help: false,
