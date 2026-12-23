@@ -105,3 +105,38 @@ fn a_game_from_nothing_takes_a_sheet_with_its_clips() {
     }
     plays(&game, &game.join("assets"), "look way_out\nuse way_out\n");
 }
+
+/// A clip made by hand in the studio is written to the hero's sheet, read back, and taken out again.
+#[test]
+fn a_clip_is_defined_by_hand_and_written_to_the_sheet() {
+    use adv_contract::SheetClip;
+    let folder = Copy(empty("clip"));
+    let (own, games) = (folder.0.join("own"), folder.0.join("games"));
+    let mut e = Editor::home(Some(own), Some(games));
+    let mut s = Still::new(1280, 800);
+    go(
+        &mut e,
+        &mut s,
+        "fill \"new title\" \"The Mill\"\nfill \"new hero\" \"Ida Marsh\"\nfill \"new first\" \"The Mill Yard\"\npress \"Make the game\"\n",
+    );
+    assert!(e.opened(), "{}", e.last_said());
+    let from = home().join("assets/actors/odile");
+    let (a, b) = (from.join("sheet.png"), from.join("sheet.json"));
+    go(&mut e, &mut s, &format!("select actor ida_marsh\nimport \"{}\" \"{}\"\n", b.display(), a.display()));
+    assert!(e.save(false), "{}", e.last_said());
+
+    // The studio's clip writer, with a clip that the sheet does not have yet.
+    let wave = SheetClip { frames: vec![0, 1, 2], fps: 6.0, again: true };
+    assert!(adv_editor::figure::set_clip(&mut e.project, "actors/ida_marsh", "wave_side", Some(&wave), None));
+    assert!(e.save(false), "{}", e.last_said());
+    let sheet_file = e.project.folder.join("assets/actors/ida_marsh/sheet.json");
+    let read = |p: &std::path::Path| art::read_sheet(&std::fs::read(p).unwrap()).unwrap();
+    let saved = read(&sheet_file);
+    assert_eq!(saved.clips.get("wave_side"), Some(&wave), "the clip is on the sheet as it was made");
+    assert!(saved.clips.contains_key("walk_side"), "the clips that were there stay");
+
+    // Taken out again.
+    assert!(adv_editor::figure::set_clip(&mut e.project, "actors/ida_marsh", "wave_side", None, None));
+    assert!(e.save(false), "{}", e.last_said());
+    assert!(!read(&sheet_file).clips.contains_key("wave_side"));
+}
