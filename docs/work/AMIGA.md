@@ -248,7 +248,7 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
 
 - T13 done: research and decision D5 in `docs/work/AMIGA-HDF.md`, with sources (Linux RDB header and amiga.c, read in full).
 - T14 done locally: `ami-pack disk ... --hdf FILE` (`amiga/pack/src/hdf.rs`). Three unit tests pass; the one-disk ADF is
-  byte-identical with and without `--hdf`. CI's `disks` job now also writes `dist/game.hdf` (artifact `amiga-disks`). CI result: see the commit line below.
+  byte-identical with and without `--hdf`. CI's `disks` job now also writes `dist/game.hdf` (artifact `amiga-disks`). CI run 51416350285 (fce69b0): `rules` and `code` green; `disks` step 6 (the one-disk ADF and `game.hdf`) green; every single-disk emulator try green (a500, aga, a500-more, aga-more, a500-1mb, a500-over, aga-over); only `split-a500` and `split-aga` red, as documented (same probe pattern as before).
 - Next: T15 (the game reads the partition through scsi.device) needs the game code and the emulator in CI, one step at a time.
 
 ## Hand test files (CI artifact)
