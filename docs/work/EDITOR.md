@@ -123,7 +123,7 @@ Do one at a time: build, commit, push, check CI, update this file. "Check" names
 12. **Live game inside the editor.** Only with the `window` feature (`window.rs`). Check: `windows` job and `pictures-windows` show a frame. Never run here.
 13. **Build: DOS.** Only after `docs/DOS.md` names the packer interface. Replace the "not made yet" branch of `Target::Dos` in `run.rs` with a call to it. Check: `windows` builds the folder; `pictures` runs the build tour.
 14. **Build: Web.** Only after `docs/WEB.md` names the interface. Add the target next to the others. Check: as 13.
-15. **Build: Amiga several ADFs and HDF.** Only after `docs/AMIGA.md` names the interface. The Amiga lane writes the packer; the editor only calls it and lists the results. Check: the `pictures` build tour.
+15. **Build: Amiga several ADFs and HDF.** Several ADFs: **DONE for the disks** (commit `ff9ab08`, `crates/adv-editor/src/run.rs` `amiga_in`). The packer names them `disk.adf` for one disk, `disk-1.adf`, `disk-2.adf` ... for more; the editor copies each into the build folder as `<name>-N.adf` and says the order. Before the fix, run `13e0f2a` (pictures job) had failed with `NotFound` on `disk.adf`. Evidence: run `51402665114` (`343f0a0`, contains `ff9ab08`): all jobs green; the editor step of the pictures job passed. **HDF: not done**; wait for the Amiga lane's interface in `docs/AMIGA.md`. The Amiga lane writes the packer; the editor only calls it and lists the results. Check: the `pictures` build tour.
 16. **New game from nothing with a sprite sheet.** A tour: new game, import a sheet, define its clips, play one clip. Files: `tours/`, `studio.rs`. Check: `tests/new.rs` in `rules` and the new tour's pictures.
 17. **Acceptance run on `story/first`.** Byte-identical open and save; walkthrough passes; Play from the editor; Windows and Amiga builds; `story/space` unchanged. Check: CI `pictures` and `windows` results, noted here.
 
@@ -135,3 +135,5 @@ Do one at a time: build, commit, push, check CI, update this file. "Check" names
 - Tests stay silent (no sound). Do not touch Desk 09 or the MiSTer.
 - Commit only own files with explicit paths: `git commit -m "..." -- <paths>`; `git add <path>` for new files. Never `git add -A`, `git add .`, `commit -a`. Push without force; on rejection stop and report.
 - Commit messages end with `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
+- Four lanes push to `try/editor`. Every non-docs push cancels the build run before it (`pictures`, `check`, `rules` have cancel-in-progress), so a run often ends `cancelled` before it reaches the editor steps. Read the newest run that completed; wait for it with a background watcher, not a shell loop. The `windows` job queues rather than cancels.
+- The shared checkout can hold other lanes' uncommitted edits. Seen 2026-12-23: the Web lane's `Target::Web` in `crates/adv-editor/src/run.rs`. Commit with explicit paths and only your own hunks; never revert theirs.
