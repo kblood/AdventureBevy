@@ -300,15 +300,29 @@ struct Player {
         auto show = [&](u32 t) {
             std::cout << "  task $" << t << " `" << name(t) << "`: priority and state " << half(t + 8) << " " << half(t + 14) << ", waits for $"
                       << full(t + 22) << ", has $" << full(t + 26) << std::endl;
-            if (name(t) != "trackdisk.device") return;
-            std::cout << "   ";
-            for (int i = 0; i < 80; i++) std::cout << " " << full(full(t + 54) + 4 * i);
+        };
+        auto dump = [&](const char *what, u32 from, int longs) {
+            std::cout << "  " << what << " $" << from << ":";
+            for (int i = 0; i < longs; i++) std::cout << " " << full(from + 4 * i);
             std::cout << std::endl;
         };
         std::cout << std::hex << "  dma $" << half(0xdff002) << ", interrupts $" << half(0xdff01c) << " $" << half(0xdff01e) << std::endl;
         show(full(exec + 276));
         each(exec + 406, show);
         each(exec + 420, show);
+        dump("exec from 270", exec + 270, 50);
+        // The drive's task by the word of its device, for it may be in no list.
+        each(exec + 350, [&](u32 d) {
+            if (name(d) != "trackdisk.device") return;
+            dump("device", d, 100);
+            for (u32 a = d + 34; a < d + 400; a += 2)
+                if (u32 t = full(a); t > 0x400 && t < 0x200000 && !(t & 1) && half(t + 8) >> 8 == 1 && name(t) == "trackdisk.device") {
+                    show(t);
+                    dump("task", t, 24);
+                    dump("stack", full(t + 54), 160);
+                    break;
+                }
+        });
         each(exec + 378, [&](u32 l) {
             if (name(l) == "graphics.library") std::cout << "  the blitter belongs to $" << full(l + 188) << ", first who waits $" << full(l + 174) << std::endl;
         });
