@@ -1,0 +1,5 @@
+[package]
+name = "c64-pack"
+version.workspace = true
+edition.workspace = true
+publish = false

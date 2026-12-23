@@ -1,0 +1,39 @@
+name: c64
+on:
+  push:
+    branches: [main, "try/**"]
+    paths: ["c64/**", "amiga/contract/**", "amiga/pack/**", "amiga/rules/**", "story/**", "assets/**", ".github/workflows/c64.yml"]
+  workflow_dispatch:
+concurrency:
+  group: c64-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: never
+  # C for the 6502, with a simulator of the processor. Only its small runtime (Apache-2.0 with the LLVM exception) ends up in the player.
+  MOS: https://github.com/llvm-mos/llvm-mos-sdk/releases/download/v23.4.0/llvm-mos-linux.tar.xz
+  MOS_SHA256: 0b1dbc8a2b15db88a1a400a687ea24cf1a38548c5ba9fdd61a473e4580ba00c1
+jobs:
+  # The rules in C against those of the Amiga, first compiled for the PC, then for the 6502.
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: c64, workspaces: c64 }
+      - uses: actions/cache@v4
+        id: mos
+        with: { path: /home/runner/llvm-mos, key: "mos-${{ env.MOS_SHA256 }}" }
+      - if: steps.mos.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL -o /tmp/mos.tar.xz "$MOS" && echo "$MOS_SHA256  /tmp/mos.tar.xz" | sha256sum -c
+          tar -xJf /tmp/mos.tar.xz -C ~
+      - run: cd c64 && cargo test --locked --no-fail-fast
+      - name: The same game as 6502 code
+        run: |
+          cd c64 && cargo run -q --locked -p c64-check -- /tmp/sim && cd /tmp/sim
+          C="$GITHUB_WORKSPACE/c64"
+          ~/llvm-mos/bin/mos-sim-clang -Oz -flto -I"$C/player" "$C/test/sim.c" "$C/test/dump.c" "$C/player/rules.c" -o sim
+          time timeout 600 ~/llvm-mos/bin/mos-sim sim
