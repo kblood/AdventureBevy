@@ -204,25 +204,37 @@ impl Play<'_> {
                 Err(t @ (Trouble::Disk(_) | Trouble::Broken)) => t,
                 done => return done,
             };
+            self.wait(trouble);
+        }
+    }
+
+    /// Says which disk is wanted, and waits until it is in the drive.
+    fn wait(&mut self, trouble: Trouble) {
+        match trouble {
+            Trouble::Disk(nr) => {
+                // Disks are counted from 1 for the player.
+                let mut line = Line::new();
+                only(line.text(pages::INSERT).number(nr as u32 + 1).text(pages::INSERT_END).bytes(), self.screen);
+            }
+            _ => only(pages::BAD_DISK, self.screen),
+        }
+        self.m.disk.motor(false);
+        loop {
+            for _ in 0..50 {
+                time::wait_tick();
+            }
             match trouble {
-                Trouble::Disk(nr) => {
-                    // Disks are counted from 1 for the player.
-                    let mut line = Line::new();
-                    only(line.text(pages::INSERT).number(nr as u32 + 1).text(pages::INSERT_END).bytes(), self.screen);
-                }
-                _ => only(pages::BAD_DISK, self.screen),
+                Trouble::Disk(nr) if !self.store.parts.look(&mut self.m.disk, nr) => {}
+                _ => break,
             }
-            self.m.disk.motor(false);
-            loop {
-                for _ in 0..50 {
-                    time::wait_tick();
-                }
-                match trouble {
-                    Trouble::Disk(nr) if !self.store.parts.look(&mut self.m.disk, nr) => {}
-                    _ => break,
-                }
-            }
-            only(pages::LOADING, self.screen);
+        }
+        only(pages::LOADING, self.screen);
+    }
+
+    /// Saves and loads are on disk 1 only: if it is not in, asks for it first.
+    fn first_disk(&mut self) {
+        if !self.store.parts.look(&mut self.m.disk, 0) {
+            self.wait(Trouble::Disk(0));
         }
     }
 
@@ -863,6 +875,7 @@ impl Play<'_> {
             return self.say(&[pages::NOT_SAVED, pages::OVER]);
         }
         self.disk();
+        self.first_disk();
         match self.saves.save(&mut self.m.disk, |to| self.game.save(to)) {
             Ok(()) => {
                 self.saved = true;
@@ -874,6 +887,7 @@ impl Play<'_> {
     }
     fn load(&mut self) {
         self.disk();
+        self.first_disk();
         match self.saves.load(&mut self.m.disk) {
             Ok(Some(bytes)) => {
                 (self.started, self.tune) = (true, None);

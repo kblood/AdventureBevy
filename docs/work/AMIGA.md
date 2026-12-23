@@ -180,13 +180,15 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   CI: 63a79f1 (T6 commit) was cancelled twice by later pushes to the same branch (concurrency group; 57748b1 and 0f90ad8 by
   other lanes). Run 51403159588 on 0f90ad8, which contains 63a79f1, is green: rules, code and disks (the single ADF test and
   the editor tour). So T6 is verified in CI. The game still reads disk 1 only (T7).
-- **T7** (in progress, not committed when this was written): the game's prompt says `Insert disk N into the drive.` (N counted
-  from 1; `pages::INSERT`, `INSERT_END`). `Store::find` prefers a copy of the part on the disk in the drive (`Parts::drive()`);
-  `Store::new` no longer merges entries that have the same sector on different disks (before, it merged by sector only, which
-  would show the wrong part once two disks share sector numbers). The one-disk ADF is no longer `416de953…`: the game code
-  changed, so `made/` was rebuilt here (GCC 15.1 from the pinned vsix, sha checked; ir2c; nightly-2026-12-22): `make.py check`
-  passes, the ADF packs at 864 of 869 KB and has sha256 `49f32a96…`. It must still pass the CI single-ADF test before the
-  commit goes on. Not yet: the disk-2 test (T9/T10); nothing shows the prompt in an emulator yet.
+- **T7** committed 913555b; CI run 51404599124 on it is green: rules, code and disks (the single ADF test). The game asks
+  `Insert disk N into the drive.` (N counted from 1; `pages::INSERT`, `INSERT_END`). `Store::find` prefers a copy of a part on
+  the disk in the drive (`Parts::drive()`); `Store::new` merges parts only when disk and sector are both equal. The one-disk ADF
+  is no longer `416de953…`: it is `49f32a96…` after T7 and was rebuilt here for the T8 change below. Not yet tested: the
+  game asking for disk 2 (needs T9 and T10).
+- **T8** part 1 (saves), in `play.rs`: a save or a load asks for disk 1 first when it is not in the drive (`first_disk`,
+  using the same `wait` as the parts loader; `ask` was split so both share it). The one-disk ADF packs at 867 of 869 KB.
+  Not yet: DF1 reads (unit 1 of trackdisk is not opened; `Disk` has one request), and the emulator test "save on disk 3,
+  swap, load it" (T9).
 
 ## Traps
 
