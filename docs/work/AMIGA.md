@@ -190,6 +190,15 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   Not yet: DF1 reads (unit 1 of trackdisk is not opened; `Disk` has one request), and the emulator test "save on disk 3,
   swap, load it" (T9).
 
+- **T8** part 1 is committed as 394aeb5: CI run 51405658987 is green (rules, code, disks).
+- **T9 and T10** (part, written, CI pending): `amiga/test/look.py` has two tries, `split-a500` and `split-aga`. The orders are
+  the walkthrough's (`whole.orders`) up to the click on the shed door, then: disk 1 out, `run 400`, a picture of the prompt,
+  the wrong disk (gannet-1), `run 200`, disk 2 (gannet-2), then the shed picture and `is 2 3`. The shed is on disk 2 only (the
+  report of a two-disk build: lamproom and shed on disk 2, quay on both). The disks come from a new step in the `disks` job:
+  `make.py disk --disks 2 --out dist/split` (gannet-1.adf, gannet-2.adf). The check: `look` must reach the shed with disk 2,
+  and the picture of the prompt is kept for the artifact. Not yet: a forced `--disks 3` and the auto split (T10 says both),
+  and no check that the prompt text is on screen (the picture only).
+
 ## Traps
 
 - The lock and the stamp: any change to contract, rules, screen, sound, machine or game changes `made/` and needs T5 first.
