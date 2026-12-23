@@ -32,6 +32,7 @@ thread. **[CI]** a CI run. Nothing that needs an emulator or a Bevy build has ru
 | CI: `rules` (cargo test of the PC crates, `make.py check`), `disks` (vAmiga core and AROS ROM, `look.cpp` drives it, pictures), editor tour | `.github/workflows/amiga.yml` | [C] |
 | The C64 agent's code uses `ami_pack`: `story::Packed`, `Names`, `pack`, `told`, `packed`, `read_story`, `orders::orders` | `c64/` | [C]. Keep these signatures |
 | `ir2c`, the program that turns LLVM's C into the Amiga's C, is a Rust crate in the public `kblood/rust-amiga` at `ir2c/` (HEAD 19a8fd6) | rust-amiga | [C]. The draft said "not in the repository": it is public, just not in this one |
+| On this PC, per the owner's agent (2026-12-23; I have not run it): `ir2c` built at `E:/Devstuff/GameDev/AdventureBevy-target/ir2c/release/ir2c.exe`, nightly-2026-12-22 installed. The program is only run, its sources are not read | this PC | [T] |
 | On this PC: GCC for m68k at `C:/Users/Caldor/.cargo/amiga/gcc/bin` (as, ld, gcc). A rustc nightly folder at `C:/Users/Caldor/.cargo/amiga/rustc-1.103.0-nightly-...` | this PC | [C] for GCC; [T] for the nightly (`AMIGA_RUST` wants `bin/` and `lib/rustlib`, not checked) |
 | Python 3.13 | `C:/Python313/python` | [C] |
 
@@ -56,9 +57,11 @@ thread. **[CI]** a CI run. Nothing that needs an emulator or a Bevy build has ru
 - **D3.** The packer decides the split: a greedy pass over the walkthrough (`story/first/walkthrough.txt`) so that disk
   changes are few; a part is repeated on two disks only where that saves a change. Override: a text file with
   `room NAME DISK` and `part KIND ID DISK` lines. `--disks N` forces N disks (the CI test uses it). The report is JSON with a version number.
-- **D4 (open).** How the game finds a part that is on another disk without reading that disk first. Options: (a) a
-  directory on disk 1 that gives the disk of each part (one byte per part); (b) each disk's list covers only its own
-  parts, and disk 1 keeps the directory. The list holds 63 parts per machine, so the number of parts decides. Decide after T2 measures it.
+- **D4 (open, leaning).** How the game finds a part that is on another disk without reading that disk first. Measured
+  in T2: 29 parts for the A500 and 39 for the A1200 in this story; a room costs 3 to 4 parts. A list holds 63 per machine,
+  so a story of about 15 rooms or more would overflow it. Leaning: every disk's list names every part of the story,
+  with its `disk` field (that field already exists in `Part`), and the list grows in sectors as the packer needs. No
+  separate directory. That is a layout change (FORMAT bump, list sectors), so it goes with T6.
 - **D5 (open).** HDF: a Rigid Disk Block with one partition that holds the same image as the floppies, read through
   `scsi.device` instead of `trackdisk.device`, or a filing-system volume read through `dos.library`. Decide in the research task (T13).
 
@@ -85,7 +88,10 @@ disk), `changes` and `faults[{code, text, room, part}]`. Faults: a part too big 
 Check: unit tests; `python -m json.tool` on the output; the one-disk ADF is byte-identical to the one made before this task
 (sha256 of both, made on this PC with `AMIGA_GCC` set to the folder above).
 
-**T5. CI regenerates the machine code.** Files: `.github/workflows/amiga.yml` (new job `code`). It builds `ir2c` from
+**T5. Regenerate the machine code.** Needed before any change to contract, rules, screen, sound, machine or game. On this
+PC: `make.py code` with `AMIGA_IR2C`, `AMIGA_RUST` (nightly-2026-12-22) and `AMIGA_GCC` set (the header of `make.py` lists
+them); the LLVM tools come from inside `AMIGA_RUST`. Then the made files are committed. The CI job below is the cross-check.
+Files: `.github/workflows/amiga.yml` (new job `code`). It builds `ir2c` from
 `kblood/rust-amiga` at 19a8fd6, installs nightly-2026-12-22 with rust-src and llvm-tools as `AMIGA_RUST`, takes GCC from the
 cached vsix as `AMIGA_GCC`, runs `make.py code a500 aga`, compares with `made/`, and uploads the result as an artifact.
 Check: the job is green; the result is compared byte for byte, and the first run's answer goes in this file. Needed before any change to contract, rules, screen, sound, machine or game.
@@ -124,6 +130,17 @@ Kickstart 1.3 and 3 boot from an IDE hard disk, MiSTer Minimig's HDF format, wha
 
 **T17. Docs and the hardware list.** The HDF section of `docs/AMIGA.md`, and a checklist for MiSTer Minimig and a real Amiga
 with a hard disk. Those are not tested by CI; the owner tests them. I do not touch the MiSTer or Desk 09 without a word from the owner.
+
+## Progress
+
+- **Step 1** (this file, first draft taken over): committed c7356e9, pushed.
+- **T1** stamp narrowed, `make.py stamp` added; `make.py check` passes here; `made/*.s` header line rewritten, nothing else
+  changed. Commit 8d54077, pushed. The CI run for 8d54077 was cancelled by a later push to the same branch (concurrency
+  group), so the rules job of that commit is still to be read: CI result pending in this file.
+- **T2** measured on this PC, `ami-pack numbers` (release build, non-Bevy, 33 s; `--locked`):
+  - A500: 29 parts, 480148 bytes, 350720 bytes on the disk (packed, rounded to sectors).
+  - A1200: 39 parts, 716138 bytes, 484352 bytes on the disk.
+  - The shared parts are stored once. The single disk is 863 KB of 869 KB full, as docs/AMIGA.md says (not re-measured).
 
 ## Traps
 
