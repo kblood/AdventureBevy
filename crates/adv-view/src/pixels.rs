@@ -1,6 +1,6 @@
 //! Pictures as plain rows of dots, and drawing on them.
 
-use std::{fs::File, io::BufReader, path::Path};
+use std::path::Path;
 
 /// Red, green, blue, cover.
 pub type Ink = [u8; 4];
@@ -205,9 +205,14 @@ impl Pic {
     }
 
     pub fn load(path: &Path) -> Result<Pic, String> {
-        let fault = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
-        let file = File::open(path).map_err(|e| fault(&e))?;
-        let mut decoder = png::Decoder::new(BufReader::new(file));
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Pic::decode(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// From the bytes of a PNG.
+    pub fn decode(bytes: &[u8]) -> Result<Pic, String> {
+        let fault = |e: &dyn std::fmt::Display| e.to_string();
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
         // Palettes, few bits and sixteen bits all become eight bits a colour.
         decoder.set_transformations(png::Transformations::normalize_to_color8());
         let mut reader = decoder.read_info().map_err(|e| fault(&e))?;
@@ -233,13 +238,20 @@ impl Pic {
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder).map_err(|e| fault(&e))?;
         }
-        let file = File::create(path).map_err(|e| fault(&e))?;
-        let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), self.w as u32, self.h as u32);
+        std::fs::write(path, self.encode().map_err(|e| fault(&e))?).map_err(|e| fault(&e))
+    }
+
+    /// The bytes of a PNG.
+    pub fn encode(&self) -> Result<Vec<u8>, String> {
+        let fault = |e: png::EncodingError| e.to_string();
+        let mut bytes = Vec::new();
+        let mut encoder = png::Encoder::new(&mut bytes, self.w as u32, self.h as u32);
         encoder.set_color(png::ColorType::Rgba);
         encoder.set_depth(png::BitDepth::Eight);
-        let mut writer = encoder.write_header().map_err(|e| fault(&e))?;
-        writer.write_image_data(self.bytes()).map_err(|e| fault(&e))?;
-        writer.finish().map_err(|e| fault(&e))
+        let mut writer = encoder.write_header().map_err(fault)?;
+        writer.write_image_data(self.bytes()).map_err(fault)?;
+        writer.finish().map_err(fault)?;
+        Ok(bytes)
     }
 }
 

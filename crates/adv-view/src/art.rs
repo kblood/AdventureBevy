@@ -43,6 +43,10 @@ pub struct Art {
     backdrops: BTreeMap<Name, Arc<Backdrop>>,
     icons: BTreeMap<Name, Arc<Pic>>,
     told: BTreeSet<String>,
+    /// Files that are there instead of those in the folder, by their names in it with `/`: what an editor has not saved yet.
+    over: BTreeMap<String, Arc<[u8]>>,
+    /// Pictures of rooms already read. Only kept for whoever lays files over, as rooms are then read again and again.
+    read: BTreeMap<String, Pic>,
     /// New since the owner last took them out.
     pub warnings: Vec<String>,
 }
@@ -62,8 +66,69 @@ impl Art {
             backdrops: BTreeMap::new(),
             icons: BTreeMap::new(),
             told: BTreeSet::new(),
+            over: BTreeMap::new(),
+            read: BTreeMap::new(),
             warnings: Vec::new(),
         }
+    }
+
+    /// Takes these files instead of those in the folder. What was made from others before is made anew.
+    pub fn lay_over(&mut self, files: BTreeMap<String, Arc<[u8]>>) {
+        let before = std::mem::replace(&mut self.over, files);
+        let differs = |name: &&String| before.get(*name) != self.over.get(*name);
+        let changed: Vec<String> = before.keys().chain(self.over.keys()).filter(differs).cloned().collect();
+        if changed.is_empty() {
+            return;
+        }
+        changed.iter().for_each(|name| drop(self.read.remove(name)));
+        self.backdrops.clear();
+        self.icons.clear();
+        self.told.clear();
+    }
+
+    /// The same for every file in a folder and the folders in it.
+    pub fn lay_folder_over(&mut self, folder: &Path) {
+        fn all(folder: &Path, name: &str, out: &mut BTreeMap<String, Arc<[u8]>>) {
+            for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+                let name = format!("{name}{}", entry.file_name().to_string_lossy());
+                if entry.path().is_dir() {
+                    all(&entry.path(), &format!("{name}/"), out);
+                } else if let Ok(bytes) = std::fs::read(entry.path()) {
+                    out.insert(name, bytes.into());
+                }
+            }
+        }
+        let mut files = BTreeMap::new();
+        all(folder, "", &mut files);
+        self.lay_over(files);
+    }
+
+    fn has(&self, name: &str) -> bool {
+        self.over.contains_key(name) || self.folder.join(name).is_file()
+    }
+
+    fn bytes(&self, name: &str) -> Result<Arc<[u8]>, String> {
+        let path = self.folder.join(name);
+        self.over
+            .get(name)
+            .cloned()
+            .map_or_else(|| std::fs::read(&path).map(Into::into), Ok)
+            .map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    fn pic(&mut self, name: &str) -> Result<Pic, String> {
+        if let Some(pic) = self.read.get(name) {
+            return Ok(pic.clone());
+        }
+        let pic = Pic::decode(&self.bytes(name)?).map_err(|e| format!("{}: {e}", self.folder.join(name).display()))?;
+        if !self.over.is_empty() {
+            self.read.insert(name.into(), pic.clone());
+        }
+        Ok(pic)
+    }
+
+    fn layers(&self, name: &str) -> Result<Layers, String> {
+        read_layers(&self.bytes(name)?).map_err(|e| format!("{}: {e}", self.folder.join(name).display()))
     }
 
     pub fn warn(&mut self, text: String) {
@@ -149,17 +214,15 @@ impl Art {
         if let Some(b) = self.backdrops.get(look) {
             return b.clone();
         }
-        let folder = self.folder.join("rooms").join(look);
-        let made = match read_layers(&folder.join("room.json")) {
+        let made = match self.layers(&format!("rooms/{look}/room.json")) {
             Ok(layers) => {
-                let mut all = self.pictures(look, &folder, layers);
+                let mut all = self.pictures(look, "rooms", layers);
                 // Things made apart from the room's own pictures: each lies on the layers that are as far away as it is.
-                let folder = self.folder.join("things").join(look);
-                let file = folder.join("things.json");
-                if file.is_file() {
-                    match read_layers(&file) {
+                let file = format!("things/{look}/things.json");
+                if self.has(&file) {
+                    match self.layers(&file) {
                         Ok(more) => {
-                            for thing in self.pictures(look, &folder, more) {
+                            for thing in self.pictures(look, "things", more) {
                                 let nearer = |(l, _): &(Layer, Option<Pic>)| l.drift > thing.0.drift || l.baseline.is_some();
                                 let at = all.iter().position(nearer).unwrap_or(all.len());
                                 all.insert(at, thing);
@@ -180,9 +243,9 @@ impl Art {
         made
     }
 
-    fn pictures(&mut self, look: &str, folder: &Path, layers: Layers) -> Vec<(Layer, Option<Pic>)> {
+    fn pictures(&mut self, look: &str, folder: &str, layers: Layers) -> Vec<(Layer, Option<Pic>)> {
         let layers = layers.layers.into_iter().map(|layer| {
-            let pic = Pic::load(&folder.join(&layer.file)).map_err(|e| self.warn(format!("room {look}: {e}"))).ok();
+            let pic = self.pic(&format!("{folder}/{look}/{}", layer.file)).map_err(|e| self.warn(format!("room {look}: {e}"))).ok();
             (layer, pic)
         });
         layers.collect()
@@ -194,8 +257,8 @@ impl Art {
         }
         let name = story.items.get(item).map(|i| i.icon.as_str()).filter(|i| !i.is_empty()).unwrap_or(item);
         let file = format!("{name}.png");
-        let found = ICON_FOLDERS.iter().map(|f| self.folder.join(f).join(&file)).find(|p| p.is_file());
-        let made = match found.map(|p| Pic::load(&p)) {
+        let found = ICON_FOLDERS.iter().map(|f| format!("{f}/{file}")).find(|f| self.has(f));
+        let made = match found.map(|f| self.pic(&f)) {
             Some(Ok(pic)) => pic,
             other => {
                 let why = other.and_then(Result::err).unwrap_or_else(|| format!("assets/icons/{file} is missing"));
@@ -290,9 +353,8 @@ pub fn frame_at(clip: &SheetClip, seconds: f32) -> u32 {
     clip.frames.get(step).copied().unwrap_or(0)
 }
 
-fn read_json(path: &Path) -> Result<Value, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| format!("{}: {e}", path.display()))
+fn json_of(bytes: &[u8]) -> Result<Value, String> {
+    serde_json::from_slice(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes)).map_err(|e| e.to_string())
 }
 
 /// Adds what is left out, so that small files stay small.
@@ -304,17 +366,18 @@ fn fill(value: &mut Value, usual: Value) {
     }
 }
 
-fn read_layers(path: &Path) -> Result<Layers, String> {
-    let mut value = read_json(path)?;
+fn read_layers(bytes: &[u8]) -> Result<Layers, String> {
+    let mut value = json_of(bytes)?;
     for layer in value.get_mut("layers").and_then(Value::as_array_mut).into_iter().flatten() {
         fill(layer, json!({ "at": [0.0, 0.0], "drift": 1.0, "frames": 1, "fps": 0.0 }));
     }
-    serde_json::from_value(value).map_err(|e| format!("{}: {e}", path.display()))
+    serde_json::from_value(value).map_err(|e| e.to_string())
 }
 
 fn read_figure(folder: &Path) -> Result<Figure, String> {
     let path = folder.join("sheet.json");
-    let mut value = read_json(&path)?;
+    let fault = |e: String| format!("{}: {e}", path.display());
+    let mut value = std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| json_of(&b)).map_err(fault)?;
     for clip in value.get_mut("clips").and_then(Value::as_object_mut).into_iter().flat_map(|c| c.values_mut()) {
         fill(clip, json!({ "fps": 8.0, "loop": false }));
     }

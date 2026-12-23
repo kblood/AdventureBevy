@@ -44,6 +44,12 @@ pub fn layer_shows(layer: &Layer, room: &Room, scene: &Scene) -> Option<bool> {
 }
 
 pub fn draw(out: &mut Pic, story: &Story, scene: &Scene, art: &mut Art, eye: Eye) {
+    draw_more(out, story, scene, art, eye, eye.x, &|_| true);
+}
+
+/// The same with more of the room than the player sees at once: the picture begins at `left` in the room, while layers farther away
+/// lie as they do when seen from `eye`. `with` says which layers are drawn.
+pub fn draw_more(out: &mut Pic, story: &Story, scene: &Scene, art: &mut Art, eye: Eye, left: f32, with: &dyn Fn(&Layer) -> bool) {
     out.fill(ink(0x05050c));
     let Some(room) = story.rooms.get(&scene.room) else { return };
     let zoom = eye.zoom.max(1) as f32;
@@ -52,7 +58,7 @@ pub fn draw(out: &mut Pic, story: &Story, scene: &Scene, art: &mut Art, eye: Eye
     let look = if room.look.is_empty() { &scene.room } else { &room.look };
     let backdrop = art.backdrop(look);
     if !backdrop.found {
-        sketch(out, room, scene, snap(eye.x), eye.zoom.max(1));
+        sketch(out, room, scene, snap(left), eye.zoom.max(1));
     }
 
     enum Piece {
@@ -66,7 +72,7 @@ pub fn draw(out: &mut Pic, story: &Story, scene: &Scene, art: &mut Art, eye: Eye
             art.warn(format!("room {look}: {} belongs to \"{of}\", but the room has no such object; it is always shown", layer.file));
             true
         });
-        if shows {
+        if shows && with(layer) {
             pieces.push((layer.baseline.unwrap_or(f32::NEG_INFINITY), 0, Piece::Layer(i)));
         }
     }
@@ -78,7 +84,7 @@ pub fn draw(out: &mut Pic, story: &Story, scene: &Scene, art: &mut Art, eye: Eye
         match piece {
             Piece::Layer(i) => {
                 let (layer, pic) = &backdrop.layers[*i];
-                let x = snap(layer.at[0] - eye.x * layer.drift);
+                let x = snap(layer.at[0] - eye.x * layer.drift + (eye.x - left));
                 let y = snap(layer.at[1]);
                 let Some(pic) = pic else {
                     let r = Rect::new((x * zoom) as i32, (y * zoom) as i32, 24 * zoom as i32, 24 * zoom as i32);
@@ -99,7 +105,7 @@ pub fn draw(out: &mut Pic, story: &Story, scene: &Scene, art: &mut Art, eye: Eye
                 let actor = &scene.actors[*i];
                 let figure = art.figure(story, &actor.id);
                 let size = if actor.scale > 0.0 { actor.scale } else { 1.0 };
-                let (x, y) = (snap(actor.at.x) - snap(eye.x), snap(actor.at.y));
+                let (x, y) = (snap(actor.at.x) - snap(left), snap(actor.at.y));
                 shadow(out, x * zoom, y * zoom, figure.wide.min(30.0) * 0.42 * size * zoom);
                 let Some(clip) = art.clip(&figure, &actor.clip, actor.facing) else { continue };
                 let part = frame(&figure.sheet, frame_at(clip, since(&figure.sheet, actor)));
