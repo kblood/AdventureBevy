@@ -168,8 +168,21 @@ program. The ADF rule "byte-identical" is dropped, and the one-disk ADF's size n
 - `amiga/test/look.py`: try `hdf-aga` runs `hdf-save.txt` (the save and the load of `proof.txt`, with the floppy kept in, then
   `hdf after.hdf`); try `hdf-over` (after the others) starts from the image `hdf-aga` kept and runs `over.txt`, which loads a
   game saved elsewhere. Each try copies the image into its own folder first.
-- **Status: not yet run in CI.** The HDF is playable only when CI shows: `hdf-aga` passes (boots from the floppy, reads the
-  story from DH0, saves, reloads) and `hdf-over` passes.
+- **CI run 51421666123 (f16cdac): red.** Two causes:
+  1. My own regression (fixed in the next commit): the workflow edit that moved the HDF build to `dist/hdf` also removed the
+     only step that made the plain `dist/gannet.adf`. Every plain try then failed with `Unsupported file type` (the file was
+     missing). The plain step is back in `amiga.yml`.
+  2. `hdf-aga` is real: vAmiga attached the image without a fault, and the game never got past `page 1` (60 s, the telemetry all
+     zeros). The telemetry is written only in `play`, so zeros mean the game stopped earlier, most likely in its start (`begin`)
+     where the disk is read. `hdf-over` then had no image to start from.
+  Ruled out by reading (not by a run): the RDB environment table (reserved blocks 2, sectors per block 1, DOS type, flags);
+  the root block position (Linux `affs/super.c`: root at `(reserved + N - 1) / 2`; with N = 1888 blocks that is 944, which
+  is what the packer writes); the partition start (cylinder 1, block 32).
+  Not settled: whether AROS mounts `DH0` at all, and whether the game's `use_hdf` opens the file. The probe slots are full
+  (0 to 11 are in use), and the telemetry is copied only in `play`, so no probe shows this before play. What would settle it:
+  a probe written in `use_hdf` (open result) and in the first `Image` read, shown before the start.
+- **Status:** not playable. `hdf-aga` must pass (boot from the floppy, read the story from DH0, save, reload) before `hdf-over`
+  means anything.
 - Open questions the CI run answers: whether AROS mounts the RDB partition `DH0` with the OFS volume; whether the sequence number
   of the data blocks (1-based) is accepted; whether the A1200's IDE is the one the ROM reads.
 - The split test stays red and documented; this is not related.

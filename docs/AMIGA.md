@@ -516,6 +516,34 @@ Measured on the emulated 68000 with the whole walkthrough, 29,628 ticks (the end
 
 `time::lines` can go back by a picture when the beam has begun a new one and the interrupt has not run yet: take differences with care.
 
+## The hard disk build (HDF)
+For a story that does not fit the floppies. `python make.py disk --out dist/hdf --hdf dist/hdf/game.hdf` makes two files:
+
+- **The floppy** (`gannet.adf`) boots and carries the program only, for both machines: 281 KB of 869. It has no parts.
+- **The hard disk image** (`game.hdf`) has one partition, `DH0`, an OFS volume (`DOS\0`), with the story disk inside as the file
+  `gannet.adf`. The layout is the same as a floppy's, without the program, so the story has more room (594 KB of 869 used in the test).
+  The image is one head and 32 sectors a cylinder, rounded to whole cylinders.
+
+The program reads that file with dos.library (Open, Seek, Read, Write), so the sectors come where a floppy would have them, and
+saves are written into the file. Only the `hdf` build has this code (`machine/src/hdf.rs`, Cargo feature `hdf`); the plain
+`gannet.adf` has none. If `DH0:gannet.adf` is not there, the game reads the floppy as before.
+
+Limits, honest: the image holds one story disk. A story that needs more disks is refused by the packer; several files and a choice
+of file by disk number in the game are not built. The Amiga's own file system must mount `DH0` when it starts.
+
+CI tests (`amiga/test/look.py`): `hdf-aga` starts the floppy with the image on an A1200 with its IDE controller, plays the save and
+the load of `proof.txt`, and keeps the image; `hdf-over` starts from that image and loads a game saved elsewhere. Both are tests
+of the emulator's own disk and hard disk; they do not show a real drive.
+
+**Checklist for real hardware (not tested by CI):**
+1. A real A1200 (or a MiSTer Minimig, when it is ready to be used): the floppy boots and the title comes up with no disk but `gannet.adf`.
+2. `game.hdf` is on the hard drive as a partition `DH0` (its geometry and the partition's DOS type as the packer wrote them;
+   check in HDToolBox or with `DIR DH0:`). The file `gannet.adf` is in it.
+3. Walk into a room (the story reads from `DH0`, not from the floppy), save, reset, load, and check the room and the saved items.
+4. Without the hard drive (or with a `game.hdf` that is not mounted as `DH0`): not checked yet. The floppy has no parts, so the game
+   finds nothing there; write down what it shows, and whether it hangs.
+5. Note the time a room takes to load from the hard disk against the floppy, and the machine (memory, chip, hard drive).
+
 ## Tests
 `.github/workflows/amiga.yml`, for every push that touches the Amiga, the story or the pictures:
 - `rules`: tests of `contract`, `pack`, `rules`, `sound` on the PC, and `make.py check`.
