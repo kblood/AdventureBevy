@@ -105,7 +105,7 @@ jobs:
         # One run per state, as room-show does: the state is copied to ROOM.BIN on the host, and the dump is renamed on the host.
         # (One run with many DOS copies in its queue hung DOSBox until the job was cancelled.)
         run: |
-          for bin in dos-run/R*.BIN; do
+          for bin in dos-run/R[0-9][0-9][0-9].BIN; do
             n=$(basename "$bin" .BIN)
             cp "$bin" dos-run/ROOM.BIN
             rm -f dos-run/SHOT.RAW
@@ -119,7 +119,7 @@ jobs:
       - name: Check every dump dot by dot, make the pictures
         run: |
           mkdir -p dos-out/shots
-          for bin in dos-run/R*.BIN; do
+          for bin in dos-run/R[0-9][0-9][0-9].BIN; do
             n=$(basename "$bin" .BIN)
             test -s "dos-run/$n.RAW"
             set +e
