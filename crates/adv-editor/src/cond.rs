@@ -111,6 +111,8 @@ pub(crate) struct Ask<'a> {
     pub room: &'a str,
     /// A var that does not exist yet: its name.
     pub make: Option<(&'static str, String)>,
+    /// A sound that somebody wants to hear.
+    pub listen: Option<(&'static str, String)>,
 }
 
 fn two(a: Expr, op: Op, b: Expr) -> Expr {

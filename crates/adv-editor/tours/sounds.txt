@@ -1,0 +1,13 @@
+# Sounds of one's own, and the game with them for three machines. With story/first; test-results/raw is made by wav.py.
+page sounds
+shot sounds-01-page
+import test-results/raw/bell.wav test-results/raw/harbour.wav
+shot sounds-02-brought-in
+page logic
+select object bell
+press "Sound: bell"
+shot sounds-03-chosen-in-a-step
+build pc
+build amiga
+build c64
+shot sounds-04-built

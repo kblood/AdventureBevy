@@ -19,6 +19,7 @@ mod logic;
 mod map;
 mod room;
 pub mod run;
+mod sounds;
 pub mod stage;
 pub mod still;
 mod studio;
@@ -37,6 +38,7 @@ use adv_edit::{
 };
 use adv_view::art::Art;
 use egui::{Color32, Context, Key, Modifiers, RichText, Ui};
+pub use sounds::Order;
 use stage::{Figure, Shown};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -54,6 +56,8 @@ pub enum Page {
     Logic,
     /// All rooms and the ways between them.
     Map,
+    /// All sounds and music.
+    Sounds,
     Text,
     Build,
 }
@@ -142,6 +146,7 @@ pub struct Editor {
     index: Arc<index::Index>,
     logic: logic::Logic,
     map: map::Map,
+    sounds: sounds::Sounds,
     /// The version of the project that was put aside in case the editor ends without a word, and the one that changed last, and when.
     put_aside: u64,
     changed: (u64, f64),
@@ -220,6 +225,7 @@ impl Editor {
             index: Arc::default(),
             logic: logic::Logic::default(),
             map: map::Map::default(),
+            sounds: sounds::Sounds::default(),
             help: false,
             seen: None,
             focus: None,
@@ -455,6 +461,12 @@ impl Editor {
         if first.is_dir() {
             self.then(dialogs::Then::Open(first.clone()));
         } else if self.opened() {
+            let ending = first.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+            if ["wav", "ogg"].contains(&ending.as_str()) {
+                self.page = Page::Sounds;
+                self.sounds.into = None;
+                return self.bring_sounds(paths, "");
+            }
             match &self.sel {
                 Sel::Thing(id) if self.page == Page::Room && id.word == "actor" => self.bring_figure(paths),
                 Sel::Thing(id) if self.page == Page::Room && id.word == "item" => self.bring_icon(first),
@@ -513,6 +525,7 @@ impl Editor {
             Page::Room => self.middle(ui),
             Page::Logic => self.logic_page(ui),
             Page::Map => self.map_page(ui),
+            Page::Sounds => self.sounds_page(ui),
             Page::Text => self.text_page(ui),
             Page::Build => self.build_page(ui),
             Page::Home => {}
@@ -627,6 +640,7 @@ impl Editor {
                 (Page::Room, "Edit", "What is chosen at the left: rooms, people, items, talks"),
                 (Page::Logic, "Logic", "All that happens with what is chosen at the left, step by step"),
                 (Page::Map, "Map", "All rooms and the ways between them"),
+                (Page::Sounds, "Sounds", "Sounds and music: listen to them, bring in your own"),
                 (Page::Text, "Text", "The files of the story, as they are written"),
                 (Page::Build, "Build", "Makes the game for others"),
             ];

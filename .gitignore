@@ -3,6 +3,7 @@ __pycache__/
 *.npz
 /test-results/
 /dist/
-# What the editor builds, and what it needs for the Amiga (amiga/make.py tools)
+# What the editor builds, and what it needs for old machines (amiga/make.py tools, c64-pack)
 /build/
 /amiga-tools/
+/c64-tools/

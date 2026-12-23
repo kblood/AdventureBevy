@@ -63,8 +63,8 @@ pub(crate) enum Pick {
     /// Pictures of somebody who moves.
     Figure,
     Icon,
-    /// Sounds, or music.
-    Sounds(bool),
+    /// `sound` or `music`: for the name that was asked for, or new ones.
+    Sounds(&'static str),
 }
 
 impl Pick {
@@ -76,8 +76,8 @@ impl Pick {
             Pick::NewIn => "Where to make the new game",
             Pick::Figure => "Pictures of this person: one sheet, or several files",
             Pick::Icon => "A picture for this item",
-            Pick::Sounds(false) => "Sounds (WAV or OGG)",
-            Pick::Sounds(true) => "Music (WAV or OGG)",
+            Pick::Sounds("music") => "Music (WAV or OGG)",
+            Pick::Sounds(_) => "Sounds (WAV or OGG)",
         }
     }
 }
@@ -149,7 +149,7 @@ impl Editor {
             Pick::NewIn => self.new_in(&path),
             Pick::Figure => self.bring_figure(&list),
             Pick::Icon => self.bring_icon(&path),
-            Pick::Sounds(_) => {}
+            Pick::Sounds(word) => self.bring_sounds(&list, word),
         }
     }
 
@@ -295,6 +295,11 @@ pub fn amiga_tools() -> Option<PathBuf> {
     ["a500.elf", "aga.elf", "boot.o"].iter().all(|f| folder.join(f).is_file()).then_some(folder)
 }
 
+/// The program that makes a cartridge for the Commodore 64.
+pub fn c64_tool() -> Option<PathBuf> {
+    open::find(Path::new(&format!("c64-tools/c64-pack{EXE}")))
+}
+
 /// A name that every system takes for a file.
 fn file_name(title: &str) -> String {
     let kept: String = title.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { ' ' }).collect();
@@ -324,6 +329,7 @@ impl Job {
     pub fn place(&self) -> PathBuf {
         match self.target {
             Target::Pc => self.out.join(format!("{}-{PC}", self.name)),
+            Target::C64 => self.out.join(format!("{}.crt", self.name)),
             _ => self.out.join(format!("{}.adf", self.name)),
         }
     }
@@ -332,7 +338,8 @@ impl Job {
         let done = match self.target {
             Target::Pc => self.pc(),
             Target::Amiga => self.amiga(),
-            Target::Dos | Target::C64 => Err("not made yet".into()),
+            Target::C64 => self.c64(),
+            Target::Dos => Err("not made yet".into()),
         };
         done.unwrap_or_else(|e| Done { said: e.lines().filter(|l| !l.trim().is_empty()).map(fault).collect(), ..Done::default() })
     }
@@ -389,29 +396,39 @@ impl Job {
     fn amiga(&self) -> Res<Done> {
         let tools = amiga_tools()
             .ok_or("The programs for the Amiga did not come with this copy of the editor (the folder amiga-tools beside it)")?;
-        let work = std::env::temp_dir().join(format!("adventure-amiga-{}", std::process::id()));
-        let made = self.amiga_in(&tools, &work);
+        self.with_packer("amiga", |work| self.amiga_in(&tools, work))
+    }
+
+    /// Lays the game out for a packer in a folder that goes away again.
+    fn with_packer(&self, name: &str, make: impl FnOnce(&Path) -> Res<Done>) -> Res<Done> {
+        let work = std::env::temp_dir().join(format!("adventure-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&work);
+        let made = self.stage(&work.join("story"), &work.join("assets"), &mut Vec::new());
+        let made = made.and_then(|()| std::fs::create_dir_all(&self.out).map_err(|e| at(&self.out, e))).and_then(|()| make(&work));
         let _ = std::fs::remove_dir_all(&work);
         made
     }
 
+    /// A cartridge. The packer is a program of its own here too, and has the player in it.
+    fn c64(&self) -> Res<Done> {
+        let packer = c64_tool()
+            .ok_or("The program for the Commodore 64 did not come with this copy of the editor (the folder c64-tools beside it)")?;
+        self.with_packer("c64", |work| {
+            let (made, place) = (work.join("game.crt"), self.place());
+            let (told, bad) = run_packer(&packer, &[], work, &[("--out", &made)])?;
+            std::fs::copy(&made, &place).map_err(|e| at(&place, e))?;
+            let said = bad.lines().map(|l| warning(l.trim_start_matches("warning: "))).collect();
+            let banks = told.lines().find_map(|l| l.trim().strip_suffix(" banks used")).unwrap_or("?");
+            let about =
+                format!("{banks} of the 64 parts of the cartridge are used. Put it on an EasyFlash cartridge, or open it in an emulator.");
+            Ok(Done { said, made: Some(place), about })
+        })
+    }
+
     fn amiga_in(&self, tools: &Path, work: &Path) -> Res<Done> {
-        let (story, assets) = (work.join("story"), work.join("assets"));
-        let _ = std::fs::remove_dir_all(work);
-        self.stage(&story, &assets, &mut Vec::new())?;
         let packer = tools.join(format!("ami-pack{EXE}"));
-        let run = |what: &str, more: &[(&str, &Path)]| -> Res<String> {
-            let mut command = Command::new(&packer);
-            command.arg(what).arg("--story").arg(&story).arg("--assets").arg(&assets).stdin(Stdio::null());
-            command.args(more.iter().flat_map(|(k, v)| [k.as_ref(), v.as_os_str()]));
-            #[cfg(windows)]
-            std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // No console window.
-            let out = command.output().map_err(|e| at(&packer, e))?;
-            let (good, bad) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-            if out.status.success() { Ok(good.into_owned()) } else { Err(plain(&bad)) }
-        };
+        let run = |what: &str, more: &[(&str, &Path)]| run_packer(&packer, &[what], work, more).map(|t| t.0);
         let place = self.place();
-        std::fs::create_dir_all(&self.out).map_err(|e| at(&self.out, e))?;
         let (a500, aga, boot) = (tools.join("a500.elf"), tools.join("aga.elf"), tools.join("boot.o"));
         let made = work.join("disk.adf");
         run("disk", &[("--a500", &a500), ("--aga", &aga), ("--boot", &boot), ("--out", &made)])?;
@@ -432,6 +449,18 @@ impl Job {
         about += "One disk for both; put it into a real Amiga or an emulator.";
         Ok(Done { said, made: Some(place), about })
     }
+}
+
+/// Runs a packer for the game that lies in `work`: what it says, and its warnings.
+fn run_packer(packer: &Path, first: &[&str], work: &Path, more: &[(&str, &Path)]) -> Res<(String, String)> {
+    let mut command = Command::new(packer);
+    command.args(first).arg("--story").arg(work.join("story")).arg("--assets").arg(work.join("assets")).stdin(Stdio::null());
+    command.args(more.iter().flat_map(|(k, v)| [k.as_ref(), v.as_os_str()]));
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // No console window.
+    let out = command.output().map_err(|e| at(packer, e))?;
+    let (good, bad) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    if out.status.success() { Ok((good.into_owned(), bad.into_owned())) } else { Err(plain(&bad)) }
 }
 
 /// `quay: 210 colours in the pictures, on the A500 0.00312 off`: what is said when a room loses much.
@@ -535,17 +564,27 @@ impl Editor {
             if warnings > 0 {
                 ui.colored_label(WARNING, format!("Warnings about the story: {warnings}, listed below. It can be built all the same."));
             }
+            let silent: Vec<String> = self.silent().into_iter().map(|n| n.1).collect();
+            if !silent.is_empty() {
+                let text = format!("Nobody has made these sounds, so nothing is heard: {}. The page Sounds takes a file for each.", silent.join(", "));
+                ui.colored_label(WARNING, text);
+            }
             let pc = if cfg!(windows) { ("Windows", "Windows 10 and 11, 64 bit: a folder with the program, the story and its pictures.") } else { ("Linux", "A folder with the program, the story and its pictures. For Windows, build with the editor on Windows.") };
             let amiga = if amiga_tools().is_some() {
                 Ok(())
             } else {
                 Err("The programs for it did not come with this copy: the folder amiga-tools is missing beside the editor.")
             };
+            let c64 = if c64_tool().is_some() {
+                Ok(())
+            } else {
+                Err("The program for it did not come with this copy: the folder c64-tools is missing beside the editor.")
+            };
             let list = [
                 (Target::Pc, pc.0, pc.1, Ok(())),
-                (Target::Amiga, "Amiga", "One disk (ADF, 880 KB) for the A500 with 1 MB and the A1200. Only flat rooms of one or more screens; 32 colours a room on the A500.", amiga),
+                (Target::Amiga, "Amiga", "One disk (ADF, 880 KB) for the A500 with 1 MB and the A1200. Only flat rooms of one or more screens; 32 colours a room on the A500. Sounds of yours may take 12 seconds, music 16.", amiga),
                 (Target::Dos, "DOS", "For old PCs.", Err("Not made yet.")),
-                (Target::C64, "Commodore 64", "On disk.", Err("Not made yet.")),
+                (Target::C64, "Commodore 64", "A cartridge (CRT, for an EasyFlash). Flat rooms in 16 colours. Its sound chip plays its own version of every sound and tune, also of yours: they will not sound the same.", c64),
             ];
             for (target, name, about, ready) in list {
                 self.target(ui, target, name, about, ready);

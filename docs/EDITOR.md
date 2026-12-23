@@ -16,7 +16,7 @@ Work that was not saved is put aside every few seconds. If the power goes, the e
 ## The window
 - **Left**: everything in the story. `+` makes a new room, person, item or talk.
 - **Middle**, chosen at the top: `Edit` (the picture of the room or the person), `Logic` (what happens), `Map` (how the rooms hang
-  together), `Text` (the files of the story) or `Build`.
+  together), `Sounds`, `Text` (the files of the story) or `Build`.
 - **Right**: what is selected, as a form.
 - **Below**: faults (red) and warnings (yellow), with file and line. Click one to go there. With a fault in the story you can go on
   editing and save, but not play or build.
@@ -80,6 +80,17 @@ sound; a condition ... Click a step to change it: names are chosen from lists, a
 Every room with its picture. Blue arrows are exits, orange ones are steps that put the hero elsewhere. Click an arrow to see what leads
 there, a room to work in it. Rooms can be pulled about.
 
+## Sounds and music
+A step such as `A sound` or `Music` names what is to be heard. The page **Sounds** lists every name:
+- **Built in**: the program works these sounds and tunes out itself, so a game has them without any file.
+- **Yours**: `+ Sounds ...`, `+ Music ...`, or files dropped on the window (WAV, OGG Vorbis). Each gets the name of its file and can then be
+  chosen in every step. Of dropped files, those longer than 12 seconds become music.
+- `File ...` puts a file of yours in the place of a name, also of a built-in one; `Built-in one` goes back.
+
+`Listen` plays one, as loud as in the game. Nothing is ever heard by itself. A click on a name shows where it comes up. A name without a
+sound is marked: the game stays silent there. Files are kept in `assets/sounds` and `assets/music`. Music goes round and round, so it
+should end where it begins.
+
 ## Play from here
 The green button (F5) starts the game in the room you see, where the test figure stands, with everything as it is now, saved or not. Under
 `with ...` you can write what has happened before, such as `get oil` or `state crates to open`. Your own saved games are not touched.
@@ -91,7 +102,11 @@ Makes a game to give away, as the story is now, into the folder named there.
 |---|---|
 | Windows | a folder with the program, the story and its pictures. Give away the whole folder with its licence files. (On Linux: the same for Linux.) |
 | Amiga | one disk file (ADF) for the A500 with 1 MB and the A1200. Flat rooms only. Needs the folder `amiga-tools` beside the program; it is in the Windows build. The A500 has 32 colours a room, and all must fit on 880 KB: the panel says what is wrong |
-| DOS, Commodore 64 | not made yet |
+| Commodore 64 | a cartridge (CRT for an EasyFlash). Flat rooms only, 16 colours. Needs the folder `c64-tools`, which is in the Windows build too. The panel says which things hide each other there |
+| DOS | not made yet |
+
+Your own sounds go along everywhere. The Amiga gets smaller copies: a sound may take 12 seconds there, music 16; what is longer is
+reported and stops the build. The C64's chip plays its own version of each, so they sound different.
 
 ## Good to know
 - Rooms in space (3D) can be looked at in `Text` and `Play from here`, but not changed with the mouse.

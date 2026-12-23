@@ -29,6 +29,7 @@ impl Editor {
                 &[
                     "Choose a folder and press Build. For Windows you get a folder with a program that runs by itself; zip it to give it away.",
                     "For the Amiga you get one disk. Colours and memory are small there: what does not fit is told here.",
+                    "For the Commodore 64 you get one cartridge. It has 16 colours and its own way of making sounds, so the game looks and sounds different there.",
                 ],
             ),
             Page::Logic => LOGIC,
@@ -37,6 +38,15 @@ impl Editor {
                 &[
                     "Every room of the game, and the ways between them. Blue: ways out the player can click. Orange: steps that put the hero into another room.",
                     "A room without an arrow to it can not be reached. Click a way to see what leads there; pull a room to make more space.",
+                ],
+            ),
+            Page::Sounds => (
+                "Sounds and music",
+                &[
+                    "Everything that can be heard, by the name that the steps \"A sound\" and \"Music\" know it by. Some are built in: the program works them out itself.",
+                    "\"File ...\" puts a recording of yours in its place, a WAV or OGG file. \"Built-in one\" goes back.",
+                    "\"+ Sounds ...\" and \"+ Music ...\" bring in new ones under the names of their files.",
+                    "Click a name to see where it comes up in the story.",
                 ],
             ),
             Page::Room => match &self.sel {

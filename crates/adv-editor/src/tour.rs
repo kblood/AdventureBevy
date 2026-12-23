@@ -11,12 +11,12 @@
 //! wheel "Answers" -200         # turns the wheel over these words
 //! key enter                    # also ctrl+z, shift+left ...
 //! type "brass bell"
-//! page text                    # room logic map text build
+//! page text                    # room logic map sounds text build
 //! line quay.adv 12             # opens a file of the story
 //! import some/picture.png ...  # as if dropped on the window, all at once
 //! accept                       # what is asked for right now
 //! play folder                  # writes the files for "Play from here", and how to start them
-//! build pc                     # or amiga; waits until it is done
+//! build pc                     # or amiga, c64; waits until it is done
 //! shot name
 //! ```
 
@@ -111,6 +111,7 @@ impl Tour {
             ["page", "room"] => editor.page = Page::Room,
             ["page", "logic"] => editor.page = Page::Logic,
             ["page", "map"] => editor.page = Page::Map,
+            ["page", "sounds"] => editor.page = Page::Sounds,
             ["page", "text"] => editor.page = Page::Text,
             ["page", "build"] => editor.page = Page::Build,
             ["select", "figure"] => editor.sel = Sel::Figure,
@@ -217,6 +218,7 @@ impl Tour {
                 editor.build.out = self.out.join("build").display().to_string();
                 let target = match target {
                     "pc" => Target::Pc,
+                    "c64" => Target::C64,
                     "amiga" => Target::Amiga,
                     _ => return Err(format!("nothing is built for {target}")),
                 };

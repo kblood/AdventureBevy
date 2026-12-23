@@ -1,12 +1,12 @@
 //! The editor in a window of Bevy, or without one for pictures of it.
 
 use crate::{
-    Editor,
+    Editor, Order,
     tour::{Next, Tour},
 };
 use bevy::{
     app::ScheduleRunnerPlugin,
-    audio::AudioPlugin,
+    audio::{AudioPlugin, AudioSource, Volume},
     camera::RenderTarget,
     prelude::*,
     render::{
@@ -38,13 +38,13 @@ impl Desk {
 /// Runs until the window is closed or the tour is over. The number is the exit code.
 pub fn run(editor: Editor, size: (u32, u32), shots: Option<(Tour, PathBuf)>) -> u8 {
     let mut app = App::new();
-    let engine =
-        DefaultPlugins.set(RenderPlugin { synchronous_pipeline_compilation: shots.is_some(), ..default() }).disable::<AudioPlugin>();
+    let engine = DefaultPlugins.set(RenderPlugin { synchronous_pipeline_compilation: shots.is_some(), ..default() });
     if shots.is_some() {
         app.add_plugins((
             engine
                 .set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() })
-                .disable::<WinitPlugin>(),
+                .disable::<WinitPlugin>()
+                .disable::<AudioPlugin>(),
             ScheduleRunnerPlugin::run_loop(Duration::ZERO),
         ));
     } else {
@@ -56,7 +56,7 @@ pub fn run(editor: Editor, size: (u32, u32), shots: Option<(Tour, PathBuf)>) -> 
             focused_mode: UpdateMode::reactive(Duration::from_millis(100)),
             unfocused_mode: UpdateMode::reactive_low_power(Duration::from_millis(500)),
         });
-        app.add_systems(Update, (dropped, closing));
+        app.add_systems(Update, (dropped, closing, hear));
     }
     app.add_plugins(EguiPlugin::default());
     app.world_mut().resource_mut::<EguiGlobalSettings>().auto_create_primary_context = false;
@@ -106,6 +106,19 @@ fn dropped(mut files: MessageReader<FileDragAndDrop>, mut desk: ResMut<Desk>) {
     let list: Vec<PathBuf> = files.read().filter_map(one).collect();
     if !list.is_empty() {
         desk.get().dropped(&list);
+    }
+}
+
+#[derive(Component)]
+struct Heard;
+
+/// Plays what somebody wants to listen to, one at a time.
+fn hear(mut commands: Commands, mut desk: ResMut<Desk>, mut sources: ResMut<Assets<AudioSource>>, old: Query<Entity, With<Heard>>) {
+    let Some(order) = desk.get().take_order() else { return };
+    old.iter().for_each(|e| commands.entity(e).despawn());
+    if let Order::Play(bytes, loud) = order {
+        let settings = PlaybackSettings::DESPAWN.with_volume(Volume::Linear(loud));
+        commands.spawn((Heard, AudioPlayer::new(sources.add(AudioSource { bytes })), settings));
     }
 }
 

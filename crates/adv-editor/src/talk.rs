@@ -105,7 +105,7 @@ impl Editor {
                 }
             }
             if option.when.is_none() && ui.small_button("+ only if ...").on_hover_text("Only there on a condition").clicked() {
-                let ask = Ask { index: &index, story: &self.project.story, room: &self.room, make: None };
+                let ask = Ask { index: &index, story: &self.project.story, room: &self.room, make: None, listen: None };
                 let new = write::expr(&ask.usual());
                 let (file, option, when_key) = (file.clone(), option.clone(), when_key.clone());
                 act = Some(Box::new(move |e| {
@@ -148,7 +148,7 @@ impl Editor {
                 }
             });
             if open {
-                let mut ask = Ask { index: &index, story: &self.project.story, room: &self.room, make: None };
+                let mut ask = Ask { index: &index, story: &self.project.story, room: &self.room, make: None, listen: None };
                 let new = ui.push_id("when", |ui| ask.condition(ui, "option when", when)).inner;
                 if let Some(new) = new {
                     let (file, option, make) = (file.clone(), option.clone(), ask.make);

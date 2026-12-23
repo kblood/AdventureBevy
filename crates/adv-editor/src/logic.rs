@@ -79,6 +79,7 @@ enum Act {
     SwapBlocks(Vec<Range<usize>>, usize),
     AddElse(Box<Row>, Option<String>),
     RemoveElse(Box<Row>),
+    Listen((&'static str, String)),
 }
 
 /// Colours of the kinds of steps, for the dot before each.
@@ -466,7 +467,7 @@ impl Draw<'_> {
                             self.act = Some(Act::AddElse(own(), None));
                         }
                         if ui.small_button("+ otherwise, if").clicked() {
-                            let ask = Ask { index: self.index, story: self.story, room: &self.room, make: None };
+                            let ask = Ask { index: self.index, story: self.story, room: &self.room, make: None, listen: None };
                             self.act = Some(Act::AddElse(own(), Some(write::expr(&ask.usual()))));
                         }
                     } else if ui.small_button("Without otherwise").on_hover_text("Takes away what comes otherwise").clicked() {
@@ -479,7 +480,7 @@ impl Draw<'_> {
                     }
                 }
                 What::Do(_) if ui.small_button("Only if ...").on_hover_text("Puts a condition around it").clicked() => {
-                    let ask = Ask { index: self.index, story: self.story, room: &self.room, make: None };
+                    let ask = Ask { index: self.index, story: self.story, room: &self.room, make: None, listen: None };
                     self.act = Some(Act::Wrap(own(), format!("if {}", write::expr(&ask.usual()))));
                 }
                 _ => {}
@@ -547,7 +548,7 @@ impl Draw<'_> {
         let (talk, new_talk) = first("talk", "new_talk");
         let at = self.figure.map_or(Spot { x: 160.0, y: 165.0 }, |f| f.0);
         let at = format!("{},{}", at.x, at.y);
-        let ask = Ask { index: self.index, story: self.story, room: &self.room, make: None };
+        let ask = Ask { index: self.index, story: self.story, room: &self.room, make: None, listen: None };
         let when = write::expr(&ask.usual());
         let states = stage::states(self.story, &object, &[]);
         let state = states.last().cloned().unwrap_or_else(|| "open".into());
@@ -620,9 +621,11 @@ impl Draw<'_> {
             |stmt: &Stmt, make: Make, going: bool| Some(Act::Set { row: Box::new(row.clone()), text: write::head(stmt), make, going });
         match &row.what {
             What::Do(s) => {
-                let mut ask = Ask { index: self.index, story: self.story, room: &self.room, make: None };
+                let mut ask = Ask { index: self.index, story: self.story, room: &self.room, make: None, listen: None };
                 if let Some(new) = statement(ui, s, &mut ask, self.figure) {
                     self.act = set(&new, ask.make, true);
+                } else if let Some(name) = ask.listen {
+                    self.act = Some(Act::Listen(name));
                 }
             }
             What::Note(words) => {
@@ -845,8 +848,11 @@ fn statement(ui: &mut Ui, s: &Stmt, ask: &mut Ask, figure: Option<(Spot, Facing)
                     *name = new;
                     changed = true;
                 }
+                if ui.small_button("\u{25b6} Listen").clicked() {
+                    ask.listen = Some(("sound", name.clone()));
+                }
             });
-            hint(ui, "The page \"Sounds\" lets you listen to them and bring in others.");
+            hint(ui, "The page \"Sounds\" has them all, and brings in others.");
         }
         Stmt::Music(name) => {
             ui.horizontal(|ui| {
@@ -856,6 +862,11 @@ fn statement(ui: &mut Ui, s: &Stmt, ask: &mut Ask, figure: Option<(Spot, Facing)
                 if let Some((new, _)) = pick_or_new(ui, "step sound", name.as_deref().unwrap_or(""), &list, "none", "music") {
                     *name = Some(new).filter(|n| !n.is_empty());
                     changed = true;
+                }
+                if let Some(name) = name
+                    && ui.small_button("\u{25b6} Listen").on_hover_text("Once more: stops it").clicked()
+                {
+                    ask.listen = Some(("music", name.clone()));
                 }
             });
             hint(ui, "It goes on, also in other rooms, until there is another one or none.");
@@ -919,6 +930,7 @@ impl Editor {
                 p.remove_step(file, &row);
                 self.logic.open.clear();
             }
+            Act::Listen(name) => self.listen(&name),
             Act::Copy(row) => {
                 self.logic.copied = Some(p.taken(file, &row.all()));
                 self.say("Copied: it can be pasted behind any +");
