@@ -31,6 +31,7 @@ ACTORS, THREADS, FRAMES = 8, 8, 24
 
 class Packed(ctypes.LittleEndianStructure):
     _pack_ = 1
+    _layout_ = "ms"
 
 
 class Spot(Packed):
@@ -165,6 +166,16 @@ class Vice:
             colours.append(tuple(p[at + 1 : at + 4]))
             at += p[at] + 1
         return w, [dots[(top + y) * wide + left : (top + y) * wide + left + w] for y in range(h)], colours
+
+
+def come_up(vice, at):
+    """Waits until the player is in memory and shows its first page."""
+    since = time.time()
+    while vice.peek(0x314, 2) != struct.pack("<H", at["irq"]) or vice.peek(at["page"], 1) != b"\1" or vice.peek(at["nx_ready"], 1) != b"\0":
+        if time.time() - since > 60:
+            raise Fault("the player does not come up")
+        vice.go()
+        time.sleep(0.02)
 
 
 def png(w, rows, colours):
@@ -351,9 +362,7 @@ def main():
     begin, done, nr, line = time.time(), 0, 0, ""
     p = None
     try:
-        time.sleep(1)
-        print("at first", vice.registers())
-        vice.go()
+        come_up(vice, at)
         p = Player(vice, at, out)
         for nr, line in enumerate(orders.read_text().splitlines(), 1):
             if line and not line.startswith("#"):

@@ -11,7 +11,7 @@ import sys
 import time
 import wave
 
-from drive import Vice, roms
+from drive import Vice, come_up, roms
 
 HOME, HEADS = 6, 0x9FC0
 
@@ -53,8 +53,7 @@ def main():
             vice.poke(at[name] + row, [value])
 
     try:
-        vice.go()
-        time.sleep(3)
+        come_up(vice, at)
         for row in range(5):
             start(row, (0, 0, 0))
         vice.poke(at["sound_loud"], [15])
