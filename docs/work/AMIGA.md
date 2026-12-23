@@ -199,10 +199,15 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   and the picture of the prompt is kept for the artifact. Not yet: a forced `--disks 3` and the auto split (T10 says both),
   and no check that the prompt text is on screen (the picture only).
 
-- **T9/T10 CI, run 51407401376 (af81975): red.** `split-a500` and `split-aga` (disks job): the prompt is on screen (picture
-  10, 7 colours), and after the wrong disk and then disk 2 the game never reaches the shed (`calm 6000: no rest`, room 1 still).
-  The disk-2 headers are right (GANT, format 3, disk 1 of 2, the same stamp as disk 1). Cause not yet known; the next run adds
-  `run 300`, `tasks` and `numbers` after disk 2 goes in, to see what the game waits for.
+- **T9/T10 CI: red**, runs 51407401376 (af81975) and 51408107519 (6207571), disks job, `split-a500` and `split-aga`.
+  The prompt is on screen (picture 10, 7 colours). After the wrong disk (gannet-1) and then disk 2 (gannet-2), the picture is
+  still the prompt (11-disk-2, 7 colours) 10 s later; `trackdisk.device` is idle (no read pending); the game stays in quay
+  (room 1), `calm 6000: no rest`. The harness logs no error for any `in`.
+  Ruled out: gannet-2's header (GANT, format 3, disk 1 of 2, stamp c01b0f02, the same as disk 1); its size (901120 bytes, as
+  gannet-1); the harness failing to insert it; the trackdisk read of the list (no read pending, so the game is not reading).
+  Not ruled out: the game's `Parts::look` for disk 2 returning false in the emulator (the `ours` read failing, or `there`/
+  `changes` answering differently for a disk put in after the wrong one). Settling it needs the emulator: a probe that prints
+  the return of `look` and of the read in `ours`, or a CI run with the trackdisk error codes. This PC cannot run it.
 
 ## Traps
 
