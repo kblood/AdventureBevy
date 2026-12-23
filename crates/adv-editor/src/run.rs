@@ -1,0 +1,545 @@
+//! Trying the game as it is now, and building it for other machines.
+
+use crate::{Editor, FAULT, GOOD, WARNING, import};
+use adv_edit::{
+    Project, preview,
+    project::{File, Weight},
+};
+use adv_view::open;
+use egui::{Context, RichText, Ui};
+use std::{
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::mpsc::{Receiver, TryRecvError, channel},
+    time::Duration,
+};
+
+type Res<T> = Result<T, String>;
+
+fn at(path: &Path, e: impl std::fmt::Display) -> String {
+    format!("{}: {e}", path.display())
+}
+
+fn write(path: &Path, bytes: &[u8]) -> Res<()> {
+    let folder = path.parent().unwrap_or(path);
+    std::fs::create_dir_all(folder).map_err(|e| at(folder, e))?;
+    std::fs::write(path, bytes).map_err(|e| at(path, e))
+}
+
+/// Every file below a folder, by its name relative to it with `/`.
+fn files_in(folder: &Path) -> Res<Vec<String>> {
+    let mut out = Vec::new();
+    let mut open = vec![String::new()];
+    while let Some(inner) = open.pop() {
+        let here = folder.join(&inner);
+        for entry in std::fs::read_dir(&here).map_err(|e| at(&here, e))?.flatten() {
+            let name = format!("{inner}{}", entry.file_name().to_string_lossy());
+            if entry.path().is_dir() { open.push(name + "/") } else { out.push(name) }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Pictures and lists of layers as they are in the editor.
+fn write_over(project: &Project, folder: &Path) -> Res<()> {
+    let mut own = project.files().iter().filter(|(f, _)| matches!(f, File::Asset(_)));
+    own.try_for_each(|(f, bytes)| write(&folder.join(f.name()), bytes))
+}
+
+// ---------- questions of the system ----------
+
+pub(crate) const HAS_DIALOGS: bool = cfg!(windows);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pick {
+    Picture,
+    Folder,
+}
+
+/// A dialog of the system for files, open beside the editor.
+pub(crate) struct Picker {
+    kind: Pick,
+    answer: Receiver<Option<PathBuf>>,
+}
+
+#[cfg(windows)]
+fn dialog(kind: Pick) -> Option<PathBuf> {
+    match kind {
+        Pick::Picture => rfd::FileDialog::new().set_title("A picture for this room").add_filter("Pictures", &import::ENDINGS).pick_file(),
+        Pick::Folder => rfd::FileDialog::new().set_title("Where to build").pick_folder(),
+    }
+}
+
+#[cfg(not(windows))]
+fn dialog(_: Pick) -> Option<PathBuf> {
+    let _ = import::ENDINGS;
+    None
+}
+
+// ---------- trying ----------
+
+/// A game that was started from here.
+pub(crate) struct Trial {
+    child: Child,
+    folder: PathBuf,
+}
+
+impl Editor {
+    pub(crate) fn pick(&mut self, kind: Pick) {
+        if self.picker.is_none() {
+            let (give, answer) = channel();
+            std::thread::spawn(move || give.send(dialog(kind)));
+            self.picker = Some(Picker { kind, answer });
+        }
+    }
+
+    fn picked(&mut self, ctx: &Context) {
+        let Some(picker) = &self.picker else { return };
+        match picker.answer.try_recv() {
+            Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
+            Ok(Some(path)) if picker.kind == Pick::Picture => {
+                self.picker = None;
+                self.import(&path);
+            }
+            Ok(Some(path)) => {
+                self.picker = None;
+                self.build.out = path.display().to_string();
+            }
+            _ => self.picker = None,
+        }
+    }
+
+    /// Writes the game as it is now into a folder of its own, beginning in this room, and says how to start it. Nothing of the
+    /// project is written, and what the player has saved is not touched either.
+    pub fn play_files(&mut self, folder: &Path) -> Res<Vec<String>> {
+        if self.project.has_faults() {
+            return Err("The story has faults: they have to go first".into());
+        }
+        let text = |p: PathBuf| p.to_string_lossy().into_owned();
+        let (story, over) = (folder.join("story"), folder.join("over"));
+        let there = self.figure.map(|f| (f.at, f.facing));
+        let middle = self.project.room(&self.room).and_then(|r| r.walk.first()).map(|w| {
+            let n = w.len().max(1) as f32;
+            adv_contract::Spot { x: w.iter().map(|s| s.x).sum::<f32>() / n, y: w.iter().map(|s| s.y).sum::<f32>() / n }
+        });
+        let (at, looks) = there.unwrap_or((middle.unwrap_or_default(), adv_contract::Facing::Front));
+        let files = preview::files(&self.project, &self.room, at, looks, &self.before);
+        let read: Vec<(String, String)> = files.clone();
+        if let Err(faults) = adv_script::parse(&read) {
+            // Only what is to be done before can be wrong now.
+            let list: Vec<String> = faults.iter().map(|f| f.text.clone()).collect();
+            return Err(format!("What is to be done before has a fault: {}", list.join("; ")));
+        }
+        for old in [&story, &over] {
+            if old.exists() {
+                std::fs::remove_dir_all(old).map_err(|e| crate::run::at(old, e))?;
+            }
+        }
+        files.iter().try_for_each(|(name, text)| write(&story.join(name), text.as_bytes()))?;
+        std::fs::create_dir_all(&over).map_err(|e| crate::run::at(&over, e))?;
+        write_over(&self.project, &over)?;
+        let assets = self.project.assets.clone();
+        let list = [("--story", text(story)), ("--assets", text(assets)), ("--over", text(over)), ("--own", text(folder.join("own")))];
+        Ok(list.into_iter().flat_map(|(k, v)| [k.to_owned(), v]).collect())
+    }
+
+    pub fn play(&mut self) {
+        // The one from before gives way.
+        self.end_trial();
+        let folder = std::env::temp_dir().join(format!("adventure-editor-{}", std::process::id()));
+        let started = self.play_files(&folder).and_then(|args| {
+            let program = std::env::current_exe().map_err(|e| e.to_string())?;
+            Command::new(&program).args(args).stdin(Stdio::null()).spawn().map_err(|e| at(&program, e))
+        });
+        match started {
+            Ok(child) => {
+                self.trial = Some(Trial { child, folder });
+                self.say(format!("The game runs in a window of its own, from \"{}\" on. Close it to come back", self.room));
+            }
+            Err(e) => self.say(e),
+        }
+    }
+
+    /// Ends the game that was started from here, and only that.
+    pub fn end_trial(&mut self) {
+        if let Some(mut trial) = self.trial.take() {
+            let _ = trial.child.kill();
+            let _ = trial.child.wait();
+            let _ = std::fs::remove_dir_all(&trial.folder);
+        }
+    }
+
+    pub(crate) fn trial_goes_on(&mut self, ctx: &Context) {
+        self.picked(ctx);
+        let Some(trial) = &mut self.trial else { return };
+        match trial.child.try_wait() {
+            Ok(None) => ctx.request_repaint_after(Duration::from_millis(500)),
+            ended => {
+                let code = ended.ok().flatten().and_then(|s| s.code());
+                let _ = std::fs::remove_dir_all(&trial.folder);
+                self.trial = None;
+                self.say(match code {
+                    Some(0) => "The game was closed".to_owned(),
+                    _ => format!("The game ended with a fault ({})", code.map_or("stopped".into(), |c| c.to_string())),
+                });
+            }
+        }
+    }
+}
+
+// ---------- building ----------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// The kind of PC the editor runs on.
+    Pc,
+    Amiga,
+    Dos,
+    C64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Said {
+    pub weight: Weight,
+    pub text: String,
+}
+
+fn fault(text: impl Into<String>) -> Said {
+    Said { weight: Weight::Fault, text: text.into() }
+}
+
+fn warning(text: impl Into<String>) -> Said {
+    Said { weight: Weight::Warning, text: text.into() }
+}
+
+/// What came of building for a target: things to know, and where it lies.
+#[derive(Clone, Debug, Default)]
+pub struct Done {
+    pub said: Vec<Said>,
+    pub made: Option<PathBuf>,
+    pub about: String,
+}
+
+pub struct Build {
+    pub out: String,
+    /// The result for each target, and for which version of the project.
+    done: Vec<(Target, u64, Done)>,
+    running: Option<(Target, u64, Receiver<Done>)>,
+}
+
+/// Everything a build needs, apart from the editor, so that it can go on beside it.
+pub struct Job {
+    pub target: Target,
+    pub title: String,
+    /// Of the story's folder.
+    pub name: String,
+    pub out: PathBuf,
+    pub files: Vec<(String, Vec<u8>)>,
+    pub assets: PathBuf,
+    pub over: Vec<(String, Vec<u8>)>,
+    /// The game's program.
+    pub program: PathBuf,
+}
+
+const PC: &str = if cfg!(windows) { "windows" } else { "linux" };
+const EXE: &str = if cfg!(windows) { ".exe" } else { "" };
+const LIST: &str = "built-by-the-editor.txt";
+
+/// The programs that make a disk for the Amiga, if they came with the editor.
+pub fn amiga_tools() -> Option<PathBuf> {
+    let packer = open::find(Path::new(&format!("amiga-tools/ami-pack{EXE}")))?;
+    let folder = packer.parent()?.to_path_buf();
+    ["a500.elf", "aga.elf", "boot.o"].iter().all(|f| folder.join(f).is_file()).then_some(folder)
+}
+
+/// A name that every system takes for a file.
+fn file_name(title: &str) -> String {
+    let kept: String = title.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { ' ' }).collect();
+    let words: Vec<&str> = kept.split_whitespace().collect();
+    if words.is_empty() { "Adventure".into() } else { words.join(" ") }
+}
+
+impl Job {
+    pub fn new(project: &Project, target: Target, out: &Path, program: &Path) -> Job {
+        let of = |story: bool| {
+            let mine = project.files().iter().filter(move |(f, _)| matches!(f, File::Story(_)) == story);
+            mine.map(|(f, b)| (f.name().to_owned(), b.to_vec())).collect::<Vec<_>>()
+        };
+        Job {
+            target,
+            title: file_name(&project.story.title),
+            name: project.folder.file_name().map_or("story".into(), |n| n.to_string_lossy().into_owned()),
+            out: out.into(),
+            files: of(true),
+            assets: project.assets.clone(),
+            over: of(false),
+            program: program.into(),
+        }
+    }
+
+    /// Where the result will lie.
+    pub fn place(&self) -> PathBuf {
+        match self.target {
+            Target::Pc => self.out.join(format!("{}-{PC}", self.name)),
+            _ => self.out.join(format!("{}.adf", self.name)),
+        }
+    }
+
+    pub fn run(&self) -> Done {
+        let done = match self.target {
+            Target::Pc => self.pc(),
+            Target::Amiga => self.amiga(),
+            Target::Dos | Target::C64 => Err("not made yet".into()),
+        };
+        done.unwrap_or_else(|e| Done { said: e.lines().filter(|l| !l.trim().is_empty()).map(fault).collect(), ..Done::default() })
+    }
+
+    /// Story and pictures as they are in the editor, saved or not.
+    fn stage(&self, story: &Path, assets: &Path, list: &mut Vec<PathBuf>) -> Res<()> {
+        let mut put = |path: PathBuf, bytes: &[u8]| {
+            write(&path, bytes)?;
+            list.push(path);
+            Ok::<(), String>(())
+        };
+        for (name, bytes) in &self.files {
+            put(story.join(name), bytes)?;
+        }
+        for name in files_in(&self.assets)? {
+            let from = self.assets.join(&name);
+            put(assets.join(&name), &std::fs::read(&from).map_err(|e| at(&from, e))?)?;
+        }
+        self.over.iter().try_for_each(|(name, bytes)| put(assets.join(name), bytes))
+    }
+
+    /// A folder that runs by itself.
+    fn pc(&self) -> Res<Done> {
+        let place = self.place();
+        clear(&place)?;
+        let mut said = Vec::new();
+        let mut list = Vec::new();
+        self.stage(&place.join("story").join(&self.name), &place.join("assets"), &mut list)?;
+        let program = place.join(format!("{}{EXE}", self.title));
+        // Copied, not written: on Linux a program must keep its right to run.
+        std::fs::copy(&self.program, &program).map_err(|e| at(&program, e))?;
+        list.push(program.clone());
+        for name in ["LICENSE-MIT", "LICENSE-APACHE", "CREDITS.md"] {
+            let found = open::find(Path::new(name)).or_else(|| open::find(&Path::new("docs").join(name)));
+            match found {
+                Some(from) => {
+                    std::fs::copy(&from, place.join(name)).map_err(|e| at(&from, e))?;
+                    list.push(place.join(name));
+                }
+                None => said.push(warning(format!("{name} was not found beside the editor: it has to go with the game"))),
+            }
+        }
+        let names: Vec<String> =
+            list.iter().filter_map(|p| Some(p.strip_prefix(&place).ok()?.to_string_lossy().replace('\\', "/"))).collect();
+        write(&place.join(LIST), (names.join("\n") + "\n").as_bytes())?;
+        let size: u64 = list.iter().filter_map(|p| Some(std::fs::metadata(p).ok()?.len())).sum();
+        let about =
+            format!("{} files, {:.0} MB. Start \"{}{EXE}\"; give away the whole folder.", names.len(), size as f64 / 1e6, self.title);
+        Ok(Done { said, made: Some(place), about })
+    }
+
+    /// A disk for the A500 and the A1200. The packer is a program of its own.
+    fn amiga(&self) -> Res<Done> {
+        let tools = amiga_tools()
+            .ok_or("The programs for the Amiga did not come with this copy of the editor (the folder amiga-tools beside it)")?;
+        let work = std::env::temp_dir().join(format!("adventure-amiga-{}", std::process::id()));
+        let made = self.amiga_in(&tools, &work);
+        let _ = std::fs::remove_dir_all(&work);
+        made
+    }
+
+    fn amiga_in(&self, tools: &Path, work: &Path) -> Res<Done> {
+        let (story, assets) = (work.join("story"), work.join("assets"));
+        let _ = std::fs::remove_dir_all(work);
+        self.stage(&story, &assets, &mut Vec::new())?;
+        let packer = tools.join(format!("ami-pack{EXE}"));
+        let run = |what: &str, more: &[(&str, &Path)]| -> Res<String> {
+            let mut command = Command::new(&packer);
+            command.arg(what).arg("--story").arg(&story).arg("--assets").arg(&assets).stdin(Stdio::null());
+            command.args(more.iter().flat_map(|(k, v)| [k.as_ref(), v.as_os_str()]));
+            #[cfg(windows)]
+            std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // No console window.
+            let out = command.output().map_err(|e| at(&packer, e))?;
+            let (good, bad) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+            if out.status.success() { Ok(good.into_owned()) } else { Err(plain(&bad)) }
+        };
+        let place = self.place();
+        std::fs::create_dir_all(&self.out).map_err(|e| at(&self.out, e))?;
+        let (a500, aga, boot) = (tools.join("a500.elf"), tools.join("aga.elf"), tools.join("boot.o"));
+        let made = work.join("disk.adf");
+        run("disk", &[("--a500", &a500), ("--aga", &aga), ("--boot", &boot), ("--out", &made)])?;
+        let mut said = Vec::new();
+        let mut about = String::new();
+        for (machine, name) in [("a500", "A500"), ("aga", "A1200")] {
+            let text = run("numbers", &[("--machine", Path::new(machine))])?;
+            let sum = text.lines().find(|l| l.starts_with("all parts")).unwrap_or_default();
+            about += &format!(
+                "{name}: {}. ",
+                sum.trim_start_matches("all parts ").replace(", on the disk", " bytes in memory at most, on the disk")
+            );
+            if machine == "a500" {
+                said.extend(text.lines().filter_map(many_colours));
+            }
+        }
+        std::fs::copy(&made, &place).map_err(|e| at(&place, e))?;
+        about += "One disk for both; put it into a real Amiga or an emulator.";
+        Ok(Done { said, made: Some(place), about })
+    }
+}
+
+/// `quay: 210 colours in the pictures, on the A500 0.00312 off`: what is said when a room loses much.
+fn many_colours(line: &str) -> Option<Said> {
+    let (room, rest) = line.split_once(": ")?;
+    let off: f32 = rest.split_once("on the A500 ")?.1.strip_suffix(" off")?.trim().parse().ok()?;
+    let colours = rest.split(' ').next()?;
+    (off > 0.01).then(|| warning(format!("{room} has {colours} colours; the A500 shows 32 at once, so it will look coarse there")))
+}
+
+/// Rust's way to print a fault, made readable.
+fn plain(text: &str) -> String {
+    let text = text.trim().trim_start_matches("Error: ").trim_matches('"').replace("\\n", "\n").replace("\\\"", "\"");
+    if text.is_empty() { "the packer for the Amiga stopped without a word".into() } else { text }
+}
+
+/// Makes room for a new build: only what an earlier one has put there goes away.
+fn clear(place: &Path) -> Res<()> {
+    let Ok(mut there) = std::fs::read_dir(place) else { return Ok(()) };
+    let list = place.join(LIST);
+    let Ok(names) = std::fs::read_to_string(&list) else {
+        let empty = there.next().is_none();
+        return if empty {
+            Ok(())
+        } else {
+            Err(format!("{} is there already and was not made by the editor: choose another place", place.display()))
+        };
+    };
+    for name in names.lines().filter(|n| !n.is_empty() && Path::new(n).components().all(|c| matches!(c, std::path::Component::Normal(_)))) {
+        let path = place.join(name);
+        if path.is_file() {
+            std::fs::remove_file(&path).map_err(|e| format!("{} (does the game still run?)", at(&path, e)))?;
+        }
+    }
+    Ok(())
+}
+
+impl Build {
+    pub fn new(project: &Project) -> Build {
+        let beside = project.assets.parent().unwrap_or(&project.assets);
+        Build { out: beside.join("build").display().to_string(), done: Vec::new(), running: None }
+    }
+
+    /// Where the last build for this target lies, or what was wrong.
+    pub fn made(&self, target: Target) -> Res<PathBuf> {
+        let done = self.done.iter().find(|d| d.0 == target).map(|d| &d.2).ok_or("it was not built: the story has faults")?;
+        done.made.clone().ok_or_else(|| done.said.iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join("; "))
+    }
+}
+
+impl Editor {
+    pub fn build(&mut self, target: Target) {
+        if self.build.running.is_some() || self.project.has_faults() {
+            return;
+        }
+        let program = match std::env::current_exe() {
+            Ok(p) => p,
+            Err(e) => return self.say(e.to_string()),
+        };
+        let job = Job::new(&self.project, target, Path::new(self.build.out.trim()), &program);
+        let (give, take) = channel();
+        std::thread::spawn(move || give.send(job.run()));
+        self.build.running = Some((target, self.project.version, take));
+    }
+
+    pub(crate) fn build_goes_on(&mut self, ctx: &Context) {
+        let Some((target, version, answer)) = &self.build.running else { return };
+        let (target, version) = (*target, *version);
+        let done = match answer.try_recv() {
+            Err(TryRecvError::Empty) => return ctx.request_repaint_after(Duration::from_millis(100)),
+            Err(TryRecvError::Disconnected) => Done { said: vec![fault("building stopped by itself")], ..Done::default() },
+            Ok(done) => done,
+        };
+        self.say(if done.made.is_some() { "Built" } else { "It could not be built" });
+        self.build.done.retain(|d| d.0 != target);
+        self.build.done.push((target, version, done));
+        self.build.running = None;
+    }
+
+    /// Whether something is being built.
+    pub fn is_building(&self) -> bool {
+        self.build.running.is_some()
+    }
+
+    pub(crate) fn build_page(&mut self, ui: &mut Ui) {
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            ui.heading("Build the game");
+            ui.label("As it is now in the editor, saved or not. What is built can be given away as it is.");
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label("Into the folder");
+                ui.add(egui::TextEdit::singleline(&mut self.build.out).desired_width(420.0));
+                if HAS_DIALOGS && ui.button("...").clicked() {
+                    self.pick(Pick::Folder);
+                }
+            });
+            if self.project.has_faults() {
+                ui.colored_label(FAULT, "The story has faults. They are listed below; as long as they are there nothing can be built.");
+            }
+            let warnings = self.project.notes.iter().filter(|n| n.weight == Weight::Warning).count();
+            if warnings > 0 {
+                ui.colored_label(WARNING, format!("Warnings about the story: {warnings}, listed below. It can be built all the same."));
+            }
+            let pc = if cfg!(windows) { ("Windows", "Windows 10 and 11, 64 bit: a folder with the program, the story and its pictures.") } else { ("Linux", "A folder with the program, the story and its pictures. For Windows, build with the editor on Windows.") };
+            let amiga = if amiga_tools().is_some() {
+                Ok(())
+            } else {
+                Err("The programs for it did not come with this copy: the folder amiga-tools is missing beside the editor.")
+            };
+            let list = [
+                (Target::Pc, pc.0, pc.1, Ok(())),
+                (Target::Amiga, "Amiga", "One disk (ADF, 880 KB) for the A500 with 1 MB and the A1200. Only flat rooms of one or more screens; 32 colours a room on the A500.", amiga),
+                (Target::Dos, "DOS", "For old PCs.", Err("Not made yet.")),
+                (Target::C64, "Commodore 64", "On disk.", Err("Not made yet.")),
+            ];
+            for (target, name, about, ready) in list {
+                self.target(ui, target, name, about, ready);
+            }
+        });
+    }
+
+    fn target(&mut self, ui: &mut Ui, target: Target, name: &str, about: &str, ready: Result<(), &str>) {
+        ui.add_space(8.0);
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let busy = self.build.running.as_ref().map(|r| r.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(name).strong().size(16.0));
+                let can = ready.is_ok() && busy.is_none() && !self.project.has_faults();
+                if ui.add_enabled(can, egui::Button::new("Build")).clicked() {
+                    self.build(target);
+                }
+                if busy == Some(target) {
+                    ui.spinner();
+                }
+            });
+            ui.label(about);
+            if let Err(why) = ready {
+                ui.weak(why);
+            }
+            let Some((_, version, done)) = self.build.done.iter().find(|d| d.0 == target) else { return };
+            for s in &done.said {
+                ui.colored_label(if s.weight == Weight::Fault { FAULT } else { WARNING }, &s.text);
+            }
+            if let Some(place) = &done.made {
+                ui.colored_label(GOOD, format!("Built: {}", place.display()));
+                ui.label(&done.about);
+                if *version != self.project.version {
+                    ui.colored_label(WARNING, "The game has been changed since.");
+                }
+            }
+        });
+    }
+}
