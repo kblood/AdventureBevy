@@ -177,3 +177,82 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures-windows, path: "test-results/*.png", if-no-files-found: ignore }
+  # The Linux package for the editor and the game (AdventureBevy-linux.tar.gz). Built on Ubuntu 22.04, the oldest runner image,
+  # so that it runs on systems with an older glibc. Then it is unpacked into an empty folder and started as a user would start it,
+  # software-rendered, without a screen: the editor opens story/first and builds a PC folder, the game starts, and the built game starts.
+  linux-package:
+    concurrency: { group: "build-linux-package-${{ github.ref }}", cancel-in-progress: false }
+    needs: [amiga-tools, web-player]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libudev-dev libx11-dev libxkbcommon-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: linux-package }
+      - run: cargo build --release --locked --message-format=short
+      - run: mkdir -p pkg/AdventureBevy-linux
+      - uses: actions/download-artifact@v4
+        with: { name: amiga-tools-linux, path: pkg/AdventureBevy-linux/amiga-tools }
+      - uses: actions/download-artifact@v4
+        with: { name: c64-tools-linux, path: pkg/AdventureBevy-linux/c64-tools }
+      - uses: actions/download-artifact@v4
+        with: { name: web-player, path: pkg/AdventureBevy-linux/web-player }
+      - name: Pack the folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=pkg/AdventureBevy-linux
+          cp target/release/AdventureBevy packaging/linux/start-game.sh packaging/linux/start-editor.sh packaging/linux/LAESMIG.md $p/
+          cp LICENSE-MIT LICENSE-APACHE docs/CREDITS.md $p/
+          mkdir -p $p/story $p/art/rooms/raw $p/tours
+          cp -r story/first $p/story/
+          cp -r assets $p/
+          cp art/rooms/raw/quay.png $p/art/rooms/raw/
+          # The tours, but not sounds.txt: it needs sound files that wav.py makes in CI.
+          for f in crates/adv-editor/tours/*.txt; do case "$f" in *sounds.txt) ;; *) cp "$f" $p/tours/ ;; esac; done
+          chmod +x $p/AdventureBevy $p/start-game.sh $p/start-editor.sh $p/amiga-tools/ami-pack $p/c64-tools/c64-pack
+          tar -czf AdventureBevy-linux.tar.gz -C pkg AdventureBevy-linux
+          ls -l AdventureBevy-linux.tar.gz
+      # The check: the archive as a user gets it, unpacked into an empty folder.
+      - name: Unpack as a user would; the program's glibc and libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          user="$RUNNER_TEMP/user"
+          rm -rf "$user" && mkdir -p "$user" && tar -xzf AdventureBevy-linux.tar.gz -C "$user"
+          cd "$user/AdventureBevy-linux"
+          newest=$(objdump -T AdventureBevy | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "newest glibc symbol: $newest"
+          test "$(printf '%s\n' GLIBC_2.35 "$newest" | sort -V | tail -1)" = GLIBC_2.35
+          ldd AdventureBevy | tee ldd.txt
+          ! grep -q "not found" ldd.txt
+      - name: The editor opens story/first, and builds a PC folder from it
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/user/AdventureBevy-linux"
+          check="$RUNNER_TEMP/check"; rm -rf "$check" && mkdir -p "$check"
+          printf 'room shed\nshot linux-editor-shed\nbuild pc\nshot linux-editor-built\n' > "$check/editor.txt"
+          timeout 400 ./start-editor.sh --shots "$check/editor.txt" --out "$check/editor"
+          test "$(stat -c %s "$check/editor/linux-editor-shed.png")" -gt 20000
+          test "$(stat -c %s "$check/editor/linux-editor-built.png")" -gt 20000
+          test -f "$check/editor/build/first-linux/The Lamp at Gannet Point"
+          test -f "$check/editor/build/first-linux/built-by-the-editor.txt"
+          test -f my-game/story/first/walkthrough.txt
+      - name: The game starts, and the game built by the editor starts
+        shell: bash
+        run: |
+          set -euo pipefail
+          check="$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP/user/AdventureBevy-linux"
+          printf 'shot linux-game\n' > "$check/game.txt"
+          timeout 300 ./start-game.sh --shots "$check/game.txt" --out "$check/game"
+          test "$(stat -c %s "$check/game/linux-game.png")" -gt 20000
+          printf 'shot linux-built-game\n' > "$check/built.txt"
+          (cd "$check/editor/build/first-linux" && timeout 300 "./The Lamp at Gannet Point" --shots "$check/built.txt" --out "$check/built")
+          test "$(stat -c %s "$check/built/linux-built-game.png")" -gt 20000
+      - uses: actions/upload-artifact@v4
+        with: { name: AdventureBevy-linux, path: AdventureBevy-linux.tar.gz }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: linux-package-check, path: "${{ runner.temp }}/check/**/*.png", if-no-files-found: ignore }
