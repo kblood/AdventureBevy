@@ -430,8 +430,17 @@ impl Job {
         let run = |what: &str, more: &[(&str, &Path)]| run_packer(&packer, &[what], work, more).map(|t| t.0);
         let place = self.place();
         let (a500, aga, boot) = (tools.join("a500.elf"), tools.join("aga.elf"), tools.join("boot.o"));
-        let made = work.join("disk.adf");
-        run("disk", &[("--a500", &a500), ("--aga", &aga), ("--boot", &boot), ("--out", &made)])?;
+        run("disk", &[("--a500", &a500), ("--aga", &aga), ("--boot", &boot), ("--out", &work.join("disk.adf"))])?;
+        // One disk is named disk.adf by the packer, several are disk-1.adf, disk-2.adf ... (the work folder is new for each build).
+        let mut made: Vec<PathBuf> = std::fs::read_dir(work)
+            .map_err(|e| at(work, e))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("disk") && n.ends_with(".adf")))
+            .collect();
+        made.sort();
+        if made.is_empty() {
+            return Err("the packer for the Amiga wrote no disk".into());
+        }
         let mut said = Vec::new();
         let mut about = String::new();
         for (machine, name) in [("a500", "A500"), ("aga", "A1200")] {
@@ -445,9 +454,20 @@ impl Job {
                 said.extend(text.lines().filter_map(many_colours));
             }
         }
-        std::fs::copy(&made, &place).map_err(|e| at(&place, e))?;
-        about += "One disk for both; put it into a real Amiga or an emulator.";
-        Ok(Done { said, made: Some(place), about })
+        let places: Vec<PathBuf> = if made.len() == 1 {
+            vec![place]
+        } else {
+            (1..=made.len()).map(|d| self.out.join(format!("{}-{d}.adf", self.name))).collect()
+        };
+        for (from, to) in made.iter().zip(&places) {
+            std::fs::copy(from, to).map_err(|e| at(to, e))?;
+        }
+        about += &if places.len() == 1 {
+            "One disk for both; put it into a real Amiga or an emulator.".to_string()
+        } else {
+            format!("{} disks for both: disk 1 boots. Put them into a real Amiga or an emulator in that order.", places.len())
+        };
+        Ok(Done { said, made: places.first().cloned(), about })
     }
 }
 
