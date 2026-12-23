@@ -46,8 +46,24 @@ The editor reads `ok`, `faults` and `warnings`; codes are fixed strings, texts a
 ## Player
 
 - `GANNET.EXE` is a 32-bit program that starts through a DPMI host. The host is needed on a real machine and is licensed
-  separately: **CWSDPMI** or **DOS/32A**. Which one, and the licence text, are checked before shipping (task 7a in the plan).
+  separately. The chosen host is **CWSDPMI** (release 7, by Charles W. Sandmann, from the DJGPP project); DOS/32A was read
+  and not chosen. Its licence text is quoted in [CREDITS.md](CREDITS.md).
 - Emulator tests run on GitHub only (DOSBox, GPL 2.0; never shipped).
+
+### For anyone who builds a game on this engine
+
+- **CWSDPMI is a separate third-party program.** It is not part of the engine's licence. The engine does not link it; it
+  runs it as its own file before the game.
+- **What its licence requires when you ship it** (`cwsdpmi.doc` and the licence in the zip): ship `CWSDPMI.EXE` and
+  `CWSDPR0.EXE` unmodified (only `CWSPARAM` may change their settings), ship its documentation with it, tell the user they
+  may get the source and updated binaries, and name a site where the source can be had. The CWSDPMI release zip names the
+  DJGPP sites in [CREDITS.md](CREDITS.md).
+- **Selling:** the licence says nothing about selling a program that uses it. It does not forbid it and does not clearly
+  allow it. Read the licence text yourself and decide; if in doubt, ask its author. The AdventureBevy project does not plan to sell games.
+- **Swapping the host:** the game only needs a DPMI host running before `GANNET.EXE`. To use another host, put its file in
+  the game folder in place of `CWSDPMI.EXE` and change the launch line that starts it (in the package's launch file, once
+  the package step exists). Any host must answer INT 2Fh AX=1687h, as CWSDPMI does. Check the licence of any other host
+  the same way as above; DOS/32A's licence text was read but is not the chosen one.
 
 ## How it is checked
 
