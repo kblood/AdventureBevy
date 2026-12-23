@@ -136,7 +136,8 @@ jobs:
           mkdir -p test-results && cp -r art dist/
           # Both tours run even when the first one fails; the step still fails if one did.
           status=0
-          (cd dist && timeout 400 ./AdventureBevy.exe --edit story/first --shots story/first/edit.txt --out ../test-results) || { echo "edit tour: exit $?"; status=1; }
+          # 400 s was too close: one passing run needed 5 min 15 s for this tour alone.
+          (cd dist && timeout 600 ./AdventureBevy.exe --edit story/first --shots story/first/edit.txt --out ../test-results) || { echo "edit tour: exit $?"; status=1; }
           (cd dist && timeout 200 ./AdventureBevy.exe --edit --shots ../crates/adv-editor/tours/new.txt --out ../test-results) || { echo "new tour: exit $?"; status=1; }
           cat "$LOCALAPPDATA/AdventureBevy/log.txt" || true
           ls -l test-results test-results/build || true
