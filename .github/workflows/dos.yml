@@ -74,9 +74,10 @@ jobs:
           python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           nasm -f bin dos/start/probe.asm -o dos-run/PROBE.COM
+          nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
           printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
           # RUN.BAT: the probe before CWSDPMI (-p -s-, as in the test), then the probe after it, each printed on the screen
-          printf '@ECHO OFF\r\nPROBE.COM > P1.TXT\r\nTYPE P1.TXT\r\nCWSDPMI.EXE -p -s-\r\nPROBE.COM > P2.TXT\r\nTYPE P2.TXT\r\nDIR\r\n' > dos-run/RUN.BAT
+          printf '@ECHO OFF\r\nPROBE.COM > P1.TXT\r\nTYPE P1.TXT\r\nCWSDPMI.EXE -p -s- > CWSDPMI.TXT\r\nPROBE.COM > P2.TXT\r\nTYPE P2.TXT\r\nSTART.COM > START.TXT\r\nTYPE START.TXT\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
           cat dos-run/RUN.BAT
       - name: Run the probe around CWSDPMI -p in DOSBox and take screenshots of the window
         run: |
@@ -91,12 +92,12 @@ jobs:
           EOF
           chmod +x dos-host/diag.sh
           SDL_VIDEODRIVER=x11 timeout 300 xvfb-run -a -s "-screen 0 1024x768x24" dos-host/diag.sh
-          cp dos-run/P1.TXT dos-run/P2.TXT dos-out/ || true
+          cp dos-run/P1.TXT dos-run/P2.TXT dos-run/START.TXT dos-run/STAGE.TXT dos-run/CWSDPMI.TXT dos-out/ || true
           ls -l dos-out
       - name: Show the probe output in the log
         if: always()
         run: |
-          for f in P1.TXT P2.TXT; do echo "== $f"; cat "dos-run/$f" 2>/dev/null || echo "(no file)"; echo; done
+          for f in P1.TXT P2.TXT CWSDPMI.TXT START.TXT STAGE.TXT; do echo "== $f"; cat "dos-run/$f" 2>/dev/null || echo "(no file)"; echo; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-dpmi-diag, path: dos-out, if-no-files-found: ignore }
