@@ -138,7 +138,7 @@ fn chained(list: Vec<Expr>, op: Op) -> Option<Expr> {
     list.into_iter().reduce(|a, b| two(a, op, b))
 }
 
-const KINDS: [(&str, &str); 7] = [
+pub(crate) const KINDS: [(&str, &str); 7] = [
     ("has", "the hero has an item"),
     ("var", "something remembered"),
     ("state", "the state of a thing"),
@@ -179,7 +179,7 @@ impl Ask<'_> {
     }
 
     /// A new condition of this kind.
-    fn fresh(&self, kind: &str) -> Expr {
+    pub(crate) fn fresh(&self, kind: &str) -> Expr {
         match kind {
             "has" => Expr::Has(self.first("item")),
             "state" => {

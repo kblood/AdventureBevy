@@ -530,88 +530,7 @@ impl Draw<'_> {
 
     #[allow(clippy::type_complexity)]
     fn new_steps(&self) -> Vec<(&'static str, Vec<(&'static str, String, Make)>)> {
-        let hero = &self.story.hero;
-        let first = |word: &'static str, new: &str| -> (String, Make) {
-            match self.index.list(word).first() {
-                Some(c) => (c.0.clone(), None),
-                None => (new.into(), Some((word, new.into()))),
-            }
-        };
-        let object = self.near.clone().unwrap_or_else(|| {
-            let objects = self.index.objects(self.story, &self.room);
-            objects.first().map_or_else(|| "nothing".into(), |o| o.0.clone())
-        });
-        let other = self.story.actors.keys().find(|a| *a != hero).unwrap_or(hero);
-        let (item, new_item) = first("item", "new_item");
-        let (var, new_var) = first("var", "something");
-        let (script, new_script) = first("script", "new_script");
-        let (talk, new_talk) = first("talk", "new_talk");
-        let at = self.figure.map_or(Spot { x: 160.0, y: 165.0 }, |f| f.0);
-        let at = format!("{},{}", at.x, at.y);
-        let ask = Ask { index: self.index, story: self.story, room: &self.room, make: None, listen: None };
-        let when = write::expr(&ask.usual());
-        let states = stage::states(self.story, &object, &[]);
-        let state = states.last().cloned().unwrap_or_else(|| "open".into());
-        // What a var is set to first: the other one of yes and no.
-        let set = match self.story.vars.get(&var) {
-            Some(Value::Number(_)) => format!("set {var} to {var} + 1"),
-            Some(Value::Text(_)) => format!("set {var} to \"...\""),
-            _ => format!("set {var} to yes"),
-        };
-        let one = |label: &'static str, text: String| (label, text, None);
-        vec![
-            (
-                "People",
-                vec![
-                    one("Somebody says something", format!("{hero}: \"...\"")),
-                    one("Somebody walks", format!("walk {hero} to {object}")),
-                    one("Somebody turns", format!("face {hero} front")),
-                    one("Somebody makes a movement", format!("play {hero} take")),
-                    one("Somebody is put into a room", format!("put {other} in {} at {at}", self.room)),
-                    one("Somebody is taken away", format!("remove {other}")),
-                    one("The player leads another", format!("hero {other}")),
-                ],
-            ),
-            (
-                "Things",
-                vec![
-                    ("The hero gets an item", format!("get {item}"), new_item.clone()),
-                    ("The hero loses an item", format!("lose {item}"), new_item),
-                    one("A thing changes its state", format!("state {object} to {state}")),
-                    one("A thing appears", format!("show {object}")),
-                    one("A thing disappears", format!("hide {object}")),
-                    ("Something is remembered", set, new_var),
-                ],
-            ),
-            (
-                "What comes when",
-                vec![
-                    one("Only on a condition", format!("if {when} {{ }}")),
-                    one("One after the other", "turns {\n  { }\n  { }\n}".into()),
-                    one("One of them by chance", "any {\n  { }\n  { }\n}".into()),
-                    one("Again and again", format!("while {when} {{\n  wait 1\n}}")),
-                    one("The player only watches", "cutscene {\n}".into()),
-                    one("Wait", "wait 1".into()),
-                    one("Leave out the rest", "return".into()),
-                    one("A remark", "# ...".into()),
-                ],
-            ),
-            (
-                "Story and picture",
-                vec![
-                    ("A talk begins", format!("talk {talk}"), new_talk),
-                    one("The talk ends", "end talk".into()),
-                    ("Do a script", format!("call {script}"), new_script.clone()),
-                    ("Start a script beside this", format!("start {script}"), new_script.clone()),
-                    ("Stop a script", format!("stop {script}"), new_script),
-                    one("A sound", "sound click".into()),
-                    one("Music", format!("music {}", self.index.list("music").first().map_or("off", |m| &m.0))),
-                    one("Move the picture", format!("look at {}", self.figure.map_or(160.0, |f| f.0.x))),
-                    one("Dark or bright", "fade out 1".into()),
-                    one("The story ends", "end story".into()),
-                ],
-            ),
-        ]
+        steps_menu(self.story, self.index, &self.room, self.near.as_deref(), self.figure)
     }
 
     // ---------- the form of one step ----------
@@ -641,6 +560,93 @@ impl Draw<'_> {
             }
         }
     }
+}
+
+/// The steps the Logic page offers to add, by group: the label of the button, the words it writes and what has to be made first.
+#[allow(clippy::type_complexity)]
+pub(crate) fn steps_menu(story: &Story, index: &Index, room: &str, near: Option<&str>, figure: Option<(Spot, Facing)>) -> Vec<(&'static str, Vec<(&'static str, String, Make)>)> {
+    let hero = &story.hero;
+    let first = |word: &'static str, new: &str| -> (String, Make) {
+        match index.list(word).first() {
+            Some(c) => (c.0.clone(), None),
+            None => (new.into(), Some((word, new.into()))),
+        }
+    };
+    let object = near.map(str::to_owned).unwrap_or_else(|| {
+        let objects = index.objects(story, room);
+        objects.first().map_or_else(|| "nothing".into(), |o| o.0.clone())
+    });
+    let other = story.actors.keys().find(|a| *a != hero).unwrap_or(hero);
+    let (item, new_item) = first("item", "new_item");
+    let (var, new_var) = first("var", "something");
+    let (script, new_script) = first("script", "new_script");
+    let (talk, new_talk) = first("talk", "new_talk");
+    let at = figure.map_or(Spot { x: 160.0, y: 165.0 }, |f| f.0);
+    let at = format!("{},{}", at.x, at.y);
+    let ask = Ask { index: index, story: story, room: room, make: None, listen: None };
+    let when = write::expr(&ask.usual());
+    let states = stage::states(story, &object, &[]);
+    let state = states.last().cloned().unwrap_or_else(|| "open".into());
+    // What a var is set to first: the other one of yes and no.
+    let set = match story.vars.get(&var) {
+        Some(Value::Number(_)) => format!("set {var} to {var} + 1"),
+        Some(Value::Text(_)) => format!("set {var} to \"...\""),
+        _ => format!("set {var} to yes"),
+    };
+    let one = |label: &'static str, text: String| (label, text, None);
+    vec![
+        (
+            "People",
+            vec![
+                one("Somebody says something", format!("{hero}: \"...\"")),
+                one("Somebody walks", format!("walk {hero} to {object}")),
+                one("Somebody turns", format!("face {hero} front")),
+                one("Somebody makes a movement", format!("play {hero} take")),
+                one("Somebody is put into a room", format!("put {other} in {} at {at}", room)),
+                one("Somebody is taken away", format!("remove {other}")),
+                one("The player leads another", format!("hero {other}")),
+            ],
+        ),
+        (
+            "Things",
+            vec![
+                ("The hero gets an item", format!("get {item}"), new_item.clone()),
+                ("The hero loses an item", format!("lose {item}"), new_item),
+                one("A thing changes its state", format!("state {object} to {state}")),
+                one("A thing appears", format!("show {object}")),
+                one("A thing disappears", format!("hide {object}")),
+                ("Something is remembered", set, new_var),
+            ],
+        ),
+        (
+            "What comes when",
+            vec![
+                one("Only on a condition", format!("if {when} {{ }}")),
+                one("One after the other", "turns {\n  { }\n  { }\n}".into()),
+                one("One of them by chance", "any {\n  { }\n  { }\n}".into()),
+                one("Again and again", format!("while {when} {{\n  wait 1\n}}")),
+                one("The player only watches", "cutscene {\n}".into()),
+                one("Wait", "wait 1".into()),
+                one("Leave out the rest", "return".into()),
+                one("A remark", "# ...".into()),
+            ],
+        ),
+        (
+            "Story and picture",
+            vec![
+                ("A talk begins", format!("talk {talk}"), new_talk),
+                one("The talk ends", "end talk".into()),
+                ("Do a script", format!("call {script}"), new_script.clone()),
+                ("Start a script beside this", format!("start {script}"), new_script.clone()),
+                ("Stop a script", format!("stop {script}"), new_script),
+                one("A sound", "sound click".into()),
+                one("Music", format!("music {}", index.list("music").first().map_or("off", |m| &m.0))),
+                one("Move the picture", format!("look at {}", figure.map_or(160.0, |f| f.0.x))),
+                one("Dark or bright", "fade out 1".into()),
+                one("The story ends", "end story".into()),
+            ],
+        ),
+    ]
 }
 
 /// The form for a statement. `Some`: it is another one now. Its blocks do not matter.
@@ -1376,3 +1382,6 @@ fn drop_it(_: bool) {}
 pub(crate) fn index_of(now: &Arc<Index>, project: &adv_edit::Project) -> Arc<Index> {
     if now.version == Some(project.version) { now.clone() } else { Arc::new(Index::make(project)) }
 }
+
+#[cfg(test)]
+mod kinds;
