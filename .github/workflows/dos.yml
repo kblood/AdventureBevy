@@ -77,7 +77,7 @@ jobs:
           nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
           printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
           # RUN.BAT: the probe before CWSDPMI (-p -s-, as in the test), then the probe after it, each printed on the screen
-          printf '@ECHO OFF\r\nPROBE.COM > P1.TXT\r\nTYPE P1.TXT\r\nCWSDPMI.EXE -p -s- > CWSDPMI.TXT\r\nPROBE.COM > P2.TXT\r\nTYPE P2.TXT\r\nSTART.COM > START.TXT\r\nTYPE START.TXT\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
+          printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nSTART.COM\r\nECHO START.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
           cat dos-run/RUN.BAT
       - name: Run the probe around CWSDPMI -p in DOSBox and take screenshots of the window
         run: |
