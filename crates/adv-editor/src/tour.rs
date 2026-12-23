@@ -220,6 +220,7 @@ impl Tour {
                     "pc" => Target::Pc,
                     "c64" => Target::C64,
                     "amiga" => Target::Amiga,
+                    "web" => Target::Web,
                     _ => return Err(format!("nothing is built for {target}")),
                 };
                 editor.build(target);

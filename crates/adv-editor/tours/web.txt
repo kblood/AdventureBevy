@@ -1,0 +1,2 @@
+# The web folder of story/first, built by the editor. The browser player (web-player) must be beside the editor.
+build web

@@ -17,6 +17,8 @@ adv-contract.workspace = true
 adv-core.workspace = true
 adv-edit = { path = "../adv-edit" }
 adv-script.workspace = true
+# The packer of the web folder: std only, its browser player is a folder beside the editor.
+adventure-web.workspace = true
 # Not from the workspace: there it brings Bevy along.
 adv-view = { path = "../adv-view", default-features = false }
 bevy = { workspace = true, optional = true }

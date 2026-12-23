@@ -239,6 +239,8 @@ pub enum Target {
     Amiga,
     Dos,
     C64,
+    /// A folder for a web server (the browser player is built by CI).
+    Web,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -300,6 +302,12 @@ pub fn c64_tool() -> Option<PathBuf> {
     open::find(Path::new(&format!("c64-tools/c64-pack{EXE}")))
 }
 
+/// The player for a browser, built by CI: the folder web-player beside the editor.
+pub fn web_player() -> Option<PathBuf> {
+    let folder = open::find(Path::new("web-player"))?;
+    ["player.js", "player_bg.wasm"].iter().all(|f| folder.join(f).is_file()).then_some(folder)
+}
+
 /// A name that every system takes for a file.
 fn file_name(title: &str) -> String {
     let kept: String = title.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { ' ' }).collect();
@@ -330,6 +338,7 @@ impl Job {
         match self.target {
             Target::Pc => self.out.join(format!("{}-{PC}", self.name)),
             Target::C64 => self.out.join(format!("{}.crt", self.name)),
+            Target::Web => self.out.join(format!("{}-web", self.name)),
             _ => self.out.join(format!("{}.adf", self.name)),
         }
     }
@@ -339,6 +348,7 @@ impl Job {
             Target::Pc => self.pc(),
             Target::Amiga => self.amiga(),
             Target::C64 => self.c64(),
+            Target::Web => self.web(),
             Target::Dos => Err("not made yet".into()),
         };
         done.unwrap_or_else(|e| Done { said: e.lines().filter(|l| !l.trim().is_empty()).map(fault).collect(), ..Done::default() })
@@ -422,6 +432,27 @@ impl Job {
             let about =
                 format!("{banks} of the 64 parts of the cartridge are used. Put it on an EasyFlash cartridge, or open it in an emulator.");
             Ok(Done { said, made: Some(place), about })
+        })
+    }
+
+    /// A folder for a web server. The player that CI built comes beside the editor; the packer writes the folder straight into its place.
+    fn web(&self) -> Res<Done> {
+        let player =
+            web_player().ok_or("The browser player did not come with this copy of the editor (the folder web-player beside it)")?;
+        let place = self.place();
+        clear(&place)?;
+        self.with_packer("web", |work| {
+            let sum = adventure_web::pack::write(&work.join("story"), &work.join("assets"), &player, &place, &self.title)
+                .map_err(|e| at(&place, e))?;
+            let mut list = files_in(&place)?;
+            list.retain(|n| n != LIST);
+            write(&place.join(LIST), (list.join("\n") + "\n").as_bytes())?;
+            let about = format!(
+                "{} files, {:.1} MB. Put the folder on a web server and open its address in a browser with WebGL 2.",
+                sum.files,
+                sum.bytes as f64 / 1e6
+            );
+            Ok(Done { said: Vec::new(), made: Some(place.clone()), about })
         })
     }
 
@@ -600,11 +631,17 @@ impl Editor {
             } else {
                 Err("The program for it did not come with this copy: the folder c64-tools is missing beside the editor.")
             };
+            let web = if web_player().is_some() {
+                Ok(())
+            } else {
+                Err("The browser player did not come with this copy: the folder web-player is missing beside the editor.")
+            };
             let list = [
                 (Target::Pc, pc.0, pc.1, Ok(())),
                 (Target::Amiga, "Amiga", "One disk (ADF, 880 KB) for the A500 with 1 MB and the A1200. Only flat rooms of one or more screens; 32 colours a room on the A500. Sounds of yours may take 12 seconds, music 16.", amiga),
                 (Target::Dos, "DOS", "For old PCs.", Err("Not made yet.")),
                 (Target::C64, "Commodore 64", "A cartridge (CRT, for an EasyFlash). Flat rooms in 16 colours. Its sound chip plays its own version of every sound and tune, also of yours: they will not sound the same.", c64),
+                (Target::Web, "Web", "A folder for any web server, also under a sub-address. The game starts on a click; saves stay in the browser. Serve it compressed (Brotli or gzip): the player is large.", web),
             ];
             for (target, name, about, ready) in list {
                 self.target(ui, target, name, about, ready);

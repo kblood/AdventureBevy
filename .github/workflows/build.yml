@@ -48,6 +48,10 @@ jobs:
       - run: cd c64 && cargo build --release --locked -p c64-pack
       - uses: actions/upload-artifact@v4
         with: { name: c64-tools-linux, path: c64/target/release/c64-pack }
+  # The browser player: the editor's Web target and the Windows release take it (the same build as web.yml).
+  web-player:
+    concurrency: { group: "build-web-player-${{ github.ref }}", cancel-in-progress: true }
+    uses: ./.github/workflows/web-player.yml
   # Every error of the Bevy half as fast as possible.
   check:
     concurrency: { group: "build-check-${{ github.ref }}", cancel-in-progress: true }
@@ -61,7 +65,7 @@ jobs:
   # The story with pictures, drawn by the processor.
   pictures:
     concurrency: { group: "build-pictures-${{ github.ref }}", cancel-in-progress: true }
-    needs: amiga-tools
+    needs: [amiga-tools, web-player]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +83,9 @@ jobs:
       - uses: actions/download-artifact@v4
         if: always()
         with: { name: c64-tools-linux, path: c64-tools }
+      - uses: actions/download-artifact@v4
+        if: always()
+        with: { name: web-player, path: web-player }
       # The editor, by mouse and keys; then the game as "Play from here" starts it, and the one it has built, to its end.
       - name: The editor
         if: always()
@@ -92,6 +99,11 @@ jobs:
           chmod +x c64-tools/c64-pack
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/sounds.txt --out test-results/sounds
           ls -l test-results/sounds/build && rm -r test-results/sounds/build/first-linux test-results/raw
+          # The Web target: the folder for a web server, with the player beside the editor (web-player); the packer's files are checked.
+          timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/web.txt --out test-results/web
+          ls test-results/web/build/first-web/story test-results/web/build/first-web/assets >/dev/null
+          test -f test-results/web/build/first-web/index.html && test -f test-results/web/build/first-web/player_bg.wasm
+          test -f test-results/web/build/first-web/manifest.json && rm -r test-results/web/build
           mapfile -t new < test-results/new/plays-at-once/args.txt
           printf 'look way_out\nshot new-06-played\nuse way_out\n' > new.txt
           timeout 200 ./target/release/AdventureBevy "${new[@]}" --shots new.txt --out test-results/new
@@ -108,7 +120,7 @@ jobs:
         with: { name: pictures, path: test-results, if-no-files-found: ignore }
   windows:
     concurrency: { group: "build-windows-${{ github.ref }}", cancel-in-progress: false }
-    needs: amiga-tools
+    needs: [amiga-tools, web-player]
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/try/editor'
     runs-on: windows-latest
     steps:
@@ -127,6 +139,8 @@ jobs:
         with: { name: amiga-tools-linux, path: dist/amiga-tools }
       - shell: bash
         run: rm dist/amiga-tools/ami-pack && cp amiga/target/release/ami-pack.exe dist/amiga-tools/
+      - uses: actions/download-artifact@v4
+        with: { name: web-player, path: dist/web-player }
       - uses: actions/upload-artifact@v4
         with: { name: AdventureBevy-windows, path: dist }
       # The same steps with the programs for Windows, on the processor (there is no graphics card).

@@ -2,9 +2,9 @@ name: web
 on:
   push:
     branches: [main, "try/**"]
-    paths: ["web/**", "crates/**", "src/**", "story/**", "assets/**", "art/**", "Cargo.toml", "Cargo.lock", ".github/workflows/web.yml"]
+    paths: ["web/**", "crates/**", "src/**", "story/**", "assets/**", "art/**", "Cargo.toml", "Cargo.lock", ".github/workflows/web.yml", ".github/workflows/web-player.yml"]
   workflow_dispatch:
-# The player for the browser is built once here. The packer only copies files around it (web/src/pack.rs); the test plays the
+# The player for the browser is built once (web-player.yml). The packer only copies files around it (web/src/pack.rs); the test plays the
 # packed folder in headless Chrome with no sound and keeps the screenshots.
 permissions:
   contents: read
@@ -14,40 +14,7 @@ env:
 jobs:
   player:
     concurrency: { group: "web-player-${{ github.ref }}", cancel-in-progress: true }
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup target add wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-        with: { shared-key: web-player, workspaces: web }
-      # The command must be the version of the library the lock names.
-      - name: The version of wasm-bindgen in web/Cargo.lock
-        run: echo "WASM_BINDGEN_VERSION=$(sed -n '/^name = "wasm-bindgen"$/{n;s/version = "\(.*\)"/\1/p}' web/Cargo.lock)" >> "$GITHUB_ENV"
-      - uses: actions/cache@v4
-        id: wasm-bindgen
-        with: { path: ~/.cargo/bin/wasm-bindgen, key: "wasm-bindgen-${{ env.WASM_BINDGEN_VERSION }}" }
-      - if: steps.wasm-bindgen.outputs.cache-hit != 'true'
-        run: cargo install wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --locked
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq binaryen brotli
-      - name: The player, built for the browser
-        run: cargo build --manifest-path web/Cargo.toml --release --locked --target wasm32-unknown-unknown --lib
-      - name: Glue for the page, named player.js and player_bg.wasm
-        run: wasm-bindgen --target web --no-typescript --out-name player --out-dir web/dist-player web/target/wasm32-unknown-unknown/release/adventure_web.wasm
-      - name: Smaller
-        run: wasm-opt -Oz --all-features -o web/dist-player/player_bg.opt.wasm web/dist-player/player_bg.wasm && mv web/dist-player/player_bg.opt.wasm web/dist-player/player_bg.wasm
-      - name: Sizes
-        run: |
-          W=web/dist-player/player_bg.wasm; J=web/dist-player/player.js
-          {
-            echo "### The player for the browser"
-            echo "| file | bytes | gzip -9 | brotli -q 11 |"
-            echo "|---|---:|---:|---:|"
-            for f in "$W" "$J"; do
-              echo "| $(basename "$f") | $(stat -c%s "$f") | $(gzip -9 -c "$f" | wc -c) | $(brotli -q 11 -c "$f" | wc -c) |"
-            done
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with: { name: web-player, path: web/dist-player }
+    uses: ./.github/workflows/web-player.yml
   # The packer writes the folder of the first story: what a static server would host.
   pack:
     needs: player

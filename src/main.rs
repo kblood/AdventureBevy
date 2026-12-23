@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! AdventureBevy [--story story/first] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder]
 //! AdventureBevy --edit [story/first] [--size WxH] [--shots file --out folder]
+//! AdventureBevy --web <story folder> <out folder> [--assets folder] [--player folder] [--title text]
 //!
+//! `--web` writes the folder of a game for a web server (docs/WEB.md) and ends; the player is the folder web-player beside the program.
 //! Plays a story in a window, or opens it in the editor (docs/EDITOR.md). With `--shots` it needs no window, makes no sound, plays the
 //! steps of the file, writes a PNG for each `shot` and ends: 0 when all went well, 1 when something in the file did not hold, 2 when the story or the file can not be read.
 //! `--assets folder`, `--over folder` (pictures that go before those) and `--own folder` (saved games) are for the editor, when it
@@ -29,6 +31,9 @@ const MUTE: bool = cfg!(all(windows, not(debug_assertions)));
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(at) = args.iter().position(|a| a == "--web") {
+        return web(&args[at + 1..]);
+    }
     let named = args.iter().position(|a| a == "--own").and_then(|i| args.get(i + 1)).map(PathBuf::from);
     let own = named.or_else(open::own_folder);
     if let Some(folder) = &own {
@@ -56,6 +61,35 @@ fn main() -> ExitCode {
                 });
             }
             ExitCode::from(2)
+        }
+    }
+}
+
+/// The folder of a web game: the story, its assets, the player and the page (docs/WEB.md). No window, no Bevy app.
+fn web(args: &[String]) -> ExitCode {
+    const WEB_USE: &str = "AdventureBevy --web <story folder> <out folder> [--assets folder] [--player folder] [--title text]";
+    let (Some(story), Some(out)) = (args.first(), args.get(1)) else {
+        eprintln!("{WEB_USE}");
+        return ExitCode::from(2);
+    };
+    let (story, out) = (PathBuf::from(story), PathBuf::from(out));
+    let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(PathBuf::from);
+    let assets = value("--assets").or_else(|| adventure_web::pack::assets_beside(&story));
+    let player = value("--player").or_else(adv_editor::run::web_player);
+    let title = args.iter().position(|a| a == "--title").and_then(|i| args.get(i + 1)).cloned();
+    let title = title.or_else(|| adventure_web::pack::title_of(&story)).unwrap_or_else(|| "Adventure".into());
+    let (Some(assets), Some(player)) = (assets, player) else {
+        eprintln!("No assets folder, or no player: the folder web-player with player.js and player_bg.wasm. {WEB_USE}");
+        return ExitCode::from(2);
+    };
+    match adventure_web::pack::write(&story, &assets, &player, &out, &title) {
+        Ok(sum) => {
+            println!("{}: {} files, {} bytes", out.display(), sum.files, sum.bytes);
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(1)
         }
     }
 }

@@ -171,6 +171,23 @@ fn write_text(to: &Path, text: &str, sum: &mut Summary) -> io::Result<()> {
     Ok(())
 }
 
+/// The `assets` folder of a story: beside it, or up to three folders above it.
+pub fn assets_beside(story: &Path) -> Option<PathBuf> {
+    story.ancestors().take(4).map(|p| p.join("assets")).find(|p| p.is_dir())
+}
+
+/// The title that the story gives itself: the text of its `story "..."` line.
+pub fn title_of(story: &Path) -> Option<String> {
+    let mut files: Vec<PathBuf> =
+        fs::read_dir(story).ok()?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "adv")).collect();
+    files.sort();
+    files.iter().filter_map(|p| fs::read_to_string(p).ok()).find_map(|text| {
+        let line = text.lines().find(|l| l.starts_with("story \""))?;
+        let rest = &line["story \"".len()..];
+        Some(rest[..rest.find('"')?].to_owned())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
