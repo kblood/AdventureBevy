@@ -17,6 +17,7 @@ env:
   GCC_SHA256: c1e2b11175a5c5036d47eef095a21a616fbeb9f1a681364519c7910583d7ee3e
   VAMIGA: https://github.com/dirkwhoffmann/vAmiga
   VAMIGA_COMMIT: 6691bdd8687f3762bad7cab25feca662964dfb01
+  RUST_AMIGA_COMMIT: 19a8fd6a2cd7b70a4cfb4d01cee4951c8e377e19
 jobs:
   # What a PC can say about the Amiga's rules and files.
   rules:
@@ -28,6 +29,35 @@ jobs:
       - run: cd amiga && cargo test --locked --no-fail-fast
       - if: always()
         run: python3 amiga/make.py check
+  # The machine code made again from its sources, compared with made/ byte for byte: what the repository keeps must be what
+  # the sources make, on a machine other than the one that made it.
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ir2c, which turns LLVM's C into C (the commit is pinned)
+        run: |
+          mkdir -p ~/rust-amiga && cd ~/rust-amiga && git init -q && git fetch -q --depth 1 https://github.com/kblood/rust-amiga "$RUST_AMIGA_COMMIT" && git checkout -q FETCH_HEAD
+          cargo build --release --locked --manifest-path ~/rust-amiga/ir2c/Cargo.toml
+          echo "AMIGA_IR2C=$HOME/rust-amiga/ir2c/target/release/ir2c" >> "$GITHUB_ENV"
+      - name: The nightly that made made/, with rust-src and llvm-tools
+        run: |
+          rustup toolchain install nightly-2026-12-22 --profile minimal -c rust-src -c llvm-tools
+          echo "AMIGA_RUST=$(rustc +nightly-2026-12-22 --print sysroot)" >> "$GITHUB_ENV"
+      - name: GCC for the 68000 and the 68020, from the package the disks use
+        run: |
+          mkdir -p /tmp/gccvsix ~/tools && cd /tmp/gccvsix
+          curl -sSfL -o gcc.zip "$GCC" && echo "$GCC_SHA256  gcc.zip" | sha256sum -c
+          unzip -q gcc.zip 'extension/bin/linux/opt/*' -d .
+          mv extension/bin/linux/opt ~/tools/opt && chmod -R u+x ~/tools/opt/bin ~/tools/opt/libexec
+          echo "AMIGA_GCC=$HOME/tools/opt/bin" >> "$GITHUB_ENV"
+      - name: The machine code again, as make.py code makes it
+        run: AMIGA_JOBS=4 python3 amiga/make.py code a500 aga
+      - name: Compare with made/, byte for byte
+        run: git diff --exit-code -- amiga/made
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: amiga-code, path: amiga/made, if-no-files-found: ignore }
   # The disk, started on both emulated machines with a free ROM.
   disks:
     runs-on: ubuntu-latest

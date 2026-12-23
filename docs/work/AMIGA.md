@@ -148,7 +148,7 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   `amiga/pack/tests/split.rs` (9, pass on this PC). Commits 82642d2 (splitter, `orders::visits`) and ba0b051 (faults with codes).
   On the real story (`story/first`, 3 rooms, 94-step walk): one disk fits, 0 changes; forced 2 disks gives 1 change on the
   walk (8 without copies); forced 3 gives 0 changes. The walkthrough is short, so the numbers say little about bigger stories.
-- **T4** report and override, commit pending when this line was written. `report.rs` (new) and `ami-pack disk --report FILE
+- **T4** report and override, commit 029f659, pushed; CI run 51399347472 queued when this was written (result to read). `report.rs` (new) and `ami-pack disk --report FILE
   [--disks auto|N] [--place FILE]`; `make.py disk` passes these through (`--report` and `--place` are made absolute).
   Space: disk 1 has the room left after the programs of both machines, the other disks the whole part area.
   The one-disk shortcut: if all distinct parts fit on disk 1 nothing is split. Check on this PC: unit tests pass; `python -m
@@ -156,6 +156,11 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   HEAD (sha256 416de95374fb419cfcbeaac48195a3eaead2e3aca41656aabec11f531262cccc both ways; the HEAD build was made from
   `git archive` in a scratch folder, the checkout was not touched). A story that needs several disks gives the report and an
   error, not an ADF: several-disk ADFs are T6.
+
+- **T5** made here, with the tools the parent named (ir2c in the editor's target folder, nightly-2026-12-22 as `AMIGA_RUST`,
+  GCC 15.1 as `AMIGA_GCC`): `make.py code a500 aga` writes `made/*.s` byte-identical to the committed files (git shows no
+  change under `amiga/made`). The workflow has a new job `code` (rust-amiga at 19a8fd6, `--locked`; the nightly from rustup;
+  GCC from the vsix by sha; `git diff --exit-code -- amiga/made`). Its CI result is still to be read.
 
 ## Traps
 
