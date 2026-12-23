@@ -157,7 +157,7 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 | T13 | CLI and editor hook: `AdventureBevy --web <story> <out>` in src/main.rs calls the packer; root Cargo.toml gets a path dependency on `web` (root Cargo.lock changes: say so) | src/main.rs, Cargo.toml, Cargo.lock | `cargo check --workspace` (CI `check`) | todo |
 | T14 | Size: measure wasm, wasm-opt, gzip, Brotli; write the numbers here and in docs/WEB.md | docs/work/WEB.md | numbers from the CI job summary | measured (run 51397272600, artifact web-player): wasm after wasm-opt -Oz 20,040,351 bytes, gzip -9 7,139,033, Brotli -q 11 4,441,979; player.js 110,209 bytes, gzip -9 17,123. Sections: code 16.4 MB, data 3.3 MB. Not yet reduced (T17) |
 | T17 (new) | Smaller player: cut Bevy features the editor does not use on the web (gltf and audio only if the page needs them), try `opt-level = "z"`, check the section sizes again after each step; the test must still pass | web/Cargo.toml | CI `player` sizes and the headless test | todo |
-| T15 | docs/WEB.md: the folder, how to serve it, sub-paths, saves, sound, the function and the CLI | docs/WEB.md | read through once | todo |
+| T15 | docs/WEB.md: the folder, how to serve it, sub-paths, saves, sound, the function and the CLI | docs/WEB.md | read through once | done (this commit; T13 and T17 are its open parts) |
 | T16 (later) | One packed file: `story.pack` with story + assets, read by the loader; Bevy `.glb` from the pack | web/, adv-view | CI headless test on the packed folder | todo |
 
 ## Risks (unverified until CI runs)
