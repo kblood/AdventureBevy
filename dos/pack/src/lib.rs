@@ -6,6 +6,7 @@
 
 pub mod palette;
 pub mod panel;
+pub mod survey;
 pub mod walk;
 
 pub use palette::pack;

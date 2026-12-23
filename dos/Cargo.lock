@@ -87,6 +87,7 @@ dependencies = [
  "adv-script",
  "adv-view",
  "png",
+ "serde_json",
 ]
 
 [[package]]

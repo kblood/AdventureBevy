@@ -57,6 +57,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: dos-room, path: dos-out }
 
+  # The survey: every state a mouse can reach from the start of story/first with the verbs, objects and choices the game offers. The
+  # walkthrough's states must all be among them, or the job fails. Only Rust, no emulator here.
+  survey:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: dos, workspaces: dos }
+      - name: Survey the states of story/first, check the walkthrough is on the graph
+        run: cd dos && cargo run --locked -p dos-pack -- survey ../story/first ../story/first/walkthrough.txt --budget 5000
+
   # ROOM.BIN from the packer, shown by ROOM.COM in DOSBox (no window, no sound); the dump must equal the room dot by dot.
   room-show:
     runs-on: ubuntu-latest

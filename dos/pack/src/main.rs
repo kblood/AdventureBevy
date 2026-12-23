@@ -8,13 +8,14 @@
 //! P###.BIN (the panel of the same state) into the out folder, and ROOMS.TXT. `walk` writes the hero's cells, the room's floor and
 //! the layers in front of the hero: for the story's start room, or for the named room with the hero standing at x, y in it.
 
-use dos_pack::{Res, draw_start, pack, preview, read_story, sheet, walk, write_parts, write_states};
+use dos_pack::{Res, draw_start, pack, preview, read_story, sheet, survey, walk, write_parts, write_states};
 use std::{path::Path, process::ExitCode};
 
 fn usage() -> ExitCode {
     eprintln!("usage: dos-pack room <story folder> <assets folder> <out.bin> [--preview <out.png>]");
     eprintln!("       dos-pack rooms <story folder> <assets folder> <walkthrough.txt> <out folder> [--sheet <out.png>]");
     eprintln!("       dos-pack walk <story folder> <assets folder> <out folder> [<room> <x> <y>]");
+    eprintln!("       dos-pack survey <story folder> <walkthrough.txt> [--budget <states>]");
     ExitCode::from(2)
 }
 
@@ -70,6 +71,29 @@ fn pack_walk(story_dir: &str, assets_dir: &str, out: &str, place: Option<(&str, 
     Ok(format!("the hero in its walk area {:?}, cells, floor and layers written to {out}", parts.area))
 }
 
+/// Surveys the states of the story (see `survey`), and fails when a line of the walkthrough is not one of them.
+fn survey_story(story_dir: &str, walkthrough: &str, budget: Option<&str>) -> Res<String> {
+    let budget: usize = match budget {
+        Some(n) => n.parse()?,
+        None => 5000,
+    };
+    let story = read_story(Path::new(story_dir))?;
+    let text = std::fs::read_to_string(walkthrough)?;
+    let found = survey::survey(story, &text, budget)?;
+    let summary = format!(
+        "{} states, {} inputs done, {} ended, deepest {}, {} faults, budget {budget}{}; walkthrough: {} steps, {} on the graph",
+        found.states,
+        found.edges,
+        found.ended,
+        found.deepest,
+        found.faults,
+        if found.stopped { " (stopped at the budget)" } else { "" },
+        found.steps,
+        found.on_graph
+    );
+    if found.missing.is_empty() { Ok(summary) } else { Err(format!("{summary}\nnot on the graph: lines {:?}", found.missing).into()) }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((command, rest)) = args.split_first() else { return usage() };
@@ -80,6 +104,10 @@ fn main() -> ExitCode {
         }),
         "rooms" => option(rest, "--sheet").and_then(|(a, png)| match a.as_slice() {
             [story, assets, walkthrough, out] => Some(pack_rooms(story, assets, walkthrough, out, png)),
+            _ => None,
+        }),
+        "survey" => option(rest, "--budget").and_then(|(a, budget)| match a.as_slice() {
+            [story, walkthrough] => Some(survey_story(story, walkthrough, budget)),
             _ => None,
         }),
         "walk" => match rest {
