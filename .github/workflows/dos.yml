@@ -1,0 +1,41 @@
+name: dos
+on:
+  push:
+    branches: [main, "try/**"]
+    paths: ["dos/**", "docs/DOS.md", ".github/workflows/dos.yml"]
+  workflow_dispatch:
+concurrency:
+  group: dos-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: never
+jobs:
+  # The test card: NASM builds CARD.COM, DOSBox (GPL 2.0; only used here, never shipped) runs it with no window and no sound.
+  # The card writes its own video memory to SHOT.RAW; dos/ci/shot.py checks every pixel and writes a PNG to look at.
+  card:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install NASM and DOSBox
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
+      - name: Build CARD.COM
+        run: |
+          mkdir -p dos-run dos-out
+          nasm -f bin dos/card/card.asm -o dos-run/CARD.COM
+          ls -l dos-run
+      - name: Run it in DOSBox, without window or sound
+        run: |
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -exit \
+            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "CARD.COM" -c "exit"
+          ls -l dos-run
+          test -s dos-run/SHOT.RAW
+      - name: Check every pixel and palette entry, make the picture
+        run: |
+          cp dos-run/SHOT.RAW dos-run/CARD.COM dos-out/
+          python3 dos/ci/shot.py dos-run/SHOT.RAW dos-out/card.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dos-card, path: dos-out, if-no-files-found: ignore }

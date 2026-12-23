@@ -7,7 +7,7 @@ took it over. For what the DOS build is and how to use it: [../DOS.md](../DOS.md
 Marks: **[C]** checked by reading code here. **[T]** read in an earlier thread. **[D]** decided here. **[P]** proposal, not yet tested.
 Nothing is compiled or run on this PC. CI is the only place to build or run DOS code.
 
-**In one sentence:** there is no DOS program yet. The first step is a 16-bit real-mode test card in mode 13h, built by NASM and run
+**In one sentence:** there is no DOS program yet. The first step is a 16-bit real-mode test card in VGA Mode X (320 x 240), built by NASM and run
 in DOSBox on GitHub; then a picture of one room; then the 32-bit game.
 
 ## What exists
@@ -24,19 +24,21 @@ in DOSBox on GitHub; then a picture of one room; then the 32-bit game.
 
 ## Decisions
 
-- **D1 Picture: 320 x 200, 256 colours, VGA mode 13h**, as the owner's brief says. This overrides the 320 x 240 of
-  [TARGETS.md](TARGETS.md); that section is now out of date on this point. I did not edit it (not my file).
-- **D2 Layout: room 320 x 140 (rows 0 to 139), panel 60 rows (rows 140 to 199).** The Amiga's room is 180 rows high, so the
-  packer scales room pictures to 140 rows. This changes the look of every room. The owner may prefer cropping or another split:
-  **open question, not asked yet**; the default is used until then.
+- **D1 Picture: 320 x 240, 256 colours, square dots.** The owner's correction of 2026-12-23 replaces the brief's
+  "320 x 200", which was a mistake. Same as [TARGETS.md](TARGETS.md). Mode 13h is 320 x 200 only, so the screen is
+  **VGA Mode X** (chain-4 off, unchained planes, CRTC timing 320 x 240). The timing values are written from memory of the
+  usual Mode X table; **CI is the check**. The first commit of this file said 200; that is superseded.
+- **D2 Layout: room 320 x 180 (rows 0 to 179), panel 60 rows (rows 180 to 239).** The Amiga's room is 320 x 180 too, so
+  room pictures need **no scaling**. This closes the open question of the first draft.
 - **D3 Start: real mode first.** The first programs are 16-bit `.COM` files built by NASM (BSD 2-clause). No DPMI host
   needed. Rust cannot make 16-bit code, so the game's rules move to 32-bit later (task 7).
 - **D4 32-bit step: a DPMI host.** Either CWSDPMI (in TARGETS.md; GPL-style, may be passed on with its source link) or DOS/32A
   (free with a credit). **Licence not checked yet**; check before anything is shipped (task 7a).
 - **D5 Rust for the game:** `dos/player`, `no_std`, 386 target, path dependencies on `amiga/contract` and `amiga/rules`
   (not changed). Same rules, so the same saved game bytes.
-- **D6 Own pictures:** the program writes its own VGA memory to a file (`SHOT.RAW`), so CI needs no screenshot key in the
-  emulator. CI turns it into a PNG with Python's standard library only (CI only, never shipped).
+- **D6 Own pictures:** the program writes its own video memory to a file (`SHOT.RAW`): 768 palette bytes, then the four
+  planes of 19,200 bytes. So CI needs no screenshot key in the emulator. `dos/ci/shot.py` reassembles the planes, checks every
+  pixel, and writes a PNG, with Python's standard library only (CI only, never shipped).
 - **D7 Emulator: DOSBox 0.74** (GPL 2.0), from Ubuntu's package, run headless with `SDL_VIDEODRIVER=dummy` and
   `SDL_AUDIODRIVER=dummy`. Tests play nothing aloud. Never shipped, never on the owner's PC. **`docs/CREDITS.md` needs an
   entry for it; that file is not in this agent's paths.**
@@ -66,15 +68,17 @@ in DOSBox on GitHub; then a picture of one room; then the 32-bit game.
 Each task: change, commit (explicit paths), push, check CI, update this file. A task is done only when its check passes in CI.
 
 1. **Docs.** Write [../DOS.md](../DOS.md) and this file; commit and push. Check: both on `origin/try/editor`.
-2. **Test card (NASM).** `dos/card/card.asm`: sets mode 13h, sets a palette, draws bars and a grey ramp, writes `SHOT.RAW`
-   (768 palette bytes + 64,000 pixel bytes) with INT 21h, exits with INT 21h 4Ch. `dos/ci/shot.py`: `SHOT.RAW` to `shot.png`.
+2. **Test card (NASM).** `dos/card/card.asm`: Mode X 320 x 240 (BIOS mode 13h, then CRTC changed), sets a palette, draws
+   the room bars and a grey ramp in the panel, writes `SHOT.RAW` (768 palette bytes + 4 planes of 19,200) with INT 21h, exits
+   with INT 21h 4Ch. `dos/ci/shot.py`: checks and makes `card.png`. The checker was tested here on a synthetic dump only
+   (good file passes, one wrong byte fails); the assembly is untested until CI runs.
    `.github/workflows/dos.yml` job `card`: installs `nasm` and `dosbox`, builds `CARD.COM`, runs DOSBox headless
    (`timeout`), checks the file size, makes the PNG, uploads artifact `dos-card`. Check: green run; the PNG is looked at.
-3. **Room packer (Rust, `dos/pack`).** `dos-pack room <png> <out>`: reads a room picture, scales to 320 x 140, reduces to 256
-   colours with a palette, writes `ROOM.BIN` (768 + 44,800 bytes). Start from one picture in `assets/rooms/quay`. Check:
-   `cargo test -p dos-pack` in CI; file size; palette entries in range.
-4. **Show `ROOM.BIN`.** `dos/card` reads `ROOM.BIN` through INT 21h in 16 KB pieces into VGA memory and dumps `SHOT.RAW`. CI
-   compares `SHOT.RAW` with `ROOM.BIN` byte for byte. Check: the comparison step is green.
+3. **Room packer (Rust, `dos/pack`).** `dos-pack room <png> <out>`: reads a room picture of 320 x 180, reduces to 256
+   colours with a palette, writes `ROOM.BIN` (768 palette bytes + 57,600 bytes, one byte a dot, row by row). Start from one
+   picture in `assets/rooms/quay`. Check: `cargo test -p dos-pack` in CI; file size; palette entries in range.
+4. **Show `ROOM.BIN`.** `dos/card` (or a second program) reads `ROOM.BIN` through INT 21h, puts it into the planes (dot x goes
+   to plane x mod 4), dumps `SHOT.RAW`. CI compares the dump with `ROOM.BIN` dot by dot. Check: the comparison step is green.
 5. **All rooms.** The packer does every room of `story/first`; the test build moves between rooms from an orders file.
    Check: the CI run shows each room; pictures looked at.
 6. **Panel (60 rows).** Text in the panel from the packed words (`amiga/contract` letters, reused as data if the format
@@ -110,5 +114,6 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
 
 | Task | State | CI run | Pictures |
 |---|---|---|---|
-| 1 Docs | in progress | none yet | none |
-| 2 to 15 | not started | none | none |
+| 1 Docs | done, pushed 1592cf2 | none (no workflow) | none |
+| 2 Test card | written, pushed for CI; CI run pending | pending | pending |
+| 3 to 15 | not started | none | none |

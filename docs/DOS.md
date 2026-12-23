@@ -1,6 +1,6 @@
 # The Lamp at Gannet Point on DOS
 
-The DOS build: a VGA picture of 320 x 200 with 256 colours, mouse and keys, the same story as the PC. The editor builds it
+The DOS build: a VGA picture of 320 x 240 with 256 colours and square dots, mouse and keys, the same story as the PC. The editor builds it
 under **Build**. No compiler is needed on the user's machine. Plan and status: [work/DOS.md](work/DOS.md).
 
 **Status:** not built yet. This page states what will be true; each line is marked when a CI run checks it.
@@ -11,11 +11,9 @@ under **Build**. No compiler is needed on the user's machine. Plan and status: [
 |---|---|
 | Folder | `GANNET.EXE` (the player, made on GitHub, downloaded by the editor), `GANNET.DAT` (the packed story, pictures, words, sounds), `GANNET.SAV` (written by the game when saving) |
 | Machine | a 386 or better with 4 MB and VGA; a DPMI host (see below); mouse driver (INT 33h) if there is one; Sound Blaster optional |
-| Picture | mode 13h, 320 x 200, 256 colours. Room: rows 0 to 139. Panel: rows 140 to 199 |
+| Picture | VGA Mode X, 320 x 240, 256 colours, square dots. Room: rows 0 to 179 (the Amiga's room size). Panel: rows 180 to 239 |
 | Controls | mouse and keys as on the PC (to be checked against the PC's controls when task 9 is done) |
 | Saves | the same bytes as the Amiga's saved game, one file |
-
-**Open:** rooms are 180 rows on the Amiga; the packer scales them to 140 rows here. Owner to confirm.
 
 ## Packer (no compiler needed)
 

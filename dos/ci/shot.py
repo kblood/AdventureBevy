@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Checks SHOT.RAW of the DOS test card and writes it as a PNG. Standard library only. Used in CI only, never shipped.
+
+    python dos/ci/shot.py SHOT.RAW out.png
+
+SHOT.RAW: 768 bytes of palette (6-bit DAC values, as read back), then four planes of 19,200 bytes each. Pixel (x, y) is
+in plane x mod 4 at byte y * 80 + x // 4. Exit 0 when the size, the palette and every pixel are as the card draws them;
+1 otherwise. The PNG is written in every case, so a failure can still be looked at.
+"""
+import struct
+import sys
+import zlib
+
+W, H, ROOM_ROWS = 320, 240, 180
+PLANE = 80 * H
+RAW_SIZE = 768 + 4 * PLANE
+
+
+def expected_pixel(x, y):
+    if y < ROOM_ROWS:
+        return (x // 40) * 32 + (y // 5) % 32
+    return 240 + x // 20
+
+
+def expected_dac(i):
+    return ((i >> 5) * 9, ((i >> 2) & 7) * 9, (i & 3) * 21)
+
+
+def chunk(kind, body):
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+
+def main():
+    raw_path, png_path = sys.argv[1], sys.argv[2]
+    data = open(raw_path, "rb").read()
+    if len(data) != RAW_SIZE:
+        print(f"FAIL size: {len(data)} bytes, want {RAW_SIZE}")
+        return 1
+
+    pal = data[:768]
+    planes = [data[768 + p * PLANE: 768 + (p + 1) * PLANE] for p in range(4)]
+
+    bad_dac = [i for i in range(256) if tuple(pal[3 * i: 3 * i + 3]) != expected_dac(i)]
+    bad_pixels = []
+    scan = bytearray()
+    for y in range(H):
+        scan.append(0)  # PNG filter type 0
+        for x in range(W):
+            value = planes[x & 3][y * 80 + (x >> 2)]
+            if value != expected_pixel(x, y):
+                bad_pixels.append((x, y, value))
+            r, g, b = pal[3 * value], pal[3 * value + 1], pal[3 * value + 2]
+            scan += bytes((r * 255 // 63, g * 255 // 63, b * 255 // 63))
+
+    header = struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(scan), 9)) + chunk(b"IEND", b"")
+    open(png_path, "wb").write(png)
+
+    print(f"palette entries wrong: {len(bad_dac)}")
+    print(f"pixels wrong: {len(bad_pixels)} of {W * H}")
+    for x, y, value in bad_pixels[:10]:
+        print(f"  x={x} y={y} got {value} want {expected_pixel(x, y)}")
+    ok = not bad_dac and not bad_pixels
+    print("OK" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
