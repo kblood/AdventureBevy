@@ -123,7 +123,9 @@ fn disk(a: &Args) -> Res<()> {
     let sides = [side(Machine::A500, a500)?, side(Machine::Aga, aga)?];
 
     let code_lens = sides.iter().map(|s| s.program.bytes().map(|c| c.len())).collect::<Res<Vec<_>>>()?;
-    let space = report::space(&code_lens);
+    // With `--hdf` the parts have the hard disk image's disk to themselves: the program is on the floppy only (D6).
+    let no_program = [0usize; 2];
+    let space = report::space(if a.hdf.is_some() { &no_program[..] } else { &code_lens[..] });
     // The walkthrough is what the story is played by; a story without one (the editor's staged copy) has no walk, so nothing is
     // copied and no change is counted.
     let walk = match std::fs::read_to_string(a.story.join("walkthrough.txt")) {
@@ -170,15 +172,26 @@ fn disk(a: &Args) -> Res<()> {
     let Some(out) = &a.out else { return Ok(()) };
     let boot = a.boot.as_ref().ok_or("--boot is needed to write the disk")?;
     let boot = elf::section(&std::fs::read(boot)?, ".text")?.1;
+    if let Some(path) = &a.hdf {
+        // D6: the floppy has the program and nothing else; the hard disk image holds the story on its one disk, which has no
+        // program. The image is one file of an OFS partition, so a story on more disks has none.
+        if count != 1 {
+            return Err("--hdf needs a story that fits on one disk".into());
+        }
+        let bare: Vec<adf::Side> = sides
+            .iter()
+            .map(|s| adf::Side { machine: s.machine, program: elf::Program { image: vec![], bss: 0, addresses: vec![] }, parts: s.parts.clone() })
+            .collect();
+        let story = adf::disks(&boot, &bare, &lies, 1)?.remove(0);
+        let floppy_sides: Vec<adf::Side> = sides.into_iter().map(|s| adf::Side { parts: vec![], ..s }).collect();
+        let floppy = adf::disks(&boot, &floppy_sides, &vec![vec![]; 2], 1)?.remove(0);
+        std::fs::write(&names[0], floppy)?;
+        std::fs::write(path, hdf::image(&ofs::volume("GANNET", "gannet.adf", &story)?)?)?;
+        return Ok(());
+    }
     let disks = adf::disks(&boot, &sides, &lies, count)?;
     for (path, bytes) in names.iter().zip(&disks) {
         std::fs::write(path, bytes)?;
-    }
-    if let Some(path) = &a.hdf {
-        // The hard disk image holds one disk: its partition is a file system with the disk's bytes as one file (D6), so a story on
-        // more disks has none.
-        let [one] = disks.as_slice() else { return Err("--hdf needs a story that fits on one disk".into()) };
-        std::fs::write(path, hdf::image(&ofs::volume("GANNET", "gannet.adf", one)?)?)?;
     }
     if count > 1 {
         println!("{count} disks written next to {}", out.display());

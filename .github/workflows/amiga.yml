@@ -89,8 +89,9 @@ jobs:
           done; done
           cmake -S "$GITHUB_WORKSPACE/amiga/test" -B /tmp/look -DVAMIGA="$HOME/vamiga" && cmake --build /tmp/look --target look -j 4
           cp /tmp/look/look ~/tools/
-      # The same disk as a hard disk image (D5, amiga/pack/src/hdf.rs), for the HDF tests in T15 and T16.
-      - run: AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --out dist --hdf dist/game.hdf
+      # The HDF build (D6): the floppy with the program only (dist/hdf/gannet.adf) and the hard disk image with the story (dist/hdf/game.hdf),
+      # for the HDF tests in T15 and T16. The plain disk above stays as it is.
+      - run: mkdir -p dist/hdf && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --out dist/hdf --hdf dist/hdf/game.hdf
       # The same story on two disks, for the test that the game asks for disk 2 (amiga/test/look.py, the split tries).
       - run: mkdir -p dist/split && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --disks 2 --out dist/split
       - uses: actions/upload-artifact@v4
