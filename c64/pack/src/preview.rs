@@ -27,13 +27,13 @@ fn read(crt: &[u8]) -> Rom {
     Rom(all)
 }
 
-const HOME: usize = 4;
+const HOME: usize = 6;
 
 pub fn write(story: &Story, crt: &[u8], to: &Path) -> Res<()> {
     std::fs::create_dir_all(to)?;
     let names = Names::new(story);
     let rom = read(crt);
-    let heads = |i: usize| rom.w(HOME, BANK - 64 + i * 2);
+    let heads = |i: usize| rom.w(HOME, BANK / 2 - 64 + i * 2);
     let rooms = heads(3);
     for (nr, room) in names.rooms.iter().enumerate() {
         let list = rooms + rom.w(HOME, rooms + nr * 2);

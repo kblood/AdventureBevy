@@ -53,30 +53,33 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
     let mut told = Told::default();
     let packed = ami_pack::story::pack(story, &ami_pack::story::told(story, &mut art))?;
     ami_rules::fits(ami_contract::story::Story(&packed.story))?;
-    let mut banks = Banks::new(PLAYER)?;
+    if packed.story.len() > cart::HALF {
+        return Err(format!("the story is too long for a C64: its rules take {} bytes, {} are the most", packed.story.len(), cart::HALF).into());
+    }
+    told.sizes.push(("rules of the story".into(), packed.story.len()));
+    let mut banks = Banks::new(PLAYER, &packed.story)?;
     if story.actors.len() > 8 {
         return Err("more than 8 people".into());
     }
 
-    // The home bank: the story, then the tables that the player looks at all the time, and at its end where those are.
+    // The home bank: the tables that the player looks at all the time, and at its end where those are.
     let words = words::make(story, &packed, &mut banks, &mut told)?;
     let people = people::make(story, &packed.names, &mut art, &mut banks, &mut told)?;
     let rooms = rooms::make(story, &packed.names, &mut art, &mut banks, &mut told)?;
-    let mut home = packed.story.clone();
+    let mut home = vec![];
     let mut heads = Bytes::default();
     for table in [&words.index, &words.letters, &people, &rooms] {
         heads.w(cart::WINDOW + home.len() as u16);
         home.extend(table);
-        if home.len() > cart::BANK - 64 {
-            return Err(format!("the story is too long for a C64 by {} bytes at least", home.len() - (cart::BANK - 64)).into());
-        }
     }
-    told.sizes.push(("home bank".into(), home.len()));
-    home.resize(cart::BANK - 64, 0xff);
+    if home.len() > cart::HALF - 64 {
+        return Err(format!("too many texts, people and rooms for a C64: their tables take {} bytes, {} are the most", home.len(), cart::HALF - 64).into());
+    }
+    told.sizes.push(("tables".into(), home.len()));
+    home.resize(cart::HALF - 64, 0xff);
     heads.all(&words.stamp).all(&words.title);
     home.extend(&heads.0);
-    home.resize(cart::BANK, 0xff);
-    banks.home(&home)?;
+    banks.tables(&home);
     told.sizes.push(("banks used".into(), banks.used()));
     told.warnings.append(&mut art.warnings);
     Ok((banks.crt(&story.title), told))

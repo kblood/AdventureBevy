@@ -111,6 +111,8 @@ u8 rules_joining(void);
 bool rules_skippable(void);
 bool rules_busy(void);
 bool rules_locked(void);
+/* Which of `s.speech` has the only place for words on the screen, or NO. */
+u8 rules_spoken(void);
 /* The talk that waits for a choice, or NO. */
 u8 rules_choosing(void);
 u16 rules_choice_text(u8 n);

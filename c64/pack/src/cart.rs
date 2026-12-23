@@ -5,10 +5,12 @@ use crate::Res;
 
 pub const BANK: usize = 0x4000;
 pub const WINDOW: u16 = 0x8000;
-/// The player lies in the first banks, then comes the home bank, then all others. The last ones are for saved games.
-const PLAYER_BANKS: usize = 4;
-const HOME: usize = PLAYER_BANKS;
+/// Banks 0 to 2: the program for the memory, 3: the screen's, 4 and 5: the story with parts of the rules, 6: the tables with what reads
+/// them. Then come all others. The last ones are for saved games.
+const HOME: usize = 6;
 const SAVES: usize = 56;
+/// What the player leaves free in the banks 4 to 6.
+pub const HALF: usize = BANK / 2;
 
 /// Where something lies: the address is the one at which the C64 sees it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -20,26 +22,28 @@ pub struct Place {
 pub struct Banks(Vec<Vec<u8>>);
 
 impl Banks {
-    /// `player`: see `make.py`: the first 8 KB for the top of bank 0, with the boot code, then the program from the bottom of bank 0 on.
-    pub fn new(player: &[u8]) -> Res<Banks> {
-        let mut all = vec![vec![]; SAVES];
-        let (boot, program) = player.split_at_checked(BANK / 2).ok_or("player.bin is broken")?;
-        // Bank 0 has only its lower half for the program.
-        let (first, rest) = program.split_at(program.len().min(BANK / 2));
-        all[0] = first.to_vec();
-        all[0].resize(BANK / 2, 0xff);
-        all[0].extend(boot);
-        for (i, part) in rest.chunks(BANK).enumerate() {
-            if i + 1 >= PLAYER_BANKS {
-                return Err("player.bin is too large".into());
-            }
-            all[i + 1] = part.to_vec();
+    /// `player`: see `make.py`: 8 KB for the top of bank 0, with the boot code, then the memory from $0800 on, then what runs in banks 3 to 6.
+    /// `story`: at most 8 KB.
+    pub fn new(player: &[u8], story: &[u8]) -> Res<Banks> {
+        const MEMORY: usize = 0xa000;
+        if player.len() != HALF + MEMORY + BANK + 3 * HALF || story.len() > HALF {
+            return Err("player.bin does not belong to this packer".into());
         }
+        let (boot, rest) = player.split_at(HALF);
+        let (memory, rest) = rest.split_at(MEMORY);
+        let (screen, rest) = rest.split_at(BANK);
+        let behind = |low: &[u8], top: &[u8]| [low, &vec![0xff; HALF - low.len()], top].concat();
+        // Bank 0 has only its lower half for the memory.
+        let mut all = vec![behind(&memory[..HALF], boot)];
+        all.extend(memory[HALF..].chunks(BANK).map(<[u8]>::to_vec));
+        all.push(screen.to_vec());
+        all.extend([story, story, &[]].iter().zip(rest.chunks(HALF)).map(|(low, top)| behind(low, top)));
+        all.resize(SAVES, vec![]);
         Ok(Banks(all))
     }
-    pub fn home(&mut self, bytes: &[u8]) -> Res<()> {
-        self.0[HOME] = bytes.to_vec();
-        Ok(())
+    /// At most 8 KB for the home bank.
+    pub fn tables(&mut self, bytes: &[u8]) {
+        self.0[HOME][..bytes.len()].copy_from_slice(bytes);
     }
     /// Puts it into the first bank that has room for all of it.
     pub fn put(&mut self, bytes: &[u8]) -> Res<Place> {

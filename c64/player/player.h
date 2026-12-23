@@ -1,0 +1,78 @@
+/* The player: what its parts have in common. Where things lie and why: docs/C64.md.
+   low.c, low.s: whatever looks into the cartridge (always in memory). ui.c: screen and clicks (memory behind the cartridge's window). */
+#ifndef PLAYER_H
+#define PLAYER_H
+#include "rules.h"
+
+enum { SCREEN = 0xcc00, DOTS = 0xe000, COLOURS = 0xd800, SPRITES = 0xc000 };
+enum { LETTERS = 128, PARTS = 32, PEOPLE = 2, CELL_ROW = 320 };
+
+/* ---------- irq.s ---------- */
+
+/* A whole picture of people. `first`, `second`: who stands nearer comes first; three sprites each. */
+typedef struct {
+    u8 x[6], y[2], xh, on;
+    u8 p1[6], c1[6], p2[6], c2[6];
+    u8 same, ground, line[4], what[4];
+} Stage;
+extern Stage nx;
+#pragma clang diagnostic ignored "-Wignored-attributes"
+#define ZP extern volatile
+ZP u8 nx_ready __attribute__((section(".zp"))), mouse_y __attribute__((section(".zp"))), pr_in __attribute__((section(".zp"))), pr_out __attribute__((section(".zp")));
+ZP u8 held_key __attribute__((section(".zp"))), light_pointer __attribute__((section(".zp"))), show_pointer __attribute__((section(".zp")));
+ZP u16 ticks __attribute__((section(".zp"))), mouse_x __attribute__((section(".zp")));
+extern u8 pr_kind[8], pr_x[8], pr_xh[8], pr_y[8];
+__attribute__((leaf)) void irq_begin(void);
+
+/* ---------- low.s ---------- */
+
+#define ASM __attribute__((leaf))
+ASM void cart_copy(void *to, u8 bank, u16 at, u16 n);
+/* Each byte looked up in a table, which must begin a page below $8000. */
+ASM void cart_mapped(void *to, u8 bank, u16 at, u16 n, const u8 *map);
+/* A list of cells of a room, see rooms.rs. */
+ASM void cart_cells(u8 bank, u16 at, const u8 *map);
+/* The same cells as they are in the picture without its parts. */
+ASM void cart_restore(u8 bank, u16 at, const u8 *map);
+/* A letter into a row of cells. */
+ASM void put_letter(u8 shift, const u8 *from, u8 *to);
+
+/* ---------- low.c ---------- */
+
+/* The tables of the home bank, its letters in memory. */
+void low_open(void);
+extern u8 letter_width[LETTERS], letter_rows[LETTERS * 8], voice[ACTORS];
+extern u8 stamp[4];
+
+/* The rules, with the story in sight. */
+void low_begin(u32 seed);
+void low_go_on(void);
+void low_tick(void);
+bool low_go(i16 x, i16 y);
+bool low_act(u8 verb, u16 target, u16 with);
+bool low_choose(u8 n);
+bool low_next_line(void);
+bool low_skip(void);
+u16 low_hit(i16 x, i16 y, bool hero);
+u8 low_likely(u16 thing);
+u8 low_joining(u8 verb);
+/* Numbers of texts. */
+u16 low_choice(u8 n);
+u16 low_label(u16 thing);
+u16 low_verb(u8 nr, bool joiner);
+u16 low_title(void);
+/* The middle of the next thing in the room after this one that lies between two edges; NONE: there is none. */
+u16 low_next_thing(u16 thing, i16 left, i16 right, Spot *at);
+u8 low_verbs(void);
+/* A text, 0-ended; gives its length. */
+u8 low_text(u16 nr, u8 *to);
+
+/* The picture of the room that suits the states of its objects and somebody at `x`, seen from `left` by now. */
+typedef struct { u8 bank; i16 left; } View;
+View low_view(i16 left, i16 x);
+typedef struct { u8 object, state, count, ticks; u16 at; } Part;
+
+/* Which picture somebody shows; bank 0: none. */
+typedef struct { u8 bank; u16 at; i8 dx, dy; } Cut;
+Cut low_person(u8 who);
+#endif

@@ -8,6 +8,15 @@
 #else
 #define APART
 #endif
+/* In the player these stay in the cartridge, behind the story: the search for ways, and (in another bank, with the story once more) what
+   the player of the game does. Neither may call the other. */
+#ifdef STORY_AT
+#define COLD __attribute__((noinline, section(".cold.text")))
+#define CLICK __attribute__((noinline, section(".click.text")))
+#else
+#define COLD APART
+#define CLICK APART
+#endif
 
 /* Statements. */
 enum {
@@ -266,7 +275,7 @@ static bool next_side(void) {
 }
 
 /* Within an outline to walk in and in no hole. */
-static bool inside(Spot p) {
+static COLD bool inside(Spot p) {
     bool walks = false, holes = false, in = false;
     u8 nr = 0;
     sides();
@@ -289,7 +298,7 @@ static bool inside(Spot p) {
     }
 }
 /* On the floor, its rim included. */
-static bool on(Spot p) {
+static COLD bool on(Spot p) {
     if (inside(p)) return true;
     u16 at = map.rims_at;
     for (u8 i = 0; i < map.rims; i++, at += 8)
@@ -298,7 +307,7 @@ static bool on(Spot p) {
 }
 
 /* Whether one can walk straight from a to b. */
-static bool is_free(Spot a, Spot b) {
+static COLD bool is_free(Spot a, Spot b) {
     i16 rx = b.x - a.x, ry = b.y - a.y;
     u16 l = size_of(rx), h = size_of(ry), longest = l > h ? l : h;
     if (longest <= NEAR) return true;
@@ -345,7 +354,7 @@ static bool is_free(Spot a, Spot b) {
 }
 
 /* The place on a rim nearest to p, with its square distance and the number of the rim. After `*key`, `*nr` unless `*nr` is NO. */
-static bool nearest(Spot p, u32 *key, u8 *nr, Spot *found) {
+static COLD bool nearest(Spot p, u32 *key, u8 *nr, Spot *found) {
     u32 best = 0;
     u8 which = NO;
     u16 at = map.rims_at;
@@ -367,13 +376,13 @@ static bool nearest(Spot p, u32 *key, u8 *nr, Spot *found) {
 /* What is seen from the two ends, looked at only when it could make the way shorter: 0 not yet, 1 yes, 2 no. */
 static u8 seen[2][CORNERS];
 static Spot lead_from, lead_to;
-static bool sees(u8 end, u8 i) {
+static COLD bool sees(u8 end, u8 i) {
     u8 *k = &seen[end][i];
     if (!*k) *k = (end ? is_free(corner(i), lead_to) : is_free(lead_from, corner(i))) ? 1 : 2;
     return *k == 1;
 }
 /* The shortest way to a place on the floor, if there is one. */
-static bool lead(Spot from, Spot to, Way *way) {
+static COLD bool lead(Spot from, Spot to, Way *way) {
     static u16 begin[CORNERS], rest[CORNERS];
     way->corner = way->last = NO;
     way->end = to;
@@ -410,7 +419,7 @@ static bool lead(Spot from, Spot to, Way *way) {
 }
 
 /* The way from one spot to another, or to the nearest one that can be reached. */
-static void route(Spot from, Spot to, Way *way) {
+static COLD void route(Spot from, Spot to, Way *way) {
     memset(way, 0, sizeof *way);
     way->corner = way->last = NO;
     u32 key = 0;
@@ -673,7 +682,7 @@ static void pose(void) {
 }
 
 /* `exact`: end at that very spot, even off the floor. `by`: the script. 0 when there is nothing to walk. */
-static u16 walk_to(u8 who, Spot to, u8 arrive, bool exact, u16 by) {
+static COLD u16 walk_to(u8 who, Spot to, u8 arrive, bool exact, u16 by) {
     u16 id = new_id();
     if (who >= ACTORS || A(room_, who) == NO) return 0;
     map_open(A(room_, who));
@@ -713,13 +722,13 @@ static bool is_in(u8 object, u8 room) {
 }
 /* Where `who` stands to use something in the same room, the way they look then, and whether the spot was written down. */
 static struct { Spot at; u8 facing; bool exact; } stand;
-static u16 end_near(Spot from, Spot want, Spot *end) {
+static APART u16 end_near(Spot from, Spot want, Spot *end) {
     static Way way;
     route(from, want, &way);
     if (!goal(&way, end)) *end = from;
     return far(*end, want);
 }
-static bool beside(u8 who, u16 thing) {
+static COLD bool beside(u8 who, u16 thing) {
     u8 nr = (u8)thing;
     if (A(room_, who) == NO) return false;
     if (thing >> 8 == OBJECT) {
@@ -1513,13 +1522,13 @@ static void drop_action(void) {
     kill_where(NO, T_KIND, K_PLAYER);
     A(walk, s.hero) = 0;
 }
-bool rules_go(i16 x, i16 y) {
+CLICK bool rules_go(i16 x, i16 y) {
     if (s.ended || rules_locked()) return false;
     drop_action();
     walk_to(s.hero, dots(x, y), NO, false, 0);
     return used_now(A(room_, s.hero) != NO);
 }
-bool rules_act(u8 verb, u16 target, u16 with) {
+CLICK bool rules_act(u8 verb, u16 target, u16 with) {
     if (s.ended || rules_locked()) return false;
     if (with != NONE && !(with >> 8 == ITEM && rules_find(with)) && target >> 8 == ITEM && rules_find(target)) {
         u16 t = with;
@@ -1535,7 +1544,7 @@ bool rules_act(u8 verb, u16 target, u16 with) {
     s.act.went = false;
     return used_now(spawn(K_PLAYER, NO, F_ACT, 0) != 0);
 }
-bool rules_choose(u8 n) {
+CLICK bool rules_choose(u8 n) {
     u8 t = choosing();
     if (s.ended || t == NO || n >= s.choices) return false;
     u8 talk = s.at_l[top_of(t)], option = s.choice[n];
@@ -1554,7 +1563,16 @@ static bool main_line(const Speech *p) {
     u8 t = thread(p->by);
     return t != NO && (T(kind, t) == K_PLAYER || holds(t));
 }
-bool rules_next_line(void) {
+u8 rules_spoken(void) {
+    u8 found = NO;
+    for (u8 i = 0; i < s.speaking; i++) {
+        if (!s.speech[i].heard) continue;
+        found = i;
+        if (main_line(&s.speech[i])) break;
+    }
+    return found;
+}
+CLICK bool rules_next_line(void) {
     /* Rather a line of the action, cutscene or talk than one said by the way. */
     bool any = false, used = false;
     if (s.ended) return false;
@@ -1575,7 +1593,7 @@ static u8 cut(u8 t) {
         if (s.flags[frame(t, i)] & CUT) return i;
     return NO;
 }
-bool rules_skip(void) {
+CLICK bool rules_skip(void) {
     /* The rest runs as always, only fast and unheard, so it ends just as when watched. The oldest script goes first. */
     u16 gone = 0;
     if (s.ended) return false;
@@ -1600,7 +1618,7 @@ bool rules_skip(void) {
 /* ---------- what there is to see (lib.rs) ---------- */
 
 /* How large the box of an actor is, when it covers a dot of the room shown; 0: it does not. */
-static u16 covers(u8 who, i16 x, i16 y) {
+static CLICK u16 covers(u8 who, i16 x, i16 y) {
     if (A(room_, who) != s.room || s.room == NO) return 0;
     u16 a = actor_at(who);
     u16 size = (u16)size_at(A(room_, who), A(at, who).y);
@@ -1612,7 +1630,7 @@ static u16 covers(u8 who, i16 x, i16 y) {
     u16 area = (w >> 4) * (h >> 4);
     return area ? area : 1;
 }
-u16 rules_hit(i16 x, i16 y) {
+CLICK u16 rules_hit(i16 x, i16 y) {
     u16 found = NONE;
     if (s.room == NO) return found;
     u16 r = room_at(s.room);
@@ -1641,7 +1659,7 @@ u16 rules_hit(i16 x, i16 y) {
     }
     return found;
 }
-bool rules_hit_hero(i16 x, i16 y, u16 thing) {
+CLICK bool rules_hit_hero(i16 x, i16 y, u16 thing) {
     u16 size = covers(s.hero, x, y);
     if (!size) return false;
     if (thing >> 8 > ACTOR) return true;
@@ -1649,7 +1667,7 @@ bool rules_hit_hero(i16 x, i16 y, u16 thing) {
     u16 o = object_at((u8)thing);
     return mul16(sw(o + O_W), sw(o + O_H)) >= size;
 }
-u8 rules_likely(u16 thing) {
+CLICK u8 rules_likely(u16 thing) {
     u8 own;
     if (thing >> 8 > ACTOR) return NO;
     u16 answers = answers_of(thing, &own);
@@ -1672,7 +1690,7 @@ bool rules_busy(void) {
 
 /* ---------- beginning ---------- */
 
-void rules_open(void) {
+CLICK void rules_open(void) {
     t_verbs = sw(16);
     t_vars = sw(18);
     t_actors = sw(20);
@@ -1687,7 +1705,7 @@ void rules_open(void) {
     for (u8 i = 0; i < ACTORS; i++) pace[i].room = NO;
     stirred = true;
 }
-void rules_begin(uint64_t seed) {
+CLICK void rules_begin(uint64_t seed) {
     rules_open();
     memset(&s, 0, sizeof s);
     s.hero = story[0];
@@ -1707,7 +1725,7 @@ void rules_begin(uint64_t seed) {
     spawn(K_START, NO, F_BLOCK, sw(12));
     run();
 }
-void rules_go_on(void) {
+CLICK void rules_go_on(void) {
     rules_open();
     if (s.room != NO) tell(E_ENTERED, s.room);
     if (s.music != NO) tell(E_MUSIC, s.music);
