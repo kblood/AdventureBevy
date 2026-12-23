@@ -78,8 +78,8 @@ jobs:
           test -s dos-run/SHOT.RAW
       - name: Compare the dump with ROOM.BIN, dot by dot, and make the picture
         run: |
-          cp dos-run/SHOT.RAW dos-run/ROOM.BIN dos-run/ROOM.COM dos-out/
-          python3 dos/ci/shot.py dos-run/SHOT.RAW dos-out/room-shot.png dos-run/ROOM.BIN
+          cp dos-run/SHOT.RAW dos-run/ROOM.BIN dos-run/PANEL.BIN dos-run/ROOM.COM dos-out/
+          python3 dos/ci/shot.py dos-run/SHOT.RAW dos-out/room-shot.png dos-run/ROOM.BIN dos-run/PANEL.BIN
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-room-show, path: dos-out, if-no-files-found: ignore }
@@ -108,6 +108,7 @@ jobs:
           for bin in dos-run/R[0-9][0-9][0-9].BIN; do
             n=$(basename "$bin" .BIN)
             cp "$bin" dos-run/ROOM.BIN
+            cp "dos-run/P${n#R}.BIN" dos-run/PANEL.BIN
             rm -f dos-run/SHOT.RAW
             SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 120 dosbox -exit \
               -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "ROOM.COM" -c "exit"
@@ -123,7 +124,7 @@ jobs:
             n=$(basename "$bin" .BIN)
             test -s "dos-run/$n.RAW"
             set +e
-            python3 dos/ci/shot.py "dos-run/$n.RAW" "dos-out/shots/$n.png" "$bin"
+            python3 dos/ci/shot.py "dos-run/$n.RAW" "dos-out/shots/$n.png" "$bin" "dos-run/P${n#R}.BIN"
             code=$?
             set -e
             echo "$n: check exit $code"

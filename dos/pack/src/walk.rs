@@ -18,11 +18,13 @@ const REST: u32 = 6000;
 /// Seconds of one tick.
 const TICK: f32 = 0.02;
 
-/// One state of a room: its name, the line of the walkthrough where it was first seen, and the packed picture (see `pack`).
+/// One state of a room: its name, the line of the walkthrough where it was first seen, the packed room (`ROOM.BIN`, see `pack`) and
+/// its panel (`PANEL.BIN`).
 pub struct State {
     pub room: String,
     pub line: usize,
     pub bin: Vec<u8>,
+    pub panel: Vec<u8>,
 }
 
 /// The states in the order the walkthrough reaches them; the first is the room the story begins in. Every room of the story must be
@@ -86,17 +88,19 @@ fn settle(game: &mut Game) {
     }
 }
 
-/// Draws the room the hero is in, as the PC draws it, and keeps the picture unless it is the same picture of the same room as before.
+/// Draws the room the hero is in and its panel, as the PC draws them, and keeps them unless the same pair of the same room is kept
+/// already.
 fn record(out: &mut Vec<State>, story: &Story, game: &Game, art: &mut Art, line: usize) -> Res<()> {
     let scene = game.scene();
     let room = story.rooms.get(&scene.room).ok_or_else(|| format!("line {line}: no room `{}`", scene.room))?;
-    let mut pic = Pic::new(WIDE as i32, ROOM_HIGH as i32);
+    let mut picture = Pic::new(WIDE as i32, ROOM_HIGH as i32);
     let eye = Eye { x: flat::wanted_x(room, &scene), clock: 0.0, zoom: 1 };
-    flat::draw(&mut pic, story, &scene, art, eye);
+    flat::draw(&mut picture, story, &scene, art, eye);
+    let frame = crate::panel::draw(story, &scene);
     let name = scene.room.to_string();
-    let bin = pack(&pic);
-    if !out.iter().any(|s| s.room == name && s.bin == bin) {
-        out.push(State { room: name, line, bin });
+    let (bin, panel) = pack(&picture, &frame);
+    if !out.iter().any(|s| s.room == name && s.bin == bin && s.panel == panel) {
+        out.push(State { room: name, line, bin, panel });
     }
     Ok(())
 }

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Checks SHOT.RAW of the DOS test card and writes it as a PNG. Standard library only. Used in CI only, never shipped.
 
-    python dos/ci/shot.py SHOT.RAW out.png [ROOM.BIN]
+    python dos/ci/shot.py SHOT.RAW out.png [ROOM.BIN [PANEL.BIN]]
 
-With ROOM.BIN (from dos-pack) the dump must equal that room: its palette, and its dots in rows 0 to 179; the panel must be black.
+With ROOM.BIN (from dos-pack) the dump must equal that room: its palette, and its dots in rows 0 to 179. With PANEL.BIN too, rows 180
+to 239 must equal the panel; without it, the panel must be black.
 
 SHOT.RAW: 768 bytes of palette (6-bit DAC values, as read back), then four planes of 19,200 bytes each. Pixel (x, y) is
 in plane x mod 4 at byte y * 80 + x // 4. Exit 0 when the size, the palette and every pixel are as the card draws them;
@@ -14,6 +15,7 @@ import sys
 import zlib
 
 W, H, ROOM_ROWS = 320, 240, 180
+PANEL_ROWS = H - ROOM_ROWS
 PLANE = 80 * H
 RAW_SIZE = 768 + 4 * PLANE
 
@@ -38,6 +40,10 @@ def main():
     if room is not None and len(room) != 768 + 320 * ROOM_ROWS:
         print(f"FAIL ROOM.BIN size: {len(room)}")
         return 1
+    panel = open(sys.argv[4], "rb").read() if len(sys.argv) > 4 else None
+    if panel is not None and len(panel) != 320 * PANEL_ROWS:
+        print(f"FAIL PANEL.BIN size: {len(panel)}")
+        return 1
 
     def want_dac(i):
         return tuple(room[3 * i: 3 * i + 3]) if room is not None else expected_dac(i)
@@ -45,7 +51,11 @@ def main():
     def want_pixel(x, y):
         if room is None:
             return expected_pixel(x, y)
-        return room[768 + y * W + x] if y < ROOM_ROWS else 0
+        if y < ROOM_ROWS:
+            return room[768 + y * W + x]
+        if panel is None:
+            return 0
+        return panel[(y - ROOM_ROWS) * W + x]
 
     data = open(raw_path, "rb").read()
     if len(data) != RAW_SIZE:

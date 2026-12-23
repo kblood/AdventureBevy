@@ -2,6 +2,9 @@
 //!
 //!     dos-pack room <story folder> <assets folder> <out.bin> [--preview <out.png>]
 //!     dos-pack rooms <story folder> <assets folder> <walkthrough.txt> <out folder> [--sheet <out.png>]
+//!
+//! `room` writes the room to `<out.bin>` (ROOM.BIN) and the panel to PANEL.BIN in the same folder. `rooms` writes R###.BIN and
+//! P###.BIN (the panel of the same state) into the out folder, and ROOMS.TXT.
 
 use dos_pack::{Res, draw_start, pack, preview, read_story, sheet, walk, write_states};
 use std::{path::Path, process::ExitCode};
@@ -28,13 +31,15 @@ fn option<'a>(rest: &'a [String], flag: &str) -> Option<(Vec<&'a str>, Option<&'
 
 fn pack_room(story_dir: &str, assets_dir: &str, out: &str, png: Option<&str>) -> Res<String> {
     let story = read_story(Path::new(story_dir))?;
-    let (room, pic) = draw_start(story, Path::new(assets_dir))?;
-    let bin = pack(&pic);
+    let shot = draw_start(story, Path::new(assets_dir))?;
+    let (bin, panel) = pack(&shot.picture, &shot.panel);
     std::fs::write(out, &bin)?;
+    let panel_path = Path::new(out).with_file_name("PANEL.BIN");
+    std::fs::write(&panel_path, &panel)?;
     if let Some(path) = png {
-        preview(&bin, Path::new(path))?;
+        preview(&bin, &panel, Path::new(path))?;
     }
-    Ok(format!("room {room}: {} bytes written to {out}", bin.len()))
+    Ok(format!("room {}: {} bytes written to {out}, {} bytes to {}", shot.room, bin.len(), panel.len(), panel_path.display()))
 }
 
 fn pack_rooms(story_dir: &str, assets_dir: &str, walkthrough: &str, out: &str, png: Option<&str>) -> Res<String> {

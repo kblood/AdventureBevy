@@ -1,9 +1,11 @@
-//! The packer for DOS. It starts a story as the PC does and draws rooms as the DOS player shows them (320 x 180 dots), and packs them:
-//! `ROOM.BIN` is one room, 768 bytes of palette (the 6-bit values of the VGA DAC), then one byte a dot, row by row.
+//! The packer for DOS. It starts a story as the PC does and draws rooms as the DOS player shows them: the room (320 x 180 dots) and
+//! the panel under it (320 x 60). `ROOM.BIN` is the room: 768 bytes of palette (the 6-bit values of the VGA DAC), then one byte a dot,
+//! row by row. `PANEL.BIN` is the panel: one byte a dot, row by row, in the same palette.
 //!
 //! Each room has a palette of its own, 256 colours by median cut (`palette`). The test card uses the 3-3-2 palette (`dac`).
 
 pub mod palette;
+pub mod panel;
 pub mod walk;
 
 pub use palette::pack;
@@ -22,6 +24,8 @@ pub const WIDE: usize = 320;
 pub const ROOM_HIGH: usize = 180;
 pub const ROOM_BYTES: usize = WIDE * ROOM_HIGH;
 pub const BIN_SIZE: usize = 768 + ROOM_BYTES;
+pub const PANEL_HIGH: usize = 60;
+pub const PANEL_BYTES: usize = WIDE * PANEL_HIGH;
 
 pub type Res<T> = Result<T, Box<dyn Error>>;
 
@@ -43,28 +47,43 @@ pub fn read_story(folder: &Path) -> Res<Story> {
     adv_script::parse(&files).map_err(|faults| faults.iter().map(|f| f.to_string()).collect::<Vec<_>>().join("\n").into())
 }
 
-/// The room the story begins in, drawn as the PC draws it, from the left edge the hero's place wants. Returns its name too.
-pub fn draw_start(story: Story, assets: &Path) -> Res<(String, Pic)> {
+/// The start of a story as the PC draws it: the name of its room, the room and the panel.
+pub struct Shot {
+    pub room: String,
+    pub picture: Pic,
+    pub panel: Pic,
+}
+
+/// The room the story begins in, drawn as the PC draws it, from the left edge the hero's place wants, and its panel.
+pub fn draw_start(story: Story, assets: &Path) -> Res<Shot> {
     let story = Arc::new(story);
     let game = Game::new(story.clone(), 1);
     let scene = game.scene();
     let room = story.rooms.get(&scene.room).ok_or("the story begins in no room")?;
     let x = flat::wanted_x(room, &scene);
     let mut art = Art::new(assets);
-    let mut pic = Pic::new(WIDE as i32, ROOM_HIGH as i32);
-    flat::draw(&mut pic, &story, &scene, &mut art, Eye { x, clock: 0.0, zoom: 1 });
-    Ok((scene.room.to_string(), pic))
+    let mut picture = Pic::new(WIDE as i32, ROOM_HIGH as i32);
+    flat::draw(&mut picture, &story, &scene, &mut art, Eye { x, clock: 0.0, zoom: 1 });
+    let panel = panel::draw(&story, &scene);
+    Ok(Shot { room: scene.room.to_string(), picture, panel })
 }
 
-/// The 320 x 180 dots of a packed room as 8-bit RGB, appended to `rgb`.
-fn rgb_of(bin: &[u8], rgb: &mut Vec<u8>) -> Res<()> {
+/// The dots of a packed room or panel as 8-bit RGB, appended to `rgb`.
+fn rgb_of(palette: &[u8], indices: &[u8], rgb: &mut Vec<u8>) {
+    for &i in indices {
+        for k in 0..3 {
+            rgb.push((palette[3 * i as usize + k] as u32 * 255 / 63) as u8);
+        }
+    }
+}
+
+/// Checks the sizes of a packed room and its panel.
+fn check_sizes(bin: &[u8], panel: &[u8]) -> Res<()> {
     if bin.len() != BIN_SIZE {
         return Err(format!("a room is {BIN_SIZE} bytes, this is {}", bin.len()).into());
     }
-    for &i in &bin[768..] {
-        for k in 0..3 {
-            rgb.push((bin[3 * i as usize + k] as u32 * 255 / 63) as u8);
-        }
+    if panel.len() != PANEL_BYTES {
+        return Err(format!("a panel is {PANEL_BYTES} bytes, this is {}", panel.len()).into());
     }
     Ok(())
 }
@@ -77,15 +96,18 @@ fn write_png(path: &Path, width: usize, height: usize, rgb: &[u8]) -> Res<()> {
     Ok(())
 }
 
-/// A PNG of a packed room, to look at.
-pub fn preview(bin: &[u8], path: &Path) -> Res<()> {
-    let mut rgb = Vec::with_capacity(ROOM_BYTES * 3);
-    rgb_of(bin, &mut rgb)?;
-    write_png(path, WIDE, ROOM_HIGH, &rgb)
+/// A PNG of a packed room with its panel under it, to look at.
+pub fn preview(bin: &[u8], panel: &[u8], path: &Path) -> Res<()> {
+    check_sizes(bin, panel)?;
+    let mut rgb = Vec::with_capacity((ROOM_BYTES + PANEL_BYTES) * 3);
+    rgb_of(&bin[..768], &bin[768..], &mut rgb);
+    rgb_of(&bin[..768], panel, &mut rgb);
+    write_png(path, WIDE, ROOM_HIGH + PANEL_HIGH, &rgb)
 }
 
-/// The room states of a walkthrough, one a file: `R000.BIN`, `R001.BIN`, ..., and `ROOMS.TXT` with a line each: the file, the room
-/// and the line of the walkthrough where it was first seen. The DOS names have eight letters at most, so a story has at most 1000.
+/// The room states of a walkthrough, one a pair of files: `R000.BIN` and `P000.BIN` (the room and its panel), `R001.BIN`, ..., and
+/// `ROOMS.TXT` with a line each: the number, the room and the line of the walkthrough where it was first seen. The DOS names have
+/// eight letters at most, so a story has at most 1000.
 pub fn write_states(states: &[State], folder: &Path) -> Res<()> {
     if states.len() > 1000 {
         return Err(format!("{} room states, 1000 at most", states.len()).into());
@@ -93,9 +115,9 @@ pub fn write_states(states: &[State], folder: &Path) -> Res<()> {
     std::fs::create_dir_all(folder)?;
     let mut index = String::new();
     for (n, state) in states.iter().enumerate() {
-        let file = format!("R{n:03}.BIN");
-        std::fs::write(folder.join(&file), &state.bin)?;
-        writeln!(index, "{file} {} line {}", state.room, state.line)?;
+        std::fs::write(folder.join(format!("R{n:03}.BIN")), &state.bin)?;
+        std::fs::write(folder.join(format!("P{n:03}.BIN")), &state.panel)?;
+        writeln!(index, "{n:03} {} line {}", state.room, state.line)?;
     }
     std::fs::write(folder.join("ROOMS.TXT"), index)?;
     Ok(())
@@ -105,17 +127,20 @@ pub fn write_states(states: &[State], folder: &Path) -> Res<()> {
 pub fn sheet(states: &[State], path: &Path) -> Res<()> {
     const COLUMNS: usize = 3;
     const GAP: usize = 8;
+    const TILE: usize = ROOM_HIGH + PANEL_HIGH;
     let rows = states.len().div_ceil(COLUMNS).max(1);
-    let (width, height) = (COLUMNS * WIDE + (COLUMNS + 1) * GAP, rows * ROOM_HIGH + (rows + 1) * GAP);
+    let (width, height) = (COLUMNS * WIDE + (COLUMNS + 1) * GAP, rows * TILE + (rows + 1) * GAP);
     let mut rgb = vec![40u8; width * height * 3];
     for (n, state) in states.iter().enumerate() {
-        let mut picture = Vec::with_capacity(ROOM_BYTES * 3);
-        rgb_of(&state.bin, &mut picture)?;
-        let (left, top) = (GAP + (n % COLUMNS) * (WIDE + GAP), GAP + (n / COLUMNS) * (ROOM_HIGH + GAP));
-        for y in 0..ROOM_HIGH {
+        check_sizes(&state.bin, &state.panel)?;
+        let mut tile = Vec::with_capacity(WIDE * TILE * 3);
+        rgb_of(&state.bin[..768], &state.bin[768..], &mut tile);
+        rgb_of(&state.bin[..768], &state.panel, &mut tile);
+        let (left, top) = (GAP + (n % COLUMNS) * (WIDE + GAP), GAP + (n / COLUMNS) * (TILE + GAP));
+        for y in 0..TILE {
             let from = y * WIDE * 3;
             let to = ((top + y) * width + left) * 3;
-            rgb[to..to + WIDE * 3].copy_from_slice(&picture[from..from + WIDE * 3]);
+            rgb[to..to + WIDE * 3].copy_from_slice(&tile[from..from + WIDE * 3]);
         }
     }
     write_png(path, width, height, &rgb)
@@ -135,14 +160,18 @@ mod tests {
     #[test]
     fn the_story_begins_in_a_real_room() {
         let story = read_story(Path::new("../../story/first")).unwrap();
-        let (room, pic) = draw_start(story, Path::new("../../assets")).unwrap();
-        assert!(!room.is_empty());
-        let bin = pack(&pic);
+        let shot = draw_start(story, Path::new("../../assets")).unwrap();
+        assert!(!shot.room.is_empty());
+        let (bin, panel) = pack(&shot.picture, &shot.panel);
         assert_eq!(bin.len(), BIN_SIZE);
+        assert_eq!(panel.len(), PANEL_BYTES);
         assert_eq!(&bin[..3], &dac(0));
         let mut seen = [false; 256];
         bin[768..].iter().for_each(|&i| seen[i as usize] = true);
         assert!(seen.iter().filter(|s| **s).count() > 8, "the room should have more than a few colours");
+        let mut seen_panel = [false; 256];
+        panel.iter().for_each(|&i| seen_panel[i as usize] = true);
+        assert!(seen_panel.iter().filter(|s| **s).count() > 3, "the panel should show the name of the room in letters");
     }
 
     #[test]
@@ -151,7 +180,7 @@ mod tests {
         let walkthrough = std::fs::read_to_string("../../story/first/walkthrough.txt").unwrap();
         let states = walk::states(story, Path::new("../../assets"), &walkthrough).unwrap();
         assert!(states.len() >= 3, "the walkthrough shows a few states at least");
-        assert!(states.iter().all(|s| s.bin.len() == BIN_SIZE));
+        assert!(states.iter().all(|s| s.bin.len() == BIN_SIZE && s.panel.len() == PANEL_BYTES));
         assert_eq!(states[0].line, 0);
     }
 

@@ -1,7 +1,7 @@
 //! A palette of 256 colours for each room, by median cut: the colours of the room's dots are cut into boxes, each box with about half
 //! the dots of the box it came from, and each box gives its mean colour. Index 0 is black, the colour of a transparent dot.
 
-use crate::{BIN_SIZE, ROOM_HIGH, WIDE};
+use crate::BIN_SIZE;
 use adv_view::pixels::Pic;
 use std::collections::HashMap;
 
@@ -10,12 +10,12 @@ type Colour = [u8; 3];
 /// Boxes at most: the 255 colours after black.
 const BOXES: usize = 255;
 
-/// The dots of a picture: the 8-bit colour of each, or None where it is transparent.
+/// The dots of a picture, row by row: the 8-bit colour of each, or None where it is transparent.
 fn dots(pic: &Pic) -> Vec<Option<Colour>> {
-    let mut out = Vec::with_capacity(WIDE * ROOM_HIGH);
-    for y in 0..ROOM_HIGH {
-        for x in 0..WIDE {
-            let [r, g, b, a] = pic.at(x as i32, y as i32);
+    let mut out = Vec::with_capacity((pic.w * pic.h) as usize);
+    for y in 0..pic.h {
+        for x in 0..pic.w {
+            let [r, g, b, a] = pic.at(x, y);
             out.push((a >= 128).then_some([r, g, b]));
         }
     }
@@ -84,23 +84,25 @@ fn nearest(palette: &[Colour], c: Colour) -> u8 {
     palette.iter().enumerate().min_by_key(|(i, p)| (distance(*p), *i)).map_or(0, |(i, _)| i as u8)
 }
 
-/// `ROOM.BIN` of a picture: the palette of the room as 6-bit values of the VGA DAC, then one index a dot, row by row.
-/// Transparent dots are index 0, which is black.
-pub fn pack(pic: &Pic) -> Vec<u8> {
-    let dots = dots(pic);
-    let palette = palette_of(&dots);
-    let mut out = Vec::with_capacity(BIN_SIZE);
-    for c in &palette {
-        out.extend(c.map(|v| ((v as u32 * 63 + 127) / 255) as u8));
-    }
+/// `ROOM.BIN` and `PANEL.BIN` of a room and its panel. The palette is made of the dots of both, so the panel's colours are in it.
+/// `ROOM.BIN`: the palette as 6-bit values of the VGA DAC, then one index a dot of the room, row by row. `PANEL.BIN`: one index a
+/// dot of the panel, row by row. Transparent dots are index 0, which is black.
+pub fn pack(room: &Pic, panel: &Pic) -> (Vec<u8>, Vec<u8>) {
+    let (room_dots, panel_dots) = (dots(room), dots(panel));
+    let all: Vec<Option<Colour>> = room_dots.iter().chain(panel_dots.iter()).copied().collect();
+    let palette = palette_of(&all);
     let mut known: HashMap<Colour, u8> = HashMap::new();
-    for dot in &dots {
-        out.push(match dot {
-            None => 0,
-            Some(c) => *known.entry(*c).or_insert_with(|| nearest(&palette, *c)),
-        });
+    let mut index = |dot: &Option<Colour>| match dot {
+        None => 0,
+        Some(c) => *known.entry(*c).or_insert_with(|| nearest(&palette, *c)),
+    };
+    let mut bin = Vec::with_capacity(BIN_SIZE);
+    for c in &palette {
+        bin.extend(c.map(|v| ((v as u32 * 63 + 127) / 255) as u8));
     }
-    out
+    bin.extend(room_dots.iter().map(&mut index));
+    let panel_bytes: Vec<u8> = panel_dots.iter().map(&mut index).collect();
+    (bin, panel_bytes)
 }
 
 #[cfg(test)]

@@ -143,7 +143,8 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
 | 4 Show `ROOM.BIN`: `dos/room/room.asm` (NASM, uses `dos/lib/modex.inc`) in DOSBox; `shot.py ... ROOM.BIN` checks the dump dot by dot and the palette; panel black | done: job `room-show` green in run `51397980990` (commit dc12dbf); checker passed | 51397980990 | artifact `dos-room-show`: `room-shot.png` looked at, same quay as the packer's preview |
 | 5 All rooms: `dos-pack rooms` replays the walkthrough and writes each room state (`R000.BIN` to `R042.BIN`, `ROOMS.TXT`) | done: job `rooms` green in run `51403990315` (commit eccc07f); 43 states of quay, shed and lamproom, each dump checked dot by dot | 51403990315 | artifact `dos-rooms`: `rooms.png` (sheet) and `shots/R000.png` to `R042.png` looked at: every state from the walkthrough, lamp room included |
 | 5b Palette per room: median cut, 256 colours per room (`dos/pack/src/palette.rs`), same `ROOM.BIN` layout | done in the same run: the 43 states carry 43 palettes; checks green | 51403990315 | the sheet above is drawn with the room's own palettes |
-| 6 to 15 | not started | none | none |
+| 6 Panel: rows 180 to 239 carry the room's label and the sentence being said (`dos/pack/src/panel.rs`), packed as `PANEL.BIN` with the room's palette; `ROOM.COM` reads it row by row; `shot.py` checks the panel rows | written and pushed; not yet checked in CI (the run is named in the next line once it is known) | pending | pending |
+| 6 to 15 | 7 to 15 not started (7a: licence rows above written, nothing linked) | none | none |
 
 Task 5 was approved by the orchestrator: the rooms are reached by playing the walkthrough steps (as the Amiga packer does).
 Task 5b (per-room palette) is ordered before the game itself (tasks 8 and 10).
@@ -152,10 +153,13 @@ Task 5b (per-room palette) is ordered before the game itself (tasks 8 and 10).
 
 Nothing is linked yet. Task 7 must not start until each row below is checked against the licence text itself.
 
-| Host | What the search found (2026-12-23) | Verified? | May the game be sold with it? |
-|---|---|---|---|
-| CWSDPMI (DJGPP) | nothing found on its licence or on any exception | no | **unknown**. Do not ship it until its licence file is read |
-| DOS/32A (Liberty Edition, 2002, source included) | "Apache-like" licence, unrestricted royalty-free distribution including commercial products (per a project readme); conditions: keep the copyright notice and disclaimer in binaries, say in the end-user documentation that the product uses DOS/32 Advanced DOS Extender technology, derived products may not use the names "DOS/32A" or "DOS/32 Advanced". Last release 9.1.2 (2006), development inactive | no: from search summaries; the full text is at `scancode-licensedb.aboutcode.org/dos32a-extender.LICENSE` and the archived original at `dos32a.narechk.net` | **probably yes**, if those conditions are kept; to confirm from the full text |
-| DOSBox's own DPMI | not a DPMI host we can ship; only for CI | n/a | n/a |
+Read on 2026-12-23 from the files themselves (not from search summaries). Nothing is linked yet.
 
-The next step for task 7a: read the full CWSDPMI licence file (from the DJGPP distribution, not from a summary) and the DOS/32A text; write the result here.
+| Host | The file read | What it says | May the game be sold with it? |
+|---|---|---|---|
+| CWSDPMI r7 (DJGPP, Charles Sandmann, 2010) | `bin/cwsdpmi.doc` in `csdpmi7b.zip` from `https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip` (the licence is the top of this document) | "The files in this binary distribution may be redistributed under the GPL (with source) or without the source code provided". Conditions: CWSDPMI.EXE and CWSDPR0.EXE are not modified except via CWSPARAM; CWSDSTUB.EXE is not modified except via CWSPARAM or STUBEDIT; users are told they may have the source and binary updates; the distributor names a site for the source. There is no exclusion of commercial use in this text. | **yes, with those conditions**: ship the unmodified `CWSDPMI.EXE`, this document, and a line in the end-user docs naming a source site. Two things to settle with the owner before linking: this is not a standard licence, and the GPL option is only needed if the source is shipped. |
+| DOS/32A (DOS/32 Advanced DOS Extender, Narech K., last release 9.1.2) | `LICENSE` in the upstream source repository `https://github.com/abbec/dos32a` (raw file, © 1996-2006 Narech K.; the site `dos32a.narechk.net` is gone). The copy at scancode-licensedb lacks the copyright line. | A BSD-style licence, not Apache: source and binary redistribution with or without modification; keep the copyright notice and the disclaimer; the end-user documentation (or the software itself) states "This product uses DOS/32 Advanced DOS Extender technology."; products derived from it may not be called "DOS/32A" or "DOS/32 Advanced". No commercial exclusion. | **yes, with those conditions**. It is an extender, not only a host: it would also need checking for its own runtime files if used. |
+| DOSBox's own DPMI | not a host we ship; only for CI | n/a | n/a |
+
+Decision for task 7: nothing is linked yet, and the 32-bit step is not started. Before task 7 links either one, the owner should say which
+one the game uses. CWSDPMI is the common choice for DJGPP-style programs; DOS/32A's licence is simpler to read.
