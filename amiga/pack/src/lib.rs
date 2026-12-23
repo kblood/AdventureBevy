@@ -9,6 +9,7 @@ mod palette;
 mod panel;
 pub mod pictures;
 pub mod preview;
+pub mod split;
 pub mod story;
 
 use adv_contract::{Stmt, Story};

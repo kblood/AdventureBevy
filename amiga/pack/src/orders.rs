@@ -90,6 +90,45 @@ pub fn orders(story: &Story, names: &Names, steps: &str, more: &str) -> Res<Stri
     }
 }
 
+/// The room of the hero after each step of the walkthrough, as the rules of the PC play it: what the splitter of the disks
+/// needs. The steps are run as in `orders`, without the orders.
+pub fn visits(story: &Story, names: &Names, steps: &str) -> Res<Vec<u8>> {
+    let mut game = Game::new(Arc::new(story.clone()), 1);
+    let mut out = vec![];
+    for (nr, line) in steps.lines().enumerate() {
+        let parsed = parse_steps(line).map_err(|f| format!("line {}: {f:?}", nr + 1))?;
+        let Some((_, step)) = parsed.into_iter().next() else { continue };
+        if !matches!(step, Step::Wait(_) | Step::Shot(_)) {
+            let mut left = REST;
+            while game.busy() && left > 0 {
+                game.tick(0.02);
+                left -= 1;
+            }
+        }
+        let input = match step {
+            Step::Act { verb, target, with } => Some(Input::Act { verb, target, with }),
+            Step::Choose(text) => {
+                let all = game.scene().choices;
+                let at = all.iter().position(|c| c.text.starts_with(&text)).ok_or(format!("line {}: no such choice", nr + 1))?;
+                Some(Input::Choose(at))
+            }
+            Step::Go(at) => Some(Input::Go(at)),
+            Step::Expect(e) if !game.holds(&e) => return Err(format!("line {}: does not hold on the PC", nr + 1).into()),
+            Step::Expect(_) | Step::Wait(_) | Step::Shot(_) => None,
+            Step::Next => Some(Input::NextLine),
+            Step::Skip => Some(Input::SkipScene),
+            Step::Settings | Step::Set { .. } => return Err(format!("line {}: not on the Amiga", nr + 1).into()),
+        };
+        if let Some(input) = input
+            && !game.try_input(input)
+        {
+            return Err(format!("line {}: can not be done now", nr + 1).into());
+        }
+        out.push(Names::nr(&names.rooms, &game.scene().room)?);
+    }
+    Ok(out)
+}
+
 /// Where the hero is and what they carry.
 fn state(game: &Game, names: &Names) -> Res<String> {
     let scene = game.scene();
