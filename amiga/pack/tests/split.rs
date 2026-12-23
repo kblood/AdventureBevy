@@ -73,14 +73,14 @@ fn a_fixed_number_of_disks_is_made_as_equal_as_the_rooms_allow() {
 fn a_room_too_big_for_a_disk_is_reported() {
     let groups = [room(0, 2000), room(1, 10)];
     let p = plan(&groups, &[0, 1], BIG, None, &BTreeMap::new());
-    assert!(p.faults.iter().any(|f| f.contains("room 0")), "{:?}", p.faults);
+    assert!(p.faults.iter().any(|f| f.text.contains("room 0")), "{:?}", p.faults);
 }
 
 #[test]
 fn too_many_disks_asked_for_is_reported() {
     let groups: Vec<Group> = (0..4).map(|r| room(r, 900)).collect();
     let p = plan(&groups, &[0, 1, 2, 3], BIG, Some(2), &BTreeMap::new());
-    assert!(p.faults.iter().any(|f| f.contains("does not fit on 2 disks")), "{:?}", p.faults);
+    assert!(p.faults.iter().any(|f| f.text.contains("does not fit on 2 disks")), "{:?}", p.faults);
 }
 
 #[test]

@@ -25,6 +25,13 @@ pub struct Space {
     pub next: usize,
 }
 
+/// Something that does not fit, for the report: `code` is for the editor, `text` for people.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fault {
+    pub code: &'static str,
+    pub text: String,
+}
+
 /// Where the rooms lie.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Plan {
@@ -37,7 +44,7 @@ pub struct Plan {
     /// The changes before any copy was made.
     pub changes_first: usize,
     /// Things that do not fit, or that the override asks for in vain.
-    pub faults: Vec<String>,
+    pub faults: Vec<Fault>,
 }
 
 impl Plan {
@@ -99,7 +106,7 @@ pub fn plan(groups: &[Group], walk: &[u8], space: Space, disks: Option<usize>, p
         }
     }
     if common > space.first {
-        plan.faults.push(format!("the parts that no room needs take {common} bytes, disk 1 has room for {}", space.first));
+        plan.faults.push(Fault { code: "common-too-big", text: format!("the parts that no room needs take {common} bytes, disk 1 has room for {}", space.first) });
     }
     let cap = |d: usize| if d == 0 { space.first } else { space.next };
     // Rooms in the order of the walk, then those it does not visit.
@@ -128,7 +135,8 @@ pub fn plan(groups: &[Group], walk: &[u8], space: Space, disks: Option<usize>, p
             plan.used[disk] += size;
             plan.rooms.insert(room, vec![disk]);
             if plan.used[disk] > cap(disk) {
-                plan.faults.push(format!("room {room} is put on disk {} by the override, which has room for {}", disk + 1, cap(disk)));
+                let text = format!("room {room} is put on disk {} by the override, which has room for {}", disk + 1, cap(disk));
+                plan.faults.push(Fault { code: "override-too-big", text });
             }
             continue;
         }
@@ -145,10 +153,12 @@ pub fn plan(groups: &[Group], walk: &[u8], space: Space, disks: Option<usize>, p
         }
         if plan.used[at] + size > cap(at) {
             if size > cap(at) {
-                plan.faults.push(format!("room {room} takes {size} bytes, a disk has room for {}", cap(at)));
+                let text = format!("room {room} takes {size} bytes, a disk has room for {}", cap(at));
+                plan.faults.push(Fault { code: "room-too-big", text });
             } else {
                 let n = disks.unwrap_or(at + 1);
-                plan.faults.push(format!("the story does not fit on {n} disks: room {room} has no disk left"));
+                let text = format!("the story does not fit on {n} disks: room {room} has no disk left");
+                plan.faults.push(Fault { code: "no-disk-left", text });
             }
         }
         plan.used[at] += size;
@@ -157,7 +167,8 @@ pub fn plan(groups: &[Group], walk: &[u8], space: Space, disks: Option<usize>, p
     if let Some(n) = disks
         && plan.used.len() > n
     {
-        plan.faults.push(format!("the story does not fit on {n} disks, it takes {}", plan.used.len()));
+        let text = format!("the story does not fit on {n} disks, it takes {}", plan.used.len());
+        plan.faults.push(Fault { code: "too-many-disks", text });
     }
     while disks.is_some_and(|n| plan.used.len() < n) {
         plan.used.push(0);
