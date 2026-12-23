@@ -1,13 +1,17 @@
 # The editor
 
-It opens a story, shows its rooms as the game draws them, and changes them with the mouse. No coordinates to write by hand.
+Makes a whole adventure game: rooms, people, things, talks and what happens, by mouse. Nothing has to be written by hand.
 
-**Start it.** From the Windows build: double-click `Editor.cmd`. Or, for any story:
+**Start it.** From the Windows build: double-click `Editor.cmd`. The first page makes a new game, opens one you had before, or shows the
+example. A new game has one room and a hero and can be played at once. It gets a folder of its own, usually in
+`Documents/AdventureBevy games`. A folder can also be dropped on the window, or named: `AdventureBevy --edit story/first`.
 
-    AdventureBevy --edit story/first
+**Help** (F1) says what can be done where you are.
 
 The `.adv` files and the pictures in `assets` stay the only truth. There is no project file. Saving changes only the lines you have
 changed: your comments, order and line breaks stay. Nothing is written before you press **Save** (Ctrl+S).
+
+Work that was not saved is put aside every few seconds. If the power goes, the editor offers it the next time you open the game.
 
 ## The window
 - **Left**: everything in the story. `+` makes a new room, person, item or talk.

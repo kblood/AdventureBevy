@@ -11,7 +11,7 @@ pub mod preview;
 pub mod project;
 pub mod tree;
 
-pub use project::{Edit, Project, Trouble};
+pub use project::{Edit, Fresh, Project, Trouble};
 pub use tree::{Part, Piece, Val};
 
 /// A number as a story writes it: no more digits than needed.
@@ -49,4 +49,29 @@ pub fn good_name(name: &str) -> Result<(), String> {
         return Err(format!("`{name}` is a word of the language"));
     }
     Ok(())
+}
+
+/// A name for a thing that is shown like this: `Brass bell!` becomes `brass_bell`. Letters outside ASCII are left out or, where
+/// there is a usual way, written with others.
+pub fn name_for(label: &str, otherwise: &str) -> String {
+    let mut out = String::new();
+    for c in label.to_lowercase().chars() {
+        match c {
+            'a'..='z' | '0'..='9' => out.push(c),
+            '\u{e6}' | '\u{e4}' => out.push_str("ae"),
+            '\u{f8}' | '\u{f6}' => out.push_str("oe"),
+            '\u{e5}' => out.push_str("aa"),
+            '\u{fc}' => out.push_str("ue"),
+            '\u{df}' => out.push_str("ss"),
+            '\u{e8}'..='\u{eb}' => out.push('e'),
+            '\'' => {}
+            _ if out.ends_with('_') || out.is_empty() => {}
+            _ => out.push('_'),
+        }
+    }
+    let out = out.trim_end_matches('_');
+    if out.is_empty() {
+        return otherwise.into();
+    }
+    if good_name(out).is_ok() { out.into() } else { format!("a_{out}") }
 }

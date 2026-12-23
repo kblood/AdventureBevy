@@ -240,7 +240,7 @@ impl Editor {
                 }
             }
             if ui.button("Picture ...").on_hover_text("Brings a picture into this room: as its background, or as a layer. You can also drop the file on the window.").clicked() {
-                self.ask_picture();
+                self.ask_file(crate::run::Pick::Picture);
             }
         });
         ui.horizontal_wrapped(|ui| {

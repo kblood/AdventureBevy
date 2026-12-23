@@ -443,14 +443,7 @@ impl Project {
 
     /// A name nobody has yet: this one, or with a number.
     pub fn fresh_name(&self, wanted: &str) -> String {
-        let mut base: String = wanted.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
-        while base.contains("__") {
-            base = base.replace("__", "_");
-        }
-        base = base.trim_matches('_').to_owned();
-        if base.is_empty() || crate::good_name(&base).is_err() {
-            base = format!("a_{base}").trim_end_matches('_').to_owned();
-        }
+        let base = crate::name_for(wanted, "a_thing");
         let taken = |n: &str| {
             ["room", "object", "actor", "item", "talk", "script", "var", "verb"].iter().any(|w| self.find(&Id::new(w, n)).is_some())
         };

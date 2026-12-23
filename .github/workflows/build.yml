@@ -75,6 +75,10 @@ jobs:
         run: |
           chmod +x amiga-tools/ami-pack && mkdir -p test-results
           timeout 300 ./target/release/AdventureBevy --edit story/first --shots story/first/edit.txt --out test-results
+          timeout 200 ./target/release/AdventureBevy --edit --shots crates/adv-editor/tours/new.txt --out test-results/new
+          mapfile -t new < test-results/new/plays-at-once/args.txt
+          printf 'look way_out\nshot new-06-played\nuse way_out\n' > new.txt
+          timeout 200 ./target/release/AdventureBevy "${new[@]}" --shots new.txt --out test-results/new
           mapfile -t here < test-results/here/args.txt
           printf 'wait 1\nshot edit-20-played-from-here\ngo 171 157\nwait 1\nshot edit-21-played-behind\n' > here.txt
           timeout 200 ./target/release/AdventureBevy "${here[@]}" --shots here.txt --out test-results
@@ -99,7 +103,7 @@ jobs:
         run: |
           (cd amiga && cargo build --release --locked -p ami-pack)
           mkdir dist && cp target/release/AdventureBevy.exe dist/ && cp -r assets story LICENSE-* README.md docs/CREDITS.md docs/EDITOR.md dist/
-          printf '@start "" "%%~dp0AdventureBevy.exe" --edit "%%~dp0story\\first"\r\n' > dist/Editor.cmd
+          printf '@start "" "%%~dp0AdventureBevy.exe" --edit\r\n' > dist/Editor.cmd
       - uses: actions/download-artifact@v4
         with: { name: amiga-tools-linux, path: dist/amiga-tools }
       - shell: bash
@@ -111,7 +115,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p test-results && cp -r art dist/
-          (cd dist && timeout 400 ./AdventureBevy.exe --edit story/first --shots story/first/edit.txt --out ../test-results)
+          (cd dist && timeout 400 ./AdventureBevy.exe --edit story/first --shots story/first/edit.txt --out ../test-results
+            timeout 200 ./AdventureBevy.exe --edit --shots ../crates/adv-editor/tours/new.txt --out ../test-results)
           cat "$LOCALAPPDATA/AdventureBevy/log.txt" || true
           ls -l test-results test-results/build
       - uses: actions/upload-artifact@v4

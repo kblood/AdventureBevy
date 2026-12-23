@@ -98,10 +98,10 @@ fn draw(mut contexts: EguiContexts, mut desk: ResMut<Desk>) -> Result {
 }
 
 fn dropped(mut files: MessageReader<FileDragAndDrop>, mut desk: ResMut<Desk>) {
-    for f in files.read() {
-        if let FileDragAndDrop::DroppedFile { path_buf, .. } = f {
-            desk.get().dropped(path_buf);
-        }
+    let one = |f: &FileDragAndDrop| if let FileDragAndDrop::DroppedFile { path_buf, .. } = f { Some(path_buf.clone()) } else { None };
+    let list: Vec<PathBuf> = files.read().filter_map(one).collect();
+    if !list.is_empty() {
+        desk.get().dropped(&list);
     }
 }
 

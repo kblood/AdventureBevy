@@ -1,0 +1,14 @@
+# A new game from nothing, with the mouse and the keys.
+shot new-01-start
+fill "new title" "The Mill"
+fill "new hero" "Ida Marsh"
+fill "new first" "The Mill Yard"
+shot new-02-named
+press "Make the game"
+shot new-03-made
+press "? Help"
+shot new-04-help
+press "? Help"
+play plays-at-once
+press "Games"
+shot new-05-recent

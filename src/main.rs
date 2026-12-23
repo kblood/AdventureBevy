@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! AdventureBevy [--story story/first] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder]
-//! AdventureBevy --edit story/first [--size WxH] [--shots file --out folder]
+//! AdventureBevy --edit [story/first] [--size WxH] [--shots file --out folder]
 //!
 //! Plays a story in a window, or opens it in the editor (docs/EDITOR.md). With `--shots` it needs no window, makes no sound, plays the
 //! steps of the file, writes a PNG for each `shot` and ends: 0 when all went well, 1 when something in the file did not hold, 2 when the story or the file can not be read.
@@ -22,7 +22,7 @@ use std::{
 
 const SIZE: (u32, u32) = (1280, 720);
 const USE: &str =
-    "AdventureBevy [--story folder] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder], or --edit folder";
+    "AdventureBevy [--story folder] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder], or --edit [folder]";
 
 /// Whether there is no console to speak to.
 const MUTE: bool = cfg!(all(windows, not(debug_assertions)));
@@ -82,15 +82,25 @@ fn usual() -> PathBuf {
 
 /// Opens the editor instead of the game.
 fn edit(
-    folder: &Path,
+    folder: Option<&Path>,
     assets: Option<PathBuf>,
     size: Option<(u32, u32)>,
     shots: Option<PathBuf>,
     out: &Path,
+    own: Option<PathBuf>,
 ) -> Result<Start, Vec<String>> {
-    let place = open::find(folder).ok_or_else(|| vec![format!("{}: there is no such folder", folder.display())])?;
-    let assets = assets.or_else(|| open::assets(Some(&place))).unwrap_or_else(|| place.join("assets"));
-    let editor = Editor::open(&place, &assets).map_err(|e| vec![e])?;
+    // Pictures of the editor must not depend on what somebody has done with it before, and leave nothing behind.
+    let own = if shots.is_some() { Some(out.join("own")) } else { own };
+    let editor = match folder {
+        None => Editor::home(own.clone(), shots.is_some().then(|| out.join("games"))),
+        Some(folder) => {
+            let place = open::find(folder).ok_or_else(|| vec![format!("{}: there is no such folder", folder.display())])?;
+            let assets = assets.or_else(|| open::assets(Some(&place))).unwrap_or_else(|| place.join("assets"));
+            let mut editor = Editor::open(&place, &assets).map_err(|e| vec![e])?;
+            editor.keep(own);
+            editor
+        }
+    };
     let shots = match shots {
         None => None,
         Some(file) => {
@@ -105,13 +115,14 @@ fn edit(
 
 fn options(args: &[String], own: Option<PathBuf>) -> Result<Start, Vec<String>> {
     let (mut story, mut shots, mut out) = (None, None, PathBuf::from("test-results"));
-    let (mut editing, mut named, mut over): (Option<PathBuf>, Option<PathBuf>, Option<PathBuf>) = (None, None, None);
+    let (mut editing, mut named, mut over): (Option<Option<PathBuf>>, Option<PathBuf>, Option<PathBuf>) = (None, None, None);
     let (mut asked, mut sharp, mut silent, mut look) = (None, false, false, None);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut value = || rest.next().ok_or_else(|| vec![format!("{arg} needs a value"), USE.to_owned()]);
         match arg.as_str() {
-            "--edit" => editing = Some(PathBuf::from(value()?)),
+            // Without a folder the editor asks which game.
+            "--edit" => editing = Some(rest.clone().next().filter(|a| !a.starts_with("--")).and_then(|_| rest.next()).map(PathBuf::from)),
             "--assets" => named = Some(std::path::absolute(value()?).unwrap_or_default()),
             "--over" => over = Some(PathBuf::from(value()?)),
             "--own" => drop(value()?),
@@ -130,7 +141,7 @@ fn options(args: &[String], own: Option<PathBuf>) -> Result<Start, Vec<String>> 
     }
 
     if let Some(folder) = editing {
-        return edit(&folder, named, asked, shots, &out);
+        return edit(folder.as_deref(), named, asked, shots, &out, own);
     }
     let size = asked.unwrap_or(SIZE);
 

@@ -27,7 +27,7 @@ fn write(path: &Path, bytes: &[u8]) -> Res<()> {
 }
 
 /// Every file below a folder, by its name relative to it with `/`.
-fn files_in(folder: &Path) -> Res<Vec<String>> {
+pub(crate) fn files_in(folder: &Path) -> Res<Vec<String>> {
     let mut out = Vec::new();
     let mut open = vec![String::new()];
     while let Some(inner) = open.pop() {
@@ -54,27 +54,45 @@ pub(crate) const HAS_DIALOGS: bool = cfg!(windows);
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pick {
     Picture,
+    /// Where to build.
     Folder,
+    /// A game to open.
+    Game,
+    /// Where to make a new one.
+    NewIn,
+}
+
+impl Pick {
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Pick::Picture => "A picture for this room",
+            Pick::Folder => "Where to build",
+            Pick::Game => "The folder of a game",
+            Pick::NewIn => "Where to make the new game",
+        }
+    }
 }
 
 /// A dialog of the system for files, open beside the editor.
 pub(crate) struct Picker {
     kind: Pick,
-    answer: Receiver<Option<PathBuf>>,
+    answer: Receiver<Vec<PathBuf>>,
 }
 
 #[cfg(windows)]
-fn dialog(kind: Pick) -> Option<PathBuf> {
-    match kind {
-        Pick::Picture => rfd::FileDialog::new().set_title("A picture for this room").add_filter("Pictures", &import::ENDINGS).pick_file(),
-        Pick::Folder => rfd::FileDialog::new().set_title("Where to build").pick_folder(),
-    }
+fn dialog(kind: Pick) -> Vec<PathBuf> {
+    let ask = rfd::FileDialog::new().set_title(kind.title());
+    let found = match kind {
+        Pick::Picture => ask.add_filter("Pictures", &import::ENDINGS).pick_file(),
+        Pick::Folder | Pick::Game | Pick::NewIn => ask.pick_folder(),
+    };
+    found.into_iter().collect()
 }
 
 #[cfg(not(windows))]
-fn dialog(_: Pick) -> Option<PathBuf> {
+fn dialog(_: Pick) -> Vec<PathBuf> {
     let _ = import::ENDINGS;
-    None
+    Vec::new()
 }
 
 // ---------- trying ----------
@@ -94,19 +112,27 @@ impl Editor {
         }
     }
 
-    fn picked(&mut self, ctx: &Context) {
+    pub(crate) fn picked(&mut self, ctx: &Context) {
         let Some(picker) = &self.picker else { return };
         match picker.answer.try_recv() {
             Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
-            Ok(Some(path)) if picker.kind == Pick::Picture => {
+            Ok(list) => {
+                let kind = picker.kind;
                 self.picker = None;
-                self.import(&path);
+                self.took(kind, list);
             }
-            Ok(Some(path)) => {
-                self.picker = None;
-                self.build.out = path.display().to_string();
-            }
-            _ => self.picker = None,
+            Err(TryRecvError::Disconnected) => self.picker = None,
+        }
+    }
+
+    /// Files or a folder were chosen. Nothing: somebody has changed their mind.
+    pub(crate) fn took(&mut self, kind: Pick, list: Vec<PathBuf>) {
+        let Some(path) = list.first().cloned() else { return };
+        match kind {
+            Pick::Picture => self.import(&path),
+            Pick::Folder => self.build.out = path.display().to_string(),
+            Pick::Game => self.then(crate::dialogs::Then::Open(path)),
+            Pick::NewIn => self.new_in(&path),
         }
     }
 
@@ -171,7 +197,6 @@ impl Editor {
     }
 
     pub(crate) fn trial_goes_on(&mut self, ctx: &Context) {
-        self.picked(ctx);
         let Some(trial) = &mut self.trial else { return };
         match trial.child.try_wait() {
             Ok(None) => ctx.request_repaint_after(Duration::from_millis(500)),

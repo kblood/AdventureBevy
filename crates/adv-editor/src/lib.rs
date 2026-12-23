@@ -8,6 +8,8 @@
 pub mod cut;
 mod dialogs;
 mod forms;
+mod help;
+mod home;
 pub mod import;
 mod room;
 pub mod run;
@@ -29,11 +31,13 @@ use egui::{Color32, Context, Key, Modifiers, RichText, Ui};
 use stage::{Figure, Shown};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
+    /// No game is open yet.
+    Home,
     Room,
     Text,
     Build,
@@ -115,6 +119,16 @@ pub struct Editor {
     trial: Option<run::Trial>,
     picker: Option<run::Picker>,
     build: run::Build,
+    /// The folder in which the editor remembers things from one time to the next.
+    own: Option<PathBuf>,
+    home: home::Home,
+    /// The version of the project that was put aside in case the editor ends without a word, and the one that changed last, and when.
+    put_aside: u64,
+    changed: (u64, f64),
+    help: bool,
+    /// For a tour: the words on the screen and where they stand, and the field it wants to write in.
+    seen: Option<Vec<(String, egui::Rect)>>,
+    focus: Option<egui::Id>,
     /// The window may be closed.
     pub done: bool,
     title: String,
@@ -133,16 +147,51 @@ fn held(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     ui.advance_cursor_after_rect(rect);
 }
 
+/// Every text that is to be seen, the topmost layer first.
+fn words_on(ctx: &Context) -> Vec<(String, egui::Rect)> {
+    let layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    let mut out = Vec::new();
+    fn texts(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(String, egui::Rect)>) {
+        match shape {
+            egui::Shape::Text(t) => {
+                let rect = t.visual_bounding_rect().intersect(clip);
+                if rect.is_positive() && !t.galley.text().trim().is_empty() {
+                    out.push((t.galley.text().trim().to_owned(), rect));
+                }
+            }
+            egui::Shape::Vec(list) => list.iter().for_each(|s| texts(s, clip, out)),
+            _ => {}
+        }
+    }
+    ctx.graphics(|g| {
+        // Panels are drawn below everything that lies over them.
+        for layer in layers.iter().rev().copied().filter(|l| *l != egui::LayerId::background()).chain([egui::LayerId::background()]) {
+            g.get(layer).into_iter().flat_map(|l| l.all_entries()).for_each(|e| texts(&e.shape, e.clip_rect, &mut out));
+        }
+    });
+    out
+}
+
 impl Editor {
     pub fn open(folder: &Path, assets: &Path) -> Result<Editor, String> {
-        let project = Project::open(folder, assets)?;
+        Ok(Editor::with(Project::open(folder, assets)?))
+    }
+
+    fn with(project: Project) -> Editor {
         let start = project.puts().iter().find(|(f, p)| p.who == project.story.hero && project.at_start(f, p));
         let room = start.map(|(_, p)| p.room.clone()).filter(|r| project.room(r).is_some());
         let room = room.or(project.story.rooms.keys().next().cloned()).unwrap_or_default();
         let text_file = project.story_files().next().cloned().unwrap_or(File::Story(String::new()));
         let mut editor = Editor {
-            art: Art::new(assets),
+            art: Art::new(&project.assets),
             build: run::Build::new(&project),
+            put_aside: project.version,
+            changed: (project.version, 0.0),
+            own: None,
+            home: home::Home::default(),
+            help: false,
+            seen: None,
+            focus: None,
             project,
             drawn: None,
             page: Page::Room,
@@ -179,7 +228,7 @@ impl Editor {
             title: String::new(),
         };
         editor.enter(&room);
-        Ok(editor)
+        editor
     }
 
     /// Shows a room.
@@ -245,7 +294,7 @@ impl Editor {
 
     /// Whether something would be lost by closing now.
     pub fn unsaved(&self) -> bool {
-        !self.project.unsaved().is_empty() || self.waiting() > 0
+        self.opened() && (!self.project.unsaved().is_empty() || self.waiting() > 0)
     }
 
     /// Blocks that can not be taken over yet, because a brace is missing.
@@ -255,17 +304,40 @@ impl Editor {
 
     /// Somebody wants to close the window. It closes by itself when nothing is lost by it.
     pub fn close_wanted(&mut self) {
+        self.then(dialogs::Then::Quit);
+    }
+
+    /// Does what ends the work on this game, or asks first when something would be lost.
+    pub(crate) fn then(&mut self, then: dialogs::Then) {
         if self.unsaved() {
-            self.dialog = Some(dialogs::Dialog::Quit);
+            self.dialog = Some(dialogs::Dialog::Leave(then));
         } else {
-            self.done = true;
+            self.leave(then);
+        }
+    }
+
+    pub(crate) fn leave(&mut self, then: dialogs::Then) {
+        match then {
+            dialogs::Then::Quit => {
+                self.forget_aside();
+                self.done = true;
+            }
+            dialogs::Then::Home => self.close_game(),
+            dialogs::Then::Open(folder) => {
+                if let Err(e) = self.open_game(&folder) {
+                    self.dialog = Some(dialogs::Dialog::Tell("This can not be opened".into(), e));
+                }
+            }
         }
     }
 
     pub fn save(&mut self, over_others: bool) -> bool {
         match self.project.save(over_others) {
             Ok(list) if list.is_empty() => self.say("Nothing has changed since it was saved"),
-            Ok(list) => self.say(format!("Saved: {}", list.join(", "))),
+            Ok(list) => {
+                self.forget_aside();
+                self.say(format!("Saved: {}", list.join(", ")));
+            }
             Err(Trouble::Changed(files)) => {
                 self.dialog = Some(dialogs::Dialog::Changed(files));
                 return false;
@@ -341,14 +413,29 @@ impl Editor {
         self.shown.insert(object.into(), Shown { state: state.into(), visible: true });
     }
 
-    /// Files dropped on the window.
-    pub fn dropped(&mut self, path: &Path) {
-        self.import(path);
+    /// Files dropped on the window, together. What becomes of them is asked, by what is open.
+    pub fn dropped(&mut self, paths: &[PathBuf]) {
+        let Some(first) = paths.first() else { return };
+        if first.is_dir() {
+            self.then(dialogs::Then::Open(first.clone()));
+        } else if self.opened() {
+            self.import(first);
+        }
     }
 
     /// One frame.
     pub fn ui(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        if let Some(id) = self.focus.take() {
+            ctx.memory_mut(|m| m.request_focus(id));
+        }
+        self.pages(ui, &ctx);
+        if self.seen.is_some() {
+            self.seen = Some(words_on(&ctx));
+        }
+    }
+
+    fn pages(&mut self, ui: &mut Ui, ctx: &Context) {
         self.now = ctx.input(|i| i.time);
         let typing =
             ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_) | egui::Event::Paste(_) | egui::Event::Key { .. })));
@@ -358,12 +445,20 @@ impl Editor {
             }
             self.typed.0 = self.now;
         }
+        self.picked(ctx);
+        if !self.opened() {
+            egui::CentralPanel::default().show(ui, |ui| self.home_page(ui));
+            self.dialogs(ctx);
+            self.title = "AdventureBevy editor".into();
+            return;
+        }
         if self.dialog.is_none() {
-            self.keys(&ctx);
+            self.keys(ctx);
         }
         self.refresh();
-        self.trial_goes_on(&ctx);
-        self.build_goes_on(&ctx);
+        self.trial_goes_on(ctx);
+        self.build_goes_on(ctx);
+        self.put_aside();
 
         egui::Panel::top("top").show(ui, |ui| self.top(ui));
         egui::Panel::bottom("bottom").show(ui, |ui| self.status(ui));
@@ -378,8 +473,10 @@ impl Editor {
             Page::Room => self.room_page(ui),
             Page::Text => self.text_page(ui),
             Page::Build => self.build_page(ui),
+            Page::Home => {}
         });
-        self.dialogs(&ctx);
+        self.help_window(ctx);
+        self.dialogs(ctx);
 
         // A drag or a stay in a field is one step; it ends when neither goes on.
         if !ctx.input(|i| i.pointer.any_down()) && ctx.memory(|m| m.focused()).is_none() {
@@ -399,6 +496,9 @@ impl Editor {
         }
         if pressed(ctrl, Key::S) {
             self.save(false);
+        }
+        if pressed(Modifiers::NONE, Key::F1) {
+            self.help = !self.help;
         }
         if pressed(Modifiers::NONE, Key::F5) {
             self.play();
@@ -443,6 +543,10 @@ impl Editor {
     fn top(&mut self, ui: &mut Ui) {
         ui.add_space(3.0);
         ui.horizontal(|ui| {
+            if ui.button("Games").on_hover_text("Back to the first page: a new game, or another one").clicked() {
+                self.then(dialogs::Then::Home);
+                return;
+            }
             let unsaved = self.unsaved();
             if ui.add_enabled(unsaved, egui::Button::new("Save")).on_hover_text("Ctrl+S: writes only the files that have changed").clicked()
             {
@@ -483,6 +587,11 @@ impl Editor {
                 ui.label("Done before the game begins, one in a line:");
                 ui.label(RichText::new("get oil\nset cat_moved to yes\nstate crates to open").monospace().weak());
                 ui.add(egui::TextEdit::multiline(&mut self.before).code_editor().desired_rows(4).desired_width(270.0));
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.selectable_label(self.help, "? Help").on_hover_text("F1: what can be done here").clicked() {
+                    self.help = !self.help;
+                }
             });
         });
         ui.add_space(2.0);

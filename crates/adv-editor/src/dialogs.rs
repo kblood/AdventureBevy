@@ -13,17 +13,28 @@ use adv_edit::{
 };
 use adv_view::{HIGH, WIDE, pixels::Pic};
 use egui::{Context, RichText, TextEdit, Ui};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// What is to be done once the work on the open game is saved, or given up.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Then {
+    Quit,
+    /// To the first page.
+    Home,
+    Open(PathBuf),
+}
 
 pub(crate) enum Dialog {
-    Quit,
+    Leave(Then),
+    /// Work that was put aside when the editor ended without a word.
+    Aside(Vec<(File, Vec<u8>)>),
     /// These files were changed by somebody else.
     Changed(Vec<String>),
     Tell(String, String),
     New(New),
     Import(Box<Import>),
-    /// The path of a picture, where there is no dialog for files.
-    Path(String),
+    /// The path of a file, where there is no dialog for files.
+    Path(run::Pick, String),
 }
 
 pub(crate) struct New {
@@ -88,7 +99,8 @@ impl Editor {
         egui::Modal::new(id).show(ctx, |ui| {
             ui.set_max_width(560.0);
             keep = match dialog {
-                Dialog::Quit => self.quit_dialog(ui),
+                Dialog::Leave(then) => self.leave_dialog(ui, then),
+                Dialog::Aside(list) => self.aside_dialog(ui, list),
                 Dialog::Changed(files) => self.changed_dialog(ui, files),
                 Dialog::Tell(title, text) => {
                     ui.heading(&title);
@@ -97,7 +109,7 @@ impl Editor {
                 }
                 Dialog::New(new) => self.new_dialog(ui, new),
                 Dialog::Import(i) => self.import_dialog(ui, i),
-                Dialog::Path(path) => self.path_dialog(ui, path),
+                Dialog::Path(pick, path) => self.path_dialog(ui, pick, path),
             };
         });
         // Whoever clicks beside a question with work in it does not want to lose that; Esc is meant.
@@ -107,7 +119,30 @@ impl Editor {
         }
     }
 
-    fn quit_dialog(&mut self, ui: &mut Ui) -> Option<Dialog> {
+    fn aside_dialog(&mut self, ui: &mut Ui, list: Vec<(File, Vec<u8>)>) -> Option<Dialog> {
+        ui.heading("There is unsaved work from last time");
+        ui.label("The editor ended last time without saving, but it had put this aside:");
+        for (f, _) in &list {
+            ui.label(format!("\u{2022} {f}"));
+        }
+        ui.add_space(6.0);
+        let (mut back, mut away) = (false, false);
+        ui.horizontal(|ui| {
+            back = ui.button(RichText::new("Take it up again").strong()).on_hover_text("Undo gives the saved files back").clicked();
+            away = ui.button("Throw it away").on_hover_text("The game stays as it was saved").clicked();
+        });
+        if back {
+            self.take_up(list);
+            return None;
+        }
+        if away {
+            self.forget_aside();
+            return None;
+        }
+        Some(Dialog::Aside(list))
+    }
+
+    fn leave_dialog(&mut self, ui: &mut Ui, then: Then) -> Option<Dialog> {
         ui.heading("Not everything is saved");
         let mut files: Vec<String> = self.project.unsaved().iter().map(ToString::to_string).collect();
         if self.waiting() > 0 {
@@ -119,20 +154,23 @@ impl Editor {
         ui.add_space(6.0);
         let mut stay = true;
         ui.horizontal(|ui| {
-            if ui.button(RichText::new("Save and quit").strong()).clicked() {
+            let (yes, no) =
+                if then == Then::Quit { ("Save and quit", "Quit without saving") } else { ("Save and go on", "Go on without saving") };
+            if ui.button(RichText::new(yes).strong()).clicked() {
                 stay = false;
                 if self.save(false) {
-                    self.done = true;
+                    self.leave(then.clone());
                 }
             }
-            if ui.button("Quit without saving").clicked() {
-                (stay, self.done) = (false, true);
+            if ui.button(no).on_hover_text("What has changed since it was saved is lost").clicked() {
+                stay = false;
+                self.leave(then.clone());
             }
             if ui.button("Stay").clicked() {
                 stay = false;
             }
         });
-        stay.then_some(Dialog::Quit)
+        (stay && self.dialog.is_none()).then_some(Dialog::Leave(then))
     }
 
     fn changed_dialog(&mut self, ui: &mut Ui, files: Vec<String>) -> Option<Dialog> {
@@ -260,16 +298,17 @@ impl Editor {
 
     // ---------- pictures from elsewhere ----------
 
-    pub(crate) fn ask_picture(&mut self) {
+    /// Asks for files, by the dialog of the system where there is one.
+    pub(crate) fn ask_file(&mut self, pick: run::Pick) {
         if run::HAS_DIALOGS {
-            self.pick(run::Pick::Picture);
+            self.pick(pick);
         } else {
-            self.dialog = Some(Dialog::Path(String::new()));
+            self.dialog = Some(Dialog::Path(pick, String::new()));
         }
     }
 
-    fn path_dialog(&mut self, ui: &mut Ui, mut path: String) -> Option<Dialog> {
-        ui.heading("A picture for this room");
+    fn path_dialog(&mut self, ui: &mut Ui, pick: run::Pick, mut path: String) -> Option<Dialog> {
+        ui.heading(pick.title());
         ui.label("Where is it? You can also drop the file on the window.");
         let field = ui.add(TextEdit::singleline(&mut path).desired_width(460.0));
         field.request_focus();
@@ -278,13 +317,13 @@ impl Editor {
         ui.horizontal(|ui| {
             if ui.button("Open").clicked() || enter {
                 stay = false;
-                self.import(Path::new(path.trim().trim_matches('"')));
+                self.took(pick, vec![PathBuf::from(path.trim().trim_matches('"'))]);
             }
             if ui.button("Cancel").clicked() {
                 stay = false;
             }
         });
-        stay.then_some(Dialog::Path(path))
+        (stay && self.dialog.is_none()).then_some(Dialog::Path(pick, path))
     }
 
     /// Reads a picture and asks what is to become of it. The file itself is never touched.
@@ -491,8 +530,14 @@ impl Editor {
                 self.make(&new);
                 Ok(())
             }
-            Some(Dialog::Quit) => {
-                self.done = self.save(false);
+            Some(Dialog::Leave(then)) => {
+                if self.save(false) {
+                    self.leave(then);
+                }
+                Ok(())
+            }
+            Some(Dialog::Aside(list)) => {
+                self.take_up(list);
                 Ok(())
             }
             Some(Dialog::Changed(_)) => {
@@ -500,8 +545,8 @@ impl Editor {
                 Ok(())
             }
             Some(Dialog::Tell(..)) => Ok(()),
-            Some(Dialog::Path(path)) => {
-                self.import(Path::new(&path));
+            Some(Dialog::Path(pick, path)) => {
+                self.took(pick, vec![path.into()]);
                 Ok(())
             }
             None => Err("nothing is asked".into()),
@@ -511,12 +556,13 @@ impl Editor {
     /// The heading of what is asked right now.
     pub fn asked(&self) -> Option<&str> {
         Some(match self.dialog.as_ref()? {
-            Dialog::Quit => "Not everything is saved",
+            Dialog::Leave(_) => "Not everything is saved",
+            Dialog::Aside(_) => "There is unsaved work from last time",
             Dialog::Changed(_) => "Somebody else has changed files",
             Dialog::Tell(title, _) => title,
             Dialog::New(_) => "New",
             Dialog::Import(i) => &i.name,
-            Dialog::Path(_) => "A picture for this room",
+            Dialog::Path(pick, _) => pick.title(),
         })
     }
 }

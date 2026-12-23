@@ -1,7 +1,7 @@
 //! All files of a story as they are now, how they were, and how they are on the disk.
 
 use crate::{
-    json,
+    json, quoted,
     tree::{self, Part, Put},
 };
 use adv_contract::{Room, Story};
@@ -121,6 +121,32 @@ pub struct Project {
 const STEPS: usize = 500;
 
 impl Project {
+    /// No story at all: for an editor in which none was opened yet.
+    pub fn none() -> Project {
+        let mut project = Project::over(PathBuf::new(), PathBuf::new(), Files::new());
+        project.refresh();
+        project
+    }
+
+    fn over(folder: PathBuf, assets: PathBuf, files: Files) -> Project {
+        Project {
+            folder,
+            assets,
+            saved: files.clone(),
+            files,
+            made: BTreeSet::new(),
+            undo: Vec::new(),
+            redo: Vec::new(),
+            going: None,
+            version: 0,
+            trees: BTreeMap::new(),
+            puts: Vec::new(),
+            story: Story::default(),
+            notes: Vec::new(),
+            lines_saved: BTreeMap::new(),
+        }
+    }
+
     pub fn open(folder: &Path, assets: &Path) -> Result<Project, String> {
         let fault = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
         let mut files = Files::new();
@@ -137,25 +163,10 @@ impl Project {
             }
         }
         let fresh = files.is_empty();
-        let mut project = Project {
-            folder: folder.into(),
-            assets: assets.into(),
-            saved: files.clone(),
-            files,
-            made: BTreeSet::new(),
-            undo: Vec::new(),
-            redo: Vec::new(),
-            going: None,
-            version: 0,
-            trees: BTreeMap::new(),
-            puts: Vec::new(),
-            story: Story::default(),
-            notes: Vec::new(),
-            lines_saved: BTreeMap::new(),
-        };
+        let mut project = Project::over(folder.into(), assets.into(), files);
         if fresh {
             // Nothing is on the disk before somebody saves.
-            project.files.insert(File::Story("story.adv".into()), Arc::from(NEW_STORY.as_bytes()));
+            project.files.insert(File::Story("story.adv".into()), Arc::from(Fresh::default().text().into_bytes()));
         }
         project.refresh();
         project.lines_saved = lines(&project.story);
@@ -544,9 +555,42 @@ fn moved(before: &BTreeMap<String, String>, now: &BTreeMap<String, String>) -> V
     gone.filter(|(key, text)| elsewhere(key, text)).map(|(key, _)| key.clone()).collect()
 }
 
-/// What an empty folder begins with.
-const NEW_STORY: &str = r#"# A new story. The language is explained in docs/SCRIPT.md
-story "My Story" hero me
+/// What a new game is called, and who and where one is in it: names as they are shown.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fresh {
+    pub title: String,
+    pub hero: String,
+    pub room: String,
+}
+
+impl Default for Fresh {
+    fn default() -> Fresh {
+        Fresh { title: "My Story".into(), hero: "Me".into(), room: "First Room".into() }
+    }
+}
+
+impl Fresh {
+    /// A story that can be played at once: one room, the hero, four verbs and a way to the end.
+    pub fn text(&self) -> String {
+        let hero = crate::name_for(&self.hero, "hero");
+        let mut room = crate::name_for(&self.room, "first_room");
+        // `me in me` would be hard to read, but it is allowed: rooms have names of their own.
+        if room == hero {
+            room = format!("{room}_room");
+        }
+        let words = [
+            ("TITLE", quoted(&self.title)),
+            ("HERO", quoted(&self.hero)),
+            ("ROOM", quoted(&self.room)),
+            ("hero_id", hero),
+            ("room_id", room),
+        ];
+        words.iter().fold(NEW_STORY.to_owned(), |text, (from, to)| text.replace(&format!("<{from}>"), to))
+    }
+}
+
+const NEW_STORY: &str = r##"# The language of this file is explained in docs/SCRIPT.md; the editor reads and writes it.
+story <TITLE> hero <hero_id>
 
 verb look "Look at"
 verb use "Use" joiner "with"
@@ -554,28 +598,28 @@ verb take "Take"
 verb talk "Talk to"
 
 start {
-  put me in first_room at 160,165 front
+  put <hero_id> in <room_id> at 160,165 front
 }
 
-fallback look { { me: "I see nothing special about it." } }
-fallback use { { me: "That does nothing." } }
-fallback take { { me: "I'd rather leave it where it is." } }
-fallback talk { { me: "No answer." } }
+fallback look { { <hero_id>: "I see nothing special about it." } }
+fallback use { { <hero_id>: "That does nothing." } { <hero_id>: "That does not fit together." } }
+fallback take { { <hero_id>: "I'd rather leave it where it is." } }
+fallback talk { { <hero_id>: "No answer." } }
 
-actor me "Me" {
-  look "me"  color "f2c14e"  speed 60
-  on look { me: "That's me." }
+actor <hero_id> <HERO> {
+  look "<hero_id>"  color "f2c14e"  speed 60
+  on look { <hero_id>: "That's me." }
 }
 
-room first_room "First Room" flat {
-  look "first_room"  width 320
+room <room_id> <ROOM> flat {
+  look "<room_id>"  width 320
   walk (10,150) (310,150) (314,178) (6,178)
   scale 150:0.8 178:1
 
   object way_out "way out" {
     area 250,90,40,60  stand 270,153 back  default use
-    on look { me: "The story ends there." }
+    on look { <hero_id>: "The story ends there." }
     on use { end story }
   }
 }
-"#;
+"##;

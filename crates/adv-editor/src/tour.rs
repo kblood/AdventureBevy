@@ -6,11 +6,14 @@
 //! tool walk                    # hand walk hole object exit cut
 //! drag 100 150 120 140         # with the mouse, in dots of the room
 //! click 160 90
+//! press "Make the game"        # clicks on these words, wherever they are; a number after them: not the first of them
+//! fill "new title" "The Mill"  # writes in the field with this name, in place of what is there
+//! wheel "Answers" -200         # turns the wheel over these words
 //! key enter                    # also ctrl+z, shift+left ...
 //! type "brass bell"
 //! page text                    # room text build
 //! line quay.adv 12             # opens a file of the story
-//! import some/picture.png      # as if dropped on the window
+//! import some/picture.png ...  # as if dropped on the window, all at once
 //! accept                       # what is asked for right now
 //! play folder                  # writes the files for "Play from here", and how to start them
 //! build pc                     # or amiga; waits until it is done
@@ -69,6 +72,10 @@ impl Tour {
 
     /// What happens next.
     pub fn next(&mut self, editor: &mut Editor) -> Result<Next, String> {
+        if editor.seen.is_none() {
+            editor.seen = Some(Vec::new());
+            return Ok(Next::Frame(Vec::new()));
+        }
         if let Some(events) = self.waiting.pop_front() {
             return Ok(Next::Frame(events));
         }
@@ -153,6 +160,34 @@ impl Tour {
                 // Two of them in a hurry would be a double click.
                 self.waiting.extend(std::iter::repeat_with(Vec::new).take(12));
             }
+            ["press", words, ref more @ ..] => {
+                let nr = more.first().map_or(Ok(1), |n| count(n))?;
+                let at = find(editor, words, nr)?;
+                self.waiting.extend([vec![Event::PointerMoved(at)], vec![button(at, true)], vec![button(at, false)]]);
+                self.waiting.extend(std::iter::repeat_with(Vec::new).take(12));
+            }
+            ["fill", field, text] => {
+                editor.focus = Some(egui::Id::new(field));
+                let all = Modifiers::CTRL | Modifiers::COMMAND;
+                let a = |pressed| Event::Key { key: Key::A, physical_key: None, pressed, repeat: false, modifiers: all };
+                self.waiting.extend([
+                    vec![],
+                    vec![Event::ModifiersChanged(all), a(true)],
+                    vec![a(false), Event::ModifiersChanged(Modifiers::NONE)],
+                    vec![Event::Text(text.into())],
+                ]);
+            }
+            ["wheel", words, by] => {
+                let at = find(editor, words, 1)?;
+                let turn = Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, number(by)?),
+                    phase: egui::TouchPhase::Move,
+                    modifiers: Modifiers::NONE,
+                };
+                self.waiting.extend([vec![Event::PointerMoved(at)], vec![turn]]);
+                self.waiting.extend(std::iter::repeat_with(Vec::new).take(20));
+            }
             ["key", name] => {
                 let (key, modifiers) = key(name).ok_or(format!("no key {name}"))?;
                 let event = |pressed| Event::Key { key, physical_key: None, pressed, repeat: false, modifiers };
@@ -164,7 +199,9 @@ impl Tour {
             ["type", text] => self.waiting.push_back(vec![Event::Text(text.into())]),
             ["show", object, state] => editor.show_state(object, state),
             ["line", file, nr] => editor.show_line(&File::Story(file.into()), count(nr)?),
-            ["import", path] => editor.dropped(&self.home.join(path)),
+            ["import", ref paths @ ..] if !paths.is_empty() => {
+                editor.dropped(&paths.iter().map(|p| self.home.join(p)).collect::<Vec<_>>());
+            }
             ["accept"] => editor.accept()?,
             ["play", folder] => {
                 let folder = std::path::absolute(self.out.join(folder)).map_err(|e| e.to_string())?;
@@ -186,6 +223,15 @@ impl Tour {
         }
         Ok(())
     }
+}
+
+/// Where words stand on the screen: exactly these, or else the first that begin with them.
+fn find(editor: &Editor, words: &str, nr: usize) -> Result<Pos2, String> {
+    let all = editor.seen.as_deref().unwrap_or_default();
+    let mut exact = all.iter().filter(|t| t.0 == words);
+    let mut begins = all.iter().filter(|t| t.0.starts_with(words));
+    let found = exact.nth(nr - 1).or_else(|| begins.nth(nr - 1));
+    found.map(|t| t.1.center()).ok_or_else(|| format!("\"{words}\" is not on the screen"))
 }
 
 fn button(pos: Pos2, pressed: bool) -> Event {
