@@ -1,4 +1,4 @@
-| Made by make.py from sources with this stamp: 6a8d29e3559e05add9be356759c5416b56a3d6ffb78f9eabd3ea2dcbb92e6c7b
+| Made by make.py from sources with this stamp: 802aca31151e8083ff587a777bc7e4d17f84e5ead5ffdc9cdbd6242e344204a4
 	.text
 	.section	.text.f__RNvNtCs6cNyw8faaCk_9ami_sound7machine5allow,"ax",@progbits
 	.align	2
@@ -21675,7 +21675,7 @@ f__RNvMs0_NtCsh62wMSosMgH_12ami_contract4diskNtB5_4List4head:
 	.align	2
 	.type	f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look, @function
 f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
-	link.w %a5,#-40
+	link.w %a5,#-52
 	movem.l #14370,-(%sp)
 	move.l 8(%a5),%a2
 	move.b 19(%a5),%d2
@@ -21684,8 +21684,8 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 	addq.w #1,%d0
 	move.w %d0,g__RNvNtCsfjgNGBocIIh_11ami_machine5parts4SEEN+16
 	move.l 12(%a5),%a0
-	move.l (%a0),-40(%a5)
-	move.l -40(%a5),%a0
+	move.l (%a0),-52(%a5)
+	move.l -52(%a5),%a0
 	move.w #13,28(%a0)
 	clr.b 30(%a0)
 	clr.l 44(%a0)
@@ -21694,20 +21694,20 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 	moveq #4,%d3
 	move.l %d3,-12(%a5)
 	lea (-12,%a5),%a0
-	move.l -40(%a5),%a1
+	move.l -52(%a5),%a1
 	move.l -12(%a5),%a0
 	move.l (%a0),%a6
 	jsr -462(%a6)
 	moveq #4,%d4
 	move.l %d4,-16(%a5)
 	lea (-16,%a5),%a0
-	move.l -40(%a5),%a1
+	move.l -52(%a5),%a1
 	move.l -16(%a5),%a0
 	move.l (%a0),%a6
 	jsr -474(%a6)
 	tst.b %d0
 	jne .L3633
-	move.l -40(%a5),%a0
+	move.l -52(%a5),%a0
 	move.l 32(%a0),%d3
 	move.w %d3,%d0
 .L3624:
@@ -21715,13 +21715,13 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 	move.b %d2,%d4
 	move.w %d4,g__RNvNtCsfjgNGBocIIh_11ami_machine5parts4SEEN
 	move.w %d0,g__RNvNtCsfjgNGBocIIh_11ami_machine5parts4SEEN+2
-	move.b 92(%a2),-35(%a5)
+	move.b 92(%a2),-47(%a5)
 	cmp.l 80(%a2),%d3
 	jne .L3625
-	cmp.b -35(%a5),%d2
+	cmp.b -47(%a5),%d2
 	jeq .L3637
 .L3625:
-	move.l -40(%a5),%a0
+	move.l -52(%a5),%a0
 	move.w #14,28(%a0)
 	clr.b 30(%a0)
 	clr.l 44(%a0)
@@ -21730,20 +21730,20 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 	moveq #4,%d0
 	move.l %d0,-20(%a5)
 	lea (-20,%a5),%a0
-	move.l -40(%a5),%a1
+	move.l -52(%a5),%a1
 	move.l -20(%a5),%a0
 	move.l (%a0),%a6
 	jsr -462(%a6)
 	moveq #4,%d1
 	move.l %d1,-24(%a5)
 	lea (-24,%a5),%a0
-	move.l -40(%a5),%a1
+	move.l -52(%a5),%a1
 	move.l -24(%a5),%a0
 	move.l (%a0),%a6
 	jsr -474(%a6)
 	tst.b %d0
 	jne .L3627
-	move.l -40(%a5),%a0
+	move.l -52(%a5),%a0
 	move.l 32(%a0),%d1
 	seq %d0
 	ext.w %d0
@@ -21751,7 +21751,7 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 	move.w %d0,g__RNvNtCsfjgNGBocIIh_11ami_machine5parts4SEEN+4
 	tst.l %d1
 	jne .L3629
-	move.l -40(%a5),%a0
+	move.l -52(%a5),%a0
 	move.w #5,28(%a0)
 	clr.b 30(%a0)
 	clr.l 44(%a0)
@@ -21760,18 +21760,38 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 	moveq #4,%d0
 	move.l %d0,-28(%a5)
 	lea (-28,%a5),%a0
-	move.l -40(%a5),%a1
+	move.l -52(%a5),%a1
 	move.l -28(%a5),%a0
 	move.l (%a0),%a6
 	jsr -462(%a6)
 	moveq #4,%d1
 	move.l %d1,-32(%a5)
 	lea (-32,%a5),%a0
-	move.l -40(%a5),%a1
+	move.l -52(%a5),%a1
 	move.l -32(%a5),%a0
 	move.l (%a0),%a6
 	jsr -474(%a6)
-	move.l 84(%a2),%a6
+	move.l 84(%a2),-46(%a5)
+	move.l -52(%a5),%a0
+	move.w #2,28(%a0)
+	clr.b 30(%a0)
+	move.l #5632,44(%a0)
+	move.l -46(%a5),40(%a0)
+	move.l #512,36(%a0)
+	moveq #4,%d0
+	move.l %d0,-36(%a5)
+	lea (-36,%a5),%a0
+	move.l -52(%a5),%a1
+	move.l -36(%a5),%a0
+	move.l (%a0),%a6
+	jsr -462(%a6)
+	moveq #4,%d1
+	move.l %d1,-40(%a5)
+	lea (-40,%a5),%a0
+	move.l -52(%a5),%a1
+	move.l -40(%a5),%a0
+	move.l (%a0),%a6
+	jsr -474(%a6)
 	move.l 76(%a2),-(%sp)
 	move.l 72(%a2),-(%sp)
 	pea -8(%a5)
@@ -21781,11 +21801,11 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 	move.l %d0,-(%sp)
 	move.l -8(%a5),-(%sp)
 	pea 512.w
-	move.l %a6,-(%sp)
-	move.l -40(%a5),-(%sp)
-	lea (-34,%a5),%a0
+	move.l -46(%a5),-(%sp)
+	move.l -52(%a5),-(%sp)
+	lea (-42,%a5),%a0
 	jsr f__RNvNtCsfjgNGBocIIh_11ami_machine5parts4ours
-	move.b -34(%a5),%d1
+	move.b -42(%a5),%d1
 	lea (32,%sp),%sp
 	cmp.b #-1,%d1
 	seq %d0
@@ -21793,12 +21813,12 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 	cmp.b #-1,%d1
 	jeq .L3638
 	clr.w %d4
-	move.b -35(%a5),%d4
+	move.b -47(%a5),%d4
 .L3632:
 	move.w %d4,g__RNvNtCsfjgNGBocIIh_11ami_machine5parts4SEEN+14
 .L3626:
 .L3622:
-	movem.l -60(%a5),#17436
+	movem.l -72(%a5),#17436
 	unlk %a5
 	rts
 .L3633:
@@ -21808,7 +21828,7 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 .L3627:
 	move.w #0,g__RNvNtCsfjgNGBocIIh_11ami_machine5parts4SEEN+4
 .L3629:
-	move.l -40(%a5),%a0
+	move.l -52(%a5),%a0
 	move.w #9,28(%a0)
 	clr.b 30(%a0)
 	clr.l 44(%a0)
@@ -21825,18 +21845,18 @@ f__RNvMNtCsfjgNGBocIIh_11ami_machine5partsNtB2_5Parts4look:
 	moveq #4,%d1
 	move.l %d1,-28(%a5)
 	lea (-28,%a5),%a0
-	move.l -40(%a5),%a1
+	move.l -52(%a5),%a1
 	move.l -28(%a5),%a0
 	move.l (%a0),%a6
 	jsr -474(%a6)
 	clr.b %d0
-	movem.l -60(%a5),#17436
+	movem.l -72(%a5),#17436
 	unlk %a5
 	rts
 .L3637:
 	move.w #2,g__RNvNtCsfjgNGBocIIh_11ami_machine5parts4SEEN+4
 	moveq #1,%d0
-	movem.l -60(%a5),#17436
+	movem.l -72(%a5),#17436
 	unlk %a5
 	rts
 .L3638:
@@ -40132,7 +40152,7 @@ g_anon_2aec539e27a2855f3df6ca2ae9c12c59_8:
 	.zero	3
 	.string	"\n"
 	.zero	2
-	.string	"\352"
+	.string	"\355"
 	.zero	3
 	.section	.data.g__RNvNtCsfjgNGBocIIh_11ami_machine5input7HANDLER,"aw"
 	.align	2
@@ -40178,7 +40198,7 @@ g_anon_2aec539e27a2855f3df6ca2ae9c12c59_3:
 	.zero	3
 	.string	"\n"
 	.zero	2
-	.string	"\302"
+	.string	"\305"
 	.zero	3
 	.section	.rodata.g_anon_2aec539e27a2855f3df6ca2ae9c12c59_1,"a"
 	.align	2
@@ -40189,7 +40209,7 @@ g_anon_2aec539e27a2855f3df6ca2ae9c12c59_1:
 	.zero	3
 	.string	"\n"
 	.zero	2
-	.string	"\324"
+	.string	"\327"
 	.zero	3
 	.section	.rodata.g__RNvNtCsfjgNGBocIIh_11ami_machine6memory4HERE,"a"
 	.type	g__RNvNtCsfjgNGBocIIh_11ami_machine6memory4HERE, @object

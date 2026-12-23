@@ -106,6 +106,9 @@ impl Parts {
         disk.forget();
         // SAFETY: nobody else uses the tracks now.
         let read = unsafe { core::slice::from_raw_parts_mut(self.tracks[0], SECTOR) };
+        // The device keeps the track it read last, and a change of disk does not always drop it: the probe showed the header of
+        // the disk before. So a sector of the next track is read first; that replaces the kept track.
+        let _ = disk.read(TRACK / SECTOR, read);
         let good = ours(disk, read, self.stamp(), nr).is_ok();
         if good {
             (self.disk, self.changes) = (nr, changes);
