@@ -1,6 +1,6 @@
 //! Tokens to a story, by recursive descent. A fault in a statement skips that statement and reading goes on after it.
 use crate::did_you_mean;
-use crate::lex::{Tok, tokens};
+use crate::lex::Tok;
 use adv_contract::*;
 use std::collections::{BTreeMap, HashSet};
 
@@ -60,16 +60,20 @@ pub struct Build {
     counts: BTreeMap<String, usize>,
 }
 
-const TOP: [&str; 10] = ["story", "start", "verb", "var", "actor", "item", "room", "talk", "script", "fallback"];
+pub const TOP: [&str; 10] = ["story", "start", "verb", "var", "actor", "item", "room", "talk", "script", "fallback"];
 const PARTS: [&str; 7] = ["object", "exit", "enter", "leave", "on", "open", "option"];
-const STATEMENTS: [&str; 29] = [
+pub const STATEMENTS: [&str; 29] = [
     "walk", "face", "play", "get", "lose", "set", "if", "while", "turns", "any", "put", "remove", "hero", "state", "show", "hide", "wait",
     "cutscene", "start", "stop", "call", "talk", "end", "sound", "music", "look", "fade", "return", "else",
 ];
 /// Words with a meaning of their own, which would make a name unreadable.
-const RESERVED: [&str; 13] = ["yes", "no", "not", "and", "or", "is", "in", "has", "state", "visited", "off", "nowait", "hold"];
+pub const RESERVED: [&str; 13] = ["yes", "no", "not", "and", "or", "is", "in", "has", "state", "visited", "off", "nowait", "hold"];
 
 const NEVER_CLOSED: &str = "the `{` in this line is never closed";
+
+fn tokens(file: &str, text: &str, faults: &mut Vec<Fault>) -> Vec<(Tok, usize)> {
+    crate::lex::tokens(file, text, faults).into_iter().map(|t| (t.tok, t.line)).collect()
+}
 
 /// The fault is already written down.
 pub struct Wrong;

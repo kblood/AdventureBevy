@@ -5,24 +5,30 @@ mod read;
 mod steps;
 
 pub use check::warnings;
+pub use lex::{Tok, Token, tokens};
+pub use read::{RESERVED, STATEMENTS, TOP};
 pub use steps::{Step, check_steps, parse_steps};
 
 use adv_contract::{Fault, Story};
 
 /// Reads a whole story from `(file name, text)` pairs; their order does not matter. All faults are collected, sorted by place.
 pub fn parse(files: &[(String, String)]) -> Result<Story, Vec<Fault>> {
+    let (story, faults) = parse_all(files);
+    if faults.is_empty() { Ok(story) } else { Err(faults) }
+}
+
+/// The same for somebody who is in the middle of writing: as much of the story as could be read, and its faults. A story with
+/// faults must not be played.
+pub fn parse_all(files: &[(String, String)]) -> (Story, Vec<Fault>) {
     let mut build = read::Build::default();
     for (file, text) in files {
         read::file(&mut build, file, text);
     }
     check::names(&mut build);
-    if build.faults.is_empty() {
-        return Ok(build.story);
-    }
     let order = |f: &Fault| files.iter().position(|(name, _)| *name == f.file);
     build.faults.sort_by_key(|f| (order(f), f.line));
     build.faults.dedup();
-    Err(build.faults)
+    (build.story, build.faults)
 }
 
 /// `", did you mean ...?"` for the nearest known name, or nothing.
