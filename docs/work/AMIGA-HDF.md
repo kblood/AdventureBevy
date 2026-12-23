@@ -120,8 +120,8 @@ Not done about the size, because the instruction was not to cut game content: th
 3. Let the HDF path run from a two-disk ADF: the HDF would then need the content of both disks (today it holds only disk 1),
    and the single-disk CI tries would need to become two-disk tries.
 
-Until one of these is chosen, the CI `disks` job keeps its single ADF build and does not get the `--hdf` step, which fails
-on the two-disk output.
+The committed CI still passes: its program is the old one, which fits. Committing the reader without one of the three
+choices would make the CI `disks` step fail, because `--hdf` needs one disk.
 
 ## T14 status
 
