@@ -1,4 +1,4 @@
-| Made by make.py from sources with this stamp: cb3f6fa90a449b390344270bdb776f3641960bd563ae757b54688f19978b18ae
+| Made by make.py from sources with this stamp: 0dcf64894d99a4c3ebde12e6387d86cdc07888e7d5e1e3c540e69c6f88246c90
 	.text
 	.section	.text.f__RNvMNtCsfjgNGBocIIh_11ami_machine4diskNtB2_4Disk5motor,"ax",@progbits
 	.align	2

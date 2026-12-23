@@ -5,6 +5,7 @@
     python make.py disk              made/ to one disk for both, into the folder of --out (needs only as, ld and cargo)
     python make.py tools             what the editor needs to make disks by itself, into the folder of --out (as `disk`)
     python make.py check             whether made/ belongs to the sources as they are now
+    python make.py stamp             the stamp that made/ has to carry, printed
 
 Rust's own compiler makes wrong code for these processors. So `code` lets rustc write LLVM's bitcode, joins it, lets ir2c turn it
 into C and GCC turn that into assembler. The result is kept in the repository, for a machine without ir2c.
@@ -49,14 +50,44 @@ def tool(variable, name):
     return Path(folder) / (name + EXE)
 
 
+CRATES = ["contract", "rules", "screen", "sound", "machine", "game"]
+
+
+def built_from():
+    """The packages outside this folder that the program is made from, as Cargo.lock writes them. The lock also lists the dev
+    dependencies of our crates and the PC's tools (ami-pack), which the program does not use: so this follows the normal
+    dependencies only, from each crate's Cargo.toml."""
+    import tomllib
+    lock = {}
+    for p in tomllib.loads((HOME / "Cargo.lock").read_text(encoding="utf-8"))["package"]:
+        lock.setdefault(p["name"], []).append(p)
+    members = {f"ami-{c}": HOME / c / "Cargo.toml" for c in CRATES}
+    todo, seen, out = ["ami-game"], set(), []
+    while todo:
+        name = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        if name in members:
+            todo += tomllib.loads(members[name].read_text(encoding="utf-8")).get("dependencies", {})
+            continue
+        for p in lock.get(name, []):
+            out.append(f'{name} {p["version"]} {p.get("source", "")} {p.get("checksum", "")}')
+            for ref in p.get("dependencies", []):
+                todo.append(ref.split(" ")[0])
+    return sorted(out)
+
+
 def stamp():
-    """Of everything the assembler is made from. Line ends do not count."""
-    files = [HOME / "Cargo.lock", HOME / "Cargo.toml", HOME / "amiga.json"]
-    for crate in ["contract", "rules", "screen", "sound", "machine", "game"]:
+    """Of everything the assembler is made from. Line ends do not count. Cargo.lock counts for the packages the program is made from."""
+    files = [HOME / "Cargo.toml", HOME / "amiga.json"]
+    for crate in CRATES:
         files += [HOME / crate / "Cargo.toml", *sorted((HOME / crate / "src").rglob("*.rs"))]
     h = hashlib.sha256(" ".join(FLAGS).encode())
     for f in files:
         h.update(f.relative_to(HOME).as_posix().encode() + b"\0" + f.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    for line in built_from():
+        h.update(line.encode() + b"\0")
     return h.hexdigest()
 
 
@@ -145,6 +176,8 @@ def main():
             if stamp() not in head:
                 sys.exit(f"made/{m}.s was not made from these sources: run `python make.py code {m}` and commit it")
         print("made/ belongs to these sources")
+    elif what == "stamp":
+        print(stamp())
     else:
         sys.exit(__doc__)
 
