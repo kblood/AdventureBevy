@@ -92,12 +92,19 @@ jobs:
         run: |
           chmod +x amiga-tools/ami-pack && mkdir -p test-results
           timeout 300 ./target/release/AdventureBevy --edit story/first --shots story/first/edit.txt --out test-results
+          # What the Build panel wrote: the PC folder, and one Amiga disk of 880 KB (1760 sectors of 512 bytes, see amiga/contract/src/disk.rs).
+          test -f "test-results/build/first-linux/The Lamp at Gannet Point" && test -f test-results/build/first-linux/built-by-the-editor.txt
+          test "$(stat -c %s test-results/build/first.adf)" = 901120
           timeout 200 ./target/release/AdventureBevy --edit --shots crates/adv-editor/tours/new.txt --out test-results/new
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/people.txt --out test-results
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/logic.txt --out test-results
           python3 crates/adv-editor/tours/wav.py test-results/raw
           chmod +x c64-tools/c64-pack
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/sounds.txt --out test-results/sounds
+          # The cartridge for the Commodore 64: its header (the CRT format starts with this text) and banks of its own.
+          test "$(stat -c %s test-results/sounds/build/first.adf)" = 901120
+          test "$(head -c 16 test-results/sounds/build/first.crt)" = "C64 CARTRIDGE   "
+          test "$(stat -c %s test-results/sounds/build/first.crt)" -gt 8192
           ls -l test-results/sounds/build && rm -r test-results/sounds/build/first-linux test-results/raw
           # The Web target: the folder for a web server, with the player beside the editor (web-player); the packer's files are checked.
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/web.txt --out test-results/web
@@ -153,6 +160,9 @@ jobs:
           # 400 s was too close: one passing run needed 5 min 15 s for this tour alone.
           (cd dist && timeout 600 ./AdventureBevy.exe --edit story/first --shots story/first/edit.txt --out ../test-results) || { echo "edit tour: exit $?"; status=1; }
           (cd dist && timeout 200 ./AdventureBevy.exe --edit --shots ../crates/adv-editor/tours/new.txt --out ../test-results) || { echo "new tour: exit $?"; status=1; }
+          # What the Build panel wrote on Windows: the folder with the program, and the Amiga disk (880 KB).
+          test -f "test-results/build/first-windows/The Lamp at Gannet Point.exe" && test -f test-results/build/first-windows/built-by-the-editor.txt || { echo "the Windows folder is incomplete"; status=1; }
+          test "$(stat -c %s test-results/build/first.adf 2>/dev/null)" = 901120 || { echo "the Amiga disk is missing or not 901120 bytes"; status=1; }
           cat "$LOCALAPPDATA/AdventureBevy/log.txt" || true
           ls -l test-results test-results/build || true
           exit $status

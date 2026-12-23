@@ -103,7 +103,11 @@ Makes a game to give away, as the story is now, into the folder named there.
 | Windows | a folder with the program, the story and its pictures. Give away the whole folder with its licence files. (On Linux: the same for Linux.) |
 | Amiga | one disk file (ADF) for the A500 with 1 MB and the A1200. Flat rooms only. Needs the folder `amiga-tools` beside the program; it is in the Windows build. The A500 has 32 colours a room, and all must fit on 880 KB: the panel says what is wrong |
 | Commodore 64 | a cartridge (CRT for an EasyFlash). Flat rooms only, 16 colours. Needs the folder `c64-tools`, which is in the Windows build too. The panel says which things hide each other there |
-| DOS | not made yet |
+| Web | a folder for any web server, also under a sub-address. Needs the folder `web-player` beside the program (CI builds it into the Windows build). Open the address in a browser with WebGL 2; serve it compressed, the player is large |
+| DOS | not ready: the DOS packer does not yet write a story, and the editor does not fetch the DOS player. The panel says so, and nothing is written |
+| Amiga hard disk (HDF) | not ready: the hard disk image still fails its emulator test in CI, so the panel says so and nothing is written |
+
+Each build's files are checked by CI (the `pictures` and `windows` jobs in `.github/workflows/build.yml`): the Amiga disk must be exactly 880 KB, the cartridge must begin with the text `C64 CARTRIDGE`, and the folders must have their program. Other checks, such as the game playing to its end, are in the same jobs.
 
 Your own sounds go along everywhere. The Amiga gets smaller copies: a sound may take 12 seconds there, music 16; what is longer is
 reported and stops the build. The C64's chip plays its own version of each, so they sound different.

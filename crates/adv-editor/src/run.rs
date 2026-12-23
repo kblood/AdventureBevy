@@ -241,7 +241,15 @@ pub enum Target {
     C64,
     /// A folder for a web server (the browser player is built by CI).
     Web,
+    /// A hard disk image for the Amiga (HDF). Shown, not built: see [`HDF_NOT_READY`].
+    Hdf,
 }
+
+/// Why the DOS build is not in the panel as a button.
+pub const DOS_NOT_READY: &str = "Not ready: the packer's story command (dos-pack story) is planned, not built, and the editor does not yet fetch the player GANNET.EXE. See docs/DOS.md.";
+
+/// Why the hard disk build is not in the panel as a button.
+pub const HDF_NOT_READY: &str = "Not ready: the hard disk image is still failing its emulator test in CI (the Amiga lane's hdf build, docs/AMIGA.md). Nothing is written until it passes.";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Said {
@@ -339,7 +347,8 @@ impl Job {
             Target::Pc => self.out.join(format!("{}-{PC}", self.name)),
             Target::C64 => self.out.join(format!("{}.crt", self.name)),
             Target::Web => self.out.join(format!("{}-web", self.name)),
-            _ => self.out.join(format!("{}.adf", self.name)),
+            Target::Hdf => self.out.join(format!("{}.hdf", self.name)),
+            Target::Amiga | Target::Dos => self.out.join(format!("{}.adf", self.name)),
         }
     }
 
@@ -349,7 +358,8 @@ impl Job {
             Target::Amiga => self.amiga(),
             Target::C64 => self.c64(),
             Target::Web => self.web(),
-            Target::Dos => Err("not made yet".into()),
+            Target::Dos => Err(DOS_NOT_READY.into()),
+            Target::Hdf => Err(HDF_NOT_READY.into()),
         };
         done.unwrap_or_else(|e| Done { said: e.lines().filter(|l| !l.trim().is_empty()).map(fault).collect(), ..Done::default() })
     }
@@ -639,7 +649,8 @@ impl Editor {
             let list = [
                 (Target::Pc, pc.0, pc.1, Ok(())),
                 (Target::Amiga, "Amiga", "One disk (ADF, 880 KB) for the A500 with 1 MB and the A1200. Only flat rooms of one or more screens; 32 colours a room on the A500. Sounds of yours may take 12 seconds, music 16.", amiga),
-                (Target::Dos, "DOS", "For old PCs.", Err("Not made yet.")),
+                (Target::Dos, "DOS", "For old PCs.", Err(DOS_NOT_READY)),
+                (Target::Hdf, "Amiga hard disk (HDF)", "The same story on a hard disk image, for a story that does not fit one floppy.", Err(HDF_NOT_READY)),
                 (Target::C64, "Commodore 64", "A cartridge (CRT, for an EasyFlash). Flat rooms in 16 colours. Its sound chip plays its own version of every sound and tune, also of yours: they will not sound the same.", c64),
                 (Target::Web, "Web", "A folder for any web server, also under a sub-address. The game starts on a click; saves stay in the browser. Serve it compressed (Brotli or gzip): the player is large.", web),
             ];
