@@ -98,8 +98,9 @@ jobs:
         with: { name: c64, path: play }
       - run: sudo apt-get update -q && sudo apt-get install -yq vice xvfb
       - run: |
-          cd play && timeout 400 python3 hear.py story.crt player.sym names.txt sounds ${{ matrix.chip }} > sound.txt 2>&1 && ok=0 || ok=$?
-          chmod +x c64-sound && ./c64-sound sounds >> sound.txt 2>&1 || ok=1
+          cd play && chmod +x c64-sound && ./c64-sound sounds
+          timeout 400 python3 hear.py story.crt player.sym names.txt sounds ${{ matrix.chip }} > sound.txt 2>&1 && ok=0 || ok=$?
+          ./c64-sound sounds >> sound.txt 2>&1 || ok=1
           cat sound.txt; python3 show.py sound.txt; exit $ok
       - if: always()
         uses: actions/upload-artifact@v4

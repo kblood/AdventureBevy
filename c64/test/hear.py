@@ -5,6 +5,7 @@
 names.txt: the sounds, then the tunes, as `c64-pack --names` writes them: `sound bell 3.0`. Writes folder/bell-6581.wav and so on."""
 
 import array
+import math
 import pathlib
 import struct
 import sys
@@ -90,15 +91,25 @@ def main():
     if not data:
         # The length in the head is written at the end, which may not have come.
         data = array.array("h", file.read_bytes()[44:])[::channels]
-    # The first sound begins where it is loud for the first time after the start of the machine; all others are so many ticks later.
+    # When VICE began to write is not known, but how long after each other the sounds came is: laid over what the converter's own model gives
+    # (folder/bell-c64.wav, by c64-sound), the loudness of the whole fits in one place only.
     step = rate // 100
-    loud = [max(data[i : i + step]) - min(data[i : i + step]) for i in range(0, len(data) - step, step)]
-    top = max(loud)
-    span = int((plan[-1][1] - plan[0][1]) / 50.12 * 100)
-    first = next(i for i, x in enumerate(loud) if x > top * 0.12 and i > 100 and i + span < len(loud))
-    print(f"{chip}: {len(data) / rate:.1f} s at {rate}, the first sound after {first / 100:.2f} s, loudest {top}")
+
+    def loudness(samples, step):
+        return [math.sqrt(sum(s * s for s in samples[i : i + step : 4]) / (step // 4)) for i in range(0, len(samples) - step, step)]
+
+    loud, model = loudness(data, step), []
+    for name, begin, _ in plan:
+        with wave.open(str(out / f"{name}-c64.wav")) as w:
+            part = loudness(array.array("h", w.readframes(w.getnframes())), w.getframerate() // 100)
+        at_ = round((begin - plan[0][1]) / 50.1245 * 100)
+        most = max(part)
+        model += [(at_ + i, x / most) for i, x in enumerate(part)]
+    fit = lambda first: sum(min(loud[first + i], 9000) * (x - 0.25) for i, x in model if first + i < len(loud))
+    first = max(range(0, max(1, len(loud) - model[-1][0] + 100)), key=fit)
+    print(f"{chip}: {len(data) / rate:.1f} s at {rate}, the first sound after {first / 100:.2f} s, loudest {max(data)}")
     for name, begin, long in plan:
-        a = int((first / 100 - 0.01 + (begin - plan[0][1]) / 50.1245) * rate)
+        a = int((first / 100 + (begin - plan[0][1]) / 50.1245) * rate)
         part = data[max(a, 0) : a + int(long * rate)]
         with wave.open(str(out / f"{name}-{chip}.wav"), "wb") as w:
             w.setnchannels(1)
