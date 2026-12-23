@@ -35,7 +35,7 @@ SWITCH = bytes.fromhex("46fc 2000 2f0d 4e6d 48e5fffe 2b5f0034 3b1f 2b1f 2f0d 4eb
 
 def mended(rom, to):
     was = rom.read_bytes()
-    if rom.name.startswith("aros-20260820"):
+    if rom.name == "aros-20260820-rom.bin":
         if was.count(SWITCH) != 1:
             sys.exit(f"{rom.name} is not the AROS that is mended here")
         was = was.replace(SWITCH, bytes.fromhex("46fc 2700") + SWITCH[4:])
