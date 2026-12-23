@@ -1,4 +1,4 @@
-| Made by make.py from sources with this stamp: 2c2c26e0e66a176b7b0632a14b3453ee02ae21b47e16af253c42cd5a5db23d8f
+| Made by make.py from sources with this stamp: aed39b721befcbe58cfc5b1205649e06c91c83e2df66047d9f98600d39fe3968
 	.text
 	.section	.text.f__RNvNtCs6cNyw8faaCk_9ami_sound7machine5allow,"ax",@progbits
 	.align	2

@@ -71,8 +71,13 @@ pub const MODE_OLD: i32 = 1005;
 pub const BEGINNING: i32 = -1;
 
 #[cfg(feature = "hdf")]
-pub(crate) unsafe fn open_dos() {
-    unsafe { DOS.store(OpenLibrary(c"dos.library".as_ptr().cast(), 33), Relaxed) }
+/// Opens dos.library. Returns whether it is open: while the boot block runs it may not be yet (the first try made `Open` through a
+/// null base: "Line 1111" in the bootstrap task, PC 0xFFFFFFE2 = Open at -30).
+#[cfg(feature = "hdf")]
+pub(crate) unsafe fn open_dos() -> bool {
+    let base = unsafe { OpenLibrary(c"dos.library".as_ptr().cast(), 33) };
+    DOS.store(base, Relaxed);
+    !base.is_null()
 }
 
 pub const CHIP: u32 = 2;

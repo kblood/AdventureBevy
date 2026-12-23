@@ -45,7 +45,15 @@ impl Disk {
     /// whether it is.
     #[cfg(feature = "hdf")]
     pub fn use_hdf(&mut self) -> bool {
-        self.image.open()
+        // dos.library may still be missing while the boot block runs: wait for it, a minute at most, and never call through a null base.
+        for _ in 0..3000 {
+            // SAFETY: exec is open from the start; the library is only used once it is open.
+            if unsafe { os::open_dos() } {
+                return self.image.open();
+            }
+            crate::time::wait_tick();
+        }
+        false
     }
 
     fn ask(&mut self, command: u16, sector: usize, data: *mut u8, bytes: usize) {
