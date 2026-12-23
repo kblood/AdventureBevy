@@ -23,6 +23,8 @@ const ANY: u8 = 255;
 const SEEN: u8 = 254;
 /// From one view of a room to the next.
 const STEP: i32 = 160;
+/// The same as in player/player.h.
+const PARTS: u8 = 32;
 /// So many cells of a layer make whole pictures of it.
 const LARGE: usize = 240;
 const MOST: usize = 12;
@@ -164,7 +166,9 @@ fn picture(p: &mut Painter, left: i32, on: &[(String, String)], parts: &[Part], 
     cells.iter().for_each(|c| _ = out.b(c.third));
     let mut heads = Bytes::default();
     let mut lists: Vec<Vec<u8>> = vec![];
-    let mut count = 0;
+    let mut count = 0u8;
+    let mut covered: Vec<(Option<String>, BTreeSet<usize>)> = vec![];
+    let called = |of: &Option<String>| of.clone().unwrap_or("something of the room".into());
     for part in parts.iter().filter(|p| !is_large(p)) {
         let mut states = on.to_vec();
         states.extend(part.of.iter().map(|o| (o.clone(), part.layer.state.clone().unwrap_or_default())));
@@ -190,6 +194,14 @@ fn picture(p: &mut Painter, left: i32, on: &[(String, String)], parts: &[Part], 
         let ticks = if moves { (50.0 / part.layer.fps).round().clamp(1.0, 255.0) as u8 } else { 0 };
         heads.b(of).b(state).b(frames as u8).b(ticks).w(lists.iter().map(Vec::len).sum::<usize>() as u16);
         count += 1;
+        // Each part is drawn as if it were alone on the ground, so two in one cell hide each other. Parts of one object are never seen together.
+        for (other, taken) in &covered {
+            let both = cells.intersection(taken).count();
+            if both > 0 && (part.of.is_none() || *other != part.of) {
+                p.art.warnings.push(format!("room {}: {} and {} share {both} cells of the picture, one hides the other there", p.id, called(&part.of), called(other)));
+            }
+        }
+        covered.push((part.of.clone(), cells.clone()));
         for v in &seen {
             let mut list = Bytes::default();
             list.w(cells.len() as u16);
@@ -199,6 +211,9 @@ fn picture(p: &mut Painter, left: i32, on: &[(String, String)], parts: &[Part], 
             }
             lists.push(list.0);
         }
+    }
+    if count > PARTS {
+        return Err(format!("room {}: {count} things in the picture change, {PARTS} are the most", p.id).into());
     }
     out.b(colour).b(count);
     // Where the lists begin is known only now.

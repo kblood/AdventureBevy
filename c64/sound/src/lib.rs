@@ -16,6 +16,9 @@ use curve::{Curve, orders, read, registers};
 use heard::{RATE, difference, hear};
 use std::path::Path;
 
+/// A tune stays behind the sounds, as on the PC.
+const TUNES: f32 = 0.6;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// Heard once, for one or two voices.
@@ -83,7 +86,10 @@ pub fn convert(kind: Kind, name: &str, sound: Vec<f32>, own: bool) -> Converted 
     let analysed = (written.is_none() || kind == Kind::Sound).then(|| hear(&sound, if kind == Kind::Music { 3 } else { 2 }));
     let mut found: Vec<(Way, f32, Vec<Vec<Vec<u8>>>)> = vec![];
     for (way, curves) in [(Way::Written, written), (Way::Analysed, analysed)] {
-        let Some(curves) = curves else { continue };
+        let Some(mut curves) = curves else { continue };
+        if kind == Kind::Music {
+            curves.iter_mut().flatten().for_each(|t| t.level *= TUNES);
+        }
         let voices: Vec<Vec<Vec<u8>>> = std::thread::scope(|s| {
             let work: Vec<_> = curves.iter().map(|c: &Curve| s.spawn(|| orders(&registers(c)))).collect();
             work.into_iter().map(|w| w.join().expect("a voice")).collect()
