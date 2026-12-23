@@ -199,6 +199,11 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   and the picture of the prompt is kept for the artifact. Not yet: a forced `--disks 3` and the auto split (T10 says both),
   and no check that the prompt text is on screen (the picture only).
 
+- **T9/T10 CI, run 51407401376 (af81975): red.** `split-a500` and `split-aga` (disks job): the prompt is on screen (picture
+  10, 7 colours), and after the wrong disk and then disk 2 the game never reaches the shed (`calm 6000: no rest`, room 1 still).
+  The disk-2 headers are right (GANT, format 3, disk 1 of 2, the same stamp as disk 1). Cause not yet known; the next run adds
+  `run 300`, `tasks` and `numbers` after disk 2 goes in, to see what the game waits for.
+
 ## Traps
 
 - The lock and the stamp: any change to contract, rules, screen, sound, machine or game changes `made/` and needs T5 first.

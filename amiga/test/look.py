@@ -38,8 +38,12 @@ picture 10-no-disk 2
 in gannet-1.adf
 run 200
 in gannet-2.adf
+run 300
+picture 11-disk-2 1
+tasks
+numbers
 calm 6000
-picture 11-shed 20
+picture 12-shed 20
 is 2 3
 """
 
