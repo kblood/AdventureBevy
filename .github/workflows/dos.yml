@@ -80,12 +80,16 @@ jobs:
         run: |
           # CWSDPMI refuses a CPU below a 386, and DOSBox's default CPU type is not fixed: set a 386 with XMS
           printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          # RUN.BAT: CWSDPMI resident (-p; the doc: -s- turns swapping off and must be last), its messages and exit level to files
+          printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s- > CWSDPMI.TXT\r\nECHO LEVEL %%ERRORLEVEL%% > LEVEL.TXT\r\nSTART.COM > START.TXT\r\n' > dos-run/RUN.BAT
+          cat dos-run/RUN.BAT
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -conf dos-host/dosbox.conf -exit \
-            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "CWSDPMI.EXE -p -s-" -c "START.COM" -c "exit"
+            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "RUN.BAT" -c "exit"
           test -s dos-run/SHOT.RAW
       - name: Show where START.COM stopped (its stage letters)
         if: always()
-        run: cat dos-run/STAGE.TXT; echo
+        run: |
+          for f in CWSDPMI.TXT LEVEL.TXT START.TXT STAGE.TXT; do echo "== $f"; cat "dos-run/$f" 2>/dev/null || echo "(no file)"; echo; done
       - name: Check every pixel against the card's picture, make the picture
         run: |
           cp dos-run/SHOT.RAW dos-out/
