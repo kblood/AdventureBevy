@@ -18,6 +18,18 @@ pub(crate) fn pick(
     list: &[Choice],
     empty: &str,
 ) -> Option<String> {
+    pick_or_new(ui, id, now, list, empty, "").map(|p| p.0)
+}
+
+/// The same with a way to a new one, called by what is written in the field: then `true` comes along. `new`: what such a thing is.
+pub(crate) fn pick_or_new(
+    ui: &mut Ui,
+    id: impl std::hash::Hash + std::fmt::Debug + Copy,
+    now: &str,
+    list: &[Choice],
+    empty: &str,
+    new: &str,
+) -> Option<(String, bool)> {
     let mut out = None;
     let label = list.iter().find(|c| c.0 == now).map_or(now, |c| &c.1);
     let text = if label.is_empty() { RichText::new(empty).weak() } else { RichText::new(label) };
@@ -30,8 +42,10 @@ pub(crate) fn pick(
     let shown = combo.close_behavior(PopupCloseBehavior::CloseOnClickOutside).show_ui(ui, |ui| {
         ui.set_min_width(150.0);
         let mut words: String = ui.data_mut(|d| d.get_temp(find)).unwrap_or_default();
-        if list.len() >= MANY {
-            let field = ui.add(TextEdit::singleline(&mut words).hint_text("search").desired_width(f32::INFINITY));
+        if list.len() >= MANY || !new.is_empty() {
+            let about = if new.is_empty() { "search".into() } else { format!("search, or name a new {new}") };
+            let field = TextEdit::singleline(&mut words).id(egui::Id::new("search")).hint_text(about);
+            let field = ui.add(field.desired_width(f32::INFINITY));
             if words.is_empty() && !field.has_focus() {
                 field.request_focus();
             }
@@ -44,11 +58,21 @@ pub(crate) fn pick(
             let hit = if name.is_empty() || name == label { hit } else { hit.on_hover_text(name) };
             if hit.clicked() {
                 if name != now {
-                    out = Some(name.clone());
+                    out = Some((name.clone(), false));
                 }
                 words.clear();
                 ui.close();
             }
+        }
+        let name = adv_edit::name_for(&words, "");
+        if !new.is_empty()
+            && !name.is_empty()
+            && !list.iter().any(|c| c.0 == name)
+            && ui.button(format!("+ new {new}: {words}")).on_hover_text(&name).clicked()
+        {
+            out = Some((name, true));
+            words.clear();
+            ui.close();
         }
         ui.data_mut(|d| d.insert_temp(find, words));
     });

@@ -145,7 +145,7 @@ impl Editor {
                     let line = i + 1;
                     let rect = row.rect().translate(out.galley_pos.to_vec2());
                     if goto == Some(line) {
-                        ui.scroll_to_rect(rect.expand2(vec2(0.0, 120.0)), None);
+                        ui.scroll_to_rect_animation(rect.expand2(vec2(0.0, 120.0)), None, egui::style::ScrollAnimation::none());
                     }
                     if !rect.y_range().intersects(clip.y_range()) {
                         continue;

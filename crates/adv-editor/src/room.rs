@@ -1004,7 +1004,7 @@ impl Editor {
                 }
                 self.feet(painter, foot, o.facing, colour, mine);
                 if mine || r.width() > 24.0 {
-                    write(r.left_top() + vec2(2.0, -2.0), Align2::LEFT_BOTTOM, name, colour);
+                    write(r.left_top() + vec2(2.0, -2.0), Align2::LEFT_BOTTOM, &self.index.called("object", name), colour);
                 }
                 if mine {
                     write(foot + vec2(0.0, 12.0), Align2::CENTER_TOP, "stands here", colour);
@@ -1014,7 +1014,7 @@ impl Editor {
                 let mine = self.sel == Sel::Arrival(exit.clone());
                 let at = c.to_screen(at);
                 self.feet(painter, at, facing, Color32::from_rgb(0x90, 0xe8, 0xff), mine);
-                write(at + vec2(0.0, 12.0), Align2::CENTER_TOP, &format!("from {exit}"), EXIT);
+                write(at + vec2(0.0, 12.0), Align2::CENTER_TOP, &format!("from {}", self.index.called("object", &exit)), EXIT);
             }
         }
         for (nr, who, at, facing, start) in self.people() {
@@ -1022,7 +1022,12 @@ impl Editor {
             if mine || !start || who == self.project.story.hero {
                 let at = c.to_screen(at);
                 self.feet(painter, at, facing, PERSON, mine);
-                write(at + vec2(0.0, 12.0), Align2::CENTER_TOP, &format!("{who}{}", if start { "" } else { ", later" }), PERSON);
+                write(
+                    at + vec2(0.0, 12.0),
+                    Align2::CENTER_TOP,
+                    &format!("{}{}", self.index.called("actor", &who), if start { "" } else { ", later" }),
+                    PERSON,
+                );
             }
         }
         if let Some(f) = self.figure.filter(|_| self.view.figure && self.sel == Sel::Figure) {

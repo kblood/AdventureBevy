@@ -1,38 +1,33 @@
 //! The panel at the right: the numbers and words of what is selected.
 
 use crate::{
-    Editor, GOOD, Sel, WARNING, cut,
+    Editor, GOOD, Page, Sel, WARNING, cut,
+    index::spoken,
     stage::{self, Shown},
+    widgets::{Choice, pick, pick_or_new, plain},
 };
-use adv_contract::RoomKind;
+use adv_contract::{Expr, RoomKind, Value};
 use adv_edit::{
-    Edit, Part, number,
+    Part, number,
     project::{File, Id},
-    quoted,
+    quoted, write,
 };
 use egui::{DragValue, RichText, TextEdit, Ui};
 use std::ops::RangeInclusive;
 
 const FACINGS: [&str; 4] = ["front", "back", "left", "right"];
 
-/// A choice from a list; `Some`: another one was taken.
-fn choice(ui: &mut Ui, id: &str, now: &str, list: &[String]) -> Option<String> {
-    let mut out = None;
-    let shown = if now.is_empty() { "-" } else { now };
-    egui::ComboBox::from_id_salt(id).selected_text(shown).show_ui(ui, |ui| {
-        for one in list {
-            let name = if one.is_empty() { "-" } else { one };
-            if ui.selectable_label(one == now, name).clicked() && one != now {
-                out = Some(one.clone());
-            }
-        }
-    });
-    out
+fn none_or(list: &[Choice]) -> Vec<Choice> {
+    std::iter::once((String::new(), String::new())).chain(list.iter().cloned()).collect()
 }
 
+/// A choice from a list; `Some`: another one was taken.
+fn choice(ui: &mut Ui, id: &str, now: &str, list: &[Choice]) -> Option<String> {
+    pick(ui, id, now, list, "-")
+}
 fn facing_choice(ui: &mut Ui, id: &str, now: &str) -> Option<String> {
     ui.spacing_mut().combo_width = 62.0;
-    choice(ui, id, now, &FACINGS.map(str::to_owned))
+    choice(ui, id, now, &plain(FACINGS))
 }
 
 /// A line to write in; `Some`: it was changed.
@@ -77,9 +72,10 @@ impl Editor {
         });
     }
 
+    /// `name` as the story calls it.
     fn head(&mut self, ui: &mut Ui, what: &str, name: &str, place: Option<(File, usize)>, delete: bool) {
         ui.horizontal(|ui| {
-            ui.heading(name);
+            ui.heading(spoken(name)).on_hover_text(format!("In the story: {name}"));
             ui.weak(what);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if delete && ui.button("Delete").on_hover_text("Undo brings it back").clicked() {
@@ -110,15 +106,11 @@ impl Editor {
     fn usual_verb(&mut self, ui: &mut Ui, id: &Id, now: Option<&String>) {
         ui.horizontal(|ui| {
             ui.label("A plain click means").on_hover_text("Without one it is \"look\", or going there for a way out.");
-            let list: Vec<String> = std::iter::once(String::new()).chain(self.project.story.verbs.iter().map(|v| v.id.clone())).collect();
+            let list = none_or(self.index.list("verb"));
             if let Some(new) = choice(ui, "usual", now.map_or("", |v| v), &list) {
                 self.project.set(id, "default", Some(new.as_str()).filter(|n| !n.is_empty()), None);
             }
         });
-    }
-
-    fn room_names(&self) -> Vec<String> {
-        self.project.story.rooms.keys().cloned().collect()
     }
 
     // ---------- the room ----------
@@ -167,11 +159,11 @@ impl Editor {
             all.filter(|(_, (f, p))| p.room == id.name && self.project.at_start(f, p)).map(|(i, (_, p))| (i, p.who.clone())).collect()
         };
         for (nr, who) in here {
-            if ui.selectable_label(false, who).clicked() {
+            if ui.selectable_label(false, self.index.called("actor", &who)).clicked() {
                 self.sel = Sel::Put(nr);
             }
         }
-        let others: Vec<String> = self.project.story.actors.keys().cloned().collect();
+        let others = self.index.list("actor").to_vec();
         ui.horizontal(|ui| {
             ui.label("Put here:");
             if let Some(who) = choice(ui, "put here", "", &others) {
@@ -182,23 +174,8 @@ impl Editor {
                 }
             }
         });
-        for (word, name, about) in [("enter", "When the hero comes in", "enter"), ("leave", "When the hero leaves", "leave")] {
-            ui.separator();
-            ui.strong(name);
-            match part.part(word).and_then(|p| p.body.clone()) {
-                Some(body) => self.block(ui, &file, &body, &format!("{} {about}", id.name)),
-                None => {
-                    if ui.small_button(format!("Write what happens ({word})")).clicked() {
-                        let at = part.body.as_ref().map_or(0, |b| b.end);
-                        self.project.change(
-                            word,
-                            None,
-                            vec![Edit { file: file.clone(), span: at..at, new: format!("\n  {word} {{\n    \n  }}\n") }],
-                        );
-                    }
-                }
-            }
-        }
+        ui.separator();
+        self.comes_and_goes(ui, id, &file, &part);
     }
 
     /// Layers, the front one first.
@@ -340,7 +317,7 @@ impl Editor {
         if let Some(exit) = &o.exit {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Leads to");
-                let rooms = self.room_names();
+                let rooms = self.index.list("room").to_vec();
                 if let Some(new) = choice(ui, "exit room", &exit.room, &rooms) {
                     let at = stage::on_floor(&self.project, &new, exit.at);
                     self.project.set_arrival(&id.name, Some(&new), (at.x, at.y), None, None);
@@ -363,14 +340,13 @@ impl Editor {
         }
         self.usual_verb(ui, id, o.default_verb.as_ref());
         ui.horizontal(|ui| {
-            ui.label("State at the start");
-            if let Some(new) = line(ui, "state", &o.state, 90.0) {
-                let going = self.going("state");
-                if new.is_empty() {
-                    self.project.set(id, "state", None, Some(&going));
-                } else if new.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-                    self.project.set(id, "state", Some(&new), Some(&going));
-                }
+            ui.label("State at the start")
+                .on_hover_text("As open or closed: the story can change it, and each can have pictures of its own");
+            let infos: Vec<cut::Info> = self.canvas.pieces.iter().map(|p| p.info.clone()).collect();
+            let states = stage::states(&self.project.story, &id.name, &infos);
+            let states = none_or(&states.into_iter().filter(|s| !s.is_empty()).map(|s| (s.clone(), spoken(&s))).collect::<Vec<_>>());
+            if let Some((new, _)) = pick_or_new(ui, "state", &o.state, &states, "none", "state") {
+                self.project.set(id, "state", Some(new.as_str()).filter(|n| !n.is_empty()), None);
             }
             let mut hidden = o.hidden;
             if ui.checkbox(&mut hidden, "hidden").on_hover_text("Not there until the story shows it").changed() {
@@ -388,7 +364,7 @@ impl Editor {
                     ui.checkbox(&mut new.visible, "there");
                 }
                 for s in &states {
-                    if ui.selectable_label(now.state == *s, s).clicked() {
+                    if ui.selectable_label(now.state == *s, if s.is_empty() { "as it is".into() } else { spoken(s) }).clicked() {
                         new.state = s.clone();
                     }
                 }
@@ -418,47 +394,7 @@ impl Editor {
                 self.sel = sel;
             }
         }
-        self.answers(ui, id, &file, &part);
-    }
-
-    /// Every `on ... { }` of a thing.
-    fn answers(&mut self, ui: &mut Ui, id: &Id, file: &File, part: &Part) {
-        ui.separator();
-        ui.strong("Answers");
-        for (i, on) in part.all("on").enumerate() {
-            let Some(body) = on.body.clone() else { continue };
-            let to = on.answers_to(self.project.text(file)).to_owned();
-            let short = self.project.text(file).get(body.clone()).unwrap_or_default().trim().lines().next().unwrap_or_default().to_owned();
-            let title = format!("{to}:  {}", short.chars().take(44usize.saturating_sub(to.len())).collect::<String>());
-            egui::CollapsingHeader::new(title).id_salt((&id.name, i)).show(ui, |ui| {
-                self.block(ui, file, &body, &format!("{} {} on {i}", id.word, id.name));
-                if ui.small_button("Take this answer away").clicked() {
-                    self.drafts.clear();
-                    self.project.remove(file, &on.span, "answer taken away");
-                }
-            });
-        }
-        ui.horizontal_wrapped(|ui| {
-            let verbs: Vec<String> = self.project.story.verbs.iter().map(|v| v.id.clone()).collect();
-            let there: Vec<String> = part.all("on").map(|on| on.answers_to(self.project.text(file)).to_owned()).collect();
-            let hero = self.project.story.hero.clone();
-            if verbs.iter().any(|v| !there.contains(v)) {
-                ui.label("New answer to");
-            }
-            for v in &verbs {
-                if !there.contains(v) && ui.small_button(v).clicked() {
-                    self.project.add_answer(id, v, &format!("{hero}: \"...\""));
-                }
-            }
-            let items: Vec<String> =
-                self.project.story.items.keys().filter(|i| **i != id.name && !there.contains(&format!("use with {i}"))).cloned().collect();
-            if verbs.iter().any(|v| v == "use") {
-                ui.label("New answer to using it with");
-                if let Some(item) = choice(ui, "with item", "", &items) {
-                    self.project.add_answer(id, &format!("use with {item}"), &format!("{hero}: \"...\""));
-                }
-            }
-        });
+        self.own_answers(ui, id, &file, &part);
     }
 
     // ---------- a layer ----------
@@ -531,8 +467,8 @@ impl Editor {
         ui.separator();
         ui.horizontal(|ui| {
             ui.label("Belongs to");
-            let mut list = vec![String::new()];
-            list.extend(self.project.room(&self.room).into_iter().flat_map(|r| r.objects.keys().cloned()));
+            let names = self.project.room(&self.room).into_iter().flat_map(|r| r.objects.keys());
+            let list = none_or(&names.map(|n| (n.clone(), self.index.called("object", n))).collect::<Vec<_>>());
             if let Some(new) = choice(ui, "layer of", p.info.of.as_deref().unwrap_or(""), &list) {
                 self.project.together("whose picture it is", |e| {
                     let text = quoted(&new);
@@ -544,9 +480,12 @@ impl Editor {
             }
             if p.info.of.is_some() {
                 ui.label("in the state");
-                if let Some(new) = line(ui, "layer state", p.info.state.as_deref().unwrap_or(""), 80.0) {
+                let of = p.info.of.as_deref().unwrap_or("");
+                let states = stage::states(&self.project.story, of, &[]).into_iter().filter(|s| !s.is_empty());
+                let states = none_or(&states.map(|s| (s.clone(), spoken(&s))).collect::<Vec<_>>());
+                if let Some((new, _)) = pick_or_new(ui, "layer state", p.info.state.as_deref().unwrap_or(""), &states, "any", "state") {
                     let text = quoted(&new);
-                    self.project.set_layer(file, nr, "state", (!new.is_empty()).then_some(text.as_str()), going);
+                    self.project.set_layer(file, nr, "state", (!new.is_empty()).then_some(text.as_str()), None);
                 }
             }
         });
@@ -669,7 +608,7 @@ impl Editor {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Is put into");
                 for (nr, room, start) in &puts {
-                    if ui.link(format!("{room}{}", if *start { " (at the start)" } else { "" })).clicked() {
+                    if ui.link(format!("{}{}", self.index.called("room", room), if *start { " (at the start)" } else { "" })).clicked() {
                         self.enter(room);
                         self.sel = Sel::Put(*nr);
                     }
@@ -689,135 +628,135 @@ impl Editor {
                 }
             });
         }
-        self.answers(ui, id, &file, &part);
+        self.own_answers(ui, id, &file, &part);
+    }
+
+    /// The answers of a thing, folded, below its form.
+    fn own_answers(&mut self, ui: &mut Ui, id: &Id, file: &File, part: &Part) {
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.strong("What happens with it");
+            if ui.small_button("Open all").on_hover_text("The page \"Logic\": the same with more room").clicked() {
+                self.page = Page::Logic;
+            }
+        });
+        self.answers(ui, id, file, part, false);
     }
 
     // ---------- talks, scripts and the rest ----------
 
     fn talk_form(&mut self, ui: &mut Ui, id: &Id) {
         let Some((file, part)) = self.project.find(id) else { return };
-        self.head(ui, "talk", &id.name, Some((file.clone(), part.line)), true);
-        ui.strong("When it opens");
-        match part.part("open").and_then(|p| p.body.clone()) {
-            Some(body) => self.block(ui, &file, &body, &format!("talk {} open", id.name)),
-            None => {
-                if ui.small_button("Write what happens first").clicked() {
-                    let at = part.body.as_ref().map_or(0, |b| b.start);
-                    let new = Edit { file: file.clone(), span: at..at, new: "\n  open {\n    \n  }".into() };
-                    self.project.change("open", None, vec![new]);
-                }
-            }
-        }
-        ui.separator();
-        ui.strong("What can be said");
+        self.head(ui, "talk", &id.name, Some((file, part.line)), true);
+        hint(
+            ui,
+            "When it begins, first is done what stands at the top. Then the player chooses what to say, again and again, until a step \"the talk ends\" or another talk.",
+        );
+        hint(ui, "Of what can be said the game shows only what is there on its condition.");
         hint(ui, "New ones belong below the others: saved games remember them by their number.");
-        for (i, option) in part.all("option").enumerate() {
-            let (Some(words), Some(body)) = (option.args.first(), option.body.clone()) else { continue };
-            egui::CollapsingHeader::new(format!("{}. {}", i + 1, words.text())).id_salt((&id.name, "option", i)).show(ui, |ui| {
-                if let Some(new) = line(ui, &format!("words {i}"), words.text(), f32::INFINITY) {
-                    let going = self.going("words");
-                    let edit = Edit { file: file.clone(), span: words.span.clone(), new: quoted(&new) };
-                    self.project.change("words", Some(&going), vec![edit]);
-                    return;
-                }
-                let mut act = None;
-                ui.horizontal(|ui| {
-                    for (flag, about) in [("once", "Gone after it was chosen"), ("silent", "The hero does not say it aloud")] {
-                        let mut on = option.args.iter().skip(1).any(|a| a.text() == flag);
-                        if ui.checkbox(&mut on, flag).on_hover_text(about).changed() {
-                            act = Some((flag, on));
-                        }
-                    }
-                });
-                if let Some((flag, on)) = act {
-                    self.project.set_flag(&file, option, flag, on);
-                    return;
-                }
-                self.block(ui, &file, &body, &format!("talk {} option {i}", id.name));
-                if ui.small_button("Take it away").clicked() {
-                    self.drafts.clear();
-                    self.project.remove(&file, &option.span, "option taken away");
-                }
-            });
-        }
-        if ui.button("+ option").clicked() {
-            self.project.add_option(&id.name, "...");
-        }
     }
 
     fn script_form(&mut self, ui: &mut Ui, id: &Id) {
         let Some((file, part)) = self.project.find(id) else { return };
-        self.head(ui, "script", &id.name, Some((file.clone(), part.line)), true);
-        if let Some(body) = part.body.clone() {
-            self.block(ui, &file, &body, &format!("script {}", id.name));
-        }
+        self.head(ui, "script", &id.name, Some((file, part.line)), true);
+        hint(ui, "Steps with a name. Other places do them with \"do a script\", or start them to go on beside everything else.");
     }
 
     fn small_form(&mut self, ui: &mut Ui, id: &Id) {
         let Some((file, part)) = self.project.find(id) else { return };
-        self.head(ui, &id.word, &id.name, Some((file.clone(), part.line)), true);
+        let what = if id.word == "verb" { "verb" } else { "is remembered" };
+        self.head(ui, what, &id.name, Some((file.clone(), part.line)), true);
         if id.word == "verb" {
-            let Some(v) = self.project.story.verbs.iter().find(|v| v.id == id.name).cloned() else { return };
-            self.label_line(ui, id, &v.label);
-            if let Some(joiner) = &v.joiner {
-                ui.horizontal(|ui| {
-                    ui.label("Word between two things");
-                    if let Some(new) = line(ui, "joiner", joiner, 80.0) {
-                        let going = self.going("joiner");
-                        let nr = part.args.iter().position(|a| a.text() == joiner.as_str()).unwrap_or(usize::MAX);
-                        self.project.set_arg(id, nr, &quoted(&new), Some(&going));
-                    }
-                });
-            }
+            self.verb_form(ui, id, &part);
             return;
         }
         let nr = part.args.len().saturating_sub(1);
-        let now = part.args.last().map(|a| self.project.text(&file)[a.span.clone()].to_owned()).unwrap_or_default();
-        ui.horizontal(|ui| {
-            ui.label("At the start it is");
+        let Some(now) = self.project.story.vars.get(&id.name).cloned() else {
+            // As it is written: it can not be read.
+            let now = part.args.last().map(|a| self.project.text(&file)[a.span.clone()].to_owned()).unwrap_or_default();
             if let Some(new) = line(ui, "value", &now, 140.0) {
-                let going = self.going("value");
-                self.project.set_arg(id, nr, &new, Some(&going));
+                self.project.set_arg(id, nr, &new, None);
+            }
+            return;
+        };
+        let kinds = plain(["yes or no", "a number", "words"]);
+        let kind = match now {
+            Value::Flag(_) => 0,
+            Value::Number(_) => 1,
+            Value::Text(_) => 2,
+        };
+        let mut new = now.clone();
+        ui.horizontal(|ui| {
+            ui.label("It is");
+            if let Some(k) = pick(ui, "var kind", &kinds[kind].0, &kinds, "") {
+                new = match k.as_str() {
+                    "a number" => Value::Number(0),
+                    "words" => Value::Text(String::new()),
+                    _ => Value::Flag(false),
+                };
             }
         });
-        hint(ui, "yes, no, a whole number, or words in quotes");
+        ui.horizontal(|ui| {
+            ui.label("When a new game begins:");
+            match &mut new {
+                Value::Flag(f) => {
+                    ui.selectable_value(f, true, "yes");
+                    ui.selectable_value(f, false, "no");
+                }
+                Value::Number(n) => drop(ui.add(DragValue::new(n).speed(0.1))),
+                Value::Text(t) => drop(ui.add(TextEdit::singleline(t).id(egui::Id::new("var words")).desired_width(150.0))),
+            }
+        });
+        if new != now {
+            let going = self.going("value");
+            self.project.set_arg(id, nr, &write::expr(&Expr::Is(new)), Some(&going));
+        }
+    }
+
+    fn verb_form(&mut self, ui: &mut Ui, id: &Id, part: &Part) {
+        let verbs = &self.project.story.verbs;
+        let Some(at) = verbs.iter().position(|v| v.id == id.name) else { return };
+        let (v, count) = (verbs[at].clone(), verbs.len());
+        self.label_line(ui, id, &v.label);
+        let mut joins = v.joiner.is_some();
+        ui.horizontal(|ui| {
+            let about = "As in \"Use oil can with hinge\": the player clicks a first and a second thing";
+            if ui.checkbox(&mut joins, "goes with two things").on_hover_text(about).changed() {
+                self.project.set_joiner(id, joins.then_some("with"));
+            }
+            if let Some(joiner) = &v.joiner
+                && let Some(new) = line(ui, "joiner", joiner, 80.0)
+                && !new.is_empty()
+            {
+                let going = self.going("joiner");
+                let nr = part.args.iter().rposition(|a| a.text() == joiner.as_str()).unwrap_or(usize::MAX);
+                self.project.set_arg(id, nr, &quoted(&new), Some(&going));
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Its place among the verbs").on_hover_text("As they stand on the screen");
+            if ui.add_enabled(at > 0, egui::Button::new("Earlier").small()).clicked() {
+                self.project.swap_verbs(at, at - 1);
+            }
+            if ui.add_enabled(at + 1 < count, egui::Button::new("Later").small()).clicked() {
+                self.project.swap_verbs(at, at + 1);
+            }
+        });
     }
 
     fn story_form(&mut self, ui: &mut Ui) {
         let id = Id::new("story", "");
-        self.head(ui, "story", "The story", None, false);
+        self.head(ui, "", "The story", None, false);
         let title = self.project.story.title.clone();
         self.label_line(ui, &id, &title);
         ui.horizontal(|ui| {
             ui.label("The player leads");
-            ui.strong(&self.project.story.hero);
-        });
-        let start = self.project.tops().find(|t| t.1.word == "start").map(|(f, p)| (f.clone(), p.clone()));
-        if let Some((file, part)) = start {
-            ui.separator();
-            ui.horizontal(|ui| {
-                ui.strong("When a new game begins");
-                if ui.button("Text").clicked() {
-                    self.show_line(&file, part.line);
-                }
-            });
-            if let Some(body) = part.body.clone() {
-                self.block(ui, &file, &body, "start");
+            let hero = self.project.story.hero.clone();
+            if let Some(new) = pick(ui, "hero", &hero, self.index.clone().list("actor"), "nobody") {
+                self.project.set_arg(&id, 1, &new, None);
             }
-        }
-        let falls: Vec<(File, Part)> =
-            self.project.tops().filter(|t| t.1.word == "fallback").map(|(f, p)| (f.clone(), p.clone())).collect();
-        if !falls.is_empty() {
-            ui.separator();
-            ui.strong("Answers when a thing has none");
-        }
-        for (i, (file, part)) in falls.iter().enumerate() {
-            egui::CollapsingHeader::new(part.name()).id_salt(("fallback", i)).show(ui, |ui| {
-                if let Some(body) = part.body.clone() {
-                    self.block(ui, file, &body, &format!("fallback {i}"));
-                }
-            });
-        }
+        });
+        hint(ui, "At the left of this is what happens when a new game begins, and what is said when a thing has no answer of its own.");
     }
 }
 

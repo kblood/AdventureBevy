@@ -15,7 +15,8 @@ Work that was not saved is put aside every few seconds. If the power goes, the e
 
 ## The window
 - **Left**: everything in the story. `+` makes a new room, person, item or talk.
-- **Middle**: `Room`, `Text` or `Build`, chosen at the top.
+- **Middle**, chosen at the top: `Edit` (the picture of the room or the person), `Logic` (what happens), `Map` (how the rooms hang
+  together), `Text` (the files of the story) or `Build`.
 - **Right**: what is selected, as a form.
 - **Below**: faults (red) and warnings (yellow), with file and line. Click one to go there. With a fault in the story you can go on
   editing and save, but not play or build.
@@ -61,9 +62,23 @@ Pull the green corners to change the outline later. Del takes the cut-out away; 
 another background, the cut-outs are cut from that one. A picture that is already see-through can be brought in as a layer and
 gets such a line with `People can walk behind it`.
 
-## People, items, talks, answers
-Select them on the left. Names, colours and pictures are fields; what is said and done is story language, in small text fields that
-are taken over as soon as their braces match. The language is in `docs/SCRIPT.md`. `Text` opens the place in its file.
+## What happens: Logic
+Select anything on the left and open **Logic**. It shows all that can happen with it, as sentences:
+- **The story**: what comes when a new game begins, and what is said when a thing has no answer of its own.
+- **A room**: what comes when the hero enters and leaves, and the answers of everything in it.
+- **A thing, a person, an item**: an answer for each verb (Look at, Use ...), and for each item that is used on it.
+- **A talk**: what the player can say and what comes of it. A talk that leads into another shows it there.
+- **A script**: steps with a name, to be done from several places.
+- **Remembered**: what the story keeps in mind (yes or no, or a number), with every place that asks for it or changes it.
+
+`+ step` offers everything that can happen, in plain words: somebody says something, walks, gets an item; a thing appears, changes; a
+sound; a condition ... Click a step to change it: names are chosen from lists, a new one can be typed into the same list. Beside it stand
+`Up`, `Down`, `+ before`, `Copy`, `Cut`, `Only if ...` and `Delete`. A condition is put together the same way, with `and`, `or`, `not`.
+`Text` shows the same steps as story language (`docs/SCRIPT.md`), for those who like to type. Both change the same lines of the file.
+
+## The map
+Every room with its picture. Blue arrows are exits, orange ones are steps that put the hero elsewhere. Click an arrow to see what leads
+there, a room to work in it. Rooms can be pulled about.
 
 ## Play from here
 The green button (F5) starts the game in the room you see, where the test figure stands, with everything as it is now, saved or not. Under

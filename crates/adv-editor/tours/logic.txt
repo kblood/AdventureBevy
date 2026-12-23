@@ -1,0 +1,39 @@
+# All that happens in a story, seen with the tools of the editor. With story/first; nothing is saved.
+page map
+shot logic-01-map
+page logic
+select story ""
+shot logic-02-start-and-fallbacks
+select room quay
+shot logic-03-room
+select object winch
+shot logic-04-thing
+press "If pane at is more than 3"
+shot logic-05-condition
+press "+ step"
+shot logic-06-steps-to-choose-from
+key esc
+select actor barnaby
+shot logic-07-person
+select talk barnaby_first
+shot logic-08-talk
+select talk barnaby_later
+shot logic-09-talk-in-a-talk
+select script see_gannets
+shot logic-10-script
+select item oil
+shot logic-11-item
+select var pane_at
+shot logic-12-remembered
+select verb use
+shot logic-13-verb
+
+# Something new without a word of the language.
+select object mooring_post
+press "Talk to"
+press "Nell: “..."
+fill "step words" "Hold on, post."
+shot logic-14-new-answer
+page text
+line quay.adv 138
+shot logic-15-its-text

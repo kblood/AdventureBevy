@@ -10,8 +10,9 @@ use bevy::{
     camera::RenderTarget,
     prelude::*,
     render::{
-        RenderPlugin,
-        render_resource::TextureFormat,
+        Render, RenderApp, RenderPlugin, RenderSystems,
+        render_resource::{PollType, TextureFormat},
+        renderer::RenderDevice,
         view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk},
     },
     window::{ExitCondition, PrimaryWindow, WindowCloseRequested, WindowResolution},
@@ -81,6 +82,9 @@ pub fn run(editor: Editor, size: (u32, u32), shots: Option<(Tour, PathBuf)>) -> 
             taken: 0,
             failed: false,
         });
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            render.add_systems(Render, keep_pace.in_set(RenderSystems::Cleanup));
+        }
         app.add_systems(PreUpdate, work.after(EguiPreUpdateSet::ProcessInput).before(EguiPreUpdateSet::BeginPass));
     }
     match app.run() {
@@ -125,6 +129,13 @@ fn closing(
 }
 
 // ---------- pictures ----------
+
+/// No window holds the frames back here: without this, a slow processor that draws would have thousands of them waiting.
+fn keep_pace(device: Res<RenderDevice>) {
+    if let Err(e) = device.poll(PollType::wait_indefinitely()) {
+        error!("drawing: {e}");
+    }
+}
 
 #[derive(Resource)]
 struct Output(Handle<Image>);

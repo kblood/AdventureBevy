@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+mod cond;
 pub mod cut;
 mod dialogs;
 pub mod figure;
@@ -13,11 +14,15 @@ mod help;
 mod home;
 mod icons;
 pub mod import;
+mod index;
+mod logic;
+mod map;
 mod room;
 pub mod run;
 pub mod stage;
 pub mod still;
 mod studio;
+mod talk;
 mod texts;
 pub mod tour;
 mod widgets;
@@ -36,13 +41,19 @@ use stage::{Figure, Shown};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
+    rc::Rc,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     /// No game is open yet.
     Home,
+    /// What is selected, by hand: a room, somebody, an item, a talk.
     Room,
+    /// All that happens with what is selected, as steps.
+    Logic,
+    /// All rooms and the ways between them.
+    Map,
     Text,
     Build,
 }
@@ -128,6 +139,9 @@ pub struct Editor {
     home: home::Home,
     studio: studio::Studio,
     paint: icons::Paint,
+    index: Rc<index::Index>,
+    logic: logic::Logic,
+    map: map::Map,
     /// The version of the project that was put aside in case the editor ends without a word, and the one that changed last, and when.
     put_aside: u64,
     changed: (u64, f64),
@@ -197,6 +211,9 @@ impl Editor {
             home: home::Home::default(),
             studio: studio::Studio::default(),
             paint: icons::Paint::default(),
+            index: Rc::default(),
+            logic: logic::Logic::default(),
+            map: map::Map::default(),
             help: false,
             seen: None,
             focus: None,
@@ -416,6 +433,11 @@ impl Editor {
         self.canvas.to_screen(p)
     }
 
+    /// The words that are on the screen, for tests.
+    pub fn words(&self) -> impl Iterator<Item = &str> {
+        self.seen.iter().flatten().map(|w| w.0.as_str())
+    }
+
     /// Draws an object in one of its states, only here.
     pub fn show_state(&mut self, object: &str, state: &str) {
         self.shown.insert(object.into(), Shown { state: state.into(), visible: true });
@@ -483,6 +505,8 @@ impl Editor {
         }
         egui::CentralPanel::default().show(ui, |ui| match self.page {
             Page::Room => self.middle(ui),
+            Page::Logic => self.logic_page(ui),
+            Page::Map => self.map_page(ui),
             Page::Text => self.text_page(ui),
             Page::Build => self.build_page(ui),
             Page::Home => {}
@@ -500,7 +524,7 @@ impl Editor {
 
     /// Whether the picture of the room is in the middle.
     fn in_room(&self) -> bool {
-        !matches!(&self.sel, Sel::Thing(id) if id.word == "actor" || id.word == "item")
+        !matches!(&self.sel, Sel::Thing(id) if !matches!(id.word.as_str(), "room" | "object"))
     }
 
     /// What is selected decides what is in the middle.
@@ -508,6 +532,7 @@ impl Editor {
         match self.sel.clone() {
             Sel::Thing(id) if id.word == "actor" => self.studio_page(ui, &id.name),
             Sel::Thing(id) if id.word == "item" => self.icon_page(ui, &id.name),
+            _ if !self.in_room() => self.logic_page(ui),
             _ => self.room_page(ui),
         }
     }
@@ -536,6 +561,7 @@ impl Editor {
 
     /// Whatever is made from the files is made anew when they have changed.
     fn refresh(&mut self) {
+        self.index = logic::index_of(&self.index, &self.project);
         let look = self.look();
         let now = (self.project.version, look.clone());
         if self.drawn.as_ref() == Some(&now) {
@@ -591,8 +617,15 @@ impl Editor {
                 self.redo();
             }
             ui.separator();
-            for (page, name) in [(Page::Room, "Edit"), (Page::Text, "Text"), (Page::Build, "Build")] {
-                if ui.selectable_label(self.page == page, RichText::new(name).strong()).clicked() {
+            let pages = [
+                (Page::Room, "Edit", "What is chosen at the left: rooms, people, items, talks"),
+                (Page::Logic, "Logic", "All that happens with what is chosen at the left, step by step"),
+                (Page::Map, "Map", "All rooms and the ways between them"),
+                (Page::Text, "Text", "The files of the story, as they are written"),
+                (Page::Build, "Build", "Makes the game for others"),
+            ];
+            for (page, name, about) in pages {
+                if ui.selectable_label(self.page == page, RichText::new(name).strong()).on_hover_text(about).clicked() {
                     self.page = page;
                 }
             }
@@ -643,7 +676,7 @@ impl Editor {
                 ui.label(if fresh { RichText::new(text) } else { RichText::new(text).weak() });
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if let Some((x, y)) = self.canvas.pointer.filter(|_| self.page == Page::Room) {
+                if let Some((x, y)) = self.canvas.pointer.filter(|_| self.page == Page::Room && self.in_room()) {
                     ui.label(RichText::new(format!("{x:.0}, {y:.0}")).monospace());
                 }
             });
@@ -684,17 +717,7 @@ impl Editor {
     /// Everything the story has, at the left.
     fn contents(&mut self, ui: &mut Ui) {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            let story = &self.project.story;
-            let own = |list: Vec<&String>| list.into_iter().cloned().collect::<Vec<_>>();
-            let rooms = own(story.rooms.keys().collect());
-            let lists = [
-                ("Actors", "actor", own(story.actors.keys().collect())),
-                ("Items", "item", own(story.items.keys().collect())),
-                ("Talks", "talk", own(story.talks.keys().collect())),
-                ("Scripts", "script", own(story.scripts.keys().collect())),
-                ("Verbs", "verb", story.verbs.iter().map(|v| v.id.clone()).collect()),
-                ("Vars", "var", own(story.vars.keys().collect())),
-            ];
+            let index = self.index.clone();
             let mut go = None;
             let mut new = None;
             let head = |ui: &mut Ui, name: &str, word: &'static str, new: &mut Option<&'static str>| {
@@ -705,48 +728,55 @@ impl Editor {
                     }
                 });
             };
+            // By the names people see; how the story calls it comes when the mouse rests on it.
+            let one = |ui: &mut Ui, sel: &Sel, go: &mut Option<Id>, word: &str, name: &str, text: RichText| {
+                let id = Id::new(word, name);
+                if ui.selectable_label(*sel == Sel::Thing(id.clone()), text).on_hover_text(name).clicked() {
+                    *go = Some(id);
+                }
+            };
             if ui.selectable_label(self.sel == Sel::Thing(Id::new("story", "")), RichText::new("The story").strong()).clicked() {
                 go = Some(Id::new("story", ""));
             }
             ui.add_space(4.0);
             head(ui, "Rooms", "room", &mut new);
-            for room in &rooms {
-                let id = Id::new("room", room);
+            for (room, label) in index.list("room") {
                 let here = *room == self.room;
                 ui.indent(room, |ui| {
-                    let text = if here { RichText::new(room).strong() } else { RichText::new(room) };
-                    if ui.selectable_label(self.sel == Sel::Thing(id.clone()), text).clicked() {
-                        go = Some(id);
-                    }
-                    if !here {
-                        return;
-                    }
+                    let text = if here { RichText::new(label).strong() } else { RichText::new(label) };
+                    one(ui, &self.sel, &mut go, "room", room, text);
+                    let Some(r) = self.project.story.rooms.get(room).filter(|_| here) else { return };
                     ui.indent("objects", |ui| {
-                        for (name, o) in &self.project.story.rooms[room].objects {
-                            let id = Id::new("object", name);
-                            let text = if o.exit.is_some() { format!("\u{27a1} {name}") } else { name.clone() };
-                            if ui.selectable_label(self.sel == Sel::Thing(id.clone()), text).clicked() {
-                                go = Some(id);
-                            }
+                        for (name, o) in &r.objects {
+                            let label = index.called("object", name);
+                            let text = if o.exit.is_some() { format!("\u{27a1} {label}") } else { label };
+                            one(ui, &self.sel, &mut go, "object", name, RichText::new(text));
                         }
                     });
                 });
             }
-            for (name, word, list) in lists {
+            let lists = [
+                ("Actors", "actor"),
+                ("Items", "item"),
+                ("Talks", "talk"),
+                ("Scripts", "script"),
+                ("Verbs", "verb"),
+                ("Remembered", "var"),
+            ];
+            for (title, word) in lists {
                 ui.add_space(4.0);
-                head(ui, name, word, &mut new);
+                head(ui, title, word, &mut new);
                 ui.indent(word, |ui| {
-                    for name in list {
-                        let id = Id::new(word, &name);
-                        if ui.selectable_label(self.sel == Sel::Thing(id.clone()), name).clicked() {
-                            go = Some(id);
-                        }
+                    for (name, label) in index.list(word) {
+                        one(ui, &self.sel, &mut go, word, name, RichText::new(label));
                     }
                 });
             }
             if let Some(id) = go {
                 self.select(Sel::Thing(id));
-                self.page = Page::Room;
+                if self.page != Page::Logic {
+                    self.page = Page::Room;
+                }
             }
             if let Some(word) = new {
                 self.ask_new(word, None);

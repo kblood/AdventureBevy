@@ -3,6 +3,16 @@
 use crate::{Editor, Page, Sel};
 use egui::{Context, RichText};
 
+const LOGIC: (&str, &[&str]) = (
+    "What happens, step by step",
+    &[
+        "Each line is one step; they are done from the top to the bottom. Click one to change it, to move it or to take it away.",
+        "\"+ step\" shows everything that can be done: say something, walk, get an item, change a thing, begin a talk ...",
+        "\"Only if ...\" puts a condition round a step. What the story should remember is kept under a name: \"something is remembered\" sets it, a condition asks for it.",
+        "\"Text\" shows the same steps as they are written in the file. Both change the same.",
+    ],
+);
+
 impl Editor {
     fn help_text(&self) -> (&'static str, &'static [&'static str]) {
         match self.page {
@@ -21,7 +31,40 @@ impl Editor {
                     "For the Amiga you get one disk. Colours and memory are small there: what does not fit is told here.",
                 ],
             ),
+            Page::Logic => LOGIC,
+            Page::Map => (
+                "All rooms",
+                &[
+                    "Every room of the game, and the ways between them. Blue: ways out the player can click. Orange: steps that put the hero into another room.",
+                    "A room without an arrow to it can not be reached. Click a way to see what leads there; pull a room to make more space.",
+                ],
+            ),
             Page::Room => match &self.sel {
+                Sel::Thing(id) if id.word == "talk" => (
+                    "A talk",
+                    &[
+                        "First comes what is said when it opens. Then the player chooses one of the lines below, and what stands under it is done. That goes on until a step \"The talk ends\".",
+                        "\"+ only if ...\" shows a line only on a condition: once something is known, or something is carried.",
+                        "Talks it leads into are folded in below the line that leads there: click to open them.",
+                    ],
+                ),
+                Sel::Thing(id) if id.word == "actor" => (
+                    "Somebody",
+                    &[
+                        "\"Pictures ...\" brings in how they look: a sheet with many small pictures, single ones, or a moving GIF. You can also drop them on the window.",
+                        "Choose a movement above, then click the pictures that belong to it, in their order. It is shown moving beside it.",
+                        "\"stand\" and \"walk\" from the side, from the front and from behind are what a game needs. What is missing is taken from the nearest one.",
+                        "The line of the feet says which dot of the picture stands on the floor.",
+                    ],
+                ),
+                Sel::Thing(id) if id.word == "item" => (
+                    "An item",
+                    &[
+                        "What the hero can carry. Its picture is 20 x 20 dots: bring one in, or draw it here with the mouse.",
+                        "At the right is what happens when the player looks at it or uses it with something.",
+                    ],
+                ),
+                Sel::Thing(id) if !matches!(id.word.as_str(), "room" | "object") => LOGIC,
                 Sel::Figure => {
                     ("The test figure", &["Pull it about to see where one can walk, how large people are, and what they go behind."])
                 }

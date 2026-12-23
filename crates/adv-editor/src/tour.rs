@@ -11,7 +11,7 @@
 //! wheel "Answers" -200         # turns the wheel over these words
 //! key enter                    # also ctrl+z, shift+left ...
 //! type "brass bell"
-//! page text                    # room text build
+//! page text                    # room logic map text build
 //! line quay.adv 12             # opens a file of the story
 //! import some/picture.png ...  # as if dropped on the window, all at once
 //! accept                       # what is asked for right now
@@ -109,6 +109,8 @@ impl Tour {
                 editor.select(Sel::Thing(Id::new("room", name)));
             }
             ["page", "room"] => editor.page = Page::Room,
+            ["page", "logic"] => editor.page = Page::Logic,
+            ["page", "map"] => editor.page = Page::Map,
             ["page", "text"] => editor.page = Page::Text,
             ["page", "build"] => editor.page = Page::Build,
             ["select", "figure"] => editor.sel = Sel::Figure,
@@ -127,7 +129,9 @@ impl Tour {
             ["select", word, name] => {
                 let id = Id::new(word, name);
                 editor.project.find(&id).ok_or(format!("no {word} {name}"))?;
-                editor.page = Page::Room;
+                if editor.page != Page::Logic {
+                    editor.page = Page::Room;
+                }
                 editor.select(Sel::Thing(id));
             }
             ["tool", name] => {
