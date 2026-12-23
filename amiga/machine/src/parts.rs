@@ -25,7 +25,17 @@ pub struct Parts {
     list: List<'static>,
     /// Which disk is in the drive, and the count of changes when that was found out.
     disk: u8,
+    #[cfg(not(feature = "two"))]
     changes: u32,
+    /// With the `two` feature, per drive: the disk that was found in it and the count of changes when that was found out; and the
+    /// count of changes of a drive whose disk was found not to be one of this game (or not to be ours at all).
+    #[cfg(feature = "two")]
+    held: [Option<(u8, u32)>; 2],
+    #[cfg(feature = "two")]
+    other: [Option<u32>; 2],
+    /// With the `two` feature: the drive of the part on its way, selected again before each step of it.
+    #[cfg(feature = "two")]
+    drive: u8,
     /// Two tracks in chip memory by turns, each with place for what was left over from the last one before it.
     tracks: [*mut u8; 2],
     load: Option<Load>,
@@ -67,7 +77,15 @@ impl Parts {
         // SAFETY: a track is larger than the list.
         list.copy_from_slice(unsafe { core::slice::from_raw_parts(tracks[0], LIST) });
         let list = List::read(list).ok_or(Trouble::Broken)?;
-        Ok(Parts { list, disk: list.head().disk, changes: machine.disk.changes(), tracks, load: None })
+        #[cfg(not(feature = "two"))]
+        let parts = Parts { list, disk: list.head().disk, changes: machine.disk.changes(), tracks, load: None };
+        #[cfg(feature = "two")]
+        let parts = {
+            let changes = machine.disk.changes();
+            let head = list.head().disk;
+            Parts { list, disk: head, held: [Some((head, changes)), None], other: [None; 2], drive: 0, tracks, load: None }
+        };
+        Ok(parts)
     }
 
     /// All that there are, with their numbers.
@@ -87,6 +105,7 @@ impl Parts {
     }
 
     /// Whether disk `nr` of this game is in the drive now. Not while something is loaded.
+    #[cfg(not(feature = "two"))]
     pub fn look(&mut self, disk: &mut Disk, nr: u8) -> bool {
         see(8, seen(8).wrapping_add(1));
         let changes = disk.changes();
@@ -124,6 +143,71 @@ impl Parts {
         good
     }
 
+    #[cfg(feature = "two")]
+    /// Whether disk `nr` of this game is in one of the drives now (drive 0 first). Not while something is loaded. When it is, that
+    /// drive is selected for the orders that follow. A drive is read only when what it holds is not known yet: a disk that was found
+    /// to be another one stays known until the drive's changes count moves.
+    pub fn look(&mut self, disk: &mut Disk, nr: u8) -> bool {
+        see(8, seen(8).wrapping_add(1));
+        for drive in 0..crate::disk::DRIVES {
+            if !disk.select(drive) {
+                continue;
+            }
+            let changes = disk.changes();
+            see(0, nr as u16);
+            see(1, changes as u16);
+            if self.held[drive as usize] == Some((nr, changes)) {
+                see(2, 2);
+                self.disk = nr;
+                disk.select(drive);
+                return true;
+            }
+        }
+        for drive in 0..crate::disk::DRIVES {
+            if !disk.select(drive) {
+                continue;
+            }
+            let changes = disk.changes();
+            if self.other[drive as usize] == Some(changes) {
+                continue;
+            }
+            let there = disk.there();
+            see(2, there as u16);
+            if !there {
+                // It may still turn from a read that failed.
+                disk.motor(false);
+                continue;
+            }
+            let cleared = disk.clear();
+            see(9, match cleared {
+                Ok(()) => 0,
+                Err(Fault::NoDisk) => 1,
+                Err(Fault::Protected) => 2,
+                Err(_) => 3,
+            });
+            // A motor cycle: the drive starts again, and the device has to ask the disk for what it reads next.
+            disk.motor(false);
+            disk.motor(true);
+            // SAFETY: nobody else uses the tracks now.
+            let read = unsafe { core::slice::from_raw_parts_mut(self.tracks[0], SECTOR) };
+            let found = ours(disk, read, self.stamp(), nr);
+            see(10, disk.changes() as u16);
+            match found {
+                Ok(()) => {
+                    self.held[drive as usize] = Some((nr, changes));
+                    self.disk = nr;
+                    see(7, self.disk as u16);
+                    return true;
+                }
+                Err(Fault::WrongDisk) => self.other[drive as usize] = Some(changes),
+                Err(_) => {}
+            }
+        }
+        disk.select(0);
+        see(7, self.disk as u16);
+        false
+    }
+
     /// Begins to load a part; [`Parts::step`] goes on with it. `raw`: it stays packed as it lies on the disk.
     ///
     /// # Safety
@@ -150,6 +234,7 @@ impl Parts {
             from: 0,
             until: 0,
         };
+        self.reserve(disk);
         self.load.insert(load).ask(disk, &self.tracks);
         Ok(())
     }
@@ -161,6 +246,7 @@ impl Parts {
     /// Goes on with the part: unpacks up to `most` bytes of what has come, at least 1024 or [`ALL`], or takes the next track. `wait`:
     /// also when the drive must be waited for; then the blitter must be free. True: the part is there. After trouble nothing is on its way.
     pub fn step(&mut self, disk: &mut Disk, most: usize, wait: bool) -> Result<bool, Trouble> {
+        self.reselect(disk);
         let Some(load) = &mut self.load else { return Ok(true) };
         let done = load.step(disk, &self.tracks, most, wait);
         if done != Ok(false) {
@@ -173,12 +259,30 @@ impl Parts {
     }
     /// Waits until the drive is free for something else. The part goes on afterwards.
     pub fn pause(&mut self, disk: &mut Disk) {
+        self.reselect(disk);
         if let Some(load) = &mut self.load
             && load.asked > 0
             && load.came.is_none()
         {
             load.came = Some(disk.end());
         }
+    }
+}
+
+impl Parts {
+    /// Remembers the drive of the part that is begun (the look selected it).
+    #[cfg(not(feature = "two"))]
+    fn reserve(&mut self, _disk: &Disk) {}
+    #[cfg(feature = "two")]
+    fn reserve(&mut self, disk: &Disk) {
+        self.drive = disk.selected();
+    }
+    /// Selects the drive of the part on its way: other orders may have chosen another one since.
+    #[cfg(not(feature = "two"))]
+    fn reselect(&self, _disk: &mut Disk) {}
+    #[cfg(feature = "two")]
+    fn reselect(&self, disk: &mut Disk) {
+        disk.select(self.drive);
     }
 }
 

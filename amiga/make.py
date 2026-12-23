@@ -29,8 +29,9 @@ HOME = Path(__file__).resolve().parent
 EXE = ".exe" if os.name == "nt" else ""
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", HOME / "target"))
 MACHINES = {"a500": ["-m68000"], "aga": ["-m68020", "-msoft-float"]}
-# The plain programs, and the `hdf-` ones: the same sources with the `hdf` feature (the game reads its disks from the image).
-CODES = list(MACHINES) + [f"hdf-{m}" for m in MACHINES]
+# The plain programs, and the `hdf-` ones: the same sources with the `hdf` feature (the game reads its disks from the image), and the
+# `two-` ones: with the `two` feature (the second disk is read from drive 1). The plain ones are one drive, as before.
+CODES = list(MACHINES) + [f"hdf-{m}" for m in MACHINES] + [f"two-{m}" for m in MACHINES]
 # What GCC may ask for and only Rust has.
 KEEP = "amiga_main,vertical_blank,input_events,__muldi3,__udivdi3,__umoddi3,__divdi3,__moddi3,__ashldi3,__lshrdi3,__ashrdi3"
 # The meaning of LLVM's code, not of C; the last four keep GCC from faults of its own on this processor.
@@ -105,15 +106,16 @@ def right(steps):
 
 
 def code(machine):
-    # `hdf-a500` and `hdf-aga`: the same sources with the `hdf` feature, the game read from the hard disk image (D6).
-    base = machine.removeprefix("hdf-")
+    # `hdf-a500` and `hdf-aga`: the same sources with the `hdf` feature, the game read from the hard disk image (D6); `two-` the same
+    # with the `two` feature, the second disk read from drive 1.
+    base = machine.removeprefix("hdf-").removeprefix("two-")
     rust = Path(os.environ.get("AMIGA_RUST") or sys.exit("AMIGA_RUST is not set, see the head of make.py"))
     work = TARGET / "code" / machine
     work.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, RUSTC=str(rust / "bin" / f"rustc{EXE}"), CARGO_TARGET_DIR=str(TARGET / "amiga"))
     # The way to the sources must not get into the program: it would differ from machine to machine.
     env["RUSTFLAGS"] = f"--remap-path-prefix={HOME}= --remap-path-prefix={rust}=rust -Zlocation-detail=line"
-    features = (["aga"] if base == "aga" else []) + (["hdf"] if base != machine else [])
+    features = (["aga"] if base == "aga" else []) + (["hdf"] if machine.startswith("hdf-") else []) + (["two"] if machine.startswith("two-") else [])
     more = ["--features", ",".join(features)] if features else []
     run(rust / "bin" / f"cargo{EXE}", "rustc", "-p", "ami-game", "--release", "--target", HOME / "amiga.json", "-j",
         os.environ.get("AMIGA_JOBS", "2"), "-Zbuild-std=core,compiler_builtins", "-Zbuild-std-features=compiler-builtins-mem",
@@ -136,7 +138,7 @@ def code(machine):
 def program(machine):
     work = TARGET / "disks" / machine
     work.mkdir(parents=True, exist_ok=True)
-    cpu = MACHINES[machine.removeprefix("hdf-")][0]
+    cpu = MACHINES[machine.removeprefix("hdf-").removeprefix("two-")][0]
     for name, file in [("boot", "start/boot.s"), ("start", "start/start.s"), ("game", f"made/{machine}.s")]:
         # The boot block must do for every processor.
         run(tool("AMIGA_GCC", "m68k-amiga-elf-as"), "-m68000" if name != "game" else cpu, HOME / file, "-o", work / f"{name}.o")
@@ -147,9 +149,11 @@ def program(machine):
 
 def disk(out, options):
     """`options` are ami-pack's own: --disks auto|N, --place FILE, --report FILE, --hdf FILE. With --hdf the floppy has the
-    `hdf-` programs (the game reads the hard disk image), and the image goes to the file after --hdf."""
+    `hdf-` programs (the game reads the hard disk image), and the image goes to the file after --hdf. With --two (make.py's own, not
+    ami-pack's) the programs are the `two-` ones: the second disk is read from drive 1."""
     out.mkdir(parents=True, exist_ok=True)
-    prefix = "hdf-" if "--hdf" in options else ""
+    prefix = "hdf-" if "--hdf" in options else "two-" if "--two" in options else ""
+    options = [o for o in options if o != "--two"]
     a500, aga = (program(prefix + m) for m in MACHINES)
     run("cargo", "run", "--release", "--locked", "-p", "ami-pack", "-j", os.environ.get("AMIGA_JOBS", "2"), "--", "disk",
         "--a500", a500 / "game.elf", "--aga", aga / "game.elf", "--boot", a500 / "boot.o", "--out", out / "gannet.adf", *options,

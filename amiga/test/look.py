@@ -23,6 +23,9 @@ TRIES = [
     # Two disks, made by `make.py disk --disks 2` into dist/split: the shed is on disk 2 only, so the game asks for it there.
     ("split-a500", "a500", "aros-20260820", 2048, "split", "gannet-1.adf"),
     ("split-aga", "aga", "aros-20260820", 0, "split", "gannet-1.adf"),
+    # Two drives, no swap: gannet-1 in DF0 and gannet-2 in DF1 from the start. The game reads disk 2 from DF1 and walks to the shed.
+    ("two-a500", "a500", "aros-20260820", 2048, "two", "gannet-1.adf"),
+    ("two-aga", "aga", "aros-20260820", 0, "two", "gannet-1.adf"),
     # The hard disk build (D6, `make.py disk --hdf` into dist/hdf): the floppy has the program only, and the story is read from the
     # image as hard drive 0 (DH0:gannet.adf). It saves and loads a game (hdf-save.txt) and keeps the image: hdf-over starts from it.
     # Not playable until these pass.
@@ -63,11 +66,26 @@ is 2 3
 """
 
 
-def split_orders(whole):
+# After the same walk into the shed: disk 2 is in DF1 from the start, so the game must find its parts there, with no prompt.
+TWO_TAIL = """calm 6000
+picture 12-shed 20
+is 2 3
+"""
+
+
+def walk_to_shed(whole):
     lines = whole.read_text(encoding="utf-8").splitlines()
     door = lines.index("# click shed_door")
     act = next(i for i in range(door, len(lines)) if lines[i].startswith("act "))
-    return "\n".join(lines[: act + 1]) + "\n" + SPLIT_TAIL
+    return "\n".join(lines[: act + 1]) + "\n"
+
+
+def split_orders(whole):
+    return walk_to_shed(whole) + SPLIT_TAIL
+
+
+def two_orders(whole):
+    return "in1 gannet-2.adf\n" + walk_to_shed(whole) + TWO_TAIL
 # When this AROS takes the processor from a task and an interrupt wakes another one just then, it can lose one of the two for ever: the
 # game stands still if it is the task of the drive. AROS has mended it on 2026-11-12 (d0b5fa16ab, "mask interrupts while Switch()
 # requeues the outgoing task"); until the emulator brings a newer one we close the same gap, in the copy for the test only.
@@ -99,12 +117,17 @@ def one(tried, look, roms, disks, out):
     folder = out / name
     folder.mkdir(parents=True, exist_ok=True)
     split = orders == "split"
-    if split:
+    two = orders == "two"
+    if split or two:
         # The disks are copied into the folder: the orders put them in by their names.
-        for copy in (disks / "split").glob("gannet-*.adf"):
+        for copy in (disks / ("two" if two else "split")).glob("gannet-*.adf"):
             shutil.copy(copy, folder)
-        (folder / "split.orders").write_text(split_orders(disks / WHOLE), encoding="utf-8")
-        disk_file, orders = folder / disk[0], folder / "split.orders"
+        if split:
+            (folder / "split.orders").write_text(split_orders(disks / WHOLE), encoding="utf-8")
+            disk_file, orders = folder / disk[0], folder / "split.orders"
+        else:
+            (folder / "two.orders").write_text(two_orders(disks / WHOLE), encoding="utf-8")
+            disk_file, orders = folder / disk[0], folder / "two.orders"
     else:
         # Two names: the floppy and the hard disk image (the hdf build). The floppy is from the disks folder; the image is from the
         # disks folder, or else from an earlier try's folder. Each try works on its own copy of the image.
@@ -118,7 +141,7 @@ def one(tried, look, roms, disks, out):
         disk_file = disks / disk[0] if len(disk) == 2 else (out / disk[0] if disk else disks / "gannet.adf")
         orders = disks / WHOLE if orders == "whole" else Path(__file__).with_name(orders)
     command = [look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast), disk_file, orders, folder]
-    if not split:
+    if not (split or two):
         command += hard
     try:
         done = subprocess.run(command, timeout=900, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")

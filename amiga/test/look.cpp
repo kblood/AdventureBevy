@@ -354,6 +354,7 @@ static int work(char **a) {
     v.mem.loadRom(std::filesystem::path(a[2]));
     v.mem.loadExt(std::filesystem::path(a[3]));
     v.warpOn(1);
+    v.set(Opt::DRIVE_CONNECT, true, 1); // DF1, for the orders `in1` and `out1` (the game reads it without a prompt)
     v.df0.insert(std::filesystem::path(a[5]), false);
     if (hdf) v.hd0.attach(std::filesystem::path(a[8]));
     v.powerOn();
@@ -430,6 +431,13 @@ static int work(char **a) {
             std::string name, more;
             words >> name >> more;
             v.df0.insert(folder / name, more == "protected");
+        } else if (what == "out1") {
+            v.df1.ejectDisk();
+        } else if (what == "in1") {
+            // Drive 1: the disk that the game can read there without a prompt.
+            std::string name, more;
+            words >> name >> more;
+            v.df1.insert(folder / name, more == "protected");
         } else if (what == "reset") {
             if (player.there()) player.old = player.word(Player::PICTURES);
             v.hardReset();

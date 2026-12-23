@@ -17,6 +17,8 @@ test = false
 aga = ["ami-screen/aga"]
 # The game is read from the hard disk image instead of the disks (D6).
 hdf = ["ami-machine/hdf"]
+# Two drives: the game reads its second disk from DF1 (`make.py code two-a500 two-aga`, `make.py disk --two`).
+two = ["ami-machine/two"]
 
 [dependencies]
 ami-contract.workspace = true

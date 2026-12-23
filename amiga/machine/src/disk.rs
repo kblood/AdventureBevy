@@ -1,11 +1,17 @@
-//! The disk in the first drive, sector by sector, through trackdisk.device. The `hdf` build reads and writes the hard disk image
-//! instead, see `hdf.rs`.
+//! The disks in the drives, sector by sector, through trackdisk.device. The `hdf` build reads and writes the hard disk image
+//! instead, see `hdf.rs`. The `two` build has a second drive, DF1, with its own request (opened when it is first selected); the
+//! other builds have drive 0 only, and their code is the same as before that feature.
+//!
+//! `select` chooses the drive for the orders that follow. A read that is begun is finished on the drive that began it, even when
+//! the selection has changed meanwhile.
 //!
 //! On Kickstart 1.3 that device decodes with the blitter: whoever owns the blitter must give it back before he waits for a read, or
 //! the game stands still. `ami-screen` owns it only while it draws.
 
 use crate::os;
 use ami_contract::disk::SECTOR;
+#[cfg(feature = "two")]
+use core::cell::UnsafeCell;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -17,11 +23,34 @@ pub enum Fault {
     Broken(i8),
 }
 
+/// How many drives the program uses: two with the `two` feature, else one.
+pub const DRIVES: u8 = if cfg!(feature = "two") { 2 } else { 1 };
+
 pub struct Disk {
+    /// Drive 0: the request that the boot block gave.
     request: *mut os::Request,
+    /// Drive 1, with the `two` feature: null until it is first selected.
+    #[cfg(feature = "two")]
+    drive1: *mut os::Request,
+    /// The drive that the next order goes to, and the drive of the read that was begun last (which `done` and `end` wait for).
+    #[cfg(feature = "two")]
+    unit: u8,
+    #[cfg(feature = "two")]
+    flight: u8,
     #[cfg(feature = "hdf")]
     image: crate::hdf::Image,
 }
+
+/// The request and port of drive 1: written once, when the drive is first used, and used by nobody else.
+#[cfg(feature = "two")]
+struct Shared<T>(UnsafeCell<T>);
+// SAFETY: the program has one task that uses them, and they are written before they are used.
+#[cfg(feature = "two")]
+unsafe impl<T> Sync for Shared<T> {}
+#[cfg(feature = "two")]
+static DRIVE1: Shared<os::Request> = Shared(UnsafeCell::new(os::Request::new()));
+#[cfg(feature = "two")]
+static DRIVE1_PORT: Shared<os::Port> = Shared(UnsafeCell::new(os::Port::new()));
 
 const READ: u16 = 2;
 const WRITE: u16 = 3;
@@ -36,6 +65,12 @@ impl Disk {
     pub(crate) unsafe fn new(request: *mut os::Request) -> Disk {
         Disk {
             request,
+            #[cfg(feature = "two")]
+            drive1: core::ptr::null_mut(),
+            #[cfg(feature = "two")]
+            unit: 0,
+            #[cfg(feature = "two")]
+            flight: 0,
             #[cfg(feature = "hdf")]
             image: crate::hdf::Image::new(),
         }
@@ -56,24 +91,106 @@ impl Disk {
         false
     }
 
+    /// The drive that the orders go to now.
+    pub fn selected(&self) -> u8 {
+        self.drive()
+    }
+
+    /// Chooses the drive for the orders that follow: 0, or 1 with the `two` feature. Returns whether it can be used.
+    pub fn select(&mut self, drive: u8) -> bool {
+        #[cfg(feature = "hdf")]
+        if self.image.on() {
+            return drive == 0;
+        }
+        self.choose(drive)
+    }
+
+    #[cfg(not(feature = "two"))]
+    fn choose(&mut self, drive: u8) -> bool {
+        drive == 0
+    }
+    #[cfg(feature = "two")]
+    fn choose(&mut self, drive: u8) -> bool {
+        match drive {
+            0 => self.unit = 0,
+            1 => {
+                if self.drive1.is_null() {
+                    // SAFETY: the static request and port belong to this only; they stay where they are for ever.
+                    let open = unsafe {
+                        os::Request::open_unit(DRIVE1.0.get(), DRIVE1_PORT.0.get(), c"trackdisk.device", 1)
+                    };
+                    if open {
+                        self.drive1 = DRIVE1.0.get();
+                    }
+                }
+                if self.drive1.is_null() {
+                    return false;
+                }
+                self.unit = 1;
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// The drive of the next order.
+    #[cfg(not(feature = "two"))]
+    fn drive(&self) -> u8 {
+        0
+    }
+    #[cfg(feature = "two")]
+    fn drive(&self) -> u8 {
+        self.unit
+    }
+    /// The drive of the read that was begun last.
+    #[cfg(not(feature = "two"))]
+    fn flight(&self) -> u8 {
+        0
+    }
+    #[cfg(feature = "two")]
+    fn flight(&self) -> u8 {
+        self.flight
+    }
+    #[cfg(not(feature = "two"))]
+    fn begun(&mut self, _drive: u8) {}
+    #[cfg(feature = "two")]
+    fn begun(&mut self, drive: u8) {
+        self.flight = drive;
+    }
+
+    /// The request of a drive. Null only for drive 1 before it is opened.
+    #[cfg(not(feature = "two"))]
+    fn req(&self, _drive: u8) -> *mut os::Request {
+        self.request
+    }
+    #[cfg(feature = "two")]
+    fn req(&self, drive: u8) -> *mut os::Request {
+        if drive == 0 { self.request } else { self.drive1 }
+    }
+
     fn ask(&mut self, command: u16, sector: usize, data: *mut u8, bytes: usize) {
-        // SAFETY: the request of the boot block, used by nobody else.
+        let request = self.req(self.drive());
+        // SAFETY: the request of the drive that was selected, used by nobody else.
         unsafe {
-            (*self.request).command = command;
-            (*self.request).flags = 0;
-            (*self.request).offset = (sector * SECTOR) as u32;
-            (*self.request).data = data.cast();
-            (*self.request).length = bytes as u32;
+            (*request).command = command;
+            (*request).flags = 0;
+            (*request).offset = (sector * SECTOR) as u32;
+            (*request).data = data.cast();
+            (*request).length = bytes as u32;
         }
     }
     fn go(&mut self, command: u16, sector: usize, data: *mut u8, bytes: usize) -> Result<u32, Fault> {
+        let request = self.req(self.drive());
+        if request.is_null() {
+            return Err(Fault::NoDisk);
+        }
         self.ask(command, sector, data, bytes);
         // Not `DoIO`: with that AROS does some orders in our own task, and there we wait for ever if the drive's task is busy.
         // SAFETY: as above.
         unsafe {
-            os::SendIO(self.request);
-            match os::WaitIO(self.request) as i8 {
-                0 => Ok((*self.request).actual),
+            os::SendIO(request);
+            match os::WaitIO(request) as i8 {
+                0 => Ok((*request).actual),
                 n => Err(fault(n)),
             }
         }
@@ -98,8 +215,10 @@ impl Disk {
             unsafe { self.image.begin(sector, to, bytes) };
             return;
         }
+        let drive = self.drive();
+        self.begun(drive);
         self.ask(READ, sector, to, bytes);
-        unsafe { os::SendIO(self.request) }
+        unsafe { os::SendIO(self.req(drive)) }
     }
     /// Whether `end` would not have to wait.
     pub fn done(&mut self) -> bool {
@@ -108,7 +227,7 @@ impl Disk {
             return true;
         }
         // SAFETY: `begin` has sent it.
-        unsafe { !os::CheckIO(self.request).is_null() }
+        unsafe { !os::CheckIO(self.req(self.flight())).is_null() }
     }
     pub fn end(&mut self) -> Result<(), Fault> {
         #[cfg(feature = "hdf")]
@@ -116,7 +235,7 @@ impl Disk {
             return self.image.end();
         }
         // SAFETY: `begin` has sent it.
-        match unsafe { os::WaitIO(self.request) } as i8 {
+        match unsafe { os::WaitIO(self.req(self.flight())) } as i8 {
             0 => Ok(()),
             n => Err(fault(n)),
         }

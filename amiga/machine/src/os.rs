@@ -179,13 +179,20 @@ impl Request {
     /// # Safety
     /// Both must stay where they are for ever.
     pub unsafe fn open(this: *mut Request, port: *mut Port, device: &'static CStr) -> bool {
+        unsafe { Request::open_unit(this, port, device, 0) }
+    }
+    /// The same for unit `unit` of the device, for example drive 1 of trackdisk.device.
+    ///
+    /// # Safety
+    /// As for `open`; `port` is the port of this request alone.
+    pub unsafe fn open_unit(this: *mut Request, port: *mut Port, device: &'static CStr, unit: u32) -> bool {
         unsafe {
             (*port).signal = AllocSignal(-1) as u8;
             (*port).task = FindTask(null());
             (*port).head = (&raw mut (*port).tail).cast();
             (*port).before = (&raw mut (*port).head).cast();
             (*this).port = port;
-            OpenDevice(device.as_ptr().cast(), 0, this, 0) == 0
+            OpenDevice(device.as_ptr().cast(), unit, this, 0) == 0
         }
     }
 }

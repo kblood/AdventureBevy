@@ -96,6 +96,8 @@ jobs:
       - run: mkdir -p dist/hdf && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --out dist/hdf --hdf dist/hdf/game.hdf
       # The same story on two disks, for the test that the game asks for disk 2 (amiga/test/look.py, the split tries).
       - run: mkdir -p dist/split && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --disks 2 --out dist/split
+      # The same two disks with the program of the two-drive build (`--two`): the game reads disk 2 from drive 1 (the two-* tries).
+      - run: mkdir -p dist/two && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --disks 2 --two --out dist/two
       - uses: actions/upload-artifact@v4
         with: { name: amiga-disks, path: dist }
       - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole.txt --out ../dist/whole.orders
