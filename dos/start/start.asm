@@ -59,6 +59,11 @@
         org 0x100
 
 start:
+        ; A .COM program owns all free memory until it gives some back: shrink the block to 64 KB (ES is the PSP now) so the
+        ; host's data block can be allocated below (INT 21h AH=48h fails with 0008h, "insufficient memory", without this)
+        mov bx, 0x1000
+        mov ah, 0x4A
+        int 0x21
         mov [real_cs], cs
         mov [real_ss], ss
         mov [rm_call+34], cs            ; the real-mode call's ES, DS, CS, SS, SP and IP (set once, used by 0301h)
