@@ -177,6 +177,19 @@ again:
 	sta .Lgo+2
 	lda l_line,x
 	sta line
+	cpy #6
+	bcs 1f
+	; the sprites are seen once more from here on: their upper halves have begun, so their place may change before those end
+	cpy #2
+	beq 2f
+	sta $d003
+	sta $d005
+	sta $d007
+	cpy #0
+	beq 1f
+2:	sta $d009
+	sta $d00b
+	sta $d00d
 1:	lda $d012
 	cmp line
 	bcc 1b

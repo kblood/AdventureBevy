@@ -245,6 +245,44 @@ class Player:
         before = self.pictures
         self.wait(lambda: (self.pictures - before) & 0xFFFF > 2, 600, "the pointer")
 
+    def people(self):
+        """How many of a hundred dots of each half of each person are on the screen as they should be: [[upper, lower], ...]."""
+        nx = self.v.peek(self.at["nx"], 35)
+        w, rows, _ = self.v.picture()
+        same = [c & 15 for c in self.v.peek(0xD025, 2)]
+        out = []
+        for i in range(2):
+            if not nx[9] >> (1 + i * 3) & 1:
+                continue
+            halves = []
+            for p, c, y in (10, 16, nx[6 + i] - 50), (22, 28, nx[6 + i] - 29):
+                good = all_ = 0
+                seen = set()
+                for n in range(i * 3, i * 3 + 3):
+                    x = nx[n] + (nx[8] >> (n + 1) & 1) * 256 - 24
+                    dots = self.v.peek(0xC000 + nx[p + n] * 64, 63)
+                    colour = {1: same[0], 2: nx[c + n] & 15, 3: same[1]}
+                    for k in range(63 * 4):
+                        two = dots[k // 4] >> (6 - k % 4 * 2) & 3
+                        at = (x + k % 12 * 2, y + k // 12)
+                        # Sprites with a lower number lie before the others.
+                        if two and at not in seen and 0 <= at[0] < w and 0 <= at[1] < 144:
+                            seen.add(at)
+                            all_ += 1
+                            good += rows[at[1]][at[0]] & 15 == colour[two]
+                halves.append(100 * good // max(all_, 1) if all_ > 20 else 100)
+            out.append(halves)
+        return out
+
+    def seen(self):
+        """The people's dots must be on the screen. The pointer or somebody else may hide some, and what moves is between two pictures."""
+        for _ in range(12):
+            have = self.people()
+            if all(h >= 60 for halves in have for h in halves):
+                return have
+            self.run(3)
+        raise Fault(f"people are not on the screen as they should be: {have} of 100 dots, upper and lower halves")
+
     def cell(self, nr):
         """A click on a thing in the satchel."""
         have = list(self.s.items[: self.s.held])
@@ -360,6 +398,7 @@ class Player:
                 raise Fault(f"not as on the PC: room and satchel {have}")
         elif what == "picture":
             (self.out / f"{n[0]}.png").write_bytes(png(*self.v.picture()))
+            print(n[0], "people", self.seen())
         else:
             raise Fault("no such order")
 
