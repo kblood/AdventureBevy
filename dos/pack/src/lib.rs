@@ -1,10 +1,12 @@
 //! The packer for DOS. It starts a story as the PC does and draws rooms as the DOS player shows them (320 x 180 dots), and packs them:
 //! `ROOM.BIN` is one room, 768 bytes of palette (the 6-bit values of the VGA DAC), then one byte a dot, row by row.
 //!
-//! The palette is the 3-3-2 palette of the test card for now (3 bits red, 3 green, 2 blue), so a room looks coarse. A palette of its
-//! own for each room is a later task.
+//! Each room has a palette of its own, 256 colours by median cut (`palette`). The test card uses the 3-3-2 palette (`dac`).
 
+pub mod palette;
 pub mod walk;
+
+pub use palette::pack;
 
 use adv_contract::Story;
 use adv_core::Game;
@@ -26,14 +28,6 @@ pub type Res<T> = Result<T, Box<dyn Error>>;
 /// The 6-bit DAC values of colour `i` in the 3-3-2 palette.
 pub fn dac(i: u8) -> [u8; 3] {
     [(i >> 5) * 9, ((i >> 2) & 7) * 9, (i & 3) * 21]
-}
-
-/// The colour of the 3-3-2 palette nearest to a dot.
-pub fn index_of(r: u8, g: u8, b: u8) -> u8 {
-    let r3 = (r as u32 * 7 + 127) / 255;
-    let g3 = (g as u32 * 7 + 127) / 255;
-    let b2 = (b as u32 * 3 + 127) / 255;
-    ((r3 << 5) | (g3 << 2) | b2) as u8
 }
 
 /// The files of a folder with `.adv` extension, read as one story.
@@ -60,21 +54,6 @@ pub fn draw_start(story: Story, assets: &Path) -> Res<(String, Pic)> {
     let mut pic = Pic::new(WIDE as i32, ROOM_HIGH as i32);
     flat::draw(&mut pic, &story, &scene, &mut art, Eye { x, clock: 0.0, zoom: 1 });
     Ok((scene.room.to_string(), pic))
-}
-
-/// `ROOM.BIN`: the palette, then one index a dot. Transparent dots are colour 0.
-pub fn pack(pic: &Pic) -> Vec<u8> {
-    let mut out = Vec::with_capacity(BIN_SIZE);
-    for i in 0..=255u8 {
-        out.extend_from_slice(&dac(i));
-    }
-    for y in 0..ROOM_HIGH {
-        for x in 0..WIDE {
-            let [r, g, b, a] = pic.at(x as i32, y as i32);
-            out.push(if a >= 128 { index_of(r, g, b) } else { 0 });
-        }
-    }
-    out
 }
 
 /// The 320 x 180 dots of a packed room as 8-bit RGB, appended to `rgb`.
@@ -151,8 +130,6 @@ mod tests {
         assert_eq!(dac(0), [0, 0, 0]);
         assert_eq!(dac(255), [63, 63, 63]);
         assert_eq!(dac(0b1110_0100), [63, 9, 0]);
-        assert_eq!(index_of(255, 0, 0), 0b1110_0000);
-        assert_eq!(index_of(0, 0, 0), 0);
     }
 
     #[test]
@@ -176,5 +153,14 @@ mod tests {
         assert!(states.len() >= 3, "the walkthrough shows a few states at least");
         assert!(states.iter().all(|s| s.bin.len() == BIN_SIZE));
         assert_eq!(states[0].line, 0);
+    }
+
+    #[test]
+    fn the_rooms_have_palettes_of_their_own() {
+        let story = read_story(Path::new("../../story/first")).unwrap();
+        let walkthrough = std::fs::read_to_string("../../story/first/walkthrough.txt").unwrap();
+        let states = walk::states(story, Path::new("../../assets"), &walkthrough).unwrap();
+        let palettes: std::collections::HashSet<&[u8]> = states.iter().map(|s| &s.bin[..768]).collect();
+        assert!(palettes.len() > 1, "the rooms should not all share one palette");
     }
 }

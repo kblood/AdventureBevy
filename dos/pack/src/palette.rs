@@ -1,0 +1,134 @@
+//! A palette of 256 colours for each room, by median cut: the colours of the room's dots are cut into boxes, each box with about half
+//! the dots of the box it came from, and each box gives its mean colour. Index 0 is black, the colour of a transparent dot.
+
+use crate::{BIN_SIZE, ROOM_HIGH, WIDE};
+use adv_view::pixels::Pic;
+use std::collections::HashMap;
+
+type Colour = [u8; 3];
+
+/// Boxes at most: the 255 colours after black.
+const BOXES: usize = 255;
+
+/// The dots of a picture: the 8-bit colour of each, or None where it is transparent.
+fn dots(pic: &Pic) -> Vec<Option<Colour>> {
+    let mut out = Vec::with_capacity(WIDE * ROOM_HIGH);
+    for y in 0..ROOM_HIGH {
+        for x in 0..WIDE {
+            let [r, g, b, a] = pic.at(x as i32, y as i32);
+            out.push((a >= 128).then_some([r, g, b]));
+        }
+    }
+    out
+}
+
+/// The dots in a box, counted.
+fn weight(b: &[(Colour, u32)]) -> u64 {
+    b.iter().map(|c| c.1 as u64).sum()
+}
+
+/// The palette of 256 entries for these dots: entry 0 black, the others the means of the boxes, in 8 bits.
+pub fn palette_of(dots: &[Option<Colour>]) -> Vec<Colour> {
+    let mut count: HashMap<Colour, u32> = HashMap::new();
+    for c in dots.iter().flatten() {
+        *count.entry(*c).or_default() += 1;
+    }
+    // Sorted, so that the same picture always gives the same palette whatever the order of the hash map.
+    let mut colours: Vec<(Colour, u32)> = count.into_iter().collect();
+    colours.sort();
+    let mut boxes: Vec<Vec<(Colour, u32)>> = vec![];
+    if !colours.is_empty() {
+        boxes.push(colours);
+    }
+    while boxes.len() < BOXES {
+        // The heaviest box with more than one colour is cut next.
+        let Some(at) = (0..boxes.len()).filter(|&i| boxes[i].len() > 1).max_by_key(|&i| (weight(&boxes[i]), i)) else { break };
+        let mut b = boxes.swap_remove(at);
+        let span = |k: usize| {
+            let (lo, hi) = b.iter().fold((u8::MAX, u8::MIN), |(lo, hi), c| (lo.min(c.0[k]), hi.max(c.0[k])));
+            hi - lo
+        };
+        let axis = (0..3).max_by_key(|&k| span(k)).unwrap_or(0);
+        b.sort_by_key(|c| (c.0[axis], c.0));
+        let (total, mut seen) = (weight(&b), 0u64);
+        let mut cut = b.len() / 2;
+        for (j, c) in b.iter().enumerate() {
+            seen += c.1 as u64;
+            if seen * 2 >= total {
+                cut = j + 1;
+                break;
+            }
+        }
+        let cut = cut.clamp(1, b.len() - 1);
+        let high = b.split_off(cut);
+        boxes.push(b);
+        boxes.push(high);
+    }
+    let mut palette = vec![[0u8; 3]; 256];
+    for (n, b) in boxes.iter().enumerate() {
+        let w = weight(b);
+        let mut sum = [0u64; 3];
+        for (c, k) in b {
+            for j in 0..3 {
+                sum[j] += c[j] as u64 * *k as u64;
+            }
+        }
+        palette[n + 1] = sum.map(|s| (s / w) as u8);
+    }
+    palette
+}
+
+/// The entry of the palette nearest to a colour.
+fn nearest(palette: &[Colour], c: Colour) -> u8 {
+    let distance = |p: &Colour| (0..3).map(|j| (p[j] as i32 - c[j] as i32).pow(2)).sum::<i32>();
+    palette.iter().enumerate().min_by_key(|(i, p)| (distance(*p), *i)).map_or(0, |(i, _)| i as u8)
+}
+
+/// `ROOM.BIN` of a picture: the palette of the room as 6-bit values of the VGA DAC, then one index a dot, row by row.
+/// Transparent dots are index 0, which is black.
+pub fn pack(pic: &Pic) -> Vec<u8> {
+    let dots = dots(pic);
+    let palette = palette_of(&dots);
+    let mut out = Vec::with_capacity(BIN_SIZE);
+    for c in &palette {
+        out.extend(c.map(|v| ((v as u32 * 63 + 127) / 255) as u8));
+    }
+    let mut known: HashMap<Colour, u8> = HashMap::new();
+    for dot in &dots {
+        out.push(match dot {
+            None => 0,
+            Some(c) => *known.entry(*c).or_insert_with(|| nearest(&palette, *c)),
+        });
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn few_colours_are_kept_as_they_are() {
+        let dots = [Some([10, 20, 30]), Some([200, 0, 0]), None, Some([10, 20, 30])];
+        let palette = palette_of(&dots);
+        assert_eq!(palette[0], [0, 0, 0]);
+        assert!(palette.contains(&[10, 20, 30]));
+        assert!(palette.contains(&[200, 0, 0]));
+    }
+
+    #[test]
+    fn a_grey_ramp_is_kept_within_a_few_steps() {
+        let dots: Vec<Option<Colour>> = (0..=255u8).map(|v| Some([v, v, v])).collect();
+        let palette = palette_of(&dots);
+        for v in 0..=255i32 {
+            let best = palette.iter().map(|p| (p[0] as i32 - v).abs()).min().unwrap();
+            assert!(best <= 3, "grey {v} is {best} steps from the palette");
+        }
+    }
+
+    #[test]
+    fn the_same_dots_give_the_same_palette() {
+        let dots: Vec<Option<Colour>> = (0..5000u32).map(|i| Some([(i * 7 % 256) as u8, (i * 13 % 256) as u8, (i % 256) as u8])).collect();
+        assert_eq!(palette_of(&dots), palette_of(&dots));
+    }
+}
