@@ -85,7 +85,7 @@ jobs:
         with: { name: dos-room-show, path: dos-out, if-no-files-found: ignore }
 
   # Every room state the walkthrough of story/first reaches: R000.BIN, R001.BIN, ... (ROOMS.TXT says the room and the line of each),
-  # and a sheet of them to look at. ROOM.COM shows each one in one DOSBox run (no window, no sound); each dump must equal its
+  # and a sheet of them to look at. ROOM.COM shows each one in its own DOSBox run (no window, no sound); each dump must equal its
   # R???.BIN dot by dot.
   rooms:
     runs-on: ubuntu-latest
@@ -101,14 +101,20 @@ jobs:
           (cd dos && cargo run --locked -q -p dos-pack -- rooms ../story/first ../assets ../story/first/walkthrough.txt ../dos-run --sheet ../dos-out/rooms.png)
           nasm -f bin -i dos/lib/ dos/room/room.asm -o dos-run/ROOM.COM
           cat dos-run/ROOMS.TXT
-      - name: Show each state in DOSBox, one run, without window or sound
+      - name: Show each state in DOSBox, one short run each, without window or sound
+        # One run per state, as room-show does: the state is copied to ROOM.BIN on the host, and the dump is renamed on the host.
+        # (One run with many DOS copies in its queue hung DOSBox until the job was cancelled.)
         run: |
-          args=(-c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:")
           for bin in dos-run/R*.BIN; do
             n=$(basename "$bin" .BIN)
-            args+=(-c "copy $n.BIN ROOM.BIN" -c "ROOM.COM" -c "copy SHOT.RAW $n.RAW")
+            cp "$bin" dos-run/ROOM.BIN
+            rm -f dos-run/SHOT.RAW
+            SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 120 dosbox -exit \
+              -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "ROOM.COM" -c "exit"
+            test -s dos-run/SHOT.RAW
+            mv dos-run/SHOT.RAW "dos-run/$n.RAW"
+            echo "$n shown"
           done
-          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 600 dosbox -exit "${args[@]}" -c "exit"
           ls dos-run
       - name: Check every dump dot by dot, make the pictures
         run: |
