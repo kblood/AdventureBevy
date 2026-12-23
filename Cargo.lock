@@ -100,6 +100,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "adv-edit"
+version = "0.1.0"
+dependencies = [
+ "adv-contract",
+ "adv-core",
+ "adv-script",
+ "serde_json",
+]
+
+[[package]]
 name = "adv-script"
 version = "0.1.0"
 dependencies = [

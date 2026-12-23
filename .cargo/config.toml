@@ -1,7 +1,7 @@
 # The half without Bevy. Plain `cargo check` would compile Bevy: leave that to GitHub Actions.
 [alias]
-rules-check = "check -j 2 -p adv-contract -p adv-core -p adv-script"
-rules-test = "test -j 2 -p adv-contract -p adv-core -p adv-script"
+rules-check = "check -j 2 -p adv-contract -p adv-core -p adv-script -p adv-edit"
+rules-test = "test -j 2 -p adv-contract -p adv-core -p adv-script -p adv-edit"
 
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,0 +1,20 @@
+[package]
+name = "adv-edit"
+description = "Changes story files in place: only what was edited, every other byte stays. No Bevy and no window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+adv-contract.workspace = true
+adv-script.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+adv-core.workspace = true
+
+[lints]
+workspace = true
