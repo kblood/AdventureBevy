@@ -154,9 +154,9 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 | T10 | web/index.html + web/loader.js: fetch manifest and files, "Begin" button, error text, full-window canvas, relative URLs | web/index.html, web/loader.js | written; the headless test (T12) is the first run in a browser | done (this commit; untested in a browser yet) |
 | T11 | `.github/workflows/web.yml`: build the wasm once (`wasm-bindgen-cli` version read from web/Cargo.lock; `wasm-opt -Oz`), upload `player` artifact; sizes in the job summary | .github/workflows/web.yml | workflow run green on try/editor | done (399ea79: jobs player, pack, test; the run result is in the Log) |
 | T12 | Headless test: puppeteer-core with the runner's Chrome, `--mute-audio`, SwiftShader WebGL; load under `/` and under `/sub/`; click Begin; wait for the first picture; screenshots at two sizes; fail on console errors | web/test/*.mjs, web.yml | CI green; screenshots looked at (Read) and described in this file | run 51397272600: the game plays under `/games/adventure/` and at `/`: title and Begin, first room, resize to 800x600 and 1600x900, save in localStorage: all checked. Only problem: favicon 404, fixed in 13e0f2a (CI re-run pending) |
-| T13 | CLI and editor hook: `AdventureBevy --web <story> <out>` in src/main.rs calls the packer; root Cargo.toml gets a path dependency on `web` (root Cargo.lock changes: say so) | src/main.rs, Cargo.toml, Cargo.lock | `cargo check --workspace` (CI `check`) | todo |
+| T13 | CLI and editor hook: `AdventureBevy --web <story> <out>` in src/main.rs calls the packer; root Cargo.toml gets a path dependency on `web` (root Cargo.lock changes: say so); the editor's Build panel gets a Web target | src/main.rs, Cargo.toml, Cargo.lock, crates/adv-editor (run.rs, tour.rs, Cargo.toml, tours/web.txt), .github/workflows | `cargo check -p adv-editor --locked` here (passed); CI `build` (check, pictures tour `build web`, windows release) | written and pushed (0f90ad8). `web` run green on it. CI `build` NOT yet green: the runs were cancelled by later pushes to try/editor, again and again; see the Log |
+| T17 | Smaller player: `opt-level = "z"` and no automatic reflection registration (the game does not use reflection). Features left as they are: the space rooms use 3D, lights, glTF and post-processing, the editor accepts .ogg, and the first story ships three .glb models | web/Cargo.toml | CI `web` run: sizes from the artifact, headless test | done (662c646): wasm 20,040,351 -> 16,849,675 bytes (-16%); gzip 7,139,033 -> 6,088,555; Brotli 4,441,979 -> 4,001,974. The two changes are not measured apart. Not done: a feature list cut (needs more CODE measurements) |
 | T14 | Size: measure wasm, wasm-opt, gzip, Brotli; write the numbers here and in docs/WEB.md | docs/work/WEB.md | numbers from the CI job summary | measured (run 51397272600, artifact web-player): wasm after wasm-opt -Oz 20,040,351 bytes, gzip -9 7,139,033, Brotli -q 11 4,441,979; player.js 110,209 bytes, gzip -9 17,123. Sections: code 16.4 MB, data 3.3 MB. Not yet reduced (T17) |
-| T17 (new) | Smaller player: cut Bevy features the editor does not use on the web (gltf and audio only if the page needs them), try `opt-level = "z"`, check the section sizes again after each step; the test must still pass | web/Cargo.toml | CI `player` sizes and the headless test | todo |
 | T15 | docs/WEB.md: the folder, how to serve it, sub-paths, saves, sound, the function and the CLI | docs/WEB.md | read through once | done (this commit; T13 and T17 are its open parts) |
 | T16 (later) | One packed file: `story.pack` with story + assets, read by the loader; Bevy `.glb` from the pack | web/, adv-view | CI headless test on the packed folder | todo |
 
@@ -190,5 +190,16 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
   wasm32 compiled. The headless test ran: the game plays at `/games/adventure/` and at `/` (title, Begin, first room,
   resize, save). Screenshots looked at (sub-path 1 to 4, root 2). Only failure: favicon 404, fixed in 13e0f2a.
   The player is big: see T14 and T17.
-- Lock notes: root Cargo.lock and web/Cargo.lock +1 line each (web-sys edge of adv-view); amiga/Cargo.lock and
+- 2026-12-23: T13 (0f90ad8, then the same changes in later commits). The packer is a library function now
+  (`pack::assets_beside`, `pack::title_of`, moved from the CLI); `AdventureBevy --web` calls it; the editor's Build page has
+  a Web target (`Target::Web`, folder `<name>-web`, needs the folder `web-player` beside the editor); the tour
+  `crates/adv-editor/tours/web.txt` builds it. Checked here: `cargo check -p adv-editor --locked` passes (no Bevy); the root
+  binary is not compiled here. CI: the `web` run for 0f90ad8 is green (player, pack, test). The `build` run (check, the
+  pictures tour, the Windows release with the player folder) was cancelled again and again because other agents pushed to
+  try/editor in between. No `build` run for a commit with these changes has been seen to finish yet.
+- 2026-12-23: the player job is now a reusable workflow (`web-player.yml`), called by `web.yml` and `build.yml`.
+- 2026-12-23: T17 (662c646): `opt-level = "z"` and no `reflect_auto_register`; `web` run green (player, pack, test); sizes
+  in the T17 row and in docs/WEB.md.
+- Lock notes: root Cargo.lock +741 lines at T13 (the browser player's Bevy crates are listed in the lock; not compiled
+  for the native build); root Cargo.lock and web/Cargo.lock +1 line each (web-sys edge of adv-view); amiga/Cargo.lock and
   c64/Cargo.lock +114 lines each (31a4b74), all from the adv-view wasm32 dependency.

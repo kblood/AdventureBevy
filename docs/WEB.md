@@ -22,11 +22,20 @@ All addresses in the folder are relative, so the folder can be moved to any path
 
 Two ways, the same result.
 
-From the command line, in the `web` folder of the repository:
+Three ways, the same result.
 
-```
-cargo run --release --bin pack -- <story folder> <out folder> --player <player folder> [--assets <folder>] [--title <text>]
-```
+- In the editor: the Build page has a Web target. It writes the folder `<name>-web` into the build folder. It needs the
+  folder `web-player` (the player from CI) beside the editor; without it the button is off. The editor's files are the
+  ones on screen, saved or not.
+- From the game's program: `AdventureBevy --web <story folder> <out folder> [--assets <folder>] [--player <folder>] [--title <text>]`.
+  It writes the folder and ends, without a window.
+- From the packer, in the `web` folder of the repository:
+
+  ```
+  cargo run --release --bin pack -- <story folder> <out folder> --player <player folder> [--assets <folder>] [--title <text>]
+  ```
+
+Details for all three:
 
 - `<story folder>` holds the `.adv` files. The assets are found by looking up to four folders up for an `assets` folder,
   unless `--assets` names one.
@@ -34,8 +43,7 @@ cargo run --release --bin pack -- <story folder> <out folder> --player <player f
 - `--title` is shown on the Begin page. Without it, the packer uses the `story "..."` line of the story.
 - The out folder is replaced: `story` and `assets` inside it are removed before the new files are written.
 
-From code, the function is `adventure_web::pack::write` (the crate in `web/`). The editor's own button or menu that calls it
-is not in place yet (task T13 in `docs/work/WEB.md`):
+From code, the function is `adventure_web::pack::write` (the crate in `web/`):
 
 ```rust
 let summary = adventure_web::pack::write(story, assets, player, out, title)?; // summary.files, summary.bytes
@@ -78,12 +86,14 @@ Chrome or Chromium, after `npm install --no-save puppeteer-core@23.11.1` in `web
 
 ## Sizes
 
-Measured on the CI run for the player (artifact `web-player`), with `wasm-opt -Oz`:
+Measured on the CI run for the player (artifact `web-player`), with `wasm-opt -Oz`, now with `opt-level = "z"`:
 
 | file | bytes | gzip -9 | Brotli -q 11 |
 |---|---:|---:|---:|
-| `player_bg.wasm` | 20,040,351 | 7,139,033 | 4,441,979 |
-| `player.js` | 110,209 | 17,123 | not measured |
+| `player_bg.wasm` | 16,849,675 | 6,088,555 | 4,001,974 |
+| `player.js` | 110,200 | not measured | not measured |
 
-The story and assets of the first story add about 2.6 MB. The player is the big part, and it is not yet reduced: see the
-handover in `docs/work/WEB.md` (task T17).
+Before (`opt-level = "s"`, with reflection): `player_bg.wasm` 20,040,351, gzip 7,139,033, Brotli 4,441,979.
+
+The story and assets of the first story add about 2.6 MB. The player is still the big part; the handover in
+`docs/work/WEB.md` (T17) has what was tried and what remains.
