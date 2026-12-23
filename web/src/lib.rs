@@ -1,7 +1,9 @@
 //! The player in a browser, and the packer of its folder.
 //!
-//! On a computer this crate is only the packer (`src/bin/pack.rs`, `pack::write` in task T9). The browser part, `player`, is
-//! built for wasm32 only: Bevy is a dependency for that target alone.
+//! `pack` writes the folder from a story, its assets and the player that CI built; it is plain std and is the part that runs on
+//! a computer. The browser part, `player`, is built for wasm32 only: Bevy is a dependency for that target alone.
+
+pub mod pack;
 
 #[cfg(target_arch = "wasm32")]
 pub mod player;

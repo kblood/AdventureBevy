@@ -150,8 +150,8 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 | T6 | `show::Options` gets `memory: Option<BTreeMap<String, Arc<[u8]>>>` for the wasm start: `Art::lay_over(memory)` when set; native passes None | crates/adv-view/src/show/mod.rs | CI `check` and `pictures` (not compiled here: needs Bevy; native passes `Default::default()`) | done (this commit) |
 | T7 | Window on wasm: `fit_canvas_to_parent`, canvas id, no `WinitPlugin` shot path; behind `cfg(target_arch = "wasm32")` | crates/adv-view/src/show/mod.rs | `cargo check --workspace` (CI `check`); canvas `#adventure` (the page must have it) | done (this commit; CI `check` is the test) |
 | T8 | web/src/lib.rs (wasm32): `#[wasm_bindgen] pub fn start(story: Array, assets: Array) -> u8`: `[[name, text]]` and `[[path, Uint8Array]]`, builds Options (own = `saves`), calls `show::run` | web/src/lib.rs, web/src/player.rs | CI `web` (wasm build; not checkable here, needs Bevy) | done (this commit, unverified until CI `web` exists) |
-| T9 | web/src/pack.rs (std only): write the folder described in decision 6; manifest; relative URLs | web/src/pack.rs, web/src/bin/pack.rs | `cargo test` in web/ (native, no Bevy); a generated folder checked by unit test | todo |
-| T10 | web/index.html + web/loader.js: fetch manifest and files, "Begin" button, error text, full-window canvas, relative URLs | web/index.html, web/loader.js | CI headless test (T12) | todo |
+| T9 | web/src/pack.rs (std only): write the folder described in decision 6; manifest; relative URLs | web/src/pack.rs, web/src/bin/pack.rs | `cargo test` in web/ (native, no Bevy); a generated folder checked by unit test; CLI on story/first: 71 files, 2.6 MB (stand-in player) | done (this commit) |
+| T10 | web/index.html + web/loader.js: fetch manifest and files, "Begin" button, error text, full-window canvas, relative URLs | web/index.html, web/loader.js | written; the headless test (T12) is the first run in a browser | done (this commit; untested in a browser yet) |
 | T11 | `.github/workflows/web.yml`: build the wasm once (`wasm-bindgen-cli` version read from web/Cargo.lock; `wasm-opt -Oz`), upload `player` artifact; sizes in the job summary | .github/workflows/web.yml | workflow run green on try/editor | todo |
 | T12 | Headless test: puppeteer-core with the runner's Chrome, `--mute-audio`, SwiftShader WebGL; load under `/` and under `/sub/`; click Begin; wait for the first picture; screenshots at two sizes; fail on console errors | web/test/*.mjs, web.yml | CI green; screenshots looked at (Read) and described in this file | todo |
 | T13 | CLI and editor hook: `AdventureBevy --web <story> <out>` in src/main.rs calls the packer; root Cargo.toml gets a path dependency on `web` (root Cargo.lock changes: say so) | src/main.rs, Cargo.toml, Cargo.lock | `cargo check --workspace` (CI `check`) | todo |
@@ -176,3 +176,7 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
   remote then held this commit, pushed by another agent of the checkout. Checked with ls-remote and fetch; nothing forced.
 - 2026-12-23: T3 + T4 storage shim `store.rs`; saves, settings and the log use it. Native behaviour is the same; the
   save still goes through a file beside the old one, now inside `store::write`.
+- 2026-12-23: T5 to T8 (e.g. 2e0da18, 1b179a8, ef750d4, 1ba0d0f). Wasm parts of show/player are not compiled here (Bevy);
+  they wait for CI `web`.
+- 2026-12-23: T9 packer `web/src/pack.rs` and `pack` CLI; T10 `web/index.html` and `web/loader.js`, embedded in the packer.
+  Local run on story/first with a stand-in player: 71 files, 2.6 MB; manifest checked as JSON.
