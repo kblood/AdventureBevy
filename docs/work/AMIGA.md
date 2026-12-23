@@ -56,7 +56,8 @@ thread. **[CI]** a CI run. Nothing that needs an emulator or a Bevy build has ru
   saved game does not care which disk the player had in the drive. Saves therefore survive any swapping.
 - **D3.** The packer decides the split: a greedy pass over the walkthrough (`story/first/walkthrough.txt`) so that disk
   changes are few; a part is repeated on two disks only where that saves a change. Override: a text file with
-  `room NAME DISK` and `part KIND ID DISK` lines. `--disks N` forces N disks (the CI test uses it). The report is JSON with a version number.
+  `room NAME DISK` lines (DISK from 1, `#` comments); a part-level override is not made (a room is the unit, as the
+  walkthrough visits rooms). `--disks N` forces N disks (the CI test uses it). The report is JSON with a version number.
 - **D4 (open, leaning).** How the game finds a part that is on another disk without reading that disk first. Measured
   in T2: 29 parts for the A500 and 39 for the A1200 in this story; a room costs 3 to 4 parts. A list holds 63 per machine,
   so a story of about 15 rooms or more would overflow it. Leaning: every disk's list names every part of the story,
@@ -83,8 +84,10 @@ Check: `cargo test -p ami-pack split` on this PC; tests: every part placed; disk
 capacity; changes not more than the naive order; `--disks 3` gives 3 non-empty disks; a part repeated only where that saves a change.
 
 **T4. Packer: report and override.** Files: `amiga/pack/src/main.rs`, `report.rs` (new), `amiga/make.py` (`disk` takes `--disks`,
-`--place`, `--report`). The JSON has `version`, `machine`, `disks[{n, file, used, capacity, parts[]}]`, `rooms` (name to
-disk), `changes` and `faults[{code, text, room, part}]`. Faults: a part too big for a disk, too many parts for a list, an override that names a missing disk or room.
+`--place`, `--report`). The JSON has `version`, `machines`, `space` (`first`, `next`), `disks[{n, file, used, capacity, parts[]}]`,
+`rooms` (name to the disks, from 1, where it lies), `changes`, `changes_first` and `faults[{code, text}]` (room and part
+are in the text, not in fields). Faults: a room or the common parts too big for a disk, a story that does not fit on N disks,
+an override line that does not read, names a missing room, or a disk the story does not have.
 Check: unit tests; `python -m json.tool` on the output; the one-disk ADF is byte-identical to the one made before this task
 (sha256 of both, made on this PC with `AMIGA_GCC` set to the folder above).
 
@@ -141,6 +144,18 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   - A500: 29 parts, 480148 bytes, 350720 bytes on the disk (packed, rounded to sectors).
   - A1200: 39 parts, 716138 bytes, 484352 bytes on the disk.
   - The shared parts are stored once. The single disk is 863 KB of 869 KB full, as docs/AMIGA.md says (not re-measured).
+- **T3** splitter in `amiga/pack/src/split.rs` (greedy walk, copies that save a change, fixed `--disks N`), tests in
+  `amiga/pack/tests/split.rs` (9, pass on this PC). Commits 82642d2 (splitter, `orders::visits`) and ba0b051 (faults with codes).
+  On the real story (`story/first`, 3 rooms, 94-step walk): one disk fits, 0 changes; forced 2 disks gives 1 change on the
+  walk (8 without copies); forced 3 gives 0 changes. The walkthrough is short, so the numbers say little about bigger stories.
+- **T4** report and override, commit pending when this line was written. `report.rs` (new) and `ami-pack disk --report FILE
+  [--disks auto|N] [--place FILE]`; `make.py disk` passes these through (`--report` and `--place` are made absolute).
+  Space: disk 1 has the room left after the programs of both machines, the other disks the whole part area.
+  The one-disk shortcut: if all distinct parts fit on disk 1 nothing is split. Check on this PC: unit tests pass; `python -m
+  json.tool` on the report of the real story and on an override with faults; the one-disk ADF is byte-identical to a build of
+  HEAD (sha256 416de95374fb419cfcbeaac48195a3eaead2e3aca41656aabec11f531262cccc both ways; the HEAD build was made from
+  `git archive` in a scratch folder, the checkout was not touched). A story that needs several disks gives the report and an
+  error, not an ADF: several-disk ADFs are T6.
 
 ## Traps
 

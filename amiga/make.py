@@ -2,7 +2,8 @@
 """Builds the Amiga programs and the disk.
 
     python make.py code  a500 aga    Rust to assembler, into made/ (needs ir2c, which is not in this repository)
-    python make.py disk              made/ to one disk for both, into the folder of --out (needs only as, ld and cargo)
+    python make.py disk              made/ to one disk for both, into the folder of --out (needs only as, ld and cargo);
+                                     with --disks auto|N, --place FILE and --report FILE as ami-pack reads them
     python make.py tools             what the editor needs to make disks by itself, into the folder of --out (as `disk`)
     python make.py check             whether made/ belongs to the sources as they are now
     python make.py stamp             the stamp that made/ has to carry, printed
@@ -139,11 +140,18 @@ def program(machine):
     return work
 
 
-def disk(out):
+def disk(out, options):
+    """`options` are ami-pack's own: --disks auto|N, --place FILE, --report FILE."""
     out.mkdir(parents=True, exist_ok=True)
     a500, aga = map(program, MACHINES)
     run("cargo", "run", "--release", "--locked", "-p", "ami-pack", "-j", os.environ.get("AMIGA_JOBS", "2"), "--", "disk",
-        "--a500", a500 / "game.elf", "--aga", aga / "game.elf", "--boot", a500 / "boot.o", "--out", out / "gannet.adf", cwd=HOME)
+        "--a500", a500 / "game.elf", "--aga", aga / "game.elf", "--boot", a500 / "boot.o", "--out", out / "gannet.adf", *options,
+        cwd=HOME)
+
+
+def from_here(words):
+    """The files named after --place and --report, as they are named from where make.py is called (ami-pack runs in amiga/)."""
+    return [str(Path(w).resolve()) if i and words[i - 1] in ("--place", "--report") else w for i, w in enumerate(words)]
 
 
 def tools(out):
@@ -162,12 +170,13 @@ def main():
         at = names.index("--out")
         out = Path(names[at + 1]).resolve()
         del names[at:at + 2]
+    options = from_here(names)
     names = names or list(MACHINES)
     if what == "code":
         for m in names:
             code(m)
     elif what == "disk":
-        disk(out)
+        disk(out, options)
     elif what == "tools":
         tools(out)
     elif what == "check":

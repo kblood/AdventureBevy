@@ -9,6 +9,7 @@ mod palette;
 mod panel;
 pub mod pictures;
 pub mod preview;
+pub mod report;
 pub mod split;
 pub mod story;
 

@@ -4,12 +4,15 @@
 //!     ami-pack numbers --machine a500        what everything takes, for docs/AMIGA.md
 //!     ami-pack look --out x                  the pictures as each machine shows them, as PNG
 //!     ami-pack orders --more test/whole.txt --out x    the walkthrough for `test/look.cpp`
+//!     ami-pack disk ... --report disks.json --disks auto --place rooms.txt
 //!
-//! `--story` and `--assets` name other folders than those of this repository.
+//! `--story` and `--assets` name other folders than those of this repository. `--report` writes what lies on which disk
+//! (see `report.rs`); with `--out` alone the one-disk ADF is written. A story that needs more than one disk is reported, but
+//! its disks are not written yet.
 
 use adv_contract::Story;
 use ami_contract::{Machine, disk::SECTOR};
-use ami_pack::{Made, Res, adf, elf, orders, pictures, preview};
+use ami_pack::{Made, Res, adf, elf, orders, pictures, preview, report};
 use std::path::PathBuf;
 
 struct Args {
@@ -22,6 +25,10 @@ struct Args {
     boot: Option<PathBuf>,
     out: Option<PathBuf>,
     more: Option<PathBuf>,
+    report: Option<PathBuf>,
+    place: Option<PathBuf>,
+    /// `auto`, or the number of disks.
+    disks: Option<String>,
 }
 
 fn args() -> Res<Args> {
@@ -36,6 +43,9 @@ fn args() -> Res<Args> {
         boot: None,
         out: None,
         more: None,
+        report: None,
+        place: None,
+        disks: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
@@ -54,6 +64,9 @@ fn args() -> Res<Args> {
             "--boot" => a.boot = Some(v.into()),
             "--out" => a.out = Some(v.into()),
             "--more" => a.more = Some(v.into()),
+            "--report" => a.report = Some(v.into()),
+            "--place" => a.place = Some(v.into()),
+            "--disks" => a.disks = Some(v),
             _ => return Err(format!("{k} {v}: what is that?").into()),
         }
     }
@@ -86,6 +99,58 @@ fn numbers(a: &Args) -> Res<()> {
     Ok(())
 }
 
+/// The disk, or the report of where things lie on the disks. Both machines share the disks.
+fn disk(a: &Args) -> Res<()> {
+    let (Some(a500), Some(aga)) = (&a.a500, &a.aga) else { return Err("--a500 and --aga are needed".into()) };
+    if a.out.is_none() && a.report.is_none() {
+        return Err("--out FILE or --report FILE is needed".into());
+    }
+    let disks = match a.disks.as_deref() {
+        None | Some("auto") => None,
+        Some(n) => Some(n.parse::<usize>().ok().filter(|n| *n >= 1).ok_or_else(|| format!("--disks {n}: `auto` or a number from 1"))?),
+    };
+    let (story, packed) = ami_pack::packed(&a.story, &a.assets)?;
+    let (parts, _) = ami_pack::make(&story, &a.assets)?;
+    let side = |machine, program: &PathBuf| -> Res<adf::Side> {
+        let program = elf::program(&std::fs::read(program)?)?;
+        Ok(adf::Side { machine, program, parts: ami_pack::of(&parts, machine) })
+    };
+    let sides = [side(Machine::A500, a500)?, side(Machine::Aga, aga)?];
+
+    let code_lens = sides.iter().map(|s| s.program.bytes().map(|c| c.len())).collect::<Res<Vec<_>>>()?;
+    let space = report::space(&code_lens);
+    let walk = orders::visits(&story, &packed.names, &std::fs::read_to_string(a.story.join("walkthrough.txt"))?)?;
+    let (place, mut faults) = match &a.place {
+        Some(file) => report::place(&std::fs::read_to_string(file)?, &packed.names.rooms, disks),
+        None => Default::default(),
+    };
+    let all: Vec<Made> = sides.iter().flat_map(|s| s.parts.iter().cloned()).collect();
+    let plan = report::plan(&all, &walk, space, disks, &place);
+    faults.extend(plan.faults.iter().cloned());
+
+    let file = a.out.as_ref().and_then(|o| o.file_name()).map(|f| f.to_string_lossy().into_owned());
+    let files: Vec<String> = match (&file, plan.disks()) {
+        (Some(f), 1) => vec![f.clone()],
+        _ => vec![],
+    };
+    if let Some(path) = &a.report {
+        let text = report::json(&all, &plan, space, &packed.names.rooms, &["a500", "aga"], &files, &faults);
+        std::fs::write(path, text)?;
+    }
+    if !faults.is_empty() {
+        let text: Vec<String> = faults.iter().map(|f| f.text.clone()).collect();
+        return Err(text.join("\n").into());
+    }
+    if plan.disks() > 1 {
+        return Err(format!("the story takes {} disks; writing several disks is not done yet, see the report", plan.disks()).into());
+    }
+    let Some(out) = &a.out else { return Ok(()) };
+    let boot = a.boot.as_ref().ok_or("--boot is needed to write the disk")?;
+    let boot = elf::section(&std::fs::read(boot)?, ".text")?.1;
+    std::fs::write(out, adf::disk(&boot, &sides)?)?;
+    Ok(())
+}
+
 fn main() -> Res<()> {
     let a = args()?;
     match a.what.as_str() {
@@ -108,20 +173,7 @@ fn main() -> Res<()> {
             std::fs::write(out, orders::orders(&story, &packed.names, &steps, &std::fs::read_to_string(more)?)?)?;
             Ok(())
         }
-        "disk" => {
-            let (Some(a500), Some(aga), Some(boot), Some(out)) = (&a.a500, &a.aga, &a.boot, &a.out) else {
-                return Err("--a500, --aga, --boot and --out are needed".into());
-            };
-            let (_, parts, _) = make(&a)?;
-            let side = |machine, program| -> Res<adf::Side> {
-                let program = elf::program(&std::fs::read(program)?)?;
-                Ok(adf::Side { machine, program, parts: ami_pack::of(&parts, machine) })
-            };
-            let boot = elf::section(&std::fs::read(boot)?, ".text")?.1;
-            let disk = adf::disk(&boot, &[side(Machine::A500, a500)?, side(Machine::Aga, aga)?])?;
-            std::fs::write(out, disk)?;
-            Ok(())
-        }
+        "disk" => disk(&a),
         w => Err(format!("`{w}`? disk, numbers, look or orders").into()),
     }
 }
