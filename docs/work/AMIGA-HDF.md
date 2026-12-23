@@ -50,6 +50,45 @@ Unverified, to settle in CI (T15/T16) or on real hardware (T17):
 - the value of `rdb_HighRDSKBlock` (set to 1) and bit 0 of `pb_Flags` as "bootable" (set to 1): both from memory, not checked;
 - the environment entries the kernel does not read (block size, buffers, mask), as HDToolbox writes them: from memory.
 
+## D6: how the game gets to the HDF (T15, chosen 2026-12-23)
+
+**Chosen: boot from the floppy as now, and read the game's parts from the hard disk through dos.library.** The HDF's partition
+is an OFS volume (`DOS\0`) with one file, the one-disk image. The game opens that file by its name on DH0: and reads it.
+
+Why not the other two:
+
+- **Boot straight from the HDF:** the boot block is in the ADF and loads the program with trackdisk.device. Booting from the
+  HDF needs a second boot block that reads the program through the hard disk driver, and that driver's name differs by ROM:
+  the AROS ROM the CI test uses has `ata.device` (in the `ext` ROM) and no `scsi.device` (checked by grep of the ROM files of
+  vAmiga commit 6691bdd8, `Resources/Assets.xcassets/Binary/aros-20260820-{rom,ext}.bin`). Real Kickstart 3.x names it
+  `scsi.device`. Raw device reads would need two code paths for the two names, which the CI test cannot show work on a real
+  machine.
+- **Raw reads of the partition:** same device problem, and the game would have to find the partition offset itself.
+
+Via dos.library, the partition is read by the Amiga's own file system, under any name the driver has. It works with the
+Kickstart that has the RDB partition handled by the system, which is the case for the 1.3 and later systems this project targets
+(unverified for 1.3 itself; to check on MiSTer).
+
+Consequences, to decide:
+
+1. **The single ADF cannot stay byte-identical.** The game's program is in the ADF, and the code that reads the HDF is part of
+   that program. Any change to `amiga/game` or `amiga/machine` changes `made/` and the ADF. The earlier rule for this lane
+   allows that only when the single-disk tests still pass. A separate HDF-only program would keep the ADF identical but means
+   two programs to keep in step. Recommendation: change the ADF, and show the single-disk emulator tries still pass in CI.
+2. **The OFS volume.** The packer must write the root block, the bitmap, the file header with its extension blocks, and the
+   data blocks with their 24-byte headers (OFS: 488 data bytes per block). Layout from the Linux AFFS definitions
+   (`fs/affs/amigaffs.h`, read: block types T_HEADER 2, T_DATA 8, ST_FILE -3, FS_OFS `DOS\0`). The order of the block pointer
+   table in a file header is not yet checked (to read from `fs/affs/affs_file.c`).
+3. **The emulator attach.** vAmiga has `HardDrive::init(HDFFile)` and a controller connected with `Opt::HDC_CONNECT` (read from
+   `Core/Peripherals/Drive/HardDrive.h` at the pinned commit). The harness does not yet attach an HDF, and the A1200 config
+   must have the controller. Not yet checked.
+4. **CI:** the A1200 test uses the AROS ext ROM's `ata.device`. Whether AROS mounts an RDB OFS partition from it is unknown until
+   a CI run shows it.
+
+Next steps once the decision in 1 is made: T15a the packer OFS volume with a read-back test; T15b the game opens DH0 and reads
+the parts (the ADF changes, see 1); T16 the harness attaches the HDF and a CI run boots, loads and saves; T17 docs and the
+checklist.
+
 ## T14 status
 
 `ami-pack disk ... --hdf FILE` writes the image of the one disk (`amiga/pack/src/hdf.rs`). Checked on this PC: the three unit
