@@ -39,7 +39,7 @@ pub fn states(story: Story, assets: &Path, walkthrough: &str) -> Res<Vec<State>>
         let line = nr + 1;
         let parsed = parse_steps(text).map_err(|f| format!("line {line}: {f:?}"))?;
         let Some((_, step)) = parsed.into_iter().next() else { continue };
-        settle(&mut game);
+        settle(&mut game, &mut |_: &Game| {});
         let input = match step {
             Step::Act { verb, target, with } => Some(Input::Act { verb, target, with }),
             Step::Choose(text) => {
@@ -68,7 +68,18 @@ pub fn states(story: Story, assets: &Path, walkthrough: &str) -> Res<Vec<State>>
         {
             return Err(format!("line {line}: `{}` can not be done now", text.trim()).into());
         }
-        settle(&mut game);
+        // While the game speaks, the picture with the sentence in the panel is recorded too: the picture after the speech has no sentence.
+        let mut failed = None;
+        settle(&mut game, &mut |g: &Game| {
+            if let Err(e) = record(&mut out, &story, g, &mut art, line) {
+                if failed.is_none() {
+                    failed = Some(e);
+                }
+            }
+        });
+        if let Some(e) = failed {
+            return Err(e);
+        }
         record(&mut out, &story, &game, &mut art, line)?;
     }
     for name in story.rooms.keys() {
@@ -80,11 +91,18 @@ pub fn states(story: Story, assets: &Path, walkthrough: &str) -> Res<Vec<State>>
 }
 
 /// Lets the game run until it stands still, or for `REST` ticks.
-fn settle(game: &mut Game) {
+/// `on_speech` is called at the first tick each time a sentence is up.
+fn settle(game: &mut Game, on_speech: &mut dyn FnMut(&Game)) {
     let mut left = REST;
+    let mut talking = false;
     while game.busy() && left > 0 {
         game.tick(TICK);
         left -= 1;
+        let now = !game.scene().saying.is_empty();
+        if now && !talking {
+            on_speech(game);
+        }
+        talking = now;
     }
 }
 
