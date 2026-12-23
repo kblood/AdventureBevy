@@ -1,10 +1,8 @@
 //! Finding folders and reading a story from disk.
 
+use crate::store;
 use adv_contract::{Name, Story};
-use std::{
-    io::Write,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 /// A file or folder that belongs to the program: as given, beside the program or up to three folders above it, or in the project.
 pub fn find(name: &Path) -> Option<PathBuf> {
@@ -35,11 +33,7 @@ pub fn assets(story: Option<&Path>) -> Option<PathBuf> {
 /// Writes a line into the file beside saved games: a program with a window often has nowhere else to say it.
 pub fn log(folder: Option<&Path>, text: &str) {
     let Some(folder) = folder else { return };
-    let _ = std::fs::create_dir_all(folder);
-    let file = std::fs::OpenOptions::new().create(true).append(true).open(folder.join(LOG));
-    if let Ok(mut file) = file {
-        let _ = writeln!(file, "{text}");
-    }
+    let _ = store::append(&folder.join(LOG), text);
 }
 
 /// Of what is written down with [`log`].
@@ -89,7 +83,7 @@ impl Default for Settings {
 
 impl Settings {
     pub fn read(folder: Option<&Path>) -> Settings {
-        let text = folder.and_then(|f| std::fs::read_to_string(f.join("settings.txt")).ok()).unwrap_or_default();
+        let text = folder.and_then(|f| store::read(&f.join("settings.txt"))).unwrap_or_default();
         let has = |word| text.lines().any(|l| l.trim() == word);
         let look = text.lines().find_map(|l| l.trim().strip_prefix("look ")).map(|l| l.trim().to_owned());
         Settings { sharp: has("sharp"), sound: !has("silent"), whole_screen: has("whole-screen"), look }
@@ -112,7 +106,6 @@ impl Settings {
         let words = [(self.sharp, "sharp"), (!self.sound, "silent"), (self.whole_screen, "whole-screen")];
         let mut text: Vec<String> = words.iter().filter(|w| w.0).map(|w| w.1.to_owned()).collect();
         text.extend(self.look.as_ref().map(|l| format!("look {l}")));
-        std::fs::create_dir_all(folder)?;
-        std::fs::write(folder.join("settings.txt"), text.join("\n"))
+        store::write(&folder.join("settings.txt"), &text.join("\n"))
     }
 }

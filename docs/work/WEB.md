@@ -144,8 +144,8 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 |---|------|-------|-------|--------|
 | T1 | Write this plan; commit and push | docs/work/WEB.md | pushed to try/editor | done (e58b020) |
 | T2 | `web/` skeleton: Cargo.toml (own workspace, wasm-only deps, release profile), src/lib.rs stub, Cargo.lock copied from the root and refreshed with `cargo metadata` (no compile) | web/Cargo.toml, web/Cargo.lock, web/src/lib.rs, web/src/bin/pack.rs | `cargo metadata --locked` OK; native stub `cargo build --locked --bins` OK (1 s, no Bevy) | done (this commit) |
-| T3 | adv-view `store.rs`: `read(path) -> Option<String>`, `write(path, text)`, `append(path, line)`; std::fs natively; localStorage on wasm (web-sys, wasm32 only) | crates/adv-view/src/store.rs, src/lib.rs (mod line), crates/adv-view/Cargo.toml, Cargo.lock | `cargo test -p adv-view --no-default-features` (CI `rules`) | todo |
-| T4 | Use `store` in open.rs (log, Settings read/write) and play.rs (save/load). Native behaviour unchanged | crates/adv-view/src/open.rs, play.rs | `cargo test -p adv-view --no-default-features`; CI `rules` | todo |
+| T3 | adv-view `store.rs`: `read(path) -> Option<String>`, `write(path, text)`, `append(path, line)`; std::fs natively; localStorage on wasm (web-sys, wasm32 only) | crates/adv-view/src/store.rs, src/lib.rs (mod line), crates/adv-view/Cargo.toml, Cargo.lock | `cargo test -p adv-view --no-default-features` (CI `rules`); `cargo check -p adv-view --no-default-features --target wasm32-unknown-unknown` OK here | done (this commit; root and web/Cargo.lock +1 line each: web-sys edge) |
+| T4 | Use `store` in open.rs (log, Settings read/write) and play.rs (save/load). Native behaviour unchanged | crates/adv-view/src/open.rs, play.rs | `cargo test -p adv-view --no-default-features` 13 pass here; wasm check OK | done (this commit) |
 | T5 | In-memory story: `open::story_from(files: Vec<(String, String)>)` next to `open::story`; `lamps::read` takes the Art (in-memory first) instead of a folder | crates/adv-view/src/open.rs, lamps.rs, show/space.rs | `cargo test -p adv-view --no-default-features`; CI `rules` | todo |
 | T6 | `show::Options` gets `memory: Option<BTreeMap<String, Arc<[u8]>>>` for the wasm start: `Art::lay_over(memory)` when set; native passes None | crates/adv-view/src/show/mod.rs | CI `pictures` still passes (native shots unchanged) | todo |
 | T7 | Window on wasm: `fit_canvas_to_parent`, canvas id, no `WinitPlugin` shot path; behind `cfg(target_arch = "wasm32")` | crates/adv-view/src/show/mod.rs | `cargo check --workspace` (CI `check`) | todo |
@@ -171,4 +171,8 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 
 ## Log
 
-- 2026-12-23: T1 plan written from the reads above (see the commit that adds this file).
+- 2026-12-23: T1 plan written from the reads above (e58b020, pushed).
+- 2026-12-23: T2 `web/` skeleton (f599b61). The push was first rejected: the shared branch had already moved, and the
+  remote then held this commit, pushed by another agent of the checkout. Checked with ls-remote and fetch; nothing forced.
+- 2026-12-23: T3 + T4 storage shim `store.rs`; saves, settings and the log use it. Native behaviour is the same; the
+  save still goes through a file beside the old one, now inside `store::write`.

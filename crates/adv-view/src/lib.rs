@@ -20,6 +20,7 @@ pub mod pixels;
 pub mod play;
 #[cfg(feature = "show")]
 pub mod show;
+pub mod store;
 pub mod tone;
 
 /// Size of the picture in dots.

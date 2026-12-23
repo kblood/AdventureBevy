@@ -7,6 +7,7 @@ use crate::{
     flat::{self, Eye},
     hud, lens, letters, menu,
     pixels::{Pic, Rect},
+    store,
 };
 use adv_contract::{Event, Input, Name, Room, RoomKind, Scene, Spot, Story, Verb};
 use adv_core::Game;
@@ -752,10 +753,8 @@ impl Play {
             return Err(words::OVER.into());
         }
         let file = self.file().ok_or(words::NO_FOLDER)?;
-        // First beside it: a crash in the middle must not eat the old one.
-        let fresh = file.with_extension("new");
-        let folder = file.parent().map_or(Ok(()), std::fs::create_dir_all);
-        folder.and_then(|()| std::fs::write(&fresh, self.game.save())).and_then(|()| std::fs::rename(&fresh, &file)).map_err(|e| {
+        // `store` writes beside the old one first: a crash in the middle must not eat it.
+        store::write(&file, &self.game.save()).map_err(|e| {
             self.art.warnings.push(format!("{}: {e}", file.display()));
             e.to_string()
         })
@@ -763,7 +762,7 @@ impl Play {
 
     pub fn load(&mut self) -> Result<(), String> {
         let file = self.file().ok_or(words::NOT_NOW)?;
-        let text = std::fs::read_to_string(&file).map_err(|_| words::NOT_NOW.to_owned())?;
+        let text = store::read(&file).ok_or_else(|| words::NOT_NOW.to_owned())?;
         self.take_up(&text)
     }
 
