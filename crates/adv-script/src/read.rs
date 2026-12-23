@@ -1,8 +1,9 @@
 //! Tokens to a story, by recursive descent. A fault in a statement skips that statement and reading goes on after it.
 use crate::did_you_mean;
-use crate::lex::Tok;
+use crate::lex::{Tok, Token, tokens};
 use adv_contract::*;
 use std::collections::{BTreeMap, HashSet};
+use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
@@ -71,8 +72,24 @@ pub const RESERVED: [&str; 13] = ["yes", "no", "not", "and", "or", "is", "in", "
 
 const NEVER_CLOSED: &str = "the `{` in this line is never closed";
 
-fn tokens(file: &str, text: &str, faults: &mut Vec<Fault>) -> Vec<(Tok, usize)> {
-    crate::lex::tokens(file, text, faults).into_iter().map(|t| (t.tok, t.line)).collect()
+/// A block as it is written, for an editor.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Body {
+    /// Its bytes between the braces. For the `if` behind an `else`, which has none: those of that `if`.
+    pub span: Range<usize>,
+    pub steps: Vec<Deed>,
+    /// An `if` behind an `else`.
+    pub bare: bool,
+}
+
+/// One statement and its bytes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Deed {
+    pub span: Range<usize>,
+    /// `None`: it has a fault.
+    pub stmt: Option<Stmt>,
+    /// The blocks in it, in the order of the text: what comes `then` and `else`, or one for each turn.
+    pub blocks: Vec<Body>,
 }
 
 /// The fault is already written down.
@@ -81,16 +98,18 @@ type Res<T> = Result<T, Wrong>;
 
 pub struct Reader<'a> {
     file: &'a str,
-    toks: Vec<(Tok, usize)>,
+    toks: Vec<Token>,
     at: usize,
     build: &'a mut Build,
     /// Room, object, verb: the front part of the keys of the lines in there.
     path: Vec<String>,
+    /// The blocks read so far that belong to no statement yet; only kept for [`outline`].
+    bodies: Option<Vec<Body>>,
 }
 
 pub fn file(build: &mut Build, file: &str, text: &str) {
     let toks = tokens(file, text, &mut build.faults);
-    let mut reader = Reader { file, toks, at: 0, build, path: Vec::new() };
+    let mut reader = Reader { file, toks, at: 0, build, path: Vec::new(), bodies: None };
     while *reader.next() != Tok::End {
         let start = reader.at;
         if reader.top().is_err() {
@@ -106,7 +125,7 @@ pub fn file(build: &mut Build, file: &str, text: &str) {
 pub fn expression(file: &str, text: &str, faults: &mut Vec<Fault>) -> Option<Expr> {
     let mut build = Build::default();
     let toks = tokens(file, text, &mut build.faults);
-    let mut reader = Reader { file, toks, at: 0, build: &mut build, path: Vec::new() };
+    let mut reader = Reader { file, toks, at: 0, build: &mut build, path: Vec::new(), bodies: None };
     let expr = reader.expr();
     if expr.is_ok() && *reader.next() != Tok::End {
         let _ = reader.expected::<()>("nothing more");
@@ -116,19 +135,44 @@ pub fn expression(file: &str, text: &str, faults: &mut Vec<Fault>) -> Option<Exp
     expr.ok().filter(|_| clean)
 }
 
+/// The statements of a block, given without its braces. It never fails: a statement with a fault is there without a meaning.
+pub fn outline(text: &str) -> Body {
+    let mut build = Build::default();
+    let whole = format!("{{{text}\n}}");
+    let toks = tokens("", &whole, &mut Vec::new());
+    let mut reader = Reader { file: "", toks, at: 0, build: &mut build, path: Vec::new(), bodies: Some(Vec::new()) };
+    let _ = reader.block();
+    let mut body = reader.bodies.take().and_then(|mut b| b.pop()).unwrap_or_default();
+    body.back();
+    body.span = 0..text.len();
+    body
+}
+
+impl Body {
+    /// One byte back: that of the brace [`outline`] puts before the text.
+    fn back(&mut self) {
+        let one = |r: &mut Range<usize>| *r = r.start.saturating_sub(1)..r.end.saturating_sub(1);
+        one(&mut self.span);
+        for step in &mut self.steps {
+            one(&mut step.span);
+            step.blocks.iter_mut().for_each(Body::back);
+        }
+    }
+}
+
 impl Reader<'_> {
     // ---------- tokens ----------
 
     fn next(&self) -> &Tok {
-        &self.toks[self.at].0
+        &self.toks[self.at].tok
     }
 
     fn after(&self, n: usize) -> &Tok {
-        &self.toks[(self.at + n).min(self.toks.len() - 1)].0
+        &self.toks[(self.at + n).min(self.toks.len() - 1)].tok
     }
 
     fn line(&self) -> usize {
-        self.toks[self.at].1
+        self.toks[self.at].line
     }
 
     fn here(&self) -> At {
@@ -179,7 +223,7 @@ impl Reader<'_> {
     }
 
     fn expected<T>(&mut self, what: &str) -> Res<T> {
-        let before = self.at.checked_sub(1).map_or(self.line(), |i| self.toks[i].1);
+        let before = self.at.checked_sub(1).map_or(self.line(), |i| self.toks[i].line);
         if self.line() > before || *self.next() == Tok::End {
             self.fault_at(before, format!("{what} is missing at the end of this line"));
             return Err(Wrong);
@@ -191,7 +235,7 @@ impl Reader<'_> {
     /// After a fault in what began at `start`: on to the next line, past any `{ ... }` that belongs to this one, but not
     /// past a closing `}` nor past one of the words in `known`, where the next part begins.
     fn recover(&mut self, start: usize, known: &[&str]) {
-        let mut line = if self.at == start { self.line() } else { self.toks[self.at - 1].1 };
+        let mut line = if self.at == start { self.line() } else { self.toks[self.at - 1].line };
         while *self.next() != Tok::End && self.line() == line && *self.next() != Tok::Sign('}') {
             if self.at > start && known.iter().any(|w| self.is_word(w)) {
                 return;
@@ -247,7 +291,7 @@ impl Reader<'_> {
     /// Whether the last token was in this line too. What a word needs has to follow it there, or the start of the next
     /// line would be taken for it.
     fn same_line(&self) -> bool {
-        self.at > 0 && self.toks[self.at - 1].1 == self.line()
+        self.at > 0 && self.toks[self.at - 1].line == self.line()
     }
 
     fn name(&mut self, what: &str) -> Res<Name> {
@@ -794,14 +838,58 @@ impl Reader<'_> {
         let open = self.line();
         self.need_sign('{')?;
         let mut out = Vec::new();
+        let from = self.end();
+        let mut steps = Vec::new();
         while !self.closed(open, &[]) {
             let start = self.at;
-            match self.statement() {
-                Ok(statement) => out.push(statement),
-                Err(Wrong) => self.recover(start, &[]),
+            let mark = self.bodies.as_ref().map(Vec::len);
+            let stmt = match self.statement() {
+                Ok(statement) => Some(statement),
+                Err(Wrong) => {
+                    self.recover(start, &[]);
+                    None
+                }
+            };
+            if let Some(mark) = mark {
+                steps.push(self.deed(start, mark, stmt.clone()));
             }
+            out.extend(stmt);
+        }
+        if let Some(bodies) = &mut self.bodies {
+            // Up to the `}` that was just passed; when it is missing, up to what was read last.
+            let last = &self.toks[self.at.max(1) - 1];
+            let to = if last.tok == Tok::Sign('}') { last.span.start } else { last.span.end };
+            bodies.push(Body { span: from..to.max(from), steps, bare: false });
         }
         Ok(out)
+    }
+
+    /// The last byte passed.
+    fn end(&self) -> usize {
+        self.toks[self.at.max(1) - 1].span.end
+    }
+
+    /// The statement just read, which began with token `start`, with the blocks read since `mark`.
+    fn deed(&mut self, start: usize, mark: usize, stmt: Option<Stmt>) -> Deed {
+        let mut blocks = self.bodies.as_mut().map(|b| b.split_off(mark)).unwrap_or_default();
+        if stmt.is_none() {
+            blocks.clear();
+        }
+        let from = self.toks[start].span.start;
+        Deed { span: from..self.end().max(from), stmt, blocks }
+    }
+
+    /// The `if` behind an `else`.
+    fn otherwise(&mut self) -> Res<Stmt> {
+        let start = self.at;
+        let mark = self.bodies.as_ref().map(Vec::len);
+        let stmt = self.statement()?;
+        if let Some(mark) = mark {
+            let deed = self.deed(start, mark, Some(stmt.clone()));
+            let body = Body { span: deed.span.clone(), steps: vec![deed], bare: true };
+            self.bodies.as_mut().expect("there is a mark").push(body);
+        }
+        Ok(stmt)
     }
 
     /// `{ { ... } { ... } }`
@@ -886,7 +974,7 @@ impl Reader<'_> {
                 let when = self.condition()?;
                 let then = self.block()?;
                 let other = match self.word("else") {
-                    true if self.is_word("if") => vec![self.statement()?],
+                    true if self.is_word("if") => vec![self.otherwise()?],
                     true => self.block()?,
                     false => Vec::new(),
                 };

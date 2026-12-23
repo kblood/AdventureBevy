@@ -93,6 +93,25 @@ const BELL: [(f32, f32, f32); 7] =
 /// How a string rings: see `Wave::ring`.
 pub const PLUCK: [(f32, f32, f32); 4] = [(1.0, 1.0, 2.6), (2.0, 0.35, 4.5), (3.0, 0.14, 7.0), (4.02, 0.08, 10.0)];
 
+/// Everything [`music`] knows.
+pub const TUNES: [(&str, &str); 3] =
+    [("harbour", "a quiet night by the water"), ("home", "coming home, warm and slow"), ("lamp", "up in the lamp room")];
+
+/// Everything [`sound`] knows, and what a player hears in it.
+pub const SOUNDS: [(&str, &str); 11] = [
+    ("bell", "a brass bell, rung once"),
+    ("cat", "a cat that answers"),
+    ("click", "a small switch"),
+    ("door", "a wooden door"),
+    ("fire", "a fire that crackles"),
+    ("lamp", "a large lamp takes light"),
+    ("oars", "two strokes with the oars"),
+    ("pickup", "one gets something; it comes by itself with every item"),
+    ("pour", "something is poured"),
+    ("splash", "something falls into the water"),
+    ("trapdoor", "a heavy flap falls shut"),
+];
+
 /// A sound that is heard once. `None`: nobody has made one of this name.
 pub fn sound(name: &str) -> Option<Vec<f32>> {
     let hump = |s: f32| (s * std::f32::consts::PI).sin();
@@ -367,6 +386,12 @@ pub fn wav(samples: &[f32]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_name_in_the_lists_is_made() {
+        assert!(super::SOUNDS.iter().all(|s| super::sound(s.0).is_some()));
+        assert!(super::TUNES.iter().all(|s| super::music(s.0).is_some()) && super::TUNES.len() == super::PIECES.len());
+    }
+
     #[test]
     fn all_sounds_are_there() {
         for name in ["bell", "cat", "door", "trapdoor", "splash", "fire", "pour", "oars", "winch", "click", "lamp", "wind", "pickup"] {

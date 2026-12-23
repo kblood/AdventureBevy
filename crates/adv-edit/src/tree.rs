@@ -44,6 +44,8 @@ pub struct Part {
     pub body: Option<Range<usize>>,
     /// The parts between the braces, where these are parts and not things to do.
     pub parts: Vec<Part>,
+    /// Bytes of the condition of an option, without its `if`.
+    pub when: Option<Range<usize>>,
     pub span: Range<usize>,
     pub line: usize,
 }
@@ -183,6 +185,25 @@ impl Reader {
     fn facing(&mut self) -> Option<Piece> {
         self.word().filter(|w| FACINGS.contains(w))?;
         self.a_word()
+    }
+
+    /// Up to the braces, or to a flag that comes behind it.
+    fn condition(&mut self) -> Option<Range<usize>> {
+        let from = self.at;
+        while !self.is('{') && !self.over() && !self.is('}') {
+            // A var can be called `once` too: then something that needs a name stands before it.
+            let whole = self.at > from
+                && match &self.toks[self.at - 1].tok {
+                    Tok::Word(w) => !["not", "and", "or", "is", "in", "has", "state", "visited"].contains(&w.as_str()),
+                    Tok::Sign(c) => *c == ')',
+                    _ => true,
+                };
+            if whole && self.word().is_some_and(|w| w == "once" || w == "silent") {
+                break;
+            }
+            self.step();
+        }
+        (self.at > from).then(|| self.toks[from].span.start..self.toks[self.at - 1].span.end)
     }
 
     fn put(&mut self) -> Option<Put> {
@@ -340,6 +361,11 @@ impl Reader {
                 part.args.extend(self.a_text());
                 // `once`, `silent` and `if ...` in any order.
                 while !self.is('{') && !self.over() && !self.is('}') {
+                    if self.word() == Some("if") {
+                        self.step();
+                        part.when = self.condition();
+                        continue;
+                    }
                     match self.a_word() {
                         Some(word) => part.args.push(word),
                         None => self.step(),

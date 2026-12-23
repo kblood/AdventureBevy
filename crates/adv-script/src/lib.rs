@@ -6,7 +6,7 @@ mod steps;
 
 pub use check::warnings;
 pub use lex::{Tok, Token, tokens};
-pub use read::{RESERVED, STATEMENTS, TOP};
+pub use read::{Body, Deed, RESERVED, STATEMENTS, TOP, expression, outline};
 pub use steps::{Step, check_steps, parse_steps};
 
 use adv_contract::{Fault, Story};

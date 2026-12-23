@@ -10,25 +10,25 @@ use crate::{
 use std::ops::Range;
 
 /// The line end this file uses.
-fn line_end(text: &str) -> &'static str {
+pub(crate) fn line_end(text: &str) -> &'static str {
     if text.contains("\r\n") { "\r\n" } else { "\n" }
 }
 
 /// The white space before the first word of the line in which this byte is.
-fn indent(text: &str, at: usize) -> &str {
+pub(crate) fn indent(text: &str, at: usize) -> &str {
     let line = &text[text[..at].rfind('\n').map_or(0, |n| n + 1)..];
     &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
 }
 
 /// What is left of the line after this byte, without its end.
-fn rest_of_line(text: &str, at: usize) -> &str {
+pub(crate) fn rest_of_line(text: &str, at: usize) -> &str {
     let rest = &text[at..];
     let line = &rest[..rest.find('\n').unwrap_or(rest.len())];
     line.strip_suffix('\r').unwrap_or(line)
 }
 
 /// Whether nothing but a comment follows in this line.
-fn ends_line(text: &str, at: usize) -> bool {
+pub(crate) fn ends_line(text: &str, at: usize) -> bool {
     let rest = rest_of_line(text, at).trim_start();
     rest.is_empty() || rest.starts_with('#')
 }
@@ -54,7 +54,7 @@ fn facing(file: &File, pieces: &[Piece], usual: &str, to: &str) -> Option<Edit> 
 }
 
 /// Everything to take away so that a part leaves no hole: whole lines when it stands alone in them.
-fn whole(text: &str, span: Range<usize>) -> Range<usize> {
+pub(crate) fn whole(text: &str, span: Range<usize>) -> Range<usize> {
     let start = text[..span.start].rfind('\n').map_or(0, |n| n + 1);
     let rest = rest_of_line(text, span.end);
     if text[start..span.start].trim().is_empty() && rest.trim().is_empty() {
@@ -107,8 +107,17 @@ fn insert_simple(file: &File, text: &str, part: &Part, new: &str) -> Option<Edit
     at(line, format!("{end}{}{new}", indent(text, last.span.start)))
 }
 
+/// The change from what is there to this, only from the first to the last byte that differs.
+pub(crate) fn least(file: &File, text: &str, span: Range<usize>, new: &str) -> Edit {
+    let old = &text[span.clone()];
+    let same = |a: &mut dyn Iterator<Item = (char, char)>| a.take_while(|(a, b)| a == b).map(|c| c.0.len_utf8()).sum::<usize>();
+    let front = same(&mut old.chars().zip(new.chars()));
+    let back = same(&mut old[front..].chars().rev().zip(new[front..].chars().rev()));
+    Edit { file: file.clone(), span: span.start + front..span.end - back, new: new[front..new.len() - back].into() }
+}
+
 /// Text of several lines, each so far in, with the line ends of the file.
-fn laid(text: &str, by: &str, end: &str) -> String {
+pub(crate) fn laid(text: &str, by: &str, end: &str) -> String {
     text.lines().map(|l| if l.is_empty() { String::new() } else { format!("{by}{l}") }).collect::<Vec<_>>().join(end)
 }
 
@@ -383,12 +392,8 @@ impl Project {
                 None => format!("{end}{}{end}{out}", laid(new, &format!("{out}  "), end)),
             }
         };
-        // Only from the first to the last byte that differs.
-        let same = |a: &mut dyn Iterator<Item = (char, char)>| a.take_while(|(a, b)| a == b).map(|c| c.0.len_utf8()).sum::<usize>();
-        let front = same(&mut raw.chars().zip(laid.chars()));
-        let back = same(&mut raw[front..].chars().rev().zip(laid[front..].chars().rev()));
-        let span = body.start + front..body.end - back;
-        self.change("text", going, vec![Edit { file: file.clone(), span, new: laid[front..laid.len() - back].into() }])
+        let edit = least(file, text, body.clone(), &laid);
+        self.change("text", going, vec![edit])
     }
 
     /// Writes a whole file, as typed: with `\n`.
@@ -405,7 +410,7 @@ impl Project {
     }
 
     /// Puts something at the end of what is between the braces of a part, but before `enter` and `leave` of a room.
-    fn append(&mut self, id: &Id, new: &str, label: &str) -> bool {
+    pub(crate) fn append(&mut self, id: &Id, new: &str, label: &str) -> bool {
         let Some((file, part)) = self.part(id) else { return false };
         let Some(body) = part.body.clone() else { return false };
         let text = self.text(&file);
@@ -513,8 +518,70 @@ impl Project {
         self.add_top("script", &format!("script {name} {{\n}}"))
     }
 
+    /// An empty `enter` or `leave` of a room, or `open` of a talk.
+    pub fn add_part(&mut self, id: &Id, word: &str) -> bool {
+        let Some((file, part)) = self.part(id) else { return false };
+        let Some(body) = part.body.clone() else { return false };
+        let text = self.text(&file);
+        let (end, by) = (line_end(text), indent(text, part.span.start));
+        let edit = if word == "open" || part.parts.is_empty() {
+            let blank = text[body.clone()].len() - text[body.clone()].trim_start().len();
+            // What follows in the same line gets one of its own.
+            let more = if !text[body.start..body.start + blank].contains('\n') { format!("{end}{by}  ") } else { String::new() };
+            let new =
+                if blank == body.len() { format!("{end}{by}  {word} {{ }}{end}{by}") } else { format!("{end}{by}  {word} {{ }}{more}") };
+            let to = if blank == body.len() || !more.is_empty() { body.start + blank } else { body.start };
+            Edit { file, span: body.start..to, new }
+        } else {
+            let last = part.parts.iter().map(|p| p.span.end).max().unwrap_or(body.start);
+            if ends_line(text, last) {
+                let line = last + rest_of_line(text, last).len();
+                Edit { file, span: line..line, new: format!("{end}{by}  {word} {{ }}") }
+            } else {
+                Edit { file, span: last..body.end, new: format!("{end}{by}  {word} {{ }}{end}{by}") }
+            }
+        };
+        self.change(word, None, vec![edit])
+    }
+
+    /// What happens when a new game begins, if there is none yet.
+    pub fn add_start(&mut self) -> bool {
+        self.find(&Id::new("start", "")).is_none() && self.add_top("start", "start {\n}")
+    }
+
+    /// The first answer to a verb for things that have none.
+    pub fn add_fallback(&mut self, verb: &str) -> bool {
+        let new = format!("fallback {verb} {{\n  {{ {}: \"...\" }}\n}}", self.story.hero);
+        self.add_top("fallback", &new)
+    }
+
     pub fn add_verb(&mut self, name: &str, label: &str) -> bool {
         self.add_top("verb", &format!("verb {name} {}", quoted(label)))
+    }
+
+    /// The word of a verb between two things, or none.
+    pub fn set_joiner(&mut self, id: &Id, to: Option<&str>) -> bool {
+        let Some((file, part)) = self.part(id) else { return false };
+        let edit = match (part.args.get(1), part.args.get(2), to) {
+            (_, Some(old), Some(to)) => Edit { file, span: old.span.clone(), new: quoted(to) },
+            (Some(label), Some(old), None) => Edit { file, span: label.span.end..old.span.end, new: String::new() },
+            (Some(label), None, Some(to)) => Edit { file, span: label.span.end..label.span.end, new: format!(" joiner {}", quoted(to)) },
+            _ => return false,
+        };
+        self.change("word between two things", None, vec![edit])
+    }
+
+    /// Verbs change places, by their numbers.
+    pub fn swap_verbs(&mut self, a: usize, b: usize) -> bool {
+        let verbs: Vec<_> = self.tops().filter(|t| t.1.word == "verb").map(|(f, p)| (f.clone(), p.span.clone())).collect();
+        let (Some(a), Some(b)) = (verbs.get(a), verbs.get(b)) else { return false };
+        let edit = |to: &(File, Range<usize>), from: &(File, Range<usize>)| Edit {
+            file: to.0.clone(),
+            span: to.1.clone(),
+            new: self.text(&from.0)[from.1.clone()].into(),
+        };
+        let edits = vec![edit(a, b), edit(b, a)];
+        self.change("order of the verbs", None, edits)
     }
 
     pub fn add_var(&mut self, name: &str, value: &str) -> bool {
@@ -522,7 +589,7 @@ impl Project {
     }
 
     /// Behind the last of its kind; else at the end of the first file.
-    fn add_top(&mut self, word: &str, new: &str) -> bool {
+    pub(crate) fn add_top(&mut self, word: &str, new: &str) -> bool {
         let last = self.tops().filter(|t| t.1.word == word).last().map(|(f, p)| (f.clone(), p.span.end));
         let short = matches!(word, "verb" | "var");
         let Some((file, at)) = last.or_else(|| self.story_files().next().map(|f| (f.clone(), self.text(f).trim_end().len()))) else {

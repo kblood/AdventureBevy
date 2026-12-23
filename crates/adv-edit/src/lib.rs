@@ -9,7 +9,10 @@ pub mod json;
 pub mod ops;
 pub mod preview;
 pub mod project;
+pub mod steps;
 pub mod tree;
+pub mod uses;
+pub mod write;
 
 pub use project::{Edit, Fresh, Project, Trouble};
 pub use tree::{Part, Piece, Val};
