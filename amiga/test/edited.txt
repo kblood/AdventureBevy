@@ -20,6 +20,8 @@ tool object
 drag 120 60 160 90
 type "Old map"
 accept
+# Recordings in the place of a sound and of a tune.
+import test-results/raw/bell.wav test-results/raw/harbour.wav
 shot edited
 build pc
 build amiga

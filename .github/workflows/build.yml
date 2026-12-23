@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: amiga-tools, workspaces: amiga }
+        with: { shared-key: amiga-tools, workspaces: "amiga\nc64" }
       - uses: actions/cache@v4
         id: gcc
         with: { path: /home/runner/gcc, key: "gcc-${{ env.GCC_SHA256 }}" }
@@ -44,6 +44,10 @@ jobs:
       - run: AMIGA_GCC=~/gcc AMIGA_JOBS=4 python3 amiga/make.py tools --out amiga-tools
       - uses: actions/upload-artifact@v4
         with: { name: amiga-tools-linux, path: amiga-tools }
+      # And cartridges for the C64: one program that has all it needs in it.
+      - run: cd c64 && cargo build --release --locked -p c64-pack
+      - uses: actions/upload-artifact@v4
+        with: { name: c64-tools-linux, path: c64/target/release/c64-pack }
   # Every error of the Bevy half as fast as possible.
   check:
     concurrency: { group: "build-check-${{ github.ref }}", cancel-in-progress: true }
@@ -72,6 +76,9 @@ jobs:
       - uses: actions/download-artifact@v4
         if: always()
         with: { name: amiga-tools-linux, path: amiga-tools }
+      - uses: actions/download-artifact@v4
+        if: always()
+        with: { name: c64-tools-linux, path: c64-tools }
       # The editor, by mouse and keys; then the game as "Play from here" starts it, and the one it has built, to its end.
       - name: The editor
         if: always()
@@ -81,6 +88,10 @@ jobs:
           timeout 200 ./target/release/AdventureBevy --edit --shots crates/adv-editor/tours/new.txt --out test-results/new
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/people.txt --out test-results
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/logic.txt --out test-results
+          python3 crates/adv-editor/tours/wav.py test-results/raw
+          chmod +x c64-tools/c64-pack
+          timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/sounds.txt --out test-results/sounds
+          ls -l test-results/sounds/build && rm -r test-results/sounds/build/first-linux test-results/raw
           mapfile -t new < test-results/new/plays-at-once/args.txt
           printf 'look way_out\nshot new-06-played\nuse way_out\n' > new.txt
           timeout 200 ./target/release/AdventureBevy "${new[@]}" --shots new.txt --out test-results/new
@@ -108,8 +119,10 @@ jobs:
       - shell: bash
         run: |
           (cd amiga && cargo build --release --locked -p ami-pack)
+          (cd c64 && cargo build --release --locked -p c64-pack)
           mkdir dist && cp target/release/AdventureBevy.exe dist/ && cp -r assets story LICENSE-* README.md docs/CREDITS.md docs/EDITOR.md dist/
           printf '@start "" "%%~dp0AdventureBevy.exe" --edit\r\n' > dist/Editor.cmd
+          mkdir dist/c64-tools && cp c64/target/release/c64-pack.exe dist/c64-tools/
       - uses: actions/download-artifact@v4
         with: { name: amiga-tools-linux, path: dist/amiga-tools }
       - shell: bash
