@@ -235,6 +235,15 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   header read, and the track-1 read of attempt 1 is gone. The harness empties the drive for six seconds between the eject
   and the insert of gannet-2 (before, it replaced gannet-1 at once, with no empty drive). One attempt, then stop and report.
 
+  **Result (commit c6891ad, CI run 51413614631, `disks` job failed; `split-a500` and `split-aga` both "not good (1)"):**
+  - Probe words (slot order: 0 asked, 1 changes at start, 2 there, 3 read result, 4 header disk|disks<<8, 5 header stamp, 6 game stamp, 7 taken, 8 look count, 9 clear result, 10 changes after header read, 11 first two header bytes), identical on A500 and AGA:
+    - drive empty: `1 0 0 0 512 3842 3842 0 51 0 0 18241`
+    - gannet-1 in (wrong disk): `1 1 1 0 512 3842 3842 0 54 0 1 18241`
+    - gannet-2 in (after the empty gap): `1 2 1 0 512 3842 3842 0 64 0 2 18241`
+  - The clear command returns 0 (ok). The change count goes 0, 1, 2 with each swap, so the change signal reaches the emulated drive. The drive holds the right disk (`the drive held gannet-2.adf: yes`, on both machines).
+  - The header read after gannet-2 is still gannet-1's (disk field 0 of 2, not 1 of 2). The motor cycle before the read and the empty gap do not change it.
+  - Conclusion: the cause is below the game's check, in the emulated drive's track data after a disk change (the read returns the track buffered for gannet-1). The game-side fixes so far do not change it. Stopped as instructed. Next step is outside this lane: a harness or emulator-side check of how vAmiga serves track reads after a disk change (the `in` order), or a decision to keep the split test red.
+
 ## Traps
 
 - The lock and the stamp: any change to contract, rules, screen, sound, machine or game changes `made/` and needs T5 first.
