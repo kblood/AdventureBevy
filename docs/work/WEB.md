@@ -153,9 +153,10 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 | T9 | web/src/pack.rs (std only): write the folder described in decision 6; manifest; relative URLs | web/src/pack.rs, web/src/bin/pack.rs | `cargo test` in web/ (native, no Bevy); a generated folder checked by unit test; CLI on story/first: 71 files, 2.6 MB (stand-in player) | done (this commit) |
 | T10 | web/index.html + web/loader.js: fetch manifest and files, "Begin" button, error text, full-window canvas, relative URLs | web/index.html, web/loader.js | written; the headless test (T12) is the first run in a browser | done (this commit; untested in a browser yet) |
 | T11 | `.github/workflows/web.yml`: build the wasm once (`wasm-bindgen-cli` version read from web/Cargo.lock; `wasm-opt -Oz`), upload `player` artifact; sizes in the job summary | .github/workflows/web.yml | workflow run green on try/editor | done (399ea79: jobs player, pack, test; the run result is in the Log) |
-| T12 | Headless test: puppeteer-core with the runner's Chrome, `--mute-audio`, SwiftShader WebGL; load under `/` and under `/sub/`; click Begin; wait for the first picture; screenshots at two sizes; fail on console errors | web/test/*.mjs, web.yml | CI green; screenshots looked at (Read) and described in this file | script written (1f14780); CI run and screenshots: todo |
+| T12 | Headless test: puppeteer-core with the runner's Chrome, `--mute-audio`, SwiftShader WebGL; load under `/` and under `/sub/`; click Begin; wait for the first picture; screenshots at two sizes; fail on console errors | web/test/*.mjs, web.yml | CI green; screenshots looked at (Read) and described in this file | run 51397272600: the game plays under `/games/adventure/` and at `/`: title and Begin, first room, resize to 800x600 and 1600x900, save in localStorage: all checked. Only problem: favicon 404, fixed in 13e0f2a (CI re-run pending) |
 | T13 | CLI and editor hook: `AdventureBevy --web <story> <out>` in src/main.rs calls the packer; root Cargo.toml gets a path dependency on `web` (root Cargo.lock changes: say so) | src/main.rs, Cargo.toml, Cargo.lock | `cargo check --workspace` (CI `check`) | todo |
-| T14 | Size: measure wasm, wasm-opt, gzip, Brotli; write the numbers here and in docs/WEB.md | docs/work/WEB.md | numbers from the CI job summary | todo |
+| T14 | Size: measure wasm, wasm-opt, gzip, Brotli; write the numbers here and in docs/WEB.md | docs/work/WEB.md | numbers from the CI job summary | measured (run 51397272600, artifact web-player): wasm after wasm-opt -Oz 20,040,351 bytes, gzip -9 7,139,033, Brotli -q 11 4,441,979; player.js 110,209 bytes, gzip -9 17,123. Sections: code 16.4 MB, data 3.3 MB. Not yet reduced (T17) |
+| T17 (new) | Smaller player: cut Bevy features the editor does not use on the web (gltf and audio only if the page needs them), try `opt-level = "z"`, check the section sizes again after each step; the test must still pass | web/Cargo.toml | CI `player` sizes and the headless test | todo |
 | T15 | docs/WEB.md: the folder, how to serve it, sub-paths, saves, sound, the function and the CLI | docs/WEB.md | read through once | todo |
 | T16 (later) | One packed file: `story.pack` with story + assets, read by the loader; Bevy `.glb` from the pack | web/, adv-view | CI headless test on the packed folder | todo |
 
@@ -185,5 +186,9 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 - 2026-12-23: T11 `.github/workflows/web.yml` (399ea79). Not checked locally: YAML parse (no yaml module here) and any
   Bevy build. The run for 399ea79 is the first real check. Earlier `build` failure on 25070c4 was amiga-tools, the lock
   issue fixed in 31a4b74.
+- 2026-12-23: first full web run (51397272600, commit 399ea79): player and pack green; the wasm build of Bevy for
+  wasm32 compiled. The headless test ran: the game plays at `/games/adventure/` and at `/` (title, Begin, first room,
+  resize, save). Screenshots looked at (sub-path 1 to 4, root 2). Only failure: favicon 404, fixed in 13e0f2a.
+  The player is big: see T14 and T17.
 - Lock notes: root Cargo.lock and web/Cargo.lock +1 line each (web-sys edge of adv-view); amiga/Cargo.lock and
   c64/Cargo.lock +114 lines each (31a4b74), all from the adv-view wasm32 dependency.
