@@ -1,0 +1,3 @@
+# Diagnostic (hdf build): what the image gave to the game, read back by probe.
+run 300
+probe

@@ -27,6 +27,8 @@ TRIES = [
     # image as hard drive 0 (DH0:gannet.adf). It saves and loads a game (hdf-save.txt) and keeps the image: hdf-over starts from it.
     # Not playable until these pass.
     ("hdf-aga", "aga", "aros-20260820", 0, "hdf-save.txt", "hdf/gannet.adf", "hdf/game.hdf"),
+    # Diagnostic only: what the image gave to the game (the probe words of `diagnose` in game/src/lib.rs). Passes when it runs.
+    ("hdf-diag", "aga", "aros-20260820", 0, "hdf-diag.txt", "hdf/gannet.adf", "hdf/game.hdf"),
 ]
 # After them: each goes on with the disk on which the other one has saved its game.
 OVER = [
