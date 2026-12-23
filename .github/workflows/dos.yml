@@ -81,6 +81,9 @@ jobs:
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -exit \
             -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "CWSDPMI.EXE -p" -c "START.COM" -c "exit"
           test -s dos-run/SHOT.RAW
+      - name: Show where START.COM stopped (its stage letters)
+        if: always()
+        run: cat dos-run/STAGE.TXT; echo
       - name: Check every pixel against the card's picture, make the picture
         run: |
           cp dos-run/SHOT.RAW dos-out/

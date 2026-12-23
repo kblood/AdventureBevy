@@ -1,24 +1,73 @@
-; START.COM: the DPMI entry of the DOS player, and a 32-bit test card. It needs a DPMI host already loaded (CI loads CWSDPMI
-; with `CWSDPMI.EXE -p`; the host is swappable, and no host is committed to the repo). It sets Mode X in real mode, switches to
-; 32-bit protected mode through the host, draws the test card (the same picture as CARD.COM) with the planes and the DAC, then asks
-; the host to call a real-mode routine, which writes SHOT.RAW the way CARD.COM does (palette, then four planes).
+; START.COM: the DPMI entry of the DOS player, and a 32-bit test card. It needs a DPMI host already loaded (CI loads CWSDPMI with
+; `CWSDPMI.EXE -p`; the host is swappable, and no host is committed to the repo). It sets Mode X in real mode, switches to 32-bit
+; protected mode through the host, draws the test card (the same picture as CARD.COM) with the planes and the DAC, then asks the
+; host to call a real-mode routine, which writes SHOT.RAW the way CARD.COM does (palette, then four planes).
+;
+; STAGE.TXT: each step writes its letter there (the last one written is where the program stopped). Real-mode steps write it
+; directly; protected-mode steps call the same routine through DPMI 0301h. The letters: S start, N no host, H host found,
+; M Mode X set, E entering the switch, P protected mode (16-bit), Q descriptors set, R 32-bit code, T card drawn, D done,
+; F the 16-bit code failed, X the 32-bit code failed.
 ;
 ;   build:   nasm -f bin -i dos/lib/ dos/start/start.asm -o START.COM
 ;   run:     CWSDPMI.EXE -p, then START.COM (exit code 0 written, 1 no DPMI host, 2 DPMI failed in protected mode)
 ;
 ; Memory: the code and data are one segment (the .COM image). The 32-bit code and data selectors have the segment's linear base;
-; the video selector has base 0 (flat), so the VGA memory is at 0xA0000. The real-mode call structure is in the image.
+; the video selector has base 0 (flat), so the VGA memory is at 0xA0000. The real-mode call structures are in the image.
+
+%macro RMARK 1
+        mov byte [mark_char], %1
+        call mark_body
+%endmacro
+
+%macro PMARK16 1
+        mov byte [mark_char], %1
+        mov word [mark_call+42], rm_mark
+        mov ax, [real_cs]
+        mov [mark_call+44], ax
+        mov ax, [real_ss]
+        mov [mark_call+48], ax
+        mov word [mark_call+46], 0xF000
+        push es
+        push ds
+        pop es
+        mov di, mark_call
+        mov ax, 0x0301
+        xor bx, bx
+        xor cx, cx
+        int 0x31
+        pop es
+%endmacro
+
+%macro PMARK32 1
+        mov byte [mark_char], %1
+        mov word [mark_call+42], rm_mark
+        mov ax, [real_cs]
+        mov [mark_call+44], ax
+        mov ax, [real_ss]
+        mov [mark_call+48], ax
+        mov word [mark_call+46], 0xF000
+        mov ax, [sel_data]
+        mov es, ax
+        mov edi, mark_call
+        mov ax, 0x0301
+        xor bx, bx
+        xor ecx, ecx
+        int 0x31
+%endmacro
 
         bits 16
         org 0x100
 
 start:
+        mov [real_cs], cs
+        mov [real_ss], ss
         mov [rm_call+34], cs            ; the real-mode call's ES, DS, CS, SS, SP and IP (set once, used by 0301h)
         mov [rm_call+36], cs
         mov [rm_call+44], cs
         mov [rm_call+48], ss
         mov word [rm_call+46], 0xF000
         mov word [rm_call+42], rm_dump
+        RMARK 'S'
 
         xor eax, eax
         mov ax, cs
@@ -29,6 +78,7 @@ start:
         int 0x2F
         test ax, ax
         jnz nohost
+        RMARK 'H'
         mov [entry_off], di
         mov [entry_seg], es
         test si, si
@@ -40,11 +90,14 @@ start:
         mov es, ax                      ; the host's data block is in ES for the switch
 .no_data:
         call modex_init                 ; Mode X, 320 x 240, in real mode
+        RMARK 'M'
+        RMARK 'E'
         xor ax, ax                      ; AX = 0: the client is 16-bit until the code below switches it
         call far [entry_off]            ; to protected mode, and back here
         jmp pm16
 
 nohost:
+        RMARK 'N'
         mov dx, msg_nohost
         mov ah, 0x09
         int 0x21
@@ -73,6 +126,7 @@ nohost:
 %endmacro
 
 pm16:
+        PMARK16 'P'
         mov ax, 0x0000                  ; three descriptors in a row: code, data, video
         mov cx, 3
         int 0x31
@@ -85,11 +139,13 @@ pm16:
         SETDESC sel_code, lin_base+2, lin_base, 0xFA, 0xC0 ; code, 32-bit, ring 3, at the segment's base
         SETDESC sel_data, lin_base+2, lin_base, 0xF2, 0xC0 ; data, 32-bit, at the segment's base
         SETDESC sel_vga, zero, zero, 0xF2, 0xC0            ; flat: VGA at 0xA0000
+        PMARK16 'Q'
         mov ax, [sel_code]
         mov [pm_ptr+4], ax
         o32 jmp far [pm_ptr]            ; into the 32-bit code below
 
 pm_fail:
+        PMARK16 'F'
         mov dx, msg_pm
         mov ah, 0x09
         int 0x21
@@ -163,10 +219,38 @@ rm_dump:
 .done:
         retf
 
+; STAGE.TXT: one letter in a new file (real mode; DS is set here).
+mark_body:
+        push ds
+        push es
+        push cs
+        pop ds
+        mov ah, 0x3C
+        xor cx, cx
+        mov dx, stage_name
+        int 0x21
+        jc .out
+        mov bx, ax
+        mov ah, 0x40
+        mov cx, 1
+        mov dx, mark_char
+        int 0x21
+        mov ah, 0x3E
+        int 0x21
+.out:
+        pop es
+        pop ds
+        ret
+
+rm_mark:                                ; the same, called by the host (far return)
+        call mark_body
+        retf
+
 ; ---- 32-bit protected mode from here on ----
 
         bits 32
 pm32_entry:
+        PMARK32 'R'
         mov ax, [sel_data]
         mov ds, ax
         mov ax, [sel_vga]
@@ -247,6 +331,7 @@ pm32_entry:
         inc ebp
         cmp ebp, 4
         jb .plane
+        PMARK32 'T'
 
         ; the real-mode routine writes SHOT.RAW: the call structure is in the image, ES:EDI points to it
         mov ax, [sel_data]
@@ -257,9 +342,11 @@ pm32_entry:
         xor ecx, ecx
         int 0x31
         jc .fail
+        PMARK32 'D'
         mov ax, 0x4C00
         int 0x21
 .fail:
+        PMARK32 'X'
         mov ax, 0x4C02
         int 0x21
 
@@ -268,6 +355,8 @@ pm32_entry:
         bits 16
 lin_base:   dd 0
 zero:       dw 0
+real_cs:    dw 0
+real_ss:    dw 0
 entry_off:  dw 0
 entry_seg:  dw 0
 sel_code:   dw 0
@@ -278,11 +367,14 @@ pm_ptr:     dd pm32_entry
 msg_nohost: db 'No DPMI host: load CWSDPMI first (CWSDPMI.EXE -p)', 13, 10, '$'
 msg_pm:     db 'DPMI failed in protected mode', 13, 10, '$'
 fname:      db 'SHOT.RAW', 0
+stage_name: db 'STAGE.TXT', 0
+mark_char:  db '?'
 handle:     dw 0
 chunks:     dw 0
 vga_off:    dw 0
 plane:      dw 0
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
 rm_call:    times 50 db 0
+mark_call:  times 50 db 0
 pal:        times 768 db 0
 chunk_buf:  times 4800 db 0
