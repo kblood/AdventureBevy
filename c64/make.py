@@ -11,6 +11,8 @@ import pathlib
 import subprocess
 import sys
 
+from calls import faults
+
 here = pathlib.Path(__file__).resolve().parent
 mos = pathlib.Path(sys.argv[1]) / "bin"
 check = "--check" in sys.argv
@@ -25,13 +27,16 @@ def tool(name):
 
 
 sources = [str(player / n) for n in ("boot.s", "low.s", "irq.s", "math.s", "flash.s", "sound.s", "low.c", "rules.c", "save.c", "sound.c", "ui.c") if (player / n).exists()]
-flags = ["-Oz", "-flto", "-DSTORY_AT=0x8000", "-Wall", "-Wextra", "-nostartfiles", "-fno-ident", f"-T{player / 'link.ld'}", "-Wl,-Map,player.map"]
+flags = ["-Oz", "-flto", "-DSTORY_AT=0x8000", "-Wall", "-Wextra", "-nostartfiles", "-fno-ident", f"-T{player / 'link.ld'}", "-Wl,-Map,player.map", "-Wl,--emit-relocs"]
 if subprocess.run([tool("mos-common-clang"), *flags, *sources, "-o", "player.raw"], cwd=out).returncode:
     sys.exit("not built")
 raw = (out / "player.raw").read_bytes()
 SIZES = {"boot": 0x2000, "low": 0x7800, "hidden": 0x2800, "ui": 0x4000, "cold": 0x2000, "click": 0x2000, "tables": 0x2000}
 if len(raw) != sum(SIZES.values()):
     sys.exit(f"player.raw has {len(raw)} bytes")
+wrong = faults(tool("llvm-objdump"), tool("llvm-nm"), out / "player.raw.elf")
+if wrong:
+    sys.exit("calls into a bank that is not in sight:\n" + "\n".join(wrong))
 sym = subprocess.run([tool("llvm-nm"), "player.raw.elf"], cwd=out, check=True, capture_output=True, text=True).stdout
 (out / "player.sym").write_text(sym)
 at = {p[2]: int(p[0], 16) for p in (line.split() for line in sym.splitlines()) if len(p) == 3}

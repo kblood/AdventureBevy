@@ -83,6 +83,14 @@ extern State s;
 extern const u8 *story;
 #endif
 u16 part_ticks(u16 text, u8 part);
+/* The player has the search for ways in another bank of the cartridge than what a click starts: brings it in sight, tells what was there. */
+#ifdef STORY_AT
+u8 see_ways(void);
+void see_again(u8 bank);
+#else
+#define see_ways() 0
+#define see_again(bank) ((void)(bank))
+#endif
 
 enum { E_NONE, E_ENTERED, E_SOUND, E_MUSIC, E_GOT, E_LOST, E_ENDED };
 typedef struct { u8 kind, nr; } Event;

@@ -49,11 +49,14 @@ LOW u8 low_text(u16 nr, u8 *to) {
     SHUT();
     return n;
 }
+u8 see_ways(void) { u8 was = bank_now; SEE(RULES); return was; }
+void see_again(u8 bank) { SEE(bank); }
 /* Called by the rules, which want their bank back. The text was packed with blanks for breaks: both count as one letter. */
 static u8 part_text[256] __attribute__((section(".page3")));
 LOW u16 part_ticks(u16 text, u8 part) {
+    u8 was = bank_now;
     fetch(text, part_text);
-    SEE(RULES);
+    SEE(was);
     u8 *at = part_text;
     for (; part; part--) {
         while (*at && *at != 12) at++;

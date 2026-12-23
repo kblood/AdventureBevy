@@ -770,6 +770,20 @@ static COLD bool beside(u8 who, u16 thing) {
     return true;
 }
 
+/* Whoever calls these from the program in memory may have the other part of the rules in sight. */
+static APART u16 walks(u8 who, Spot to, u8 arrive, bool exact, u16 by) {
+    u8 was = see_ways();
+    u16 id = walk_to(who, to, arrive, exact, by);
+    see_again(was);
+    return id;
+}
+static APART bool goes_beside(u8 who, u16 thing) {
+    u8 was = see_ways();
+    bool good = beside(who, thing);
+    see_again(was);
+    return good;
+}
+
 /* ---------- scripts (run.rs) ---------- */
 
 /* `room`: whether the `enter` of a room asks. Leaves `code` behind the expression. */
@@ -1143,8 +1157,8 @@ static u8 approach(u8 t, u16 target) {
             return ON_THE_WAY;
         }
     }
-    if (!beside(hero, target)) return THERE;
-    u16 id = walk_to(hero, stand.at, stand.facing, stand.exact, T(id, t));
+    if (!goes_beside(hero, target)) return THERE;
+    u16 id = walks(hero, stand.at, stand.facing, stand.exact, T(id, t));
     if (!id) return THERE;
     s.act.went = goal(&A(way, hero), &s.act.end);
     s.act.then = there;
@@ -1259,14 +1273,14 @@ static void statement(u8 t, u8 top, u16 at) {
             stand.exact = true;
             set_at(f, at + 7);
         } else {
-            good = beside(a, sw(at + 3));
+            good = goes_beside(a, sw(at + 3));
             set_at(f, at + 5);
         }
         if (!good || A(room_, a) == NO) {
             wrong(LOST);
             return;
         }
-        u16 id = walk_to(a, stand.at, stand.facing, stand.exact, T(id, t));
+        u16 id = walks(a, stand.at, stand.facing, stand.exact, T(id, t));
         if (id && b & FLAG_WAIT) wait(t, Y_WALK, a, id);
         return;
     }
@@ -1525,7 +1539,7 @@ static void drop_action(void) {
 CLICK bool rules_go(i16 x, i16 y) {
     if (s.ended || rules_locked()) return false;
     drop_action();
-    walk_to(s.hero, dots(x, y), NO, false, 0);
+    walks(s.hero, dots(x, y), NO, false, 0);
     return used_now(A(room_, s.hero) != NO);
 }
 CLICK bool rules_act(u8 verb, u16 target, u16 with) {
