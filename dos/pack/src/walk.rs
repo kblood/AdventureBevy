@@ -124,10 +124,11 @@ fn record(out: &mut Vec<State>, story: &Story, game: &Game, art: &mut Art, line:
     Ok(())
 }
 
-/// The hero's cell in a sprite: 64 dots across and 80 down, its feet at (32, 78) in it.
+/// The hero's cell in a sprite: 64 dots across and 96 down, its feet at (32, 84) in it. The hero is drawn with its feet at
+/// (100, 100) and reaches two dots below them, so the cell must reach down past the feet as well as up over the head.
 pub const CELL_W: usize = 64;
-pub const CELL_H: usize = 80;
-const FOOT: (i32, i32) = (32, 78);
+pub const CELL_H: usize = 96;
+const FOOT: (i32, i32) = (32, 84);
 /// Poses for each facing: the stand, then eight of the walk.
 pub const POSES: usize = 9;
 /// The colour `flat::draw_more` starts every picture with: where the hero is not, the cell has the key.

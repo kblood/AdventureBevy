@@ -16,7 +16,7 @@
         org 0x100
 
 BIG_PARAS  equ 3650          ; 58400 bytes: the room's palette (768) and its indices (57600)
-CELL_BYTES equ 5120          ; 64 x 80 dots of the hero
+CELL_BYTES equ 6144          ; 64 x 96 dots of the hero (its feet 84 down: walk.rs)
 POSES      equ 9             ; per facing: the stand, and eight of the walk
 ORDERS_MAX equ 1536
 SCROLL     equ 8             ; dots along a frame
@@ -454,7 +454,7 @@ frame:
         cmp si, 319
         jg .next
         mov di, [hy]
-        sub di, 78
+        sub di, 84
         add di, [ccy]                   ; y
         cmp di, 0
         jl .next
@@ -483,7 +483,7 @@ frame:
         cmp word [ccx], 64
         jb .cx
         inc word [ccy]
-        cmp word [ccy], 80
+        cmp word [ccy], 96
         jb .cy
 
         ; the frame is counted, and not before its time: 10 a second from the start
