@@ -181,9 +181,17 @@ pub const PERSON: (usize, usize) = (24, 42);
 /// Bytes of one picture of a person: 6 sprites. The colour of each is in its last byte.
 pub const FRAME: usize = 6 * 64;
 
+/// Of the pictures of one person: the colours that at least every twelfth of them has. A colour that only comes up now and then flickers.
+pub fn usual(pictures: &[[u8; FRAME]]) -> u16 {
+    // The sprites' own colour is the pair of bits 10.
+    let has = |p: &[u8; FRAME], c: u8| p.chunks(64).any(|s| s[63] == c && s[..63].iter().any(|b| b & 0xaa & !(b << 1) != 0));
+    let often = |c: &u8| pictures.iter().filter(|p| has(p, *c)).count() * 12 >= pictures.len();
+    (0..16).filter(often).fold(0, |all, c| all | 1 << c)
+}
+
 /// One picture of a person. `foot`: the point between the feet in `pic`. Gives the sprites and where their left top corner lies, seen from
-/// the foot, in dots of the C64's screen (320 x 200).
-pub fn person(pic: &Pic, foot: (f32, f32)) -> ([u8; FRAME], (i8, i8)) {
+/// the foot, in dots of the C64's screen (320 x 200). `can`: a bit for each colour that may be used.
+pub fn person(pic: &Pic, foot: (f32, f32), can: u16) -> ([u8; FRAME], (i8, i8)) {
     const LIGHT: (f32, f32) = (0.16, 0.8);
     let (w, h) = PERSON;
     let mut out = [0; FRAME];
@@ -212,9 +220,9 @@ pub fn person(pic: &Pic, foot: (f32, f32)) -> ([u8; FRAME], (i8, i8)) {
                 }
                 (sum, own)
             };
-            (0..16).map(try_own).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap_or_default()
+            (0..16).filter(|c| can >> c & 1 == 1).map(try_own).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap_or_default()
         };
-        let whole = (0..16).map(|over| (half(0, over), half(1, over), over)).min_by(|a, b| (a.0.0 + a.1.0).total_cmp(&(b.0.0 + b.1.0)));
+        let whole = (0..16).filter(|c| can >> c & 1 == 1).map(|over| (half(0, over), half(1, over), over)).min_by(|a, b| (a.0.0 + a.1.0).total_cmp(&(b.0.0 + b.1.0)));
         let Some((l, r, over)) = whole else { continue };
         let base = band * 192;
         for (y, x) in (0..21).flat_map(|y| (0..w).map(move |x| (y, x))) {

@@ -28,6 +28,17 @@ pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told
         let mut clips = Bytes::default();
         let mut order = Bytes::default();
         let mut have = vec![];
+        let picture = |n: u32, mirror: bool| {
+            let r = frame(sheet, n);
+            let mut pic = Pic::new(r.w, r.h);
+            pic.stretch(&f.pic, r, 0.0, 0.0, r.w as f32, r.h as f32, mirror);
+            (pic, (if mirror { r.w as f32 - sheet.foot[0] } else { sheet.foot[0] }, sheet.foot[1]))
+        };
+        let mut all: Vec<u32> = sheet.clips.values().flat_map(|c| c.frames.iter().copied()).collect();
+        all.sort_unstable();
+        all.dedup();
+        let first: Vec<_> = all.into_iter().map(|n| picture(n, false)).map(|(pic, foot)| look::person(&pic, foot, u16::MAX).0).collect();
+        let can = look::usual(&first);
         for (clip, view) in acts(story, actor) {
             // What the sheet does not have looks like standing.
             let Some(c) = sheet.clips.get(&format!("{clip}_{view}")).filter(|c| !c.frames.is_empty()) else { continue };
@@ -41,11 +52,8 @@ pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told
             for (facing, mirror) in facings {
                 have.push((nr as u8, *facing, c.frames.len() as u8, c.again as u8, (rate as f64 * 65536.0).ceil().min(65535.0) as u16, order.0.len()));
                 for n in &c.frames {
-                    let r = frame(sheet, *n);
-                    let mut pic = Pic::new(r.w, r.h);
-                    pic.stretch(&f.pic, r, 0.0, 0.0, r.w as f32, r.h as f32, *mirror);
-                    let foot = if *mirror { r.w as f32 - sheet.foot[0] } else { sheet.foot[0] };
-                    let (dots, corner) = look::person(&pic, (foot, sheet.foot[1]));
+                    let (pic, foot) = picture(*n, *mirror);
+                    let (dots, corner) = look::person(&pic, foot, can);
                     let place = match known.get(&dots[..]) {
                         Some(p) => *p,
                         None => {

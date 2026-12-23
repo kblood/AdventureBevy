@@ -41,14 +41,12 @@ jobs:
           echo "::notice title=6502::$(tr '\n' ' ' < told)"
           exit $ok
 
-  # The cartridge, played to the end in an emulator: with the mouse, without window and sound. VICE comes from Ubuntu, without the ROMs of the
-  # C64, which may not be passed on; test/drive.py has a stand-in of a few bytes.
-  play:
+  cartridge:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: c64, workspaces: c64 }
+        with: { shared-key: c64-made, workspaces: c64 }
       - uses: actions/cache@v4
         id: mos
         with: { path: /home/runner/llvm-mos, key: "mos-${{ env.MOS_SHA256 }}" }
@@ -56,40 +54,53 @@ jobs:
         run: |
           curl -sSfL -o /tmp/mos.tar.xz "$MOS" && echo "$MOS_SHA256  /tmp/mos.tar.xz" | sha256sum -c
           tar -xJf /tmp/mos.tar.xz -C ~
-      - run: sudo apt-get update -q && sudo apt-get install -yq vice xvfb
       - name: The player is what its sources give
         run: |
-          python3 c64/make.py ~/llvm-mos --check | tee told; ok=${PIPESTATUS[0]}
-          echo "::notice title=player::$(tr '\n' ' ' < told)"
-          exit $ok
-      - name: The cartridge
-        run: |
-          mkdir -p /tmp/play && cd c64 && cargo run -q --locked -p c64-pack -- --out /tmp/play/story.crt --orders /tmp/play/orders.txt --names /tmp/play/names.txt
+          mkdir -p /tmp/play
+          python3 c64/make.py ~/llvm-mos --check > /tmp/play/player.txt 2>&1 && ok=0 || ok=$?
+          python3 c64/test/show.py /tmp/play/player.txt; cp c64/target-player/player.sym /tmp/play; exit $ok
+      - run: |
+          cd c64 && cargo build -q --release --locked -p c64-pack -p c64-sound && cp target/release/c64-sound test/*.py /tmp/play
+          target/release/c64-pack --out /tmp/play/story.crt --orders /tmp/play/orders.txt --names /tmp/play/names.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: c64, path: /tmp/play }
+
+  # The cartridge, played to the end in an emulator: with the mouse, without window and sound. VICE comes from Ubuntu, without the ROMs of the
+  # C64, which may not be passed on; test/drive.py has a stand-in of a few bytes.
+  play:
+    needs: cartridge
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: c64, path: play }
+      - run: sudo apt-get update -q && sudo apt-get install -yq vice xvfb
       - name: The whole story
         run: |
-          cd /tmp/play && timeout 900 python3 "$GITHUB_WORKSPACE/c64/test/drive.py" story.crt "$GITHUB_WORKSPACE/c64/target-player/player.sym" orders.txt pictures > told 2>&1 && ok=0 || ok=$?
-          cp told told.txt; python3 "$GITHUB_WORKSPACE/c64/test/show.py" told.txt
-          cat told; tail -20 vice-6510.log
-          exit $ok
-      - name: The sounds, by the player, with both kinds of the sound chip, into files
-        if: always()
-        run: |
-          cd /tmp/play; S="$GITHUB_WORKSPACE/c64/target-player/player.sym"; H="$GITHUB_WORKSPACE/c64/test/hear.py"
-          timeout 400 python3 "$H" story.crt "$S" names.txt sounds 6581 > a 2>&1 & A=$!
-          timeout 400 python3 "$H" story.crt "$S" names.txt sounds 8580 > b 2>&1 & B=$!
-          ok=0; wait $A || ok=1; wait $B || ok=1
-          (cd "$GITHUB_WORKSPACE/c64" && cargo run -q --release --locked -p c64-sound -- /tmp/play/sounds) > c 2>&1 || ok=1
-          cat a b c > sound.txt; cat sound.txt; python3 "$GITHUB_WORKSPACE/c64/test/show.py" sound.txt
-          exit $ok
+          cd play && timeout 900 python3 drive.py story.crt player.sym orders.txt pictures > told.txt 2>&1 && ok=0 || ok=$?
+          cat told.txt; python3 show.py told.txt; exit $ok
       - if: always()
-        run: cd /tmp/play && python3 "$GITHUB_WORKSPACE/c64/test/show.py" pictures/99-fault.png pictures/02-title.png
+        run: cd play && python3 show.py pictures/99-fault.png pictures/02-title.png
       - if: always()
-        run: cd /tmp/play && python3 "$GITHUB_WORKSPACE/c64/test/show.py" pictures/04-quay.png pictures/06-choices.png
+        run: cd play && python3 show.py pictures/04-quay.png pictures/06-choices.png
       - if: always()
         uses: actions/upload-artifact@v4
-        with:
-          name: c64
-          path: |
-            /tmp/play/story.crt
-            /tmp/play/pictures
-            /tmp/play/sounds
+        with: { name: c64-pictures, path: play/pictures }
+
+  # All sounds by the player itself, with both kinds of the sound chip, into files; nothing is played aloud.
+  sounds:
+    needs: cartridge
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { chip: ["6581", "8580"] }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: c64, path: play }
+      - run: sudo apt-get update -q && sudo apt-get install -yq vice xvfb
+      - run: |
+          cd play && timeout 400 python3 hear.py story.crt player.sym names.txt sounds ${{ matrix.chip }} > sound.txt 2>&1 && ok=0 || ok=$?
+          chmod +x c64-sound && ./c64-sound sounds >> sound.txt 2>&1 || ok=1
+          cat sound.txt; python3 show.py sound.txt; exit $ok
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "c64-sounds-${{ matrix.chip }}", path: play/sounds }
