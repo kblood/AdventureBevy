@@ -164,6 +164,9 @@ start:
         mov ah, 0
         int 0x1A
         mov [t0], dx
+        mov word [nomove], 1
+        call frame                      ; the room and the hero drawn once, before anything is asked
+        mov word [nomove], 0
         mov si, orders
         cmp word [test], 0
         je .device_loop
@@ -323,6 +326,8 @@ start:
 
 ; ---- one frame: the walk one step, the room and the hero drawn, the frame paced ----
 frame:
+        cmp word [nomove], 0            ; the first picture: the room and the hero as they are, no step, no count
+        jne .posed
         ; along
         mov ax, [hx]
         mov bx, [tx]
@@ -417,10 +422,10 @@ frame:
         mov ax, 0xA000
         mov es, ax
         xor di, di
+        mov si, [plane]                 ; read before DS changes: [plane] is in our segment
         mov ax, [big]
         mov ds, ax
-        mov si, 768
-        add si, [plane]
+        add si, 768
         mov cx, 14400
 .bg_copy:
         mov al, [si]
@@ -486,6 +491,8 @@ frame:
         cmp word [ccy], 96
         jb .cy
 
+        cmp word [nomove], 0
+        jne .ret_frame
         ; the frame is counted, and not before its time: 10 a second from the start
         inc word [frames]
         mov ax, [frames]
@@ -501,6 +508,7 @@ frame:
         sub ax, [t0]
         cmp ax, [due]
         jb .pace
+.ret_frame:
         ret
 
 ; ---- a click at (AX, BX): the target, kept in the walk area ----
@@ -675,10 +683,10 @@ dump:
         mov word [vga_off], 0
         mov word [chunks], 16
 .chunk:
+        mov si, [vga_off]               ; read before DS changes: [vga_off] is in our segment
         push ds
         mov ax, 0xA000
         mov ds, ax
-        mov si, [vga_off]
         mov di, dumpbuf
         mov cx, 1200
         rep movsb
@@ -768,6 +776,7 @@ ty:         dw 0
 facing:     dw 0
 pose:       dw 0
 walkphase:  dw 0
+nomove:     dw 0
 plane:      dw 0
 vga_off:    dw 0
 chunks:     dw 0
