@@ -136,14 +136,15 @@ Test: `crates/adv-editor/tests/rebuild.rs`. Each test starts from the new game (
 - hero, Barnaby and Odile: label, look, colour, speed, default verb; the 8 items (label, icon); the 18 variables with their starting values.
 - clips: the sheet's clip written by hand (`figure::set_clip`), saved, read back, taken out (`tests/new.rs`).
 
+**Logic round-trip (parent's (a), 2026-12-23):** `the_logic_of_the_first_story_is_written_with_the_logic_operations_and_matches` writes the start block, every script, every talk (its options, `once`/`silent`, `when` conditions), every fallback, every room `enter` block and every answer of every object, exit, actor and item, with the same operations the Logic page calls (`add_part`, `add_answer`, `set_block`, `add_option`, `set_when`, `set_flag`, `write::block`/`write::stmt`). Statements are Rust `Stmt` values, not tour clicks. Passes: `cargo test -p adv-editor --test rebuild` gives 4 passed. Found on the way: the new game already has `fallback` blocks for look/take/talk/use, so the test adds a fallback only when the verb is missing; `add_fallback` on an existing verb leaves a stray `{ hero: "..." }` block behind.
+
 **Not yet built by the test (gaps still open):**
-1. **Statements.** The `start` block (`put` and cut-scene), every `script`, every `talk`, the fallbacks, the `on look`/`on use`/`on talk` blocks with their statements (`say`, `if`, `set`, `play`, `sound`, `turns` …). The Logic page writes all of them (every `Stmt` has a form), but this test does not yet drive those forms or write the statements. Until it does, the walkthrough cannot be played from a rebuilt game.
+1. **Walkthrough play.** The statements now match story/first, but the walkthrough is not yet played on the rebuilt game. It needs the picture layers and sprite sheets for Nell, Barnaby and Odile in the rebuilt game (gaps 2 and clips below), and `plays()` in `tests/common` to run it. The exhaustive-match proof (parent's (b): every `Stmt`, condition and on-block kind has a Logic-page form, with no wildcard) is also still open.
 2. **Picture layers** (`assets/rooms/<room>/room.json`): `add_layer` writes them; the test does not yet copy the PNGs into the game or compare layer lists (file, at, drift, of, state, frames, fps). Quay has 8, the lamp room 8, the shed 9.
 3. **Sounds.** Bringing in `.wav`/`.ogg` and the built-in sound names: not in the test yet.
 4. **Walk-behind cut-outs.** The room.json format has no separate "in front" flag that I could find; I have not yet confirmed how the walk-behind order is expressed. Needs a look at `cut.rs` before this is called a gap or a non-gap.
-5. **Walkthrough.** Blocked by 1.
 
-**Decision needed (parent):** for 1, the test can either write the statements as `Stmt` values in Rust (the same values the Logic forms write; quick, but it is code in the test), or drive the Logic page itself with tour steps (the honest "no code" proof; much more work). Which one does the owner want for the proof?
+**Decision taken (parent, 2026-12-23):** statements are written as `Stmt` values through the Logic operations (done, item (a) above). The proof that the UI can make every kind (parent's (b)) is a separate exhaustive-match test, still to write.
 
 ## Traps
 

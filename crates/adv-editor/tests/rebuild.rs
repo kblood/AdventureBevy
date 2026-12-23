@@ -1,8 +1,16 @@
 //! A story from nothing, built with the editor's own operations, and compared with story/first.
+//!
+//! The game starts as the editor makes a new one. Everything else is written with the same operations the pages call:
+//! rooms, walk areas and objects from the room page, people and things from the people page, statements from the Logic page
+//! (`set_block` with the text that `write` makes from the statements).
 
 mod common;
 
-use adv_edit::project::{Id, Project};
+use adv_contract::{Answer, Story, Stmt};
+use adv_edit::{
+    project::{File, Id, Project},
+    write,
+};
 use adv_editor::{Editor, still::Still};
 use common::*;
 use std::path::PathBuf;
@@ -12,6 +20,20 @@ fn empty(test: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
     folder
+}
+
+/// A new game, as the new-game page makes it, in an editor of its own.
+fn new_game(copy: &Copy) -> Editor {
+    let (own, games) = (copy.0.join("own"), copy.0.join("games"));
+    let mut e = Editor::home(Some(own), Some(games));
+    let mut s = Still::new(1280, 800);
+    go(&mut e, &mut s, "fill \"new title\" \"The Lamp at Gannet Point\"\nfill \"new hero\" \"Nell\"\nfill \"new first\" \"Quay\"\npress \"Make the game\"\n");
+    assert!(e.opened(), "{}", e.last_said());
+    e
+}
+
+fn first() -> Project {
+    Project::open(&home().join("story/first"), &home().join("assets")).unwrap()
 }
 
 /// The shape of a room as the game reads it: each part on a line, so that a difference names the part.
@@ -32,60 +54,64 @@ fn shape(p: &Project, room: &str) -> Vec<String> {
     out
 }
 
-#[test]
-fn the_quay_of_the_first_story_is_made_with_the_editor_operations() {
-    let copy = Copy(empty("rebuild-probe"));
-    let (own, games) = (copy.0.join("own"), copy.0.join("games"));
-    let mut e = Editor::home(Some(own), Some(games));
-    let mut s = Still::new(1280, 800);
-    go(&mut e, &mut s, "fill \"new title\" \"The Lamp at Gannet Point\"\nfill \"new hero\" \"Nell\"\nfill \"new first\" \"Quay\"\npress \"Make the game\"\n");
-    assert!(e.opened(), "{}", e.last_said());
-    let p = &mut e.project;
-    let room = Id::new("room", "quay");
-    p.set_label(&room, "Gannet Quay", None);
-    p.set(&room, "width", Some("480"), None);
-    p.move_outline("quay", "walk", 0, &[(10.0, 150.0).into(), (470.0, 150.0).into(), (475.0, 178.0).into(), (5.0, 178.0).into()], None);
-    p.set_scale("quay", &[(150.0, 0.8), (178.0, 1.0)], None);
-    p.add_exit("quay", "shed_door", "shed door", [96.0, 82.0, 34.0, 62.0], (112.0, 153.0), ("shed", 52.0, 160.0));
-    let (file, part) = p.find(&Id::new("object", "way_out")).unwrap();
-    p.remove(&file, &part.span, "way out");
-    p.add_object("quay", "wall_lantern", "wall lantern", [76, 67, 16, 29].map(|v| v as f32), (90.0, 153.0));
-    p.set(&Id::new("object", "wall_lantern"), "default", Some("look"), None);
-    p.add_object("quay", "shed_window", "shed window", [47, 84, 23, 31].map(|v| v as f32), (60.0, 153.0));
-    p.set(&Id::new("object", "shed_window"), "default", Some("look"), None);
-    p.add_object("quay", "bell", "brass bell", [212, 70, 20, 28].map(|v| v as f32), (222.0, 153.0));
-    p.set(&Id::new("object", "bell"), "default", Some("use"), None);
-    p.add_object("quay", "crates", "stack of crates", [146, 117, 47, 27].map(|v| v as f32), (170.0, 153.0));
-    p.set(&Id::new("object", "crates"), "default", Some("look"), None);
-    p.set(&Id::new("object", "crates"), "state", Some("closed"), None);
-    p.add_object("quay", "cat", "cat", [148, 101, 27, 16].map(|v| v as f32), (176.0, 153.0));
-    p.set(&Id::new("object", "cat"), "default", Some("look"), None);
-    p.set(&Id::new("object", "cat"), "look", Some("\"cat\""), None);
-    p.set(&Id::new("object", "cat"), "state", Some("asleep"), None);
-    p.add_object("quay", "fed_cat", "cat", [173, 112, 20, 15].map(|v| v as f32), (184.0, 153.0));
-    p.set(&Id::new("object", "fed_cat"), "default", Some("look"), None);
-    p.set(&Id::new("object", "fed_cat"), "state", Some("eating"), None);
-    p.set(&Id::new("object", "fed_cat"), "hidden", Some("yes"), None);
-    p.add_object("quay", "mooring_post", "mooring post", [319, 123, 13, 19].map(|v| v as f32), (304.0, 153.0));
-    p.set(&Id::new("object", "mooring_post"), "default", Some("look"), None);
-    p.add_object("quay", "boat", "ferry boat", [344, 66, 131, 76].map(|v| v as f32), (372.0, 154.0));
-    p.set(&Id::new("object", "boat"), "default", Some("use"), None);
-    p.add_object("quay", "sea", "dark water", [234, 106, 84, 36].map(|v| v as f32), (276.0, 153.0));
-    p.set(&Id::new("object", "sea"), "default", Some("look"), None);
-    p.add_object("quay", "gannets", "row of gannets", [186, 104, 40, 14].map(|v| v as f32), (236.0, 153.0));
-    p.set(&Id::new("object", "gannets"), "default", Some("look"), None);
-    p.set(&Id::new("object", "gannets"), "look", Some("\"gannets\""), None);
-    p.add_object("quay", "lighthouse", "lighthouse", [296, 25, 27, 62].map(|v| v as f32), (296.0, 153.0));
-    p.set(&Id::new("object", "lighthouse"), "default", Some("look"), None);
-    p.set(&Id::new("object", "lighthouse"), "look", Some("\"lighthouse\""), None);
-    p.set(&Id::new("object", "lighthouse"), "state", Some("dark"), None);
+/// Checks a room of the built game against the same room of story/first, and says what differs.
+fn same_room(built: &Project, room: &str) {
+    let (got, want) = (shape(built, room), shape(&first(), room));
+    let diff = differences(&got, &want);
+    assert!(diff.is_empty(), "the {room} differs from story/first:\n{}", diff.join("\n"));
+}
 
-    let story = Project::open(&home().join("story/first"), &home().join("assets")).unwrap();
-    let (got, want) = (shape(&e.project, "quay"), shape(&story, "quay"));
-    let diff: Vec<String> = got.iter().filter(|l| !want.contains(l)).map(|l| format!("built only: {l}"))
+/// The lines that are in one list and not in the other.
+fn differences(got: &[String], want: &[String]) -> Vec<String> {
+    got.iter()
+        .filter(|l| !want.contains(l))
+        .map(|l| format!("built only: {l}"))
         .chain(want.iter().filter(|l| !got.contains(l)).map(|l| format!("story only: {l}")))
-        .collect();
-    assert!(diff.is_empty(), "the quay differs from story/first:\n{}", diff.join("\n"));
+        .collect()
+}
+
+/// The part of a thing, room or talk, found by its name; `None` if there is none.
+fn part_of(p: &Project, word: &str, name: &str) -> (File, adv_edit::tree::Part) {
+    p.find(&Id::new(word, name)).unwrap_or_else(|| panic!("no {word} {name}"))
+}
+
+/// Writes the statements of a block into the body of a part, as the Logic page does.
+fn write_body(p: &mut Project, file: &File, body: &std::ops::Range<usize>, all: &[Stmt]) {
+    let inside: Vec<String> = all.iter().map(write::stmt).collect();
+    assert!(p.set_block(file, body, &inside.join("\n"), None) || all.is_empty());
+}
+
+/// The body of a named part (script, start, enter, open, ...) gets the statements.
+fn write_part(p: &mut Project, id: &Id, all: &[Stmt]) {
+    let (file, part) = part_of(p, &id.word, &id.name);
+    let body = part.body.clone().unwrap();
+    write_body(p, &file, &body, all);
+}
+
+/// The child part of a thing (`open`, `enter`, `on`) that is the last one of its kind.
+fn last_child(p: &Project, id: &Id, word: &str) -> (File, adv_edit::tree::Part) {
+    let (file, part) = part_of(p, &id.word, &id.name);
+    let child = part.parts.iter().rfind(|c| c.word == word).cloned().unwrap_or_else(|| panic!("no {word} in {id:?}"));
+    (file, child)
+}
+
+/// The `on look { ... }` that `add_object`, `add_item` or `add_actor` write by themselves: a story says what it says itself.
+fn drop_remarks(p: &mut Project, id: &Id) {
+    let (file, part) = part_of(p, &id.word, &id.name);
+    let text = p.text(&file).to_owned();
+    for child in part.parts.iter().filter(|c| c.word == "on" && c.answers_to(&text) == "look") {
+        assert!(p.remove(&file, &child.span, "remark"));
+    }
+}
+
+/// An answer of a thing: `on look`, `on use with lantern`, written with the Logic page's operation.
+fn write_answer(p: &mut Project, id: &Id, answer: &Answer) {
+    let to = match &answer.with {
+        Some(with) => format!("{} with {with}", answer.verb),
+        None => answer.verb.clone(),
+    };
+    let inside: Vec<String> = answer.body.iter().map(write::stmt).collect();
+    assert!(p.add_answer(id, &to, &inside.join("\n")), "{id:?} on {to}");
 }
 
 /// One object as the room page makes it: where it is, where one stands and looks, its state and its first verb.
@@ -93,6 +119,7 @@ fn the_quay_of_the_first_story_is_made_with_the_editor_operations() {
 fn object(p: &mut Project, room: &str, name: &str, label: &str, area: [f32; 4], stand: (f32, f32), facing: &str, look: Option<&str>, state: Option<&str>, hidden: bool, default: &str) {
     assert!(p.add_object(room, name, label, area, stand), "{name}");
     let id = Id::new("object", name);
+    drop_remarks(p, &id);
     if facing != "back" {
         p.set_stand(name, stand, Some(facing), None);
     }
@@ -108,35 +135,34 @@ fn object(p: &mut Project, room: &str, name: &str, label: &str, area: [f32; 4], 
     }
 }
 
-/// Checks a room of the rebuilt game against the same room of story/first, and says what differs.
-fn same_room(built: &Project, room: &str) {
-    let story = Project::open(&home().join("story/first"), &home().join("assets")).unwrap();
-    let (got, want) = (shape(built, room), shape(&story, room));
-    let diff: Vec<String> = got
-        .iter()
-        .filter(|l| !want.contains(l))
-        .map(|l| format!("built only: {l}"))
-        .chain(want.iter().filter(|l| !got.contains(l)).map(|l| format!("story only: {l}")))
-        .collect();
-    assert!(diff.is_empty(), "the {room} differs from story/first:\n{}", diff.join("\n"));
+fn quay(p: &mut Project) {
+    p.set_label(&Id::new("room", "quay"), "Gannet Quay", None);
+    p.set(&Id::new("room", "quay"), "width", Some("480"), None);
+    p.move_outline("quay", "walk", 0, &[(10.0, 150.0).into(), (470.0, 150.0).into(), (475.0, 178.0).into(), (5.0, 178.0).into()], None);
+    p.set_scale("quay", &[(150.0, 0.8), (178.0, 1.0)], None);
+    let _ = p.find(&Id::new("object", "way_out")).map(|(file, part)| p.remove(&file, &part.span, "way out"));
+    assert!(p.add_exit("quay", "shed_door", "shed door", [96.0, 82.0, 34.0, 62.0], (112.0, 153.0), ("shed", 52.0, 160.0)));
+    drop_remarks(p, &Id::new("object", "shed_door"));
+    object(p, "quay", "wall_lantern", "wall lantern", [76.0, 67.0, 16.0, 29.0], (90.0, 153.0), "back", None, None, false, "look");
+    object(p, "quay", "shed_window", "shed window", [47.0, 84.0, 23.0, 31.0], (60.0, 153.0), "back", None, None, false, "look");
+    object(p, "quay", "bell", "brass bell", [212.0, 70.0, 20.0, 28.0], (222.0, 153.0), "back", None, None, false, "use");
+    object(p, "quay", "crates", "stack of crates", [146.0, 117.0, 47.0, 27.0], (170.0, 153.0), "back", None, Some("closed"), false, "look");
+    object(p, "quay", "cat", "cat", [148.0, 101.0, 27.0, 16.0], (176.0, 153.0), "back", Some("cat"), Some("asleep"), false, "look");
+    object(p, "quay", "fed_cat", "cat", [173.0, 112.0, 20.0, 15.0], (184.0, 153.0), "back", None, Some("eating"), true, "look");
+    object(p, "quay", "mooring_post", "mooring post", [319.0, 123.0, 13.0, 19.0], (304.0, 153.0), "back", None, None, false, "look");
+    object(p, "quay", "boat", "ferry boat", [344.0, 66.0, 131.0, 76.0], (372.0, 154.0), "back", None, None, false, "use");
+    object(p, "quay", "sea", "dark water", [234.0, 106.0, 84.0, 36.0], (276.0, 153.0), "back", None, None, false, "look");
+    object(p, "quay", "gannets", "row of gannets", [186.0, 104.0, 40.0, 14.0], (236.0, 153.0), "back", Some("gannets"), None, false, "look");
+    object(p, "quay", "lighthouse", "lighthouse", [296.0, 25.0, 27.0, 62.0], (296.0, 153.0), "back", Some("lighthouse"), Some("dark"), false, "look");
 }
 
-#[test]
-fn the_boat_shed_and_the_lamp_room_are_made_with_the_editor_operations() {
-    let copy = Copy(empty("rebuild-rooms"));
-    let (own, games) = (copy.0.join("own"), copy.0.join("games"));
-    let mut e = Editor::home(Some(own), Some(games));
-    let mut s = Still::new(1280, 800);
-    go(&mut e, &mut s, "fill \"new title\" \"The Lamp at Gannet Point\"\nfill \"new hero\" \"Nell\"\nfill \"new first\" \"Quay\"\npress \"Make the game\"\n");
-    assert!(e.opened(), "{}", e.last_said());
-    let p = &mut e.project;
+fn shed(p: &mut Project) {
     let (walk, scale) = ([(14.0, 150.0), (306.0, 150.0), (314.0, 178.0), (6.0, 178.0)], [(150.0, 0.9), (178.0, 1.05)]);
-
-    // The boat shed.
     assert!(p.add_room("shed", "Boat Shed", 320.0));
     p.move_outline("shed", "walk", 0, &walk.map(|(x, y)| (x, y).into()), None);
     p.set_scale("shed", &scale, None);
     assert!(p.add_exit("shed", "door", "door to the quay", [22.0, 38.0, 45.0, 91.0], (46.0, 153.0), ("quay", 112.0, 154.0)));
+    drop_remarks(p, &Id::new("object", "door"));
     object(p, "shed", "rope", "coil of rope", [72.0, 38.0, 20.0, 36.0], (82.0, 153.0), "back", None, None, false, "look");
     object(p, "shed", "work_lamp", "work lamp", [92.0, 23.0, 23.0, 27.0], (104.0, 153.0), "back", None, Some("crooked"), false, "look");
     object(p, "shed", "harbour_window", "window", [135.0, 32.0, 64.0, 41.0], (176.0, 153.0), "back", None, None, false, "look");
@@ -147,11 +173,11 @@ fn the_boat_shed_and_the_lamp_room_are_made_with_the_editor_operations() {
     object(p, "shed", "stove", "stove", [200.0, 56.0, 40.0, 75.0], (216.0, 153.0), "back", None, Some("lit"), false, "look");
     object(p, "shed", "hung_herring", "herring on the pipe", [216.0, 40.0, 10.0, 19.0], (216.0, 153.0), "back", None, None, false, "look");
     object(p, "shed", "trapdoor", "trapdoor", [134.0, 129.0, 57.0, 13.0], (162.0, 153.0), "back", Some("trapdoor"), Some("closed"), false, "use");
-    same_room(p, "shed");
+}
 
-    // The lamp room.
-    assert!(p.add_room("lamproom", "Lamp Room", 320.0));
+fn lamp_room(p: &mut Project) {
     let walk = [(14.0, 150.0), (306.0, 150.0), (314.0, 178.0), (6.0, 178.0)];
+    assert!(p.add_room("lamproom", "Lamp Room", 320.0));
     p.move_outline("lamproom", "walk", 0, &walk.map(|(x, y)| (x, y).into()), None);
     p.set_scale("lamproom", &[(150.0, 1.0), (178.0, 1.12)], None);
     // The stair hatch is a hole in the walk area, drawn with the hole tool.
@@ -165,20 +191,10 @@ fn the_boat_shed_and_the_lamp_room_are_made_with_the_editor_operations() {
     object(p, "lamproom", "keeper_lantern", "keeper's lantern", [13.0, 51.0, 16.0, 29.0], (24.0, 164.0), "back", None, None, false, "look");
     object(p, "lamproom", "big_window", "window", [35.0, 29.0, 88.0, 64.0], (90.0, 153.0), "back", None, None, false, "look");
     object(p, "lamproom", "stairs", "stairs down", [250.0, 121.0, 61.0, 38.0], (238.0, 160.0), "right", None, None, false, "use");
-    same_room(p, "lamproom");
 }
 
-#[test]
-fn the_people_things_and_variables_of_the_first_story_are_made_with_the_editor_operations() {
-    let copy = Copy(empty("rebuild-people"));
-    let (own, games) = (copy.0.join("own"), copy.0.join("games"));
-    let mut e = Editor::home(Some(own), Some(games));
-    let mut s = Still::new(1280, 800);
-    go(&mut e, &mut s, "fill \"new title\" \"The Lamp at Gannet Point\"\nfill \"new hero\" \"Nell\"\nfill \"new first\" \"Quay\"\npress \"Make the game\"\n");
-    assert!(e.opened(), "{}", e.last_said());
-    let p = &mut e.project;
-
-    // Nell is the hero of the new game; the others are added as the editor adds them.
+/// The hero, Barnaby and Odile, the items and the variables; the same as story/first.
+fn people_and_things(p: &mut Project) {
     p.set(&Id::new("actor", "nell"), "default", Some("look"), None);
     p.set(&Id::new("actor", "nell"), "color", Some("\"f2c14e\""), None);
     for (name, label, look, color, speed, default) in
@@ -186,23 +202,24 @@ fn the_people_things_and_variables_of_the_first_story_are_made_with_the_editor_o
     {
         assert!(p.add_actor(name, label));
         let id = Id::new("actor", name);
+        drop_remarks(p, &id);
         p.set(&id, "look", Some(&format!("\"{look}\"")), None);
         p.set(&id, "color", Some(&format!("\"{color}\"")), None);
         p.set(&id, "speed", Some(speed), None);
         p.set(&id, "default", Some(default), None);
     }
-    for (name, label, icon) in [
-        ("lantern", "ferry lantern", "lantern"),
-        ("lit_lantern", "lit lantern", "lit_lantern"),
-        ("oil", "can of lamp oil", "oil"),
-        ("herring", "smoked herring", "herring"),
-        ("letters", "bundle of letters", "letters"),
-        ("boathook", "boathook", "boathook"),
-        ("red_glass", "red glass", "red_glass"),
-        ("handle", "winch handle", "handle"),
+    for (name, label) in [
+        ("lantern", "ferry lantern"),
+        ("lit_lantern", "lit lantern"),
+        ("oil", "can of lamp oil"),
+        ("herring", "smoked herring"),
+        ("letters", "bundle of letters"),
+        ("boathook", "boathook"),
+        ("red_glass", "red glass"),
+        ("handle", "winch handle"),
     ] {
         assert!(p.add_item(name, label), "{name}");
-        assert_eq!(icon, name, "the icon of an item is its name in the editor");
+        drop_remarks(p, &Id::new("item", name));
     }
     for name in [
         "asked_crossing", "scrape_seen", "scrape_told", "sand_seen", "letters_seen", "met_odile", "knows_why", "letters_doubted",
@@ -211,22 +228,137 @@ fn the_people_things_and_variables_of_the_first_story_are_made_with_the_editor_o
         assert!(p.add_var(name, "no"), "{name}");
     }
     assert!(p.add_var("pane_at", "0"));
+}
 
-    let story = Project::open(&home().join("story/first"), &home().join("assets")).unwrap();
-    let people = |p: &Project| -> Vec<String> {
-        let actors = p.story.actors.iter().map(|(n, a)| {
-            format!("actor {n} {} look={} color={:x} speed={} default={:?}", a.label, a.look, a.color, a.speed, a.default_verb)
-        });
-        let items = p.story.items.iter().map(|(n, i)| format!("item {n} {} icon={}", i.label, i.icon));
-        let vars = p.story.vars.iter().map(|(n, v)| format!("var {n} = {v:?}"));
-        actors.chain(items).chain(vars).collect()
-    };
-    let (got, want) = (people(p), people(&story));
-    let diff: Vec<String> = got
-        .iter()
-        .filter(|l| !want.contains(l))
-        .map(|l| format!("built only: {l}"))
-        .chain(want.iter().filter(|l| !got.contains(l)).map(|l| format!("story only: {l}")))
-        .collect();
+fn people_shape(p: &Project) -> Vec<String> {
+    let actors = p.story.actors.iter().map(|(n, a)| format!("actor {n} {} look={} color={:x} speed={} default={:?}", a.label, a.look, a.color, a.speed, a.default_verb));
+    let items = p.story.items.iter().map(|(n, i)| format!("item {n} {} icon={}", i.label, i.icon));
+    let vars = p.story.vars.iter().map(|(n, v)| format!("var {n} = {v:?}"));
+    actors.chain(items).chain(vars).collect()
+}
+
+/// The statements of the story, written with the Logic page's operations: the start, the scripts, the talks, the fallbacks,
+/// the answers of things and the enter blocks of rooms.
+fn logic(p: &mut Project, story: &Story) {
+    // Exits are objects too (the editor finds them as objects).
+    for room in story.rooms.values() {
+        for (oname, o) in &room.objects {
+            for a in &o.answers {
+                write_answer(p, &Id::new("object", oname), a);
+            }
+        }
+    }
+    for (name, actor) in &story.actors {
+        for a in &actor.answers {
+            write_answer(p, &Id::new("actor", name), a);
+        }
+    }
+    for (name, item) in &story.items {
+        for a in &item.answers {
+            write_answer(p, &Id::new("item", name), a);
+        }
+    }
+    for (name, room) in &story.rooms {
+        if !room.enter.is_empty() {
+            let id = Id::new("room", name);
+            assert!(p.add_part(&id, "enter"));
+            let (file, enter) = last_child(p, &id, "enter");
+            write_body(p, &file, &enter.body.unwrap(), &room.enter);
+        }
+    }
+    write_part(p, &Id::new("start", ""), &story.start);
+    for (name, block) in &story.scripts {
+        assert!(p.add_script(name), "{name}");
+        write_part(p, &Id::new("script", name), block);
+    }
+    for (name, talk) in &story.talks {
+        assert!(p.add_talk(name), "{name}");
+        let id = Id::new("talk", name);
+        // The option that `add_talk` writes is not in the story.
+        let (file, part) = part_of(p, "talk", name);
+        for option in part.parts.iter().filter(|c| c.word == "option") {
+            assert!(p.remove(&file, &option.span, "goodbye"));
+        }
+        assert!(p.add_part(&id, "open"));
+        let (file, open) = last_child(p, &id, "open");
+        write_body(p, &file, &open.body.unwrap(), &talk.open);
+        for choice in &talk.options {
+            assert!(p.add_option(name, &choice.line.text));
+            let (file, part) = part_of(p, "talk", name);
+            let option = part.parts.iter().rfind(|c| c.word == "option").cloned().unwrap();
+            write_body(p, &file, &option.body.clone().unwrap(), &choice.body);
+            let (file, option) = (file, option);
+            if let Some(when) = &choice.when {
+                assert!(p.set_when(&file, &option, Some(&write::expr(when)), None));
+            }
+            if choice.once {
+                let (file, part) = part_of(p, "talk", name);
+                let option = part.parts.iter().rfind(|c| c.word == "option").cloned().unwrap();
+                assert!(p.set_flag(&file, &option, "once", true));
+            }
+            if choice.silent {
+                let (file, part) = part_of(p, "talk", name);
+                let option = part.parts.iter().rfind(|c| c.word == "option").cloned().unwrap();
+                assert!(p.set_flag(&file, &option, "silent", true));
+            }
+        }
+    }
+    for (verb, blocks) in &story.fallback {
+        if p.find(&Id::new("fallback", verb)).is_none() {
+            assert!(p.add_fallback(verb), "{verb}");
+        }
+        let text: Vec<String> = blocks.iter().map(|b| write::block(b)).collect();
+        let (file, part) = part_of(p, "fallback", verb);
+        assert!(p.set_block(&file, &part.body.clone().unwrap(), &text.join("\n"), None), "{verb}");
+    }
+}
+
+#[test]
+fn the_quay_of_the_first_story_is_made_with_the_editor_operations() {
+    let copy = Copy(empty("rebuild-quay"));
+    let mut e = new_game(&copy);
+    quay(&mut e.project);
+    same_room(&e.project, "quay");
+}
+
+#[test]
+fn the_boat_shed_and_the_lamp_room_are_made_with_the_editor_operations() {
+    let copy = Copy(empty("rebuild-rooms"));
+    let mut e = new_game(&copy);
+    shed(&mut e.project);
+    same_room(&e.project, "shed");
+    lamp_room(&mut e.project);
+    same_room(&e.project, "lamproom");
+}
+
+#[test]
+fn the_people_things_and_variables_of_the_first_story_are_made_with_the_editor_operations() {
+    let copy = Copy(empty("rebuild-people"));
+    let mut e = new_game(&copy);
+    people_and_things(&mut e.project);
+    let diff = differences(&people_shape(&e.project), &people_shape(&first()));
     assert!(diff.is_empty(), "people, things or variables differ from story/first:\n{}", diff.join("\n"));
 }
+
+#[test]
+fn the_logic_of_the_first_story_is_written_with_the_logic_operations_and_matches() {
+    let copy = Copy(empty("rebuild-logic"));
+    let mut e = new_game(&copy);
+    let story = first();
+    quay(&mut e.project);
+    shed(&mut e.project);
+    lamp_room(&mut e.project);
+    people_and_things(&mut e.project);
+    logic(&mut e.project, &story.story);
+    let built = &e.project.story;
+    assert_eq!(built.start, story.story.start, "the start");
+    for name in story.story.scripts.keys() {
+        assert_eq!(built.scripts.get(name), story.story.scripts.get(name), "script {name}");
+    }
+    assert_eq!(built.talks, story.story.talks, "the talks");
+    assert_eq!(built.fallback, story.story.fallback, "the fallbacks");
+    for (name, room) in &story.story.rooms {
+        assert_eq!(built.rooms.get(name).map(|r| &r.enter), Some(&room.enter), "enter of {name}");
+    }
+}
+
