@@ -123,6 +123,20 @@ pub fn write_states(states: &[State], folder: &Path) -> Res<()> {
     Ok(())
 }
 
+/// The frames of a walk for the DOS player: `F{n}.BIN` and `G{n}.BIN` for each frame, and `ORDERS.TXT`.
+pub fn write_walk(walk: &walk::Walk, folder: &Path) -> Res<()> {
+    if walk.frames.len() > 1000 {
+        return Err(format!("{} frames, 1000 at most", walk.frames.len()).into());
+    }
+    std::fs::create_dir_all(folder)?;
+    for (n, (room, panel)) in walk.frames.iter().enumerate() {
+        std::fs::write(folder.join(format!("F{n:03}.BIN")), room)?;
+        std::fs::write(folder.join(format!("G{n:03}.BIN")), panel)?;
+    }
+    std::fs::write(folder.join("ORDERS.TXT"), &walk.orders)?;
+    Ok(())
+}
+
 /// A PNG with the states side by side, three to a row, with a gap between: to look at them in one picture.
 pub fn sheet(states: &[State], path: &Path) -> Res<()> {
     const COLUMNS: usize = 3;
@@ -173,6 +187,17 @@ mod tests {
         let background = panel[0];
         let letters = panel.iter().filter(|&&i| i != background).count();
         assert!(letters > 40, "the panel should show the name of the room in letters, found {letters} dots");
+    }
+
+    #[test]
+    fn a_walk_gives_a_frame_for_each_order() {
+        let story = read_story(Path::new("../../story/first")).unwrap();
+        let walk = walk::frames(story, Path::new("../../assets"), "go 300 165\ngo 40 165\n").unwrap();
+        assert!(walk.frames.len() > 4, "a walk across the quay has more than a few frames");
+        assert!(walk.frames.iter().all(|(r, p)| r.len() == BIN_SIZE && p.len() == PANEL_BYTES));
+        let orders: Vec<&str> = walk.orders.lines().filter(|l| l.starts_with('F')).collect();
+        assert_eq!(orders.len(), walk.frames.len());
+        assert_eq!(orders[0], "F000");
     }
 
     #[test]

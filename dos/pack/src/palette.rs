@@ -1,7 +1,6 @@
 //! A palette of 256 colours for each room, by median cut: the colours of the room's dots are cut into boxes, each box with about half
 //! the dots of the box it came from, and each box gives its mean colour. Index 0 is black, the colour of a transparent dot.
 
-use crate::BIN_SIZE;
 use adv_view::pixels::Pic;
 use std::collections::HashMap;
 
@@ -108,21 +107,34 @@ fn nearest(palette: &[Colour], c: Colour) -> u8 {
 /// `ROOM.BIN`: the palette as 6-bit values of the VGA DAC, then one index a dot of the room, row by row. `PANEL.BIN`: one index a
 /// dot of the panel, row by row. Transparent dots are index 0, which is black.
 pub fn pack(room: &Pic, panel: &Pic) -> (Vec<u8>, Vec<u8>) {
+    let palette = palette_for(room, panel);
+    let mut bin = dac_bytes(&palette);
+    bin.extend(indices(&palette, room));
+    (bin, indices(&palette, panel))
+}
+
+/// The palette of a room and its panel: the dots of both, and each colour of the panel in an entry of its own.
+pub fn palette_for(room: &Pic, panel: &Pic) -> Vec<Colour> {
     let (room_dots, panel_dots) = (dots(room), dots(panel));
     let all: Vec<Option<Colour>> = room_dots.iter().chain(panel_dots.iter()).copied().collect();
-    let palette = palette_of(&all, &common(&panel_dots));
+    palette_of(&all, &common(&panel_dots))
+}
+
+/// The 768 bytes of a palette for the VGA DAC: 6-bit values.
+pub fn dac_bytes(palette: &[Colour]) -> Vec<u8> {
+    palette.iter().flat_map(|c| c.map(|v| ((v as u32 * 63 + 127) / 255) as u8)).collect()
+}
+
+/// One index a dot of the picture, row by row, each the nearest entry of the palette. Transparent dots are 0.
+pub fn indices(palette: &[Colour], pic: &Pic) -> Vec<u8> {
     let mut known: HashMap<Colour, u8> = HashMap::new();
-    let mut index = |dot: &Option<Colour>| match dot {
-        None => 0,
-        Some(c) => *known.entry(*c).or_insert_with(|| nearest(&palette, *c)),
-    };
-    let mut bin = Vec::with_capacity(BIN_SIZE);
-    for c in &palette {
-        bin.extend(c.map(|v| ((v as u32 * 63 + 127) / 255) as u8));
-    }
-    bin.extend(room_dots.iter().map(&mut index));
-    let panel_bytes: Vec<u8> = panel_dots.iter().map(&mut index).collect();
-    (bin, panel_bytes)
+    dots(pic)
+        .iter()
+        .map(|dot| match dot {
+            None => 0,
+            Some(c) => *known.entry(*c).or_insert_with(|| nearest(palette, *c)),
+        })
+        .collect()
 }
 
 #[cfg(test)]
