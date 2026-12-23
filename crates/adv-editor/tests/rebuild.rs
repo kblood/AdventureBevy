@@ -167,3 +167,66 @@ fn the_boat_shed_and_the_lamp_room_are_made_with_the_editor_operations() {
     object(p, "lamproom", "stairs", "stairs down", [250.0, 121.0, 61.0, 38.0], (238.0, 160.0), "right", None, None, false, "use");
     same_room(p, "lamproom");
 }
+
+#[test]
+fn the_people_things_and_variables_of_the_first_story_are_made_with_the_editor_operations() {
+    let copy = Copy(empty("rebuild-people"));
+    let (own, games) = (copy.0.join("own"), copy.0.join("games"));
+    let mut e = Editor::home(Some(own), Some(games));
+    let mut s = Still::new(1280, 800);
+    go(&mut e, &mut s, "fill \"new title\" \"The Lamp at Gannet Point\"\nfill \"new hero\" \"Nell\"\nfill \"new first\" \"Quay\"\npress \"Make the game\"\n");
+    assert!(e.opened(), "{}", e.last_said());
+    let p = &mut e.project;
+
+    // Nell is the hero of the new game; the others are added as the editor adds them.
+    p.set(&Id::new("actor", "nell"), "default", Some("look"), None);
+    p.set(&Id::new("actor", "nell"), "color", Some("\"f2c14e\""), None);
+    for (name, label, look, color, speed, default) in
+        [("barnaby", "Barnaby Tull", "barnaby", "8fc7e8", "50", "talk"), ("odile", "Odile Marsh", "odile", "c9b3f0", "50", "talk")]
+    {
+        assert!(p.add_actor(name, label));
+        let id = Id::new("actor", name);
+        p.set(&id, "look", Some(&format!("\"{look}\"")), None);
+        p.set(&id, "color", Some(&format!("\"{color}\"")), None);
+        p.set(&id, "speed", Some(speed), None);
+        p.set(&id, "default", Some(default), None);
+    }
+    for (name, label, icon) in [
+        ("lantern", "ferry lantern", "lantern"),
+        ("lit_lantern", "lit lantern", "lit_lantern"),
+        ("oil", "can of lamp oil", "oil"),
+        ("herring", "smoked herring", "herring"),
+        ("letters", "bundle of letters", "letters"),
+        ("boathook", "boathook", "boathook"),
+        ("red_glass", "red glass", "red_glass"),
+        ("handle", "winch handle", "handle"),
+    ] {
+        assert!(p.add_item(name, label), "{name}");
+        assert_eq!(icon, name, "the icon of an item is its name in the editor");
+    }
+    for name in [
+        "asked_crossing", "scrape_seen", "scrape_told", "sand_seen", "letters_seen", "met_odile", "knows_why", "letters_doubted",
+        "needs_glass", "cat_moved", "lantern_full", "ferry", "letters_given", "trusted", "winch_ready", "herring_down", "glass_out",
+    ] {
+        assert!(p.add_var(name, "no"), "{name}");
+    }
+    assert!(p.add_var("pane_at", "0"));
+
+    let story = Project::open(&home().join("story/first"), &home().join("assets")).unwrap();
+    let people = |p: &Project| -> Vec<String> {
+        let actors = p.story.actors.iter().map(|(n, a)| {
+            format!("actor {n} {} look={} color={:x} speed={} default={:?}", a.label, a.look, a.color, a.speed, a.default_verb)
+        });
+        let items = p.story.items.iter().map(|(n, i)| format!("item {n} {} icon={}", i.label, i.icon));
+        let vars = p.story.vars.iter().map(|(n, v)| format!("var {n} = {v:?}"));
+        actors.chain(items).chain(vars).collect()
+    };
+    let (got, want) = (people(p), people(&story));
+    let diff: Vec<String> = got
+        .iter()
+        .filter(|l| !want.contains(l))
+        .map(|l| format!("built only: {l}"))
+        .chain(want.iter().filter(|l| !got.contains(l)).map(|l| format!("story only: {l}")))
+        .collect();
+    assert!(diff.is_empty(), "people, things or variables differ from story/first:\n{}", diff.join("\n"));
+}
