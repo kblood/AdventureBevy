@@ -68,6 +68,7 @@ jobs:
           AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py tools --out amiga-tools
           cargo run --release --locked -p adv-editor --example tour -- story/first amiga/test/edited.txt test-results/edited
           cd test-results/edited/build && mv first.adf gannet.adf
+          cp "$GITHUB_WORKSPACE/story/first/walkthrough.txt" first-linux/story/first/
           "$GITHUB_WORKSPACE/amiga-tools/ami-pack" orders --more "$GITHUB_WORKSPACE/amiga/test/whole.txt" --out whole.orders \
             --story first-linux/story/first --assets first-linux/assets
           cd "$GITHUB_WORKSPACE" && python3 amiga/test/look.py ~/tools/look ~/tools/roms test-results/edited/build test-results/edited a500 aga
