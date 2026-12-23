@@ -4,9 +4,8 @@ on:
     branches: [main, "try/**"]
     paths-ignore: ["docs/**", "c64/**", ".github/workflows/c64.yml", "**.md", "amiga/**", ".github/workflows/amiga.yml"]
   workflow_dispatch:
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
+# A newer push takes the place of an older one, but for the build for Windows: it takes so long that it would never come to its
+# end. There the newest one waits for the one that runs.
 permissions:
   contents: read
 env:
@@ -14,6 +13,7 @@ env:
   CARGO_TERM_COLOR: never
 jobs:
   rules:
+    concurrency: { group: "build-rules-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +24,7 @@ jobs:
       - run: cargo test -p adv-editor --locked --no-fail-fast
   # What the editor needs to make disks for the Amiga: GCC's as and ld are only used here, never shipped.
   amiga-tools:
+    concurrency: { group: "build-amiga-tools-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     env:
       GCC: https://github.com/BartmanAbyss/vscode-amiga-debug/releases/download/1.8.2/amiga-debug-1.8.2.vsix
@@ -45,6 +46,7 @@ jobs:
         with: { name: amiga-tools-linux, path: amiga-tools }
   # Every error of the Bevy half as fast as possible.
   check:
+    concurrency: { group: "build-check-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,6 +56,7 @@ jobs:
       - run: cargo check --workspace --locked --keep-going --message-format=short
   # The story with pictures, drawn by the processor.
   pictures:
+    concurrency: { group: "build-pictures-${{ github.ref }}", cancel-in-progress: true }
     needs: amiga-tools
     runs-on: ubuntu-latest
     steps:
@@ -76,6 +79,8 @@ jobs:
           chmod +x amiga-tools/ami-pack && mkdir -p test-results
           timeout 300 ./target/release/AdventureBevy --edit story/first --shots story/first/edit.txt --out test-results
           timeout 200 ./target/release/AdventureBevy --edit --shots crates/adv-editor/tours/new.txt --out test-results/new
+          timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/people.txt --out test-results
+          timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/logic.txt --out test-results
           mapfile -t new < test-results/new/plays-at-once/args.txt
           printf 'look way_out\nshot new-06-played\nuse way_out\n' > new.txt
           timeout 200 ./target/release/AdventureBevy "${new[@]}" --shots new.txt --out test-results/new
@@ -91,6 +96,7 @@ jobs:
         if: always()
         with: { name: pictures, path: test-results, if-no-files-found: ignore }
   windows:
+    concurrency: { group: "build-windows-${{ github.ref }}", cancel-in-progress: false }
     needs: amiga-tools
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/try/editor'
     runs-on: windows-latest
