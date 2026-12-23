@@ -78,7 +78,9 @@ jobs:
           ls -l dos-run
       - name: Run it in DOSBox with the host resident, without window or sound
         run: |
-          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -exit \
+          # CWSDPMI refuses a CPU below a 386, and DOSBox's default CPU type is not fixed: set a 386 with XMS
+          printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -conf dos-host/dosbox.conf -exit \
             -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "CWSDPMI.EXE -p -s-" -c "START.COM" -c "exit"
           test -s dos-run/SHOT.RAW
       - name: Show where START.COM stopped (its stage letters)
