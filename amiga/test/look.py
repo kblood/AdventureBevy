@@ -35,10 +35,15 @@ WHOLE = "whole.orders"
 SPLIT_TAIL = """out
 run 400
 picture 10-no-disk 2
+probe
 in gannet-1.adf
 run 200
+probe
+disk probe-1.adf
 in gannet-2.adf
 run 300
+probe
+disk probe-2.adf
 picture 11-disk-2 1
 tasks
 numbers
@@ -83,7 +88,8 @@ def one(tried, look, roms, disks, out):
     name, machine, rom, fast, orders, *disk = tried
     folder = out / name
     folder.mkdir(parents=True, exist_ok=True)
-    if orders == "split":
+    split = orders == "split"
+    if split:
         # The disks are copied into the folder: the orders put them in by their names.
         for copy in (disks / "split").glob("gannet-*.adf"):
             shutil.copy(copy, folder)
@@ -98,6 +104,17 @@ def one(tried, look, roms, disks, out):
         code, said = done.returncode, done.stdout
     except subprocess.TimeoutExpired as e:
         code, said = "too slow", (e.stdout or b"").decode(errors="replace")
+    if split:
+        # What the drive held after each insert, as the harness kept it (`disk probe-N.adf`), against the disk that was put in.
+        for n in (1, 2):
+            kept = folder / f"probe-{n}.adf"
+            if not kept.exists():
+                code, said = code or "no probe", said + f"probe-{n}.adf was not kept\n"
+                continue
+            same = kept.read_bytes() == (folder / f"gannet-{n}.adf").read_bytes()
+            said += f"the drive held gannet-{n}.adf: {'yes' if same else 'NO'}\n"
+            if not same:
+                code = code or f"the drive held another disk after gannet-{n}.adf went in"
     for ppm in folder.glob("*.ppm"):
         png(ppm)
     return code, f"== {name}: {rom}, {fast} KB more memory\n{said}"

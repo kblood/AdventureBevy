@@ -4,6 +4,7 @@
 //   look <a500|aga> <rom> <extended rom> <fast memory in KB> <disk> <orders> <folder for the pictures>
 //
 // Orders, one on a line, times in pictures (50 a second):
+//   probe                 what the game saw of its disk last: the words of game/src/told.rs from SEEN, 9 of them
 //   run 200                 let the machine run
 //   move 40 -10             the mouse, in counts (one count is one place on the screen)
 //   left, right             press and let go a button
@@ -88,7 +89,7 @@ static int picture(VAmiga &v, const std::filesystem::path &file) {
 // The running game, as game/src/told.rs shows it, and a player who has only a mouse and a few keys.
 struct Player {
     enum { PICTURES = 8, ROOM, CAMERA, MOUSE, FLAGS = 13, OVER, PAGE, ITEMS, CHOICES = 49, ROWS, VERB = 56, HELD, PEOPLE, WALKED = 76,
-           DRAWN = 84, LOADED = 92, MEMORY = 100, PARTS = 108, WRONG = 110, STACK, FAULT, START };
+           DRAWN = 84, LOADED = 92, MEMORY = 100, PARTS = 108, WRONG = 110, STACK, FAULT, START, SEEN = 114, SEEN_LEN = 9 };
     enum { SPEAKING = 1, LOCKED = 2, BUSY = 4, DARK = 8, ENDED = 16, LINES = 32 };
     static constexpr int PANEL = 184;
 
@@ -424,6 +425,11 @@ static int work(char **a) {
             v.hardReset();
         } else if (what == "numbers") {
             player.numbers();
+        } else if (what == "probe") {
+            // What the game saw of the disk last (ami_machine::parts::seen, 9 words).
+            std::cout << at / 50.0 << " s, probe:";
+            for (int i = Player::SEEN; i < Player::SEEN + Player::SEEN_LEN; i++) std::cout << " " << player.word(i);
+            std::cout << std::endl;
         } else if (what == "tasks") {
             player.tasks();
         } else if (what == "is") {

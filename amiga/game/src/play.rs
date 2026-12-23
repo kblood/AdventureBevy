@@ -223,9 +223,13 @@ impl Play<'_> {
             for _ in 0..50 {
                 time::wait_tick();
             }
-            match trouble {
-                Trouble::Disk(nr) if !self.store.parts.look(&mut self.m.disk, nr) => {}
-                _ => break,
+            let Trouble::Disk(nr) = trouble else { break };
+            let here = self.store.parts.look(&mut self.m.disk, nr);
+            for i in 0..ami_machine::parts::SEEN_LEN {
+                told::set(told::SEEN + i, ami_machine::parts::seen(i));
+            }
+            if here {
+                break;
             }
         }
         only(pages::LOADING, self.screen);

@@ -39,7 +39,9 @@ pub const STACK: usize = 111;
 pub const FAULT: usize = 112;
 /// Ticks from the start of the machine to the first page.
 pub const START: usize = 113;
-const END: usize = 114;
+/// What the last look at a disk saw: `ami_machine::parts::seen`, copied by the game's wait for a disk.
+pub const SEEN: usize = 114;
+const END: usize = SEEN + ami_machine::parts::SEEN_LEN;
 
 pub const SPEAKING: u16 = 1;
 pub const LOCKED: u16 = 2;

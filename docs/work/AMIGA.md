@@ -209,6 +209,13 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   `changes` answering differently for a disk put in after the wrong one). Settling it needs the emulator: a probe that prints
   the return of `look` and of the read in `ours`, or a CI run with the trackdisk error codes. This PC cannot run it.
 
+- **T9/T10 probe (CI pending):** `ami_machine::parts::seen` (9 words: the disk asked for, the drive's changes, whether a disk
+  is there, the read of the list, the head's disk and disks, its stamp, the game's stamp, the disk taken to be in the drive,
+  how often `look` ran) is copied by the game's wait into told words `SEEN`..`SEEN+8` (114..122). `test/look.cpp` `probe` prints
+  them; the split test prints them after the wrong disk and after disk 2. `disk probe-N.adf` keeps what the drive holds, and
+  `look.py` checks it against the file that was put in (the disk change reaches the emulated drive). Single ADF: 868 of 869 KB.
+  The result of the probe goes here with the fix.
+
 ## Traps
 
 - The lock and the stamp: any change to contract, rules, screen, sound, machine or game changes `made/` and needs T5 first.

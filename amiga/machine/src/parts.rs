@@ -5,6 +5,7 @@ use crate::{
     Machine,
     disk::{Disk, Fault},
 };
+use core::sync::atomic::{AtomicU16, Ordering};
 use ami_contract::{
     disk::{Kind, LIST_AT, LIST_SECTORS, List, Part, SECTOR, TRACK, list_at},
     lz4::{OVER, Unpack},
@@ -87,11 +88,17 @@ impl Parts {
 
     /// Whether disk `nr` of this game is in the drive now. Not while something is loaded.
     pub fn look(&mut self, disk: &mut Disk, nr: u8) -> bool {
+        see(8, seen(8).wrapping_add(1));
         let changes = disk.changes();
+        see(0, nr as u16);
+        see(1, changes as u16);
         if changes == self.changes && self.disk == nr {
+            see(2, 2);
             return true;
         }
-        if !disk.there() {
+        let there = disk.there();
+        see(2, there as u16);
+        if !there {
             // It may still turn from a read that failed.
             disk.motor(false);
             return false;
@@ -103,6 +110,7 @@ impl Parts {
         if good {
             (self.disk, self.changes) = (nr, changes);
         }
+        see(7, self.disk as u16);
         good
     }
 
@@ -223,10 +231,34 @@ impl Load {
 
 /// Whether the disk in the drive is number `nr` of the game with this stamp.
 pub(crate) fn ours(disk: &mut Disk, read: &mut [u8], stamp: u32, nr: u8) -> Result<(), Fault> {
-    disk.read(LIST_AT, &mut read[..SECTOR])?;
+    let got = disk.read(LIST_AT, &mut read[..SECTOR]);
+    see(3, match got {
+        Ok(()) => 0,
+        Err(Fault::NoDisk) => 1,
+        Err(Fault::Protected) => 2,
+        Err(_) => 3,
+    });
+    got?;
     // The head is enough here, and that of the other machine has the same number and stamp.
-    let head = List::head_of(read).ok_or(Fault::WrongDisk)?;
+    let head = List::head_of(read);
+    see(4, head.map_or(0xFFFF, |h| h.disk as u16 | (h.disks as u16) << 8));
+    see(5, head.map_or(0xFFFF, |h| h.stamp as u16));
+    see(6, stamp as u16);
+    let head = head.ok_or(Fault::WrongDisk)?;
     if head.disk == nr && head.stamp == stamp { Ok(()) } else { Err(Fault::WrongDisk) }
+}
+
+/// What the game saw of the disk, for the test in the emulator: `game/src/told.rs` copies it, `probe` in `test/look.cpp` prints it.
+/// 0 the disk asked for, 1 the changes of the drive, 2 whether a disk is there (2: taken as known), 3 the read of the list (0 good,
+/// 1 no disk, 2 protected, 3 other), 4 the disk and disks of the head read (0xFFFF: no head), 5 its stamp, 6 the stamp of the game,
+/// 7 the disk taken to be in the drive, 8 how often `look` was asked. Low 16 bits only.
+pub const SEEN_LEN: usize = 9;
+static SEEN: [AtomicU16; SEEN_LEN] = [const { AtomicU16::new(0) }; SEEN_LEN];
+fn see(at: usize, value: u16) {
+    SEEN[at].store(value, Ordering::Relaxed);
+}
+pub fn seen(at: usize) -> u16 {
+    SEEN[at].load(Ordering::Relaxed)
 }
 
 /// Three tries: a disk is an old thing.
