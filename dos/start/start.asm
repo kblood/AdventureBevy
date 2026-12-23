@@ -1,0 +1,288 @@
+; START.COM: the DPMI entry of the DOS player, and a 32-bit test card. It needs a DPMI host already loaded (CI loads CWSDPMI
+; with `CWSDPMI.EXE -p`; the host is swappable, and no host is committed to the repo). It sets Mode X in real mode, switches to
+; 32-bit protected mode through the host, draws the test card (the same picture as CARD.COM) with the planes and the DAC, then asks
+; the host to call a real-mode routine, which writes SHOT.RAW the way CARD.COM does (palette, then four planes).
+;
+;   build:   nasm -f bin -i dos/lib/ dos/start/start.asm -o START.COM
+;   run:     CWSDPMI.EXE -p, then START.COM (exit code 0 written, 1 no DPMI host, 2 DPMI failed in protected mode)
+;
+; Memory: the code and data are one segment (the .COM image). The 32-bit code and data selectors have the segment's linear base;
+; the video selector has base 0 (flat), so the VGA memory is at 0xA0000. The real-mode call structure is in the image.
+
+        bits 16
+        org 0x100
+
+start:
+        mov [rm_call+34], cs            ; the real-mode call's ES, DS, CS, SS, SP and IP (set once, used by 0301h)
+        mov [rm_call+36], cs
+        mov [rm_call+44], cs
+        mov [rm_call+48], ss
+        mov word [rm_call+46], 0xF000
+        mov word [rm_call+42], rm_dump
+
+        xor eax, eax
+        mov ax, cs
+        shl eax, 4
+        mov [lin_base], eax             ; linear address of the segment
+
+        mov ax, 0x1687                  ; is a DPMI host here? ES:DI = the mode switch, SI = paragraphs of host data
+        int 0x2F
+        test ax, ax
+        jnz nohost
+        mov [entry_off], di
+        mov [entry_seg], es
+        test si, si
+        jz .no_data
+        mov bx, si
+        mov ah, 0x48
+        int 0x21
+        jc nohost
+        mov es, ax                      ; the host's data block is in ES for the switch
+.no_data:
+        call modex_init                 ; Mode X, 320 x 240, in real mode
+        xor ax, ax                      ; AX = 0: the client is 16-bit until the code below switches it
+        call far [entry_off]            ; to protected mode, and back here
+        jmp pm16
+
+nohost:
+        mov dx, msg_nohost
+        mov ah, 0x09
+        int 0x21
+        mov ax, 0x4C01
+        int 0x21
+
+%include "modex.inc"
+
+; Sets a descriptor: base (high word, low word), limit 4 GB, access byte, flags byte.
+%macro SETDESC 5
+        mov bx, [%1]
+        mov ax, 0x0007                  ; set base address
+        mov cx, [%2]
+        mov dx, [%3]
+        int 0x31
+        mov bx, [%1]
+        mov ax, 0x0008                  ; set limit
+        mov cx, 0xFFFF
+        mov dx, 0xFFFF
+        int 0x31
+        mov bx, [%1]
+        mov ax, 0x0009                  ; set access rights (CL) and flags (CH)
+        mov cl, %4
+        mov ch, %5
+        int 0x31
+%endmacro
+
+pm16:
+        mov ax, 0x0000                  ; three descriptors in a row: code, data, video
+        mov cx, 3
+        int 0x31
+        jc pm_fail
+        mov [sel_code], ax
+        add ax, 8
+        mov [sel_data], ax
+        add ax, 8
+        mov [sel_vga], ax
+        SETDESC sel_code, lin_base+2, lin_base, 0xFA, 0xC0 ; code, 32-bit, ring 3, at the segment's base
+        SETDESC sel_data, lin_base+2, lin_base, 0xF2, 0xC0 ; data, 32-bit, at the segment's base
+        SETDESC sel_vga, zero, zero, 0xF2, 0xC0            ; flat: VGA at 0xA0000
+        mov ax, [sel_code]
+        mov [pm_ptr+4], ax
+        o32 jmp far [pm_ptr]            ; into the 32-bit code below
+
+pm_fail:
+        mov dx, msg_pm
+        mov ah, 0x09
+        int 0x21
+        mov ax, 0x4C02
+        int 0x21
+
+; The real-mode routine the host calls (DPMI 0301h, far return): writes SHOT.RAW from the DAC and the VGA planes.
+; The same as CARD.COM's dump.
+rm_dump:
+        push cs
+        pop ds
+        push cs
+        pop es
+        mov ah, 0x3C
+        xor cx, cx
+        mov dx, fname
+        int 0x21
+        jc .done
+        mov [handle], ax
+
+        mov dx, 0x3C7                   ; the palette, as the DAC gives it back
+        xor al, al
+        out dx, al
+        mov dx, 0x3C9
+        mov cx, 768
+        mov di, pal
+.read:
+        in al, dx
+        stosb
+        loop .read
+        mov bx, [handle]
+        mov ah, 0x40
+        mov cx, 768
+        mov dx, pal
+        int 0x21
+        jc .done
+
+        mov word [plane], 0
+.dump_plane:
+        mov dx, 0x3CE                   ; read map select = plane
+        mov al, 4
+        mov ah, [plane]
+        out dx, ax
+        mov word [vga_off], 0
+        mov word [chunks], 4
+.chunk:
+        mov si, [vga_off]
+        push ds
+        mov ax, 0xA000
+        mov ds, ax
+        mov di, chunk_buf
+        mov cx, 4800
+        rep movsb
+        pop ds
+        mov [vga_off], si
+        mov bx, [handle]
+        mov ah, 0x40
+        mov cx, 4800
+        mov dx, chunk_buf
+        int 0x21
+        jc .done
+        dec word [chunks]
+        jnz .chunk
+        inc word [plane]
+        cmp word [plane], 4
+        jb .dump_plane
+
+        mov bx, [handle]
+        mov ah, 0x3E
+        int 0x21
+.done:
+        retf
+
+; ---- 32-bit protected mode from here on ----
+
+        bits 32
+pm32_entry:
+        mov ax, [sel_data]
+        mov ds, ax
+        mov ax, [sel_vga]
+        mov es, ax
+
+        ; palette, entries 0 to 255 (as CARD.COM): 3 bits red, 3 bits green, 2 bits blue, as 6-bit DAC values
+        mov dx, 0x3C8
+        xor al, al
+        out dx, al
+        inc dx
+        xor ebx, ebx
+.pal:
+        mov al, bl
+        shr al, 5
+        mov cl, 9
+        mul cl
+        out dx, al
+        mov al, bl
+        shr al, 2
+        and al, 7
+        mov cl, 9
+        mul cl
+        out dx, al
+        mov al, bl
+        and al, 3
+        mov cl, 21
+        mul cl
+        out dx, al
+        inc ebx
+        cmp ebx, 256
+        jb .pal
+
+        ; the four planes, through the map mask (sequencer index 2)
+        xor ebp, ebp
+.plane:
+        mov ecx, ebp
+        mov ah, 1
+        shl ah, cl
+        mov al, 2
+        mov dx, 0x3C4
+        out dx, ax
+        mov edi, 0xA0000
+        mov ecx, 19200
+        xor al, al
+        rep stosb                       ; clear the plane
+        mov edi, 0xA0000
+        xor esi, esi                    ; y, 0 to 239
+.y:
+        xor ebx, ebx                    ; k, 0 to 79
+.k:
+        mov eax, ebx
+        shl eax, 2
+        add eax, ebp                    ; x = 4 k + plane
+        cmp esi, 180
+        jae .panel
+        mov cl, 40
+        div cl                          ; room: (x / 40) * 32 + (y / 5) mod 32
+        shl al, 5
+        mov dl, al
+        mov eax, esi
+        mov cl, 5
+        div cl
+        and al, 31
+        add al, dl
+        jmp .put
+.panel:
+        mov cl, 20
+        div cl                          ; panel: 240 + x / 20
+        add al, 240
+.put:
+        stosb
+        inc ebx
+        cmp ebx, 80
+        jb .k
+        inc esi
+        cmp esi, 240
+        jb .y
+        inc ebp
+        cmp ebp, 4
+        jb .plane
+
+        ; the real-mode routine writes SHOT.RAW: the call structure is in the image, ES:EDI points to it
+        mov ax, [sel_data]
+        mov es, ax
+        mov edi, rm_call
+        mov ax, 0x0301                  ; call a real-mode procedure with far return
+        xor bx, bx
+        xor ecx, ecx
+        int 0x31
+        jc .fail
+        mov ax, 0x4C00
+        int 0x21
+.fail:
+        mov ax, 0x4C02
+        int 0x21
+
+; ---- data ----
+
+        bits 16
+lin_base:   dd 0
+zero:       dw 0
+entry_off:  dw 0
+entry_seg:  dw 0
+sel_code:   dw 0
+sel_data:   dw 0
+sel_vga:    dw 0
+pm_ptr:     dd pm32_entry
+            dw 0
+msg_nohost: db 'No DPMI host: load CWSDPMI first (CWSDPMI.EXE -p)', 13, 10, '$'
+msg_pm:     db 'DPMI failed in protected mode', 13, 10, '$'
+fname:      db 'SHOT.RAW', 0
+handle:     dw 0
+chunks:     dw 0
+vga_off:    dw 0
+plane:      dw 0
+; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
+rm_call:    times 50 db 0
+pal:        times 768 db 0
+chunk_buf:  times 4800 db 0

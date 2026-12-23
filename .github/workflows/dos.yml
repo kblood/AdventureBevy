@@ -57,6 +57,38 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: dos-room, path: dos-out }
 
+  # The 32-bit entry (task 7): START.COM switches to protected mode through a DPMI host and draws the test card. The host is
+  # CWSDPMI, fetched here from the official DJGPP site for this test only: it is not in the repo and not in the artifact (the
+  # licence choice is with the owner). The URL is an env setting, so another host can be put in its place.
+  dpmi:
+    runs-on: ubuntu-latest
+    env:
+      DPMI_URL: https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install NASM and DOSBox
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
+      - name: Build START.COM, fetch the DPMI host for this test only
+        run: |
+          mkdir -p dos-run dos-host dos-out
+          nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
+          curl -sfL -o dos-host/host.zip "$DPMI_URL"
+          python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
+          cp dos-host/bin/CWSDPMI.EXE dos-run/
+          ls -l dos-run
+      - name: Run it in DOSBox with the host resident, without window or sound
+        run: |
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -exit \
+            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "CWSDPMI.EXE -p" -c "START.COM" -c "exit"
+          test -s dos-run/SHOT.RAW
+      - name: Check every pixel against the card's picture, make the picture
+        run: |
+          cp dos-run/SHOT.RAW dos-out/
+          python3 dos/ci/shot.py dos-run/SHOT.RAW dos-out/start32.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dos-start, path: dos-out, if-no-files-found: ignore }
+
   # The survey: every state a mouse can reach from the start of story/first with the verbs, objects and choices the game offers. The
   # walkthrough's states must all be among them, or the job fails. Only Rust, no emulator here.
   survey:
