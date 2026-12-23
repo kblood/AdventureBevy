@@ -71,7 +71,6 @@ picture 09-saved 20
 run 200
 picture 09-then 20
 numbers
-tasks
 disk after.adf
 reset
 page 1 3000
