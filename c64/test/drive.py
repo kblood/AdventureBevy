@@ -13,6 +13,8 @@ The orders are those of `c64-pack --orders`:
     go 100 160         a click on the floor
     key 64             a key by its number in irq.s
     is 1 3 4           room and satchel, as the PC has them after the same steps
+    save 18            saves so many times; 17 use every place in the cartridge
+    load               loads, and all must be as it was saved
     picture name       a picture of the screen, as PNG
 No sound, no window. The ROMs of a C64 may not be passed on, so there is a stand-in for them, see `roms`."""
 
@@ -338,6 +340,20 @@ class Player:
             self.press(1, n[0] - self.left, n[1] * 4 // 5)
         elif what == "key":
             self.press({40: 61, 45: 64}.get(n[0], n[0]) + 2)
+        elif what == "save":
+            for i in range(n[0]):
+                self.press(7 + 2)
+                self.run(40)
+                self.look()
+            self.kept = {f: bytes(getattr(self.s, f)) for f in ("at", "items", "states", "hidden", "vars", "memories", "room_", "facing")}
+        elif what == "load":
+            before = bytes(self.s.at)
+            self.press(4 + 2)
+            self.run(40)
+            self.look()
+            other = [f for f, b in self.kept.items() if bytes(getattr(self.s, f)) != b]
+            if other or before == self.kept["at"]:
+                raise Fault(f"not as it was saved: {other}, or nobody had moved")
         elif what == "is":
             have = [self.s.room, *self.s.items[: self.s.held]]
             if have != n:

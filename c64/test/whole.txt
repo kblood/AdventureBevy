@@ -23,6 +23,13 @@ picture 08-walk
 calm 6000
 run 40
 picture 09-shed
+save 18
+go 60 150
+calm 1500
+go 220 150
+calm 1500
+load
+calm 1500
 @ click door
 calm 6000
 run 40
