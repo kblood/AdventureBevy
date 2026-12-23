@@ -129,6 +129,9 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
 - No Bevy, no emulator, no compiling of big crates on this PC.
 - Clean room: no SCUMM, ScummVM, AGS or other game sources.
 - Tests play nothing aloud.
+- One DOSBox run with many DOS `copy` commands queued hung until cancelled (run 51400760696). Run ROOM.COM once per state, and
+  copy files on the host.
+- Globs in CI: `R*.BIN` also matches `ROOM.BIN`. Use `R[0-9][0-9][0-9].BIN`.
 
 ## Status
 
@@ -138,8 +141,8 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
 | 2 Test card | done: CI run `51395244652` (job `card`, commit f5d716a) green; `shot.py` passed every pixel and palette entry | 51395244652 | artifact `dos-card`: `card.png` looked at: room bars on rows 0 to 179, 16-step ramp in the panel |
 | 3 Room packer: `dos-pack room` draws the start room of story/first (the quay) with adv-view, 320 x 180, `ROOM.BIN` 58,368 bytes | done: job `room-pack` green in run `51397061158` (commit ca824b3); tests pass | 51397061158 | artifact `dos-room`: `room.png` looked at, the quay with the shed, lamp, lighthouse and Nell |
 | 4 Show `ROOM.BIN`: `dos/room/room.asm` (NASM, uses `dos/lib/modex.inc`) in DOSBox; `shot.py ... ROOM.BIN` checks the dump dot by dot and the palette; panel black | done: job `room-show` green in run `51397980990` (commit dc12dbf); checker passed | 51397980990 | artifact `dos-room-show`: `room-shot.png` looked at, same quay as the packer's preview |
-| 5 All rooms: `dos-pack rooms` replays the walkthrough and writes each room state (`R???.BIN`, `ROOMS.TXT`) | code pushed; CI job `rooms` not run yet | pending | pending |
-| 5b Palette per room | not started | none | none |
+| 5 All rooms: `dos-pack rooms` replays the walkthrough and writes each room state (`R000.BIN` to `R042.BIN`, `ROOMS.TXT`) | done: job `rooms` green in run `51403990315` (commit eccc07f); 43 states of quay, shed and lamproom, each dump checked dot by dot | 51403990315 | artifact `dos-rooms`: `rooms.png` (sheet) and `shots/R000.png` to `R042.png` looked at: every state from the walkthrough, lamp room included |
+| 5b Palette per room: median cut, 256 colours per room (`dos/pack/src/palette.rs`), same `ROOM.BIN` layout | done in the same run: the 43 states carry 43 palettes; checks green | 51403990315 | the sheet above is drawn with the room's own palettes |
 | 6 to 15 | not started | none | none |
 
 Task 5 was approved by the orchestrator: the rooms are reached by playing the walkthrough steps (as the Amiga packer does).
