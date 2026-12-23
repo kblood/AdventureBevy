@@ -37,6 +37,7 @@ impl std::fmt::Display for File {
     }
 }
 
+/// An asset without a single byte is one that is to go: no picture and no sound is empty.
 pub type Files = BTreeMap<File, Arc<[u8]>>;
 
 /// Replaces some bytes of a file.
@@ -244,8 +245,8 @@ impl Project {
     /// Brings a file of the assets in, if it is there. What is in already stays as it is.
     pub fn load(&mut self, name: &str) -> bool {
         let file = File::Asset(name.into());
-        if self.files.contains_key(&file) {
-            return true;
+        if let Some(bytes) = self.files.get(&file) {
+            return !bytes.is_empty();
         }
         if self.saved.contains_key(&file) {
             // It was taken out of the project; the one on the disk is no longer meant.
@@ -260,6 +261,48 @@ impl Project {
         self.saved.insert(file.clone(), bytes.clone());
         self.files.insert(file, bytes);
         true
+    }
+
+    /// The names of all assets that begin like this, on the disk or not saved yet; without those that are to go.
+    pub fn asset_names(&self, begin: &str) -> Vec<String> {
+        fn all(folder: &Path, name: &str, begin: &str, out: &mut BTreeSet<String>) {
+            for entry in std::fs::read_dir(folder.join(name)).into_iter().flatten().flatten() {
+                let name = format!("{name}{}", entry.file_name().to_string_lossy());
+                if entry.path().is_dir() {
+                    all(folder, &(name + "/"), begin, out);
+                } else if name.starts_with(begin) {
+                    out.insert(name);
+                }
+            }
+        }
+        let mut out = BTreeSet::new();
+        if !self.assets.as_os_str().is_empty() {
+            all(&self.assets, &begin[..begin.rfind('/').map_or(0, |n| n + 1)], begin, &mut out);
+        }
+        for (file, bytes) in &self.files {
+            if let File::Asset(name) = file
+                && name.starts_with(begin)
+            {
+                if bytes.is_empty() {
+                    out.remove(name)
+                } else {
+                    out.insert(name.clone())
+                };
+            }
+        }
+        out.into_iter().collect()
+    }
+
+    /// Whether an asset is there, saved or not.
+    pub fn has_asset(&self, name: &str) -> bool {
+        let known = self.files.get(&File::Asset(name.into())).map(|b| !b.is_empty());
+        known.unwrap_or_else(|| self.assets.join(name).is_file())
+    }
+
+    /// Takes assets away: from the disk too, but only when the project is saved. For whole folders see [`Project::asset_names`].
+    pub fn drop_assets(&mut self, label: &str, names: &[String]) -> bool {
+        let there: Vec<_> = names.iter().filter(|n| self.load(n)).map(|n| (File::Asset(n.clone()), Some(Vec::new()))).collect();
+        self.change_files(label, there)
     }
 
     // ---------- changing ----------
@@ -386,20 +429,22 @@ impl Project {
         self.made.iter().filter(|f| self.saved.contains_key(*f) && !self.files.contains_key(*f))
     }
 
+    /// Whether these bytes are the ones on the disk. One that is to go and one that is not there are the same.
+    fn on_disk(&self, file: &File, bytes: Option<&Arc<[u8]>>) -> bool {
+        let there = |b: Option<&[u8]>| b.filter(|b| !b.is_empty() || matches!(file, File::Story(_))).map(<[u8]>::to_vec);
+        there(std::fs::read(self.path(file)).ok().as_deref()) == there(bytes.map(|b| &**b))
+    }
+
     /// Files that somebody else has changed on the disk since they were read.
     pub fn changed_outside(&self) -> Vec<File> {
-        let other = |f: &&File| std::fs::read(self.path(f)).ok().as_deref() != self.saved.get(*f).map(|b| &**b);
-        self.saved.keys().filter(other).cloned().collect()
+        self.saved.iter().filter(|(f, b)| !self.on_disk(f, Some(*b))).map(|f| f.0.clone()).collect()
     }
 
     /// Writes what has changed and nothing else. Gives the names of the files.
     pub fn save(&mut self, over_others: bool) -> Result<Vec<String>, Trouble> {
         let todo = self.unsaved();
         if !over_others {
-            let other = |f: &&File| {
-                let now = std::fs::read(self.path(f)).ok();
-                now.as_deref() != self.saved.get(*f).map(|b| &**b) && now.as_deref() != self.files.get(*f).map(|b| &**b)
-            };
+            let other = |f: &&File| !self.on_disk(f, self.saved.get(*f)) && !self.on_disk(f, self.files.get(*f));
             let changed: Vec<String> = todo.iter().filter(other).map(ToString::to_string).collect();
             if !changed.is_empty() {
                 return Err(Trouble::Changed(changed));
@@ -416,6 +461,13 @@ impl Project {
                 self.made.remove(file);
                 continue;
             };
+            if bytes.is_empty() && matches!(file, File::Asset(_)) {
+                if path.exists() {
+                    std::fs::remove_file(&path).map_err(fault)?;
+                }
+                self.saved.insert(file.clone(), bytes);
+                continue;
+            }
             if let Some(folder) = path.parent() {
                 std::fs::create_dir_all(folder).map_err(fault)?;
             }
@@ -465,8 +517,8 @@ impl Project {
         let fault = |f: &adv_contract::Fault| Note { weight: Weight::Fault, file: f.file.clone(), line: f.line, text: f.text.clone() };
         self.notes = faults.iter().map(fault).collect();
         for (file, bytes) in &self.files {
-            if file.name().ends_with(".json") && std::str::from_utf8(bytes).ok().and_then(json::read).is_none() {
-                let text = "this is no JSON, so the pictures of the room can not be read".into();
+            if file.name().ends_with(".json") && !bytes.is_empty() && std::str::from_utf8(bytes).ok().and_then(json::read).is_none() {
+                let text = "this is no JSON, so its pictures can not be read".into();
                 self.notes.push(Note { weight: Weight::Fault, file: file.to_string(), line: 1, text });
             }
         }

@@ -583,10 +583,13 @@ impl Project {
 
     /// Sets one value of a layer, written as JSON; `None` takes it out.
     pub fn set_layer(&mut self, file: &File, nr: usize, key: &str, to: Option<&str>, going: Option<&str>) -> bool {
-        let layers = self.layers(file);
-        let Some(layer) = layers.get(nr) else { return false };
+        self.layers(file).get(nr).is_some_and(|layer| self.set_key(file, layer, key, to, going))
+    }
+
+    /// Sets one value of an object in a file of JSON, written as JSON; `None` takes it out. Its other keys keep their bytes.
+    pub fn set_key(&mut self, file: &File, object: &Node, key: &str, to: Option<&str>, going: Option<&str>) -> bool {
         let text = self.text(file);
-        let json::Kind::Object(list) = &layer.kind else { return false };
+        let json::Kind::Object(list) = &object.kind else { return false };
         let place = list.iter().position(|k| k.0 == key);
         let edit = match (place, to) {
             (Some(i), Some(to)) => {
@@ -598,13 +601,28 @@ impl Project {
             }
             // From the end of the one before to its own end takes the comma along.
             (Some(i), None) if i > 0 => Edit { file: file.clone(), span: list[i - 1].1.span.end..list[i].1.span.end, new: String::new() },
-            (Some(i), None) => Edit { file: file.clone(), span: list[i].1.span.clone(), new: "null".into() },
+            // The first one: up to the next key, or all there is.
+            (Some(i), None) => {
+                let from = object.span.start + 1;
+                let from = from + text[from..].len() - text[from..].trim_start().len();
+                let to = match list.get(i + 1) {
+                    Some((_, next)) => {
+                        let between = list[i].1.span.end;
+                        between + text[between..next.span.start].find('"').unwrap_or(0)
+                    }
+                    None => list[i].1.span.end,
+                };
+                Edit { file: file.clone(), span: from..to, new: String::new() }
+            }
             (None, Some(to)) => {
-                let Some((_, last)) = list.last() else { return false };
-                let lines = text[layer.span.clone()].contains('\n');
+                let Some((_, last)) = list.last() else {
+                    let new = format!("{{ {}: {to} }}", quoted(key));
+                    return self.change(key, going, vec![Edit { file: file.clone(), span: object.span.clone(), new }]);
+                };
+                let lines = text[object.span.clone()].contains('\n');
                 // As far in as the first key.
-                let inside = &text[layer.span.start + 1..layer.span.end];
-                let by = indent(text, layer.span.start + 1 + inside.len() - inside.trim_start().len());
+                let inside = &text[object.span.start + 1..object.span.end];
+                let by = indent(text, object.span.start + 1 + inside.len() - inside.trim_start().len());
                 let gap = if lines { format!(",{}{by}", line_end(text)) } else { ", ".into() };
                 Edit { file: file.clone(), span: last.span.end..last.span.end, new: format!("{gap}\"{key}\": {to}") }
             }

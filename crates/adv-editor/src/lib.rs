@@ -7,16 +7,20 @@
 
 pub mod cut;
 mod dialogs;
+pub mod figure;
 mod forms;
 mod help;
 mod home;
+mod icons;
 pub mod import;
 mod room;
 pub mod run;
 pub mod stage;
 pub mod still;
+mod studio;
 mod texts;
 pub mod tour;
+mod widgets;
 #[cfg(feature = "window")]
 pub mod window;
 
@@ -122,6 +126,8 @@ pub struct Editor {
     /// The folder in which the editor remembers things from one time to the next.
     own: Option<PathBuf>,
     home: home::Home,
+    studio: studio::Studio,
+    paint: icons::Paint,
     /// The version of the project that was put aside in case the editor ends without a word, and the one that changed last, and when.
     put_aside: u64,
     changed: (u64, f64),
@@ -189,6 +195,8 @@ impl Editor {
             changed: (project.version, 0.0),
             own: None,
             home: home::Home::default(),
+            studio: studio::Studio::default(),
+            paint: icons::Paint::default(),
             help: false,
             seen: None,
             focus: None,
@@ -419,7 +427,11 @@ impl Editor {
         if first.is_dir() {
             self.then(dialogs::Then::Open(first.clone()));
         } else if self.opened() {
-            self.import(first);
+            match &self.sel {
+                Sel::Thing(id) if self.page == Page::Room && id.word == "actor" => self.bring_figure(paths),
+                Sel::Thing(id) if self.page == Page::Room && id.word == "item" => self.bring_icon(first),
+                _ => self.import(first),
+            }
         }
     }
 
@@ -470,7 +482,7 @@ impl Editor {
             egui::Panel::right("form").resizable(true).default_size(340.0).show(ui, |ui| held(ui, |ui| self.form(ui)));
         }
         egui::CentralPanel::default().show(ui, |ui| match self.page {
-            Page::Room => self.room_page(ui),
+            Page::Room => self.middle(ui),
             Page::Text => self.text_page(ui),
             Page::Build => self.build_page(ui),
             Page::Home => {}
@@ -484,6 +496,20 @@ impl Editor {
         }
         let name = if self.project.story.title.is_empty() { "a story" } else { &self.project.story.title };
         self.title = format!("{}{name} - AdventureBevy editor", if self.unsaved() { "* " } else { "" });
+    }
+
+    /// Whether the picture of the room is in the middle.
+    fn in_room(&self) -> bool {
+        !matches!(&self.sel, Sel::Thing(id) if id.word == "actor" || id.word == "item")
+    }
+
+    /// What is selected decides what is in the middle.
+    fn middle(&mut self, ui: &mut Ui) {
+        match self.sel.clone() {
+            Sel::Thing(id) if id.word == "actor" => self.studio_page(ui, &id.name),
+            Sel::Thing(id) if id.word == "item" => self.icon_page(ui, &id.name),
+            _ => self.room_page(ui),
+        }
     }
 
     fn keys(&mut self, ctx: &Context) {
@@ -503,7 +529,7 @@ impl Editor {
         if pressed(Modifiers::NONE, Key::F5) {
             self.play();
         }
-        if self.page == Page::Room && ctx.memory(|m| m.focused()).is_none() {
+        if self.page == Page::Room && self.in_room() && ctx.memory(|m| m.focused()).is_none() {
             self.room_keys(ctx);
         }
     }
@@ -565,7 +591,7 @@ impl Editor {
                 self.redo();
             }
             ui.separator();
-            for (page, name) in [(Page::Room, "Room"), (Page::Text, "Text"), (Page::Build, "Build")] {
+            for (page, name) in [(Page::Room, "Edit"), (Page::Text, "Text"), (Page::Build, "Build")] {
                 if ui.selectable_label(self.page == page, RichText::new(name).strong()).clicked() {
                     self.page = page;
                 }
@@ -582,7 +608,7 @@ impl Editor {
             {
                 self.play();
             }
-            ui.menu_button("with ...", |ui| {
+            widgets::drop_down(ui, "with ...", |ui| {
                 ui.set_min_width(280.0);
                 ui.label("Done before the game begins, one in a line:");
                 ui.label(RichText::new("get oil\nset cat_moved to yes\nstate crates to open").monospace().weak());

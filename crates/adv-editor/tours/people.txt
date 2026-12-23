@@ -1,0 +1,14 @@
+# People and things to carry: their pictures, how they move. With story/first.
+select actor nell
+shot people-01-nell
+press "Walks"
+shot people-02-walk
+select actor barnaby
+shot people-03-barnaby
+import assets/actors/odile/sheet.png
+shot people-04-sheet
+accept
+shot people-05-brought
+key ctrl+z
+select item oil
+shot people-06-item

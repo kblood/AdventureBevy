@@ -60,6 +60,11 @@ pub(crate) enum Pick {
     Game,
     /// Where to make a new one.
     NewIn,
+    /// Pictures of somebody who moves.
+    Figure,
+    Icon,
+    /// Sounds, or music.
+    Sounds(bool),
 }
 
 impl Pick {
@@ -69,6 +74,10 @@ impl Pick {
             Pick::Folder => "Where to build",
             Pick::Game => "The folder of a game",
             Pick::NewIn => "Where to make the new game",
+            Pick::Figure => "Pictures of this person: one sheet, or several files",
+            Pick::Icon => "A picture for this item",
+            Pick::Sounds(false) => "Sounds (WAV or OGG)",
+            Pick::Sounds(true) => "Music (WAV or OGG)",
         }
     }
 }
@@ -83,7 +92,12 @@ pub(crate) struct Picker {
 fn dialog(kind: Pick) -> Vec<PathBuf> {
     let ask = rfd::FileDialog::new().set_title(kind.title());
     let found = match kind {
-        Pick::Picture => ask.add_filter("Pictures", &import::ENDINGS).pick_file(),
+        Pick::Picture | Pick::Icon => ask.add_filter("Pictures", &import::ENDINGS).pick_file(),
+        Pick::Figure => {
+            let endings: Vec<&str> = import::ENDINGS.into_iter().chain(["json"]).collect();
+            return ask.add_filter("Pictures", &endings).pick_files().unwrap_or_default();
+        }
+        Pick::Sounds(_) => return ask.add_filter("Sounds", &["wav", "ogg"]).pick_files().unwrap_or_default(),
         Pick::Folder | Pick::Game | Pick::NewIn => ask.pick_folder(),
     };
     found.into_iter().collect()
@@ -133,6 +147,9 @@ impl Editor {
             Pick::Folder => self.build.out = path.display().to_string(),
             Pick::Game => self.then(crate::dialogs::Then::Open(path)),
             Pick::NewIn => self.new_in(&path),
+            Pick::Figure => self.bring_figure(&list),
+            Pick::Icon => self.bring_icon(&path),
+            Pick::Sounds(_) => {}
         }
     }
 
@@ -330,11 +347,12 @@ impl Job {
         for (name, bytes) in &self.files {
             put(story.join(name), bytes)?;
         }
-        for name in files_in(&self.assets)? {
+        // One without a byte is to go when the project is saved.
+        for name in files_in(&self.assets)?.into_iter().filter(|n| !self.over.iter().any(|o| o.0 == *n)) {
             let from = self.assets.join(&name);
             put(assets.join(&name), &std::fs::read(&from).map_err(|e| at(&from, e))?)?;
         }
-        self.over.iter().try_for_each(|(name, bytes)| put(assets.join(name), bytes))
+        self.over.iter().filter(|o| !o.1.is_empty()).try_for_each(|(name, bytes)| put(assets.join(name), bytes))
     }
 
     /// A folder that runs by itself.

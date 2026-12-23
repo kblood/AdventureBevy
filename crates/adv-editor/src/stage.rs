@@ -120,6 +120,22 @@ fn blocks(story: &Story) -> Vec<&[Stmt]> {
     out
 }
 
+/// Every statement of the story, those in others too.
+pub fn every<'a>(story: &'a Story, f: &mut dyn FnMut(&'a Stmt)) {
+    fn go<'a>(block: &'a [Stmt], f: &mut dyn FnMut(&'a Stmt)) {
+        for s in block {
+            f(s);
+            match s {
+                Stmt::If { then, other, .. } => [then, other].into_iter().for_each(|b| go(b, f)),
+                Stmt::While { body, .. } | Stmt::Cutscene(body) => go(body, f),
+                Stmt::Turns { blocks, .. } | Stmt::Any { blocks, .. } => blocks.iter().for_each(|b| go(b, f)),
+                _ => {}
+            }
+        }
+    }
+    blocks(story).into_iter().for_each(|b| go(b, f));
+}
+
 fn in_block(block: &[Stmt], object: &str, out: &mut BTreeSet<String>) {
     for s in block {
         match s {

@@ -7,7 +7,7 @@ use adv_view::{
     HIGH,
     pixels::{Ink, Pic, Rect},
 };
-use image::{ImageFormat, ImageReader, Limits, RgbaImage, imageops};
+use image::{AnimationDecoder, ImageDecoder, ImageFormat, ImageReader, Limits, RgbaImage, codecs::gif::GifDecoder, imageops};
 
 /// What a dialog for files offers.
 pub const ENDINGS: [&str; 12] = ["png", "jpg", "jpeg", "bmp", "gif", "tga", "webp", "pcx", "iff", "ilbm", "lbm", "ham"];
@@ -30,6 +30,20 @@ pub fn read(name: &str, bytes: &[u8]) -> Result<Pic, String> {
     reader.limits(limits);
     let image = reader.decode().map_err(|e| e.to_string())?;
     Ok(pic_of(&image.to_rgba8()))
+}
+
+/// Every picture of a file that moves; of all others the one there is.
+pub fn read_frames(name: &str, bytes: &[u8]) -> Result<Vec<Pic>, String> {
+    if !bytes.starts_with(b"GIF8") {
+        return read(name, bytes).map(|p| vec![p]);
+    }
+    let mut decoder = GifDecoder::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
+    let mut limits = Limits::default();
+    (limits.max_image_width, limits.max_image_height) = (Some(LARGEST as u32), Some(LARGEST as u32));
+    decoder.set_limits(limits).map_err(|e| e.to_string())?;
+    // More than this is a film and no movement.
+    let list: Result<Vec<_>, _> = decoder.into_frames().take(400).collect();
+    list.map(|l| l.iter().map(|f| pic_of(f.buffer())).collect()).map_err(|e| e.to_string())
 }
 
 fn pic_of(image: &RgbaImage) -> Pic {

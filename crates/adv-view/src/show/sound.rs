@@ -7,7 +7,7 @@ use bevy::{
     audio::{AudioSource, Volume},
     prelude::*,
 };
-use std::{collections::BTreeMap, path::Path};
+use std::collections::BTreeMap;
 
 const LOUD: f32 = 0.6;
 const MUSIC: f32 = 0.35;
@@ -40,19 +40,16 @@ fn voice(
     folder: &'static str,
     name: &str,
     sitting: &mut Sitting,
-    server: &AssetServer,
     sources: &mut Assets<AudioSource>,
 ) -> Option<Handle<AudioSource>> {
     if let Some(known) = voices.0.get(&(folder, name.to_owned())) {
         return known.clone();
     }
     let art = &mut sitting.0.art;
-    let file = ["ogg", "wav"].map(|end| format!("{folder}/{name}.{end}")).into_iter().find(|f| Path::new(&art.folder).join(f).is_file());
     let made = || if folder == "music" { tone::music(name) } else { tone::sound(name) };
-    let found = match file {
-        Some(file) => Some(server.load(file)),
-        None => made().map(|samples| sources.add(AudioSource { bytes: tone::wav(&samples).into() })),
-    };
+    let file = art.first_of(&format!("{folder}/{name}"), &["ogg", "wav"]).map(|f| f.1);
+    let bytes = file.or_else(|| made().map(|samples| tone::wav(&samples).into()));
+    let found = bytes.map(|bytes| sources.add(AudioSource { bytes }));
     if found.is_none() {
         art.warn(format!("{folder}/{name}: there is no such sound"));
     }
@@ -64,7 +61,6 @@ fn hear(
     mut commands: Commands,
     mut voices: ResMut<Voices>,
     mut sitting: ResMut<Sitting>,
-    server: Res<AssetServer>,
     mut sources: ResMut<Assets<AudioSource>>,
     mut tunes: Query<&mut Tune>,
 ) {
@@ -87,7 +83,7 @@ fn hear(
         if !sitting.0.sound {
             continue;
         }
-        if let Some(source) = voice(&mut voices, "sounds", &name, &mut sitting, &server, &mut sources) {
+        if let Some(source) = voice(&mut voices, "sounds", &name, &mut sitting, &mut sources) {
             commands.spawn((AudioPlayer::new(source), PlaybackSettings::DESPAWN.with_volume(Volume::Linear(LOUD))));
         }
     }
@@ -99,7 +95,7 @@ fn hear(
         there |= same;
     }
     if let Some(name) = wanted.filter(|_| !there)
-        && let Some(source) = voice(&mut voices, "music", &name, &mut sitting, &server, &mut sources)
+        && let Some(source) = voice(&mut voices, "music", &name, &mut sitting, &mut sources)
     {
         let quiet = PlaybackSettings::LOOP.with_volume(Volume::Linear(0.0));
         commands.spawn((AudioPlayer::new(source), quiet, Tune { name, level: 0.0, going: false }));

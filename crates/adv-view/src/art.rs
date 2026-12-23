@@ -43,7 +43,8 @@ pub struct Art {
     backdrops: BTreeMap<Name, Arc<Backdrop>>,
     icons: BTreeMap<Name, Arc<Pic>>,
     told: BTreeSet<String>,
-    /// Files that are there instead of those in the folder, by their names in it with `/`: what an editor has not saved yet.
+    /// Files that are there instead of those in the folder, by their names in it with `/`: what an editor has not saved yet. An
+    /// empty one stands for none at all.
     over: BTreeMap<String, Arc<[u8]>>,
     /// Pictures of rooms already read. Only kept for whoever lays files over, as rooms are then read again and again.
     read: BTreeMap<String, Pic>,
@@ -59,7 +60,7 @@ impl Art {
     pub fn new(folder: impl Into<PathBuf>) -> Art {
         let folder = folder.into();
         Art {
-            looks: find_looks(&folder.join("actors")),
+            looks: find_looks(&folder.join("actors"), &BTreeMap::new()),
             look: None,
             folder,
             figures: BTreeMap::new(),
@@ -81,6 +82,10 @@ impl Art {
             return;
         }
         changed.iter().for_each(|name| drop(self.read.remove(name)));
+        if changed.iter().any(|name| name.starts_with("actors/")) {
+            self.looks = find_looks(&self.folder.join("actors"), &self.over);
+            self.figures.clear();
+        }
         self.backdrops.clear();
         self.icons.clear();
         self.told.clear();
@@ -104,16 +109,22 @@ impl Art {
     }
 
     fn has(&self, name: &str) -> bool {
-        self.over.contains_key(name) || self.folder.join(name).is_file()
+        self.over.get(name).map_or_else(|| self.folder.join(name).is_file(), |b| !b.is_empty())
+    }
+
+    /// The file with the first of these endings that is there: `sounds/bell`, `["ogg", "wav"]`.
+    pub fn first_of(&self, name: &str, endings: &[&str]) -> Option<(String, Arc<[u8]>)> {
+        let file = endings.iter().map(|e| format!("{name}.{e}")).find(|f| self.has(f))?;
+        self.bytes(&file).ok().map(|b| (file, b))
     }
 
     fn bytes(&self, name: &str) -> Result<Arc<[u8]>, String> {
         let path = self.folder.join(name);
-        self.over
-            .get(name)
-            .cloned()
-            .map_or_else(|| std::fs::read(&path).map(Into::into), Ok)
-            .map_err(|e| format!("{}: {e}", path.display()))
+        match self.over.get(name) {
+            Some(bytes) if bytes.is_empty() => Err(format!("{}: it was taken away", path.display())),
+            Some(bytes) => Ok(bytes.clone()),
+            None => std::fs::read(&path).map(Into::into).map_err(|e| format!("{}: {e}", path.display())),
+        }
     }
 
     fn pic(&mut self, name: &str) -> Result<Pic, String> {
@@ -154,16 +165,21 @@ impl Art {
     }
 
     pub fn figure(&mut self, story: &Story, actor: &str) -> Arc<Figure> {
-        if let Some(f) = self.figures.get(actor) {
-            return f.clone();
-        }
         let mut name = folder_of(story, actor).to_owned();
         if let Some(look) = self.look_of(story, actor) {
             name = format!("{name}/{look}");
         }
-        let mut made = read_figure(&self.folder.join("actors").join(&name)).unwrap_or_else(|e| {
+        // By what is shown and not by who it is: in an editor somebody may get another folder or another colour.
+        let colour = story.actors.get(actor).map_or(0, |a| a.color);
+        let stand_in = format!("{name}#{colour:06x}");
+        if let Some(f) = self.figures.get(&name).or_else(|| self.figures.get(&stand_in)) {
+            return f.clone();
+        }
+        let mut key = name.clone();
+        let mut made = self.read_figure(&format!("actors/{name}")).unwrap_or_else(|e| {
             self.warn(format!("actor {name}: {e}; a stand-in is shown"));
-            stand_in_figure(story.actors.get(actor).map_or(0, |a| a.color))
+            key = stand_in;
+            stand_in_figure(colour)
         });
         for clip in made.sheet.clips.values() {
             let last = clip.frames.iter().max().copied().unwrap_or(0);
@@ -174,8 +190,15 @@ impl Art {
         }
         made.name = name;
         let made = Arc::new(made);
-        self.figures.insert(actor.into(), made.clone());
+        self.figures.insert(key, made.clone());
         made
+    }
+
+    fn read_figure(&self, folder: &str) -> Result<Figure, String> {
+        let path = |file: &str| self.folder.join(folder).join(file).display().to_string();
+        let sheet = read_sheet(&self.bytes(&format!("{folder}/sheet.json"))?).map_err(|e| format!("{}: {e}", path("sheet.json")))?;
+        let pic = Pic::decode(&self.bytes(&format!("{folder}/sheet.png"))?).map_err(|e| format!("{}: {e}", path("sheet.png")))?;
+        Ok(measured(pic, sheet))
     }
 
     /// Seconds that the clips of an actor last in rooms in space. Read from the file itself, long before Bevy has the model: the
@@ -252,10 +275,13 @@ impl Art {
     }
 
     pub fn icon(&mut self, story: &Story, item: &str) -> Arc<Pic> {
-        if let Some(i) = self.icons.get(item) {
+        let name = story.items.get(item).map(|i| i.icon.as_str()).filter(|i| !i.is_empty()).unwrap_or(item);
+        let label = story.items.get(item).map_or(item, |i| &i.label);
+        let stand_in = format!("{name}#{label}");
+        if let Some(i) = self.icons.get(name).or_else(|| self.icons.get(&stand_in)) {
             return i.clone();
         }
-        let name = story.items.get(item).map(|i| i.icon.as_str()).filter(|i| !i.is_empty()).unwrap_or(item);
+        let mut key = name.to_owned();
         let file = format!("{name}.png");
         let found = ICON_FOLDERS.iter().map(|f| format!("{f}/{file}")).find(|f| self.has(f));
         let made = match found.map(|f| self.pic(&f)) {
@@ -263,11 +289,12 @@ impl Art {
             other => {
                 let why = other.and_then(Result::err).unwrap_or_else(|| format!("assets/icons/{file} is missing"));
                 self.warn(format!("item {item}: {why}; a stand-in is shown"));
-                stand_in_icon(story.items.get(item).map_or(item, |i| &i.label))
+                key = stand_in;
+                stand_in_icon(label)
             }
         };
         let made = Arc::new(made);
-        self.icons.insert(item.into(), made.clone());
+        self.icons.insert(key, made.clone());
         made
     }
 }
@@ -311,19 +338,31 @@ pub fn sheet_clips(sheet: &Sheet) -> BTreeMap<Name, f32> {
     out
 }
 
-/// Every folder in the folder of an actor that has a sheet is a look.
-fn find_looks(actors: &Path) -> BTreeMap<Name, Vec<Name>> {
+/// Every folder in the folder of an actor that has a sheet is a look. `over`: files that are not in the folder yet.
+fn find_looks(actors: &Path, over: &BTreeMap<String, Arc<[u8]>>) -> BTreeMap<Name, Vec<Name>> {
     let inside = |folder: &Path| -> Vec<(Name, PathBuf)> {
         let list = std::fs::read_dir(folder).into_iter().flatten().flatten();
         list.map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).collect()
     };
-    let looks = |(actor, folder): (Name, PathBuf)| {
-        let whole = |p: &Path| p.join("sheet.json").is_file() && p.join("sheet.png").is_file();
-        let mut list: Vec<Name> = inside(&folder).into_iter().filter(|l| whole(&l.1)).map(|l| l.0).collect();
-        list.sort_by_key(|l| (l != USUAL, l.clone()));
-        (!list.is_empty()).then_some((actor, list))
-    };
-    inside(actors).into_iter().filter_map(looks).collect()
+    let whole = |p: &Path| p.join("sheet.json").is_file() && p.join("sheet.png").is_file();
+    let mut out: BTreeMap<Name, Vec<Name>> = BTreeMap::new();
+    for (actor, folder) in inside(actors) {
+        for (look, _) in inside(&folder).into_iter().filter(|l| whole(&l.1)) {
+            out.entry(actor.clone()).or_default().push(look);
+        }
+    }
+    for (name, bytes) in over {
+        if let ["actors", actor, look, "sheet.json"] = name.split('/').collect::<Vec<_>>()[..] {
+            let list = out.entry(actor.into()).or_default();
+            list.retain(|l| l != look);
+            if !bytes.is_empty() {
+                list.push(look.into());
+            }
+        }
+    }
+    out.retain(|_, list| !list.is_empty());
+    out.values_mut().for_each(|list| list.sort_by_key(|l| (l != USUAL, l.clone())));
+    out
 }
 
 /// How far into its clip an actor is, in seconds of the sheet. A walk goes by the way, not by the clock, so that feet do not slide.
@@ -374,19 +413,14 @@ fn read_layers(bytes: &[u8]) -> Result<Layers, String> {
     serde_json::from_value(value).map_err(|e| e.to_string())
 }
 
-fn read_figure(folder: &Path) -> Result<Figure, String> {
-    let path = folder.join("sheet.json");
-    let fault = |e: String| format!("{}: {e}", path.display());
-    let mut value = std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| json_of(&b)).map_err(fault)?;
+/// What a `sheet.json` says.
+pub fn read_sheet(bytes: &[u8]) -> Result<Sheet, String> {
+    let mut value = json_of(bytes)?;
     for clip in value.get_mut("clips").and_then(Value::as_object_mut).into_iter().flat_map(|c| c.values_mut()) {
         fill(clip, json!({ "fps": 8.0, "loop": false }));
     }
-    let sheet: Sheet = serde_json::from_value(value).map_err(|e| format!("{}: {e}", path.display()))?;
-    if sheet.w == 0 || sheet.h == 0 {
-        return Err(format!("{}: frames without a size", path.display()));
-    }
-    let pic = Pic::load(&folder.join("sheet.png"))?;
-    Ok(measured(pic, sheet))
+    let sheet: Sheet = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    if sheet.w == 0 || sheet.h == 0 { Err("frames without a size".into()) } else { Ok(sheet) }
 }
 
 /// Works out how large the standing figure is.

@@ -4,6 +4,7 @@ use crate::{
     Editor, FAULT, Page, Sel, cut,
     import::{self, Fit},
     run, stage,
+    studio::Bringing,
 };
 use adv_contract::RoomKind;
 use adv_edit::{
@@ -33,6 +34,8 @@ pub(crate) enum Dialog {
     Tell(String, String),
     New(New),
     Import(Box<Import>),
+    /// Pictures of somebody.
+    Frames(Box<Bringing>),
     /// The path of a file, where there is no dialog for files.
     Path(run::Pick, String),
 }
@@ -109,6 +112,7 @@ impl Editor {
                 }
                 Dialog::New(new) => self.new_dialog(ui, new),
                 Dialog::Import(i) => self.import_dialog(ui, i),
+                Dialog::Frames(b) => self.frames_dialog(ui, b),
                 Dialog::Path(pick, path) => self.path_dialog(ui, pick, path),
             };
         });
@@ -526,6 +530,7 @@ impl Editor {
     pub fn accept(&mut self) -> Result<(), String> {
         match self.dialog.take() {
             Some(Dialog::Import(i)) => self.bring_in(&i),
+            Some(Dialog::Frames(b)) => self.bring_frames(&b),
             Some(Dialog::New(new)) => {
                 self.make(&new);
                 Ok(())
@@ -562,6 +567,7 @@ impl Editor {
             Dialog::Tell(title, _) => title,
             Dialog::New(_) => "New",
             Dialog::Import(i) => &i.name,
+            Dialog::Frames(b) => &b.frames.name,
             Dialog::Path(pick, _) => pick.title(),
         })
     }
