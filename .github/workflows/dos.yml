@@ -83,3 +83,42 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-room-show, path: dos-out, if-no-files-found: ignore }
+
+  # Every room state the walkthrough of story/first reaches: R000.BIN, R001.BIN, ... (ROOMS.TXT says the room and the line of each),
+  # and a sheet of them to look at. ROOM.COM shows each one in one DOSBox run (no window, no sound); each dump must equal its
+  # R???.BIN dot by dot.
+  rooms:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: dos, workspaces: dos }
+      - name: Install NASM and DOSBox
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
+      - name: Play the walkthrough, pack every room state, assemble the viewer
+        run: |
+          mkdir -p dos-run dos-out
+          (cd dos && cargo run --locked -q -p dos-pack -- rooms ../story/first ../assets ../story/first/walkthrough.txt ../dos-run --sheet ../dos-out/rooms.png)
+          nasm -f bin -i dos/lib/ dos/room/room.asm -o dos-run/ROOM.COM
+          cat dos-run/ROOMS.TXT
+      - name: Show each state in DOSBox, one run, without window or sound
+        run: |
+          args=(-c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:")
+          for bin in dos-run/R*.BIN; do
+            n=$(basename "$bin" .BIN)
+            args+=(-c "copy $n.BIN ROOM.BIN" -c "ROOM.COM" -c "copy SHOT.RAW $n.RAW")
+          done
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 600 dosbox -exit "${args[@]}" -c "exit"
+          ls dos-run
+      - name: Check every dump dot by dot, make the pictures
+        run: |
+          mkdir -p dos-out/shots
+          for bin in dos-run/R*.BIN; do
+            n=$(basename "$bin" .BIN)
+            test -s "dos-run/$n.RAW"
+            python3 dos/ci/shot.py "dos-run/$n.RAW" "dos-out/shots/$n.png" "$bin"
+          done
+          cp dos-run/ROOMS.TXT dos-out/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dos-rooms, path: dos-out, if-no-files-found: ignore }

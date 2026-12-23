@@ -22,6 +22,7 @@ Command line, written in Rust, shipped with the editor:
 ```
 dos-pack story <story folder> --assets <assets folder> --out <folder> [--report report.json]   (planned)
 dos-pack room <story folder> <assets folder> <out.bin> [--preview <out.png>]                  (built: task 3)
+dos-pack rooms <story folder> <assets folder> <walkthrough.txt> <out folder> [--sheet <out.png>]  (built: task 5)
 ```
 
 - Exit code **0**: written. **1**: the story does not fit; nothing written. **2**: wrong use of the command.

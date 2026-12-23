@@ -86,8 +86,15 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
    in CI; `ROOM.BIN` of `quay` has 57,600 + 768 bytes.
 4. **Show `ROOM.BIN`.** `dos/card` (or a second program) reads `ROOM.BIN` through INT 21h, puts it into the planes (dot x goes
    to plane x mod 4), dumps `SHOT.RAW`. CI compares the dump with `ROOM.BIN` dot by dot. Check: the comparison step is green.
-5. **All rooms.** The packer does every room of `story/first`; the test build moves between rooms from an orders file.
-   Check: the CI run shows each room; pictures looked at.
+5. **All rooms.** `dos-pack rooms <story> <assets> <walkthrough> <out> [--sheet png]` plays `story/first/walkthrough.txt` with the
+   PC's rules (as `amiga/pack/src/orders.rs`): before and after each step the game settles, then the hero's room is drawn unless
+   that picture of it is there already. Output: `R000.BIN`, `R001.BIN`, ... and `ROOMS.TXT` (file, room, walkthrough line). The
+   packer fails if a room of the story is never reached. Check: CI job `rooms` runs every state in one DOSBox session, `shot.py`
+   checks each dump dot by dot, and the sheet is looked at. The test build moving between rooms from an orders file is task 8.
+5b. **Palette per room.** The 3-3-2 palette is too coarse (docs/work/TARGETS.md: the A1200's 256 colours per room). The packer
+   makes a palette of 256 colours for each room state (median cut or similar) and packs it with the dots. The DAC load in
+   `ROOM.COM` stays the same. Check: CI shows each state with its own palette, and `shot.py` checks the palette too.
+   This comes before the game itself (task 8).
 6. **Panel (60 rows).** Text in the panel from the packed words (`amiga/contract` letters, reused as data if the format
    allows). Check: a picture of the panel with a sentence.
 7. **32-bit entry.** `dos/start/stub.asm`: MZ `.EXE` that switches to protected mode through the DPMI host and starts a
@@ -131,11 +138,12 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
 | 2 Test card | done: CI run `51395244652` (job `card`, commit f5d716a) green; `shot.py` passed every pixel and palette entry | 51395244652 | artifact `dos-card`: `card.png` looked at: room bars on rows 0 to 179, 16-step ramp in the panel |
 | 3 Room packer: `dos-pack room` draws the start room of story/first (the quay) with adv-view, 320 x 180, `ROOM.BIN` 58,368 bytes | done: job `room-pack` green in run `51397061158` (commit ca824b3); tests pass | 51397061158 | artifact `dos-room`: `room.png` looked at, the quay with the shed, lamp, lighthouse and Nell |
 | 4 Show `ROOM.BIN`: `dos/room/room.asm` (NASM, uses `dos/lib/modex.inc`) in DOSBox; `shot.py ... ROOM.BIN` checks the dump dot by dot and the palette; panel black | done: job `room-show` green in run `51397980990` (commit dc12dbf); checker passed | 51397980990 | artifact `dos-room-show`: `room-shot.png` looked at, same quay as the packer's preview |
-| 5 to 15 | not started | none | none |
+| 5 All rooms: `dos-pack rooms` replays the walkthrough and writes each room state (`R???.BIN`, `ROOMS.TXT`) | code pushed; CI job `rooms` not run yet | pending | pending |
+| 5b Palette per room | not started | none | none |
+| 6 to 15 | not started | none | none |
 
-Task 5 needs a decision first: the other rooms need the state they have in the walkthrough (lamp lit, crates open, cat moved).
-Starting only from `Game::new` gives the start room's states alone. Proposal: reach each room with the walkthrough steps
-(as `amiga/pack/src/orders.rs` does) and take the scene there; then `draw_start` becomes `draw_room(story, assets, room)`.
+Task 5 was approved by the orchestrator: the rooms are reached by playing the walkthrough steps (as the Amiga packer does).
+Task 5b (per-room palette) is ordered before the game itself (tasks 8 and 10).
 
 ## Licences of DPMI hosts (written before any link, as the owner asked)
 
