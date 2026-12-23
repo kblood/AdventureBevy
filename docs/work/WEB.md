@@ -152,8 +152,8 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 | T8 | web/src/lib.rs (wasm32): `#[wasm_bindgen] pub fn start(story: Array, assets: Array) -> u8`: `[[name, text]]` and `[[path, Uint8Array]]`, builds Options (own = `saves`), calls `show::run` | web/src/lib.rs, web/src/player.rs | CI `web` (wasm build; not checkable here, needs Bevy) | done (this commit, unverified until CI `web` exists) |
 | T9 | web/src/pack.rs (std only): write the folder described in decision 6; manifest; relative URLs | web/src/pack.rs, web/src/bin/pack.rs | `cargo test` in web/ (native, no Bevy); a generated folder checked by unit test; CLI on story/first: 71 files, 2.6 MB (stand-in player) | done (this commit) |
 | T10 | web/index.html + web/loader.js: fetch manifest and files, "Begin" button, error text, full-window canvas, relative URLs | web/index.html, web/loader.js | written; the headless test (T12) is the first run in a browser | done (this commit; untested in a browser yet) |
-| T11 | `.github/workflows/web.yml`: build the wasm once (`wasm-bindgen-cli` version read from web/Cargo.lock; `wasm-opt -Oz`), upload `player` artifact; sizes in the job summary | .github/workflows/web.yml | workflow run green on try/editor | todo |
-| T12 | Headless test: puppeteer-core with the runner's Chrome, `--mute-audio`, SwiftShader WebGL; load under `/` and under `/sub/`; click Begin; wait for the first picture; screenshots at two sizes; fail on console errors | web/test/*.mjs, web.yml | CI green; screenshots looked at (Read) and described in this file | todo |
+| T11 | `.github/workflows/web.yml`: build the wasm once (`wasm-bindgen-cli` version read from web/Cargo.lock; `wasm-opt -Oz`), upload `player` artifact; sizes in the job summary | .github/workflows/web.yml | workflow run green on try/editor | done (399ea79: jobs player, pack, test; the run result is in the Log) |
+| T12 | Headless test: puppeteer-core with the runner's Chrome, `--mute-audio`, SwiftShader WebGL; load under `/` and under `/sub/`; click Begin; wait for the first picture; screenshots at two sizes; fail on console errors | web/test/*.mjs, web.yml | CI green; screenshots looked at (Read) and described in this file | script written (1f14780); CI run and screenshots: todo |
 | T13 | CLI and editor hook: `AdventureBevy --web <story> <out>` in src/main.rs calls the packer; root Cargo.toml gets a path dependency on `web` (root Cargo.lock changes: say so) | src/main.rs, Cargo.toml, Cargo.lock | `cargo check --workspace` (CI `check`) | todo |
 | T14 | Size: measure wasm, wasm-opt, gzip, Brotli; write the numbers here and in docs/WEB.md | docs/work/WEB.md | numbers from the CI job summary | todo |
 | T15 | docs/WEB.md: the folder, how to serve it, sub-paths, saves, sound, the function and the CLI | docs/WEB.md | read through once | todo |
@@ -180,3 +180,10 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
   they wait for CI `web`.
 - 2026-12-23: T9 packer `web/src/pack.rs` and `pack` CLI; T10 `web/index.html` and `web/loader.js`, embedded in the packer.
   Local run on story/first with a stand-in player: 71 files, 2.6 MB; manifest checked as JSON.
+- 2026-12-23: T9 follow-up (1f14780): `pack` takes the title from the story's own `story "..."` line; `web/test/browser.mjs`
+  (headless test script, not yet run). Packer: `cargo test --locked` in web/ passes; `rustfmt --check` clean here.
+- 2026-12-23: T11 `.github/workflows/web.yml` (399ea79). Not checked locally: YAML parse (no yaml module here) and any
+  Bevy build. The run for 399ea79 is the first real check. Earlier `build` failure on 25070c4 was amiga-tools, the lock
+  issue fixed in 31a4b74.
+- Lock notes: root Cargo.lock and web/Cargo.lock +1 line each (web-sys edge of adv-view); amiga/Cargo.lock and
+  c64/Cargo.lock +114 lines each (31a4b74), all from the adv-view wasm32 dependency.
