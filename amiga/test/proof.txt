@@ -67,6 +67,8 @@ key 54
 run 175
 picture 09-saved 20
 run 200
+numbers
+tasks
 disk after.adf
 reset
 page 1 3000

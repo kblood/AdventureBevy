@@ -25,6 +25,7 @@
 //   go 100 160              click on the floor, after some others if it is not in sight
 //   is 1 3 4                room, and what is in the satchel; anything else is a fault
 //   numbers                 what the game has measured
+//   tasks                   what each task of the system waits for, whose the blitter is, and the stack of the drive's task
 //   watch walk.txt          note where the processor is while it works; `watch` alone ends it and writes them down. The first line
 //                           of the file is the place of the words of told.rs, so that the addresses can be found in the linker's map
 #include "vaconfig.h"
@@ -278,6 +279,41 @@ struct Player {
         }
         if (word(FAULT)) throw std::runtime_error("a fault of the story: " + std::to_string(word(FAULT)));
     }
+    // The lists of Exec, for when something stands still. What has no name is not looked at.
+    void tasks() {
+        auto half = [&](u32 a) { return v.mem.debugger.spypeek16(Accessor::CPU, a); };
+        auto full = [&](u32 a) { return u32(half(a)) << 16 | half(a + 2); };
+        auto name = [&](u32 node) {
+            std::string s;
+            for (u32 a = full(node + 10); a && s.size() < 40; a++) {
+                char c = char(half(a & ~1) >> (a & 1 ? 0 : 8));
+                if (!c) break;
+                s += c;
+            }
+            return s;
+        };
+        auto each = [&](u32 list, auto f) {
+            u32 node = full(list);
+            for (int i = 0; i < 60 && node && full(node); i++, node = full(node)) f(node);
+        };
+        const u32 exec = full(4);
+        auto show = [&](u32 t) {
+            std::cout << "  task $" << t << " `" << name(t) << "`: priority and state " << half(t + 8) << " " << half(t + 14) << ", waits for $"
+                      << full(t + 22) << ", has $" << full(t + 26) << std::endl;
+            if (name(t) != "trackdisk.device") return;
+            std::cout << "   ";
+            for (int i = 0; i < 80; i++) std::cout << " " << full(full(t + 54) + 4 * i);
+            std::cout << std::endl;
+        };
+        std::cout << std::hex << "  dma $" << half(0xdff002) << ", interrupts $" << half(0xdff01c) << " $" << half(0xdff01e) << std::endl;
+        show(full(exec + 276));
+        each(exec + 406, show);
+        each(exec + 420, show);
+        each(exec + 378, [&](u32 l) {
+            if (name(l) == "graphics.library") std::cout << "  the blitter belongs to $" << full(l + 188) << ", first who waits $" << full(l + 174) << std::endl;
+        });
+        std::cout << std::dec;
+    }
     void numbers() {
         for (int r = 0; r < 8; r++)
             if (word(LOADED + r) || word(WALKED + r))
@@ -383,6 +419,8 @@ static int work(char **a) {
             v.hardReset();
         } else if (what == "numbers") {
             player.numbers();
+        } else if (what == "tasks") {
+            player.tasks();
         } else if (what == "is") {
             player.is(words);
         } else if (what == "watch") {

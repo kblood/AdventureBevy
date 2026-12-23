@@ -19,6 +19,11 @@ TRIES = [
     ("aga-more", "aga", "aros-20260820", 0, "proof.txt"),
     ("a500-1mb", "a500", "aros-svn55696", 0, "small.txt"),
 ]
+# After them: each goes on with the disk on which the other one has saved its game.
+OVER = [
+    ("a500-over", "a500", "aros-20260820", 2048, "over.txt", "aga-more/after.adf"),
+    ("aga-over", "aga", "aros-20260820", 0, "over.txt", "a500-more/after.adf"),
+]
 # The whole story, which `ami-pack orders` has put together from the walkthrough and whole.txt.
 WHOLE = "whole.orders"
 
@@ -35,11 +40,12 @@ def png(ppm):
 
 
 def one(tried, look, roms, disks, out):
-    name, machine, rom, fast, orders = tried
+    name, machine, rom, fast, orders, *disk = tried
     folder = out / name
     folder.mkdir(parents=True, exist_ok=True)
     orders = disks / WHOLE if orders == "whole" else Path(__file__).with_name(orders)
-    command = [look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast), disks / "gannet.adf", orders, folder]
+    command = [look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast), out / disk[0] if disk else disks / "gannet.adf",
+               orders, folder]
     try:
         done = subprocess.run(command, timeout=900, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         code, said = done.returncode, done.stdout
@@ -54,10 +60,11 @@ def main():
     look, roms, disks, out = map(Path, sys.argv[1:5])
     bad = []
     with ThreadPoolExecutor(4) as pool:
-        for tried, (code, said) in zip(TRIES, pool.map(lambda t: one(t, look, roms, disks, out), TRIES)):
-            print(said, flush=True)
-            if code:
-                bad.append(f"{tried[0]} ({code})")
+        for tries in [TRIES, OVER]:
+            for tried, (code, said) in zip(tries, pool.map(lambda t: one(t, look, roms, disks, out), tries)):
+                print(said, flush=True)
+                if code:
+                    bad.append(f"{tried[0]} ({code})")
     if bad:
         sys.exit("not good: " + ", ".join(bad))
 
