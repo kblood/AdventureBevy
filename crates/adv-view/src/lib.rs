@@ -9,6 +9,7 @@
 pub mod art;
 pub mod film;
 pub mod flat;
+pub mod heard;
 pub mod hud;
 pub mod lamps;
 pub mod lens;

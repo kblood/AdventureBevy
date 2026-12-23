@@ -4,7 +4,7 @@ Everything here was made for this project: code MIT or Apache-2.0, art and story
 The editor, which is part of the same program: `egui` (MIT or Apache-2.0) with its fonts Ubuntu Light (Ubuntu font licence 1.0), Hack (MIT, with
 Bitstream Vera), Noto Emoji and emoji-icon-font (SIL OFL 1.1 and MIT); `bevy_egui` (MIT); `rfd` for the dialogs of Windows (MIT); `image` and its
 decoders for PNG, JPEG, BMP, GIF, TGA and WebP (MIT or Apache-2.0). PCX and IFF/ILBM are read by our own code, written from the public descriptions
-of the formats.
+of the formats. OGG sounds are read with `lewton` (MIT or Apache-2.0) and `ogg` (BSD-3-Clause), which Bevy's own audio uses too.
 
 The Amiga disks: our own code and, in the program, parts of Rust's core library (MIT or Apache-2.0). The tool on the PC uses `lz4_flex` (MIT). LZ4,
 FNV-1a and OKLab are public formulas, written anew here; nothing of the C library or of libgcc is linked. Only used to build and to test, never shipped:

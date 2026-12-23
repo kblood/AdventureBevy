@@ -142,6 +142,7 @@ dependencies = [
  "adv-core",
  "adv-script",
  "bevy",
+ "lewton",
  "png",
  "serde",
  "serde_json",

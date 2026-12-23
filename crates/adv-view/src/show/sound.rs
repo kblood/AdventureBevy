@@ -1,7 +1,7 @@
 //! Sound for the window. A file in assets/sounds or assets/music goes first; else the sound is made by `tone`.
 
 use super::{Sitting, Turn};
-use crate::tone;
+use crate::tone::{self, LOUD, MUSIC};
 use adv_contract::{Event, Name};
 use bevy::{
     audio::{AudioSource, Volume},
@@ -9,8 +9,6 @@ use bevy::{
 };
 use std::collections::BTreeMap;
 
-const LOUD: f32 = 0.6;
-const MUSIC: f32 = 0.35;
 /// Seconds in which a tune comes or goes.
 const SLOPE: f32 = 1.2;
 

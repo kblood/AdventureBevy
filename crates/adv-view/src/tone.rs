@@ -4,6 +4,9 @@ use std::f32::consts::TAU;
 
 /// Samples a second.
 pub const RATE: u32 = 22_050;
+/// How loud the PC plays sounds and music.
+pub const LOUD: f32 = 0.6;
+pub const MUSIC: f32 = 0.35;
 const R: f32 = RATE as f32;
 
 /// Chance that is the same each time.
@@ -98,7 +101,7 @@ pub const TUNES: [(&str, &str); 3] =
     [("harbour", "a quiet night by the water"), ("home", "coming home, warm and slow"), ("lamp", "up in the lamp room")];
 
 /// Everything [`sound`] knows, and what a player hears in it.
-pub const SOUNDS: [(&str, &str); 11] = [
+pub const SOUNDS: [(&str, &str); 13] = [
     ("bell", "a brass bell, rung once"),
     ("cat", "a cat that answers"),
     ("click", "a small switch"),
@@ -110,6 +113,8 @@ pub const SOUNDS: [(&str, &str); 11] = [
     ("pour", "something is poured"),
     ("splash", "something falls into the water"),
     ("trapdoor", "a heavy flap falls shut"),
+    ("winch", "a winch turns by one notch"),
+    ("wind", "a gust of wind"),
 ];
 
 /// A sound that is heard once. `None`: nobody has made one of this name.

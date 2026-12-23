@@ -1,7 +1,7 @@
 //! What the Amiga would play, worked out by a sound chip made of sums, beside what the PC plays. Nothing is heard: the WAV files lie in
 //! `CARGO_TARGET_TMPDIR`/heard for whoever wants to listen.
 
-use adv_view::tone;
+use adv_view::{heard::Heard, tone};
 use ami_contract::{
     Machine, TICKS,
     sound::{CLOCK, Music, Sound},
@@ -298,4 +298,34 @@ fn sounds_borrow_channels() {
     // Behind them the chord and the sea begin anew, so only the loudness is the same.
     assert!((more(700, 1700) - 1.0).abs() < 0.05, "the piece is another one: {}", more(700, 1700));
     assert!(at(&with, 1780, 1990).iter().all(|v| *v == 0.0));
+}
+
+#[test]
+fn recordings_are_taken_too() {
+    // A tone of a quarter of a second, at another speed than the PC's own ones, as loud as those.
+    let tone = |seconds: f64, loud: f64| Heard {
+        samples: (0..(seconds * 44_100.0) as usize).map(|i| ((TAU * 440.0 * i as f64 / 44_100.0).sin() * loud) as f32).collect(),
+        rate: 44_100,
+    };
+    for machine in [Machine::A500, Machine::Aga] {
+        let s = Sound(ami_sound_make::recorded(&tone(0.25, 0.5), machine).unwrap().leak());
+        assert!(s.volume() == 64 && s.samples().len() < 1100 && s.samples()[..2] == [0, 0]);
+        assert_eq!(Sound(&ami_sound_make::recorded(&tone(0.25, 0.25), machine).unwrap()).volume(), 32);
+        // Music goes round and round without a gap: 110 turns of the tone.
+        let m = Music(ami_sound_make::round(&tone(0.25, 0.5), machine).unwrap().leak());
+        let there = play(150, |t, p| {
+            if t == 0 {
+                p.music(Some(m))
+            }
+        });
+        // Behind the slope, never quiet for a hundredth of a second.
+        let part = (RATE / 100.0) as usize;
+        let levels: Vec<f64> = there[there.len() / 2 + part..].chunks_exact(part).map(strong).collect();
+        let most = levels.iter().fold(0.0f64, |m, v| m.max(*v));
+        assert!(most > 0.1 && levels.iter().all(|v| *v > most * 0.7), "{machine:?} {levels:?}");
+        // What is too long is said, not cut.
+        assert!(ami_sound_make::recorded(&tone(13.0, 0.5), machine).unwrap_err().contains("12 are the most"));
+        assert!(ami_sound_make::recorded(&tone(11.9, 0.5), machine).unwrap().len() <= 48 * 1024 + 10);
+        assert!(ami_sound_make::round(&tone(17.0, 0.5), machine).unwrap_err().contains("16 are the most"));
+    }
 }

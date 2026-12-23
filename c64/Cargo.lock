@@ -38,6 +38,7 @@ dependencies = [
  "adv-contract",
  "adv-core",
  "adv-script",
+ "lewton",
  "png",
  "serde",
  "serde_json",
