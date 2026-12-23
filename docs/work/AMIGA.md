@@ -1,92 +1,136 @@
-# Amiga: handover and plan
+# Amiga: work file of the implementation agent
 
-State of 2026-12-23, branch try/editor, head 1986abe. Written by the research sub-agent as a first draft. The Amiga agent
-takes this file over. It is not a finished handover.
+Branch try/editor. Written 2026-12-23 by the Amiga implementation agent, who takes over the first draft of e521669 and
+checks its claims again here. Public design: [docs/AMIGA.md](../AMIGA.md). Each task: change, commit, push, CI check, then
+update this file.
 
-Marks: **[C]** = checked by reading the code or a read-only command. **[T]** = only read in an earlier thread.
-Nothing was compiled or run here (CI does that).
+Marks: **[C]** checked here by reading code, a read-only command or a non-Bevy script. **[T]** only read in an earlier
+thread. **[CI]** a CI run. Nothing that needs an emulator or a Bevy build has run on this PC.
 
-## In one sentence
+## The owner's goal
 
-"The Lamp at Gannet Point" runs on a 500 (68000) and an A1200 (AGA, 68EC020) from one 880 KB ADF, `gannet.adf`. The
-PC packer `ami-pack` writes the disk. There is no second disk, no DF1: and no HDF yet.
+1. The one ADF stays as good as now. Plus the game split over several floppies: the packer splits it itself (common parts
+   on disk 1, rooms grouped so disks change seldom, parts repeated where that saves a swap), reports what lies where, with
+   an optional override. The game asks "Insert disk 2", checks the disk (a wrong one must not crash), uses DF1: when it has
+   one, one set of disks for A500 and A1200, saves survive swapping. CI tests a forced split, including the wrong disk.
+2. Afterwards an HDF for games too big for floppies: boots on MiSTer Minimig and on a real Amiga with a hard disk, loads and saves.
+3. Both made by the packer. No compiler on the user's machine. A command line plus a machine-readable size and fault report
+   for the editor, written down in docs/AMIGA.md. No Commodore files or ROMs shipped.
 
 ## What exists
 
-| Part | Where | Mark |
+| Thing | Where | Mark |
 |---|---|---|
-| Disk size: 512-byte sectors, 1760 sectors, saves at `SECTORS - 22` | `amiga/contract/src/disk.rs` | [C] |
-| Header `disk: 0, disks: 1`; "too much for one disk" check against `SAVES_AT * SECTOR` | `amiga/pack/src/adf.rs` | [C] |
-| Boot block sectors 0 and 1; part list sectors 2-5; part list entry has a `disk, from 0` byte | `amiga/pack/src/adf.rs`, `amiga/contract` | [C] (header); [T] (sector table) |
-| Drive access through trackdisk.device, DF0 only; fault kinds `NoDisk, Protected, WrongDisk, Broken` | `amiga/machine/src/disk.rs` | [C] |
-| Saved game in the two tracks of the last cylinder, by turns | `amiga/machine/src/saves.rs` | [C] |
-| Parts read from DF0 sector by sector (`Load::ask`) | `amiga/machine/src/parts.rs` | [C] |
-| Program: main loop, rooms, clicks, saved games | `amiga/game/src/` (`play.rs`, `store.rs`, `check.rs`, `told.rs`, `pages.rs`) | [C] names; [T] content |
-| `no_std` in game, machine, screen, sound | their `src/lib.rs` | [C] |
-| Build driver `make.py`: `code`, `disk`, `tools`, `check` (stamp in first line of `made/*.s`) | `amiga/make.py` | [C] |
-| Test driver `look.py` (AROS ROMs, fetched for tests; a comment on an AROS interrupt fix) | `amiga/test/look.py` | [T] (read in thread output) |
-| Walkthrough orders for `look.cpp` | `amiga/pack/src/orders.rs` | [T] |
-| Numbers table in docs (sizes of parts) | `docs/AMIGA.md` | [T] |
+| Packer `ami-pack`: `disk` writes one 880 KB ADF for both machines; `numbers`, `look`, `orders` | `amiga/pack/src/main.rs`, `adf.rs` | [C] |
+| Disk contract: 512-byte sectors, 1760 sectors, list of parts 2 sectors per machine, `PARTS` = 63, saves in the last 22 sectors (`SAVES_AT`) | `amiga/contract/src/disk.rs` | [C] |
+| Head already has `disk`, `disks`; each part has `disk` (always 0 today) | `amiga/contract/src/disk.rs` | [C] |
+| Packer always writes disk 0 of 1 and refuses more than `SAVES_AT` ("too much for one disk") | `amiga/pack/src/adf.rs` | [C] |
+| Game reads DF0 only; faults `NoDisk`, `Protected`, `WrongDisk`, `Broken`; `there`, `changes`, `forget` | `amiga/machine/src/disk.rs` | [C] |
+| Saves: two tracks in the last cylinder, `seal` and `open` | `amiga/contract/src/disk.rs`, `amiga/machine/src/saves.rs` | [C] |
+| Build driver `make.py`: `code`, `disk`, `tools`, `check` | `amiga/make.py` | [C] |
+| Committed machine code | `amiga/made/a500.s`, `aga.s` | [C] |
+| CI: `rules` (cargo test of the PC crates, `make.py check`), `disks` (vAmiga core and AROS ROM, `look.cpp` drives it, pictures), editor tour | `.github/workflows/amiga.yml` | [C] |
+| The C64 agent's code uses `ami_pack`: `story::Packed`, `Names`, `pack`, `told`, `packed`, `read_story`, `orders::orders` | `c64/` | [C]. Keep these signatures |
+| `ir2c`, the program that turns LLVM's C into the Amiga's C, is a Rust crate in the public `kblood/rust-amiga` at `ir2c/` (HEAD 19a8fd6) | rust-amiga | [C]. The draft said "not in the repository": it is public, just not in this one |
+| On this PC: GCC for m68k at `C:/Users/Caldor/.cargo/amiga/gcc/bin` (as, ld, gcc). A rustc nightly folder at `C:/Users/Caldor/.cargo/amiga/rustc-1.103.0-nightly-...` | this PC | [C] for GCC; [T] for the nightly (`AMIGA_RUST` wants `bin/` and `lib/rustlib`, not checked) |
+| Python 3.13 | `C:/Python313/python` | [C] |
 
-Stamp: `make.py stamp()` hashes `amiga/Cargo.lock`, `Cargo.toml`, `amiga.json` and the sources of the contract, rules,
-screen, sound, machine and game crates. Commit b5330c6 changed `amiga/Cargo.lock` (+33 lines), so `made/*.s` is stale
-[C, from my earlier local `make.py check`].
+## Checked today
 
-## Owner's wishes
+- `python amiga/make.py check` **fails** on try/editor at 04cf1c9: "made/a500.s was not made from these sources". So the
+  `rules` job is red. The draft named CI run 51392434674; I have not looked at CI myself yet.
+- The cause is the stamp. `make.py` hashes `amiga/Cargo.lock`. Commit 44c995e, which last made `made/`, has a lock whose stamp
+  matches the header of `made/a500.s`. Today's lock gives another stamp; every other input is the same [C, read-only script].
+- The game's own dependency closure (normal dependencies, from `ami-game`) is the six workspace crates and nothing from
+  outside. It is the same in the old and the new lock [C]. The lock changed only for the PC tools in `ami-pack` (lewton, ogg, ...),
+  which the Amiga program does not use. So the program does not change.
+- Consequence: the stamp rule is too wide, not the machine code. T1 narrows it; no ir2c needed.
 
-- [T] Several floppies, with a "put in disk 2" prompt; DF1:; saves survive swapping disks.
-- [T] An HDF when a story does not fit one ADF.
-- [T] A packer that needs no compiler; floppies first, HDF after.
-- [T] "The game is split up" over several disks.
+## Decisions (mine; the owner can change them)
 
-Checked against code: the header already has `disk` and `disks` fields, but the packer always writes 0 and 1 and
-refuses anything bigger. The game only reads DF0.
+- **D1.** Disk 1 is the boot disk: boot block, both programs, the lists of both machines, the common parts (story, words,
+  letters, panel, the hero, the sounds and tunes that stay in memory) and the saved games. Disks 2 and up: header, list,
+  their parts; no boot block.
+- **D2.** Saved games stay on disk 1. The game asks for disk 1 to save or load. The story stamp is the same on every disk, so a
+  saved game does not care which disk the player had in the drive. Saves therefore survive any swapping.
+- **D3.** The packer decides the split: a greedy pass over the walkthrough (`story/first/walkthrough.txt`) so that disk
+  changes are few; a part is repeated on two disks only where that saves a change. Override: a text file with
+  `room NAME DISK` and `part KIND ID DISK` lines. `--disks N` forces N disks (the CI test uses it). The report is JSON with a version number.
+- **D4 (open).** How the game finds a part that is on another disk without reading that disk first. Options: (a) a
+  directory on disk 1 that gives the disk of each part (one byte per part); (b) each disk's list covers only its own
+  parts, and disk 1 keeps the directory. The list holds 63 parts per machine, so the number of parts decides. Decide after T2 measures it.
+- **D5 (open).** HDF: a Rigid Disk Block with one partition that holds the same image as the floppies, read through
+  `scsi.device` instead of `trackdisk.device`, or a filing-system volume read through `dos.library`. Decide in the research task (T13).
 
-## How it was checked
+## Tasks
 
-CI on try/editor, through the GitHub API at about 17:24 UTC **[C]**:
+Each one: change, commit (explicit pathspec), push, CI check, then update this file. Stop and report if a push is rejected.
 
-- amiga run 51392434674 (ba5b00d): **rules red** (`make.py check`: "made/a500.s was not made from these sources");
-  disks green.
-- amiga run 51389054714 (2d83407): green.
-- amiga run 51379681792 (1f6b770): green.
-- build run 51393104678 (1986abe): amiga-tools and check green.
+**T1. Stamp: narrow it to what the program is made from.** Files: `amiga/make.py` (`stamp()`, and a `stamp` action that
+prints it), `amiga/made/a500.s` and `aga.s` (first line only; the code does not change, see the checks above).
+Check: `python amiga/make.py check` passes; `git diff` of `made/` changes line 1 only; rules job green on push.
 
-Blocker: `made/*.s` must be regenerated with `ir2c` and nightly Rust `nightly-2026-12-22`. Neither is in the repo or on
-this PC. Regenerating needs a machine that has them, or a CI path that does it.
+**T2. Measure the parts.** Run `ami-pack numbers` for both machines on this PC (non-Bevy; `CARGO_TARGET_DIR` and `CARGO_HOME`
+as the owner set them). Record the number of parts, bytes and free space here. This settles D4.
+Check: numbers written in this file, command and output quoted.
 
-Thread notes (not checked): the Amiga agent's own thread (38 items, 17:19-17:21 UTC) only read files and was then
-interrupted. No work was done in it.
+**T3. Packer: the splitter (PC only).** New `amiga/pack/src/split.rs`, module line in `lib.rs`, tests in `amiga/pack/tests/split.rs`.
+Input: the parts with their room and kind, and the walkthrough. Output: disk of every part, the repeats, the number of disk changes on the walkthrough.
+Check: `cargo test -p ami-pack split` on this PC; tests: every part placed; disk 1 holds the common parts; no disk over its
+capacity; changes not more than the naive order; `--disks 3` gives 3 non-empty disks; a part repeated only where that saves a change.
 
-## Plan (numbered small tasks)
+**T4. Packer: report and override.** Files: `amiga/pack/src/main.rs`, `report.rs` (new), `amiga/make.py` (`disk` takes `--disks`,
+`--place`, `--report`). The JSON has `version`, `machine`, `disks[{n, file, used, capacity, parts[]}]`, `rooms` (name to
+disk), `changes` and `faults[{code, text, room, part}]`. Faults: a part too big for a disk, too many parts for a list, an override that names a missing disk or room.
+Check: unit tests; `python -m json.tool` on the output; the one-disk ADF is byte-identical to the one made before this task
+(sha256 of both, made on this PC with `AMIGA_GCC` set to the folder above).
 
-1. **Clear the stamp blocker.** Regenerate `amiga/made/a500.s` and `aga.s` with `ir2c`, or change the stamp rule so a
-   lock change alone does not stale them. Files: `amiga/make.py`, `amiga/made/`. Check: amiga.yml rules job green.
-2. **Packer: several disks.** Split the story into disks; write `disk N of M` in the header; keep the part list entry
-   for disk. Files: `amiga/pack/src/adf.rs`, `amiga/pack/src/main.rs`. Check: a packer test that reads a two-disk split
-   back; `make.py disk` writes both files.
-3. **Game: "put in disk 2".** Use `Fault::WrongDisk` in `amiga/machine/src/disk.rs` and ask for the disk whose
-   number is missing. Files: `amiga/machine/src/parts.rs`, `amiga/game/src/`. Check: `look.py` with two ADFs.
-4. **Drive DF1:.** Pick the unit in `disk.rs` (trackdisk unit 1). Files: `amiga/machine/src/disk.rs`. Check: CI disks
-   job runs the disk from DF1.
-5. **Saves survive swapping.** Decide which disk keeps the save (most likely the last one, in its last cylinder).
-   Files: `amiga/machine/src/saves.rs`. Check: save on disk 1, swap, load on disk 2 in `look.py`.
-6. **HDF for big stories** [T]. Write an HDF image from the packer; the program reads it through a hardfile driver. Not
-   started. Check: an HDF boots in the emulator in CI.
-7. **Packer without a compiler.** `make.py disk` and `tools` need only `as`, `ld` and cargo. Check: from a clean clone,
-   `make.py disk` works with the made/ files already in the repo.
-8. **Docs.** Update `docs/AMIGA.md` (it is the Amiga agent's file). Check: the numbers table matches `ami-pack numbers`.
+**T5. CI regenerates the machine code.** Files: `.github/workflows/amiga.yml` (new job `code`). It builds `ir2c` from
+`kblood/rust-amiga` at 19a8fd6, installs nightly-2026-12-22 with rust-src and llvm-tools as `AMIGA_RUST`, takes GCC from the
+cached vsix as `AMIGA_GCC`, runs `make.py code a500 aga`, compares with `made/`, and uploads the result as an artifact.
+Check: the job is green; the result is compared byte for byte, and the first run's answer goes in this file. Needed before any change to contract, rules, screen, sound, machine or game.
+
+**T6. Layout: per-disk lists and the directory (D4).** Files: `amiga/contract/src/disk.rs`, `lib.rs` (`FORMAT`), `amiga/pack/src/adf.rs`.
+The packer writes one file per disk, each with its own header and boot block only on disk 1. Check: contract and pack unit tests
+on this PC; the machine code regenerated by T5 and committed from its artifact; `make.py check` green.
+
+**T7. Game: the disk prompt.** Files: `amiga/machine/src/parts.rs`, `disk.rs`, `amiga/game/src/` (the text). When a part is on another disk:
+"Insert disk N", poll until the right one is in, check the head (magic, format, disk number, stamp). A wrong disk is asked for
+again and does not crash. Check: CI emulator test (T9).
+
+**T8. Game: DF1 and saves.** Files: `amiga/machine/src/disk.rs` (unit 1), `saves.rs`. If DF1 has the disk, it is read there
+without a prompt. Saves go to disk 1 (D2), with a prompt when disk 1 is not in. Check: emulator test: save on disk 3, swap, load it.
+
+**T9. Emulator harness.** Files: `amiga/test/look.cpp`, `look.py`, new order files `amiga/test/split.txt`. Orders: insert a
+disk, insert the wrong one, put one into DF1. Check: local `python -m py_compile`; the test runs in CI.
+
+**T10. CI: the split.** Files: `amiga.yml` (job `split`): `--disks 3` forced, the auto split with two and three disks, the wrong
+disk in the middle of the walkthrough, for both machines. Pictures as an artifact. Check: job green in CI.
+
+**T11. The packer for the user.** Files: `amiga.yml` uploads `ami-pack` for Windows and Linux as an artifact. Check: the Windows
+binary runs here on `numbers` (non-Bevy build, same environment as T2).
+
+**T12. Docs.** Files: `docs/AMIGA.md` (floppies section, report format, how to run the packer, what CI does and does not
+cover). Check: `ami-pack numbers` figures match the table.
+
+**T13. HDF: research first.** New `docs/work/AMIGA-HDF.md`: RDB layout, `scsi.device` raw access against `dos.library`, what
+Kickstart 1.3 and 3 boot from an IDE hard disk, MiSTer Minimig's HDF format, what vAmiga can attach. Decide D5. Check: each claim with a source.
+
+**T14. HDF: the packer.** `ami-pack hdf --out game.hdf`: RDB, partition, boot block, the same parts. Check: unit test reads the RDB back and checks its checksums.
+
+**T15. HDF: the game.** Raw partition access through `scsi.device`; saves in the partition. Check: CI boot in vAmiga with an HDF on the A1200.
+
+**T16. CI: the HDF.** A job in `amiga.yml` boots the HDF in vAmiga, loads a game and saves. Check: green in CI.
+
+**T17. Docs and the hardware list.** The HDF section of `docs/AMIGA.md`, and a checklist for MiSTer Minimig and a real Amiga
+with a hard disk. Those are not tested by CI; the owner tests them. I do not touch the MiSTer or Desk 09 without a word from the owner.
 
 ## Traps
 
-- No `dos.library`, no Workbench: `amiga/machine/src/lib.rs` says so. Keep it that way.
-- The A500 and AGA builds differ only by the `aga` feature (`ami_screen::MACHINE`). Keep the same story bytes for both.
-- Everybody who builds needs his own `CARGO_TARGET_DIR`.
-- The AROS ROMs used by `look.py` come from the emulator's sources, under the AROS Public License. Do not commit them.
-- Never compile Bevy or run emulators here; CI does it. Tests silent.
-- The checkout is shared. Commit only `amiga/**`, `amiga.yml` and `docs/AMIGA.md` with explicit paths.
-- Never switch, reset, rebase or stash branches; stay on try/editor.
-
-## Not read
-
-The Amiga thread was read in full (38 items), but it contains only the brief and file reading, no decisions.
+- The lock and the stamp: any change to contract, rules, screen, sound, machine or game changes `made/` and needs T5 first.
+- `amiga/Cargo.toml` `--locked` in CI: no new crate without updating `Cargo.lock` in the same commit.
+- Only `amiga/**`, `.github/workflows/amiga.yml`, `docs/AMIGA.md` and `docs/work/AMIGA*.md` are mine. The C64 and
+  editor code uses `ami_pack`: keep its signatures or tell the owner.
+- No Commodore ROM or file in the repo. AROS ROMs come from the emulator's sources in CI and are never committed.
+- Never compile Bevy or run an emulator on this PC; CI does. Tests silent.
+- The checkout is shared: `git commit -- <paths>`, never `add -A`, never reset, stash, rebase or switch.
