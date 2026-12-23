@@ -98,7 +98,9 @@ for sizes from 0 to the whole disk and find a corrupted block; the bitmap is che
 Not checked against AmigaDOS: the data sequence number is 1-based (AmigaOS developer documentation; the Linux code is not
 clear); the directory hash is the Linux one. The CI boot in vAmiga with the AROS ROM is the test (T16).
 
-## T15b status: the reader does not fit the one-disk ADF (2026-12-23)
+## T15b status (superseded by T15c below): the reader did not fit the plain ADF (2026-12-23)
+
+Kept as the record of why the reader is now behind a feature. The size problem is gone: the reader is not in the plain program.
 
 The game side is written but NOT committed: `machine/src/os.rs` (dos.library calls Open, Close, Read, Seek with their
 offsets -30, -36, -42, -66), `machine/src/disk.rs` (`use_hdf`: when `DH0:gannet.adf` opens, reads and seeks go to the file;
@@ -134,3 +136,43 @@ Python check of the built image confirms both headers sum to zero and the partit
 
 Not done: the game reading the partition (T15), the CI boot test in vAmiga (T16), the HDF section of `docs/AMIGA.md` and the
 hardware checklist (T17). These need the game code and the emulator in CI.
+
+## T15c: the reader behind the `hdf` feature; the HDF build (2026-12-23, parent's decision)
+
+Decision (parent): one program, two builds. The plain ADF has no reader; the HDF build has it, and its floppy carries only the
+program. The ADF rule "byte-identical" is dropped, and the one-disk ADF's size no longer limits the HDF.
+
+- **Game side** (commit a7a905d): the reader is `amiga/machine/src/hdf.rs`, compiled only with the Cargo feature `hdf`
+  (ami-machine; ami-game forwards it). `Disk` has one early return per method behind `#[cfg(feature = "hdf")]`; dos.library
+  (Open -30, Read -42, Write -48, Seek -66) is opened only in that build. Saves go to the image too (`Write`).
+  `make.py code a500 aga` (plain) regenerates `made/a500.s`, `made/aga.s`, which differ from HEAD only in symbol names and the
+  order of four string constants (checked by normalising the names). `make.py code hdf-a500 hdf-aga` builds the HDF programs into
+  `made/hdf-a500.s` and `made/hdf-aga.s`. `make.py check` covers all four.
+- **Packer** (commit 65c9ff9): `ami-pack disk --hdf FILE --out FLOPPY` writes the floppy with both programs and no parts
+  (281 KB used), and the image with the story on its one disk, which has no program (594 KB of 869 KB used: the program takes
+  no room there). The image is one file `gannet.adf` of an OFS volume in the partition (`hdf.rs`, `ofs.rs`). A story that needs
+  more than one disk is refused with `--hdf needs a story that fits on one disk`. The plain build is one disk at 868 of 869 KB,
+  programs 132308 and 139780 bytes, as before.
+- **Make and CI**: `python make.py disk --out dist/hdf --hdf dist/hdf/game.hdf` builds the HDF set from `made/hdf-*.s`. The CI
+  disks job does that in `dist/hdf`, so the plain `dist/gannet.adf` is not overwritten.
+- **Checked on this PC**: `cargo test --locked -p ami-pack` passes (all suites); `make.py code hdf-a500` and `hdf-aga` compile;
+  `make.py check` passes; the plain and HDF sets were built into the scratchpad.
+- **Not checked here**: anything in the emulator. Known limit: one story disk in the image. A story on more disks needs one file
+  per disk and a game change to pick the file by disk number; not built.
+
+## T16 status: the emulator test of the HDF build (2026-12-23)
+
+- `amiga/test/look.cpp`: an optional eighth argument is the hard disk image. With it the A1200 gets the IDE controller
+  (`Opt::HDC_CONNECT`) and the image is attached as hard drive 0 (`v.hd0.attach`, VAmiga API at the pinned commit 6691bdd8).
+  A new order `hdf NAME` keeps the image (`v.hd0.writeToFile`).
+- `amiga/test/look.py`: try `hdf-aga` runs `hdf-save.txt` (the save and the load of `proof.txt`, with the floppy kept in, then
+  `hdf after.hdf`); try `hdf-over` (after the others) starts from the image `hdf-aga` kept and runs `over.txt`, which loads a
+  game saved elsewhere. Each try copies the image into its own folder first.
+- **Status: not yet run in CI.** The HDF is playable only when CI shows: `hdf-aga` passes (boots from the floppy, reads the
+  story from DH0, saves, reloads) and `hdf-over` passes.
+- Open questions the CI run answers: whether AROS mounts the RDB partition `DH0` with the OFS volume; whether the sequence number
+  of the data blocks (1-based) is accepted; whether the A1200's IDE is the one the ROM reads.
+- The split test stays red and documented; this is not related.
+
+Next: T17 (the HDF section of `docs/AMIGA.md` and the hardware checklist for a real A1200 and a MiSTer Minimig: not tested by CI).
+

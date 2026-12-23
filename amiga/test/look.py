@@ -23,11 +23,17 @@ TRIES = [
     # Two disks, made by `make.py disk --disks 2` into dist/split: the shed is on disk 2 only, so the game asks for it there.
     ("split-a500", "a500", "aros-20260820", 2048, "split", "gannet-1.adf"),
     ("split-aga", "aga", "aros-20260820", 0, "split", "gannet-1.adf"),
+    # The hard disk build (D6, `make.py disk --hdf` into dist/hdf): the floppy has the program only, and the story is read from the
+    # image as hard drive 0 (DH0:gannet.adf). It saves and loads a game (hdf-save.txt) and keeps the image: hdf-over starts from it.
+    # Not playable until these pass.
+    ("hdf-aga", "aga", "aros-20260820", 0, "hdf-save.txt", "hdf/gannet.adf", "hdf/game.hdf"),
 ]
 # After them: each goes on with the disk on which the other one has saved its game.
 OVER = [
     ("a500-over", "a500", "aros-20260820", 2048, "over.txt", "aga-more/after.adf"),
     ("aga-over", "aga", "aros-20260820", 0, "over.txt", "a500-more/after.adf"),
+    # The hard disk image as hdf-aga kept it, with the saved game of hdf-aga on it.
+    ("hdf-over", "aga", "aros-20260820", 0, "over.txt", "hdf/gannet.adf", "hdf-aga/after.hdf"),
 ]
 # The whole story, which `ami-pack orders` has put together from the walkthrough and whole.txt.
 WHOLE = "whole.orders"
@@ -98,9 +104,20 @@ def one(tried, look, roms, disks, out):
         (folder / "split.orders").write_text(split_orders(disks / WHOLE), encoding="utf-8")
         disk_file, orders = folder / disk[0], folder / "split.orders"
     else:
-        disk_file = out / disk[0] if disk else disks / "gannet.adf"
+        # Two names: the floppy and the hard disk image (the hdf build). The floppy is from the disks folder; the image is from the
+        # disks folder, or else from an earlier try's folder. Each try works on its own copy of the image.
+        hard = []
+        if len(disk) == 2:
+            source = disks / disk[1] if disk[1].startswith("hdf/") else out / disk[1]
+            if not source.exists():
+                return "no hard disk image to start from", f"== {name}: {disk[1]} is not there\n"
+            hard = [str(folder / "game.hdf")]
+            shutil.copy(source, hard[0])
+        disk_file = disks / disk[0] if len(disk) == 2 else (out / disk[0] if disk else disks / "gannet.adf")
         orders = disks / WHOLE if orders == "whole" else Path(__file__).with_name(orders)
     command = [look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast), disk_file, orders, folder]
+    if not split:
+        command += hard
     try:
         done = subprocess.run(command, timeout=900, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         code, said = done.returncode, done.stdout

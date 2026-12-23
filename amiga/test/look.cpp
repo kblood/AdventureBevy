@@ -1,7 +1,9 @@
 // Starts a disk on an emulated Amiga without a window, moves the mouse, presses keys and keeps pictures.
 // Written for this project; it is linked with the emulator vAmiga (MPL-2.0) only for tests and is never shipped.
 //
-//   look <a500|aga> <rom> <extended rom> <fast memory in KB> <disk> <orders> <folder for the pictures>
+//   look <a500|aga> <rom> <extended rom> <fast memory in KB> <disk> <orders> <folder for the pictures> [hard disk image]
+//   With a hard disk image (the hdf build, D6) the A1200 gets its IDE controller and the image as hard drive 0; the disk is the
+//   floppy with the program only.
 //
 // Orders, one on a line, times in pictures (50 a second):
 //   probe                 what the game saw of its disk last: the words of game/src/told.rs from SEEN, 12 of them
@@ -11,6 +13,7 @@
 //   key 40                  press and let go a key, its Amiga code in hexadecimal
 //   picture quay 20         keep the screen as quay.ppm; fewer than 20 colours is a fault
 //   disk after.adf          keep the disk as it is now
+//   hdf after.hdf           keep the hard disk image as it is now (with a hard disk image only)
 //   out                     take the disk out
 //   in after.adf protected  put in a disk that was kept, protected or not
 //   reset                   switch off and on again, the disk stays in
@@ -344,13 +347,15 @@ static int work(char **a) {
     v.set(Opt::MEM_CHIP_RAM, aga ? 2048 : 512);
     v.set(Opt::MEM_SLOW_RAM, aga ? 0 : 512);
     v.set(Opt::MEM_FAST_RAM, std::atoi(a[4]));
-    v.set(Opt::HDC_CONNECT, false, 0);
+    const bool hdf = a[8] != nullptr;
+    v.set(Opt::HDC_CONNECT, hdf, 0);
     v.set(Opt::MON_PALETTE, i64(Palette::RGB)); // the colours as they are, not as an old screen shows them
     v.set(Opt::DENISE_FRAME_SKIPPING, 0); // else a picture may be 16 old
     v.mem.loadRom(std::filesystem::path(a[2]));
     v.mem.loadExt(std::filesystem::path(a[3]));
     v.warpOn(1);
     v.df0.insert(std::filesystem::path(a[5]), false);
+    if (hdf) v.hd0.attach(std::filesystem::path(a[8]));
     v.powerOn();
 
     const std::filesystem::path folder = a[7];
@@ -414,6 +419,11 @@ static int work(char **a) {
             std::string name;
             words >> name;
             v.df0.writeToFile(folder / name);
+        } else if (what == "hdf") {
+            // With a hard disk image: keep the image as it is now (the saved games are on it).
+            std::string name;
+            words >> name;
+            v.hd0.writeToFile(folder / name);
         } else if (what == "out") {
             v.df0.ejectDisk();
         } else if (what == "in") {
@@ -493,8 +503,8 @@ static int work(char **a) {
 }
 
 int main(int n, char **a) {
-    if (n != 8) {
-        std::cerr << "look <a500|aga> <rom> <extended rom> <fast KB> <disk> <orders> <folder>" << std::endl;
+    if (n != 8 && n != 9) {
+        std::cerr << "look <a500|aga> <rom> <extended rom> <fast KB> <disk> <orders> <folder> [hard disk image]" << std::endl;
         return 2;
     }
     try {
