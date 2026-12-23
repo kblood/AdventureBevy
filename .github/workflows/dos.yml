@@ -55,3 +55,31 @@ jobs:
           ls -l ../dos-out
       - uses: actions/upload-artifact@v4
         with: { name: dos-room, path: dos-out }
+
+  # ROOM.BIN from the packer, shown by ROOM.COM in DOSBox (no window, no sound); the dump must equal the room dot by dot.
+  room-show:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: dos, workspaces: dos }
+      - name: Install NASM and DOSBox
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
+      - name: Pack the start room, assemble the viewer
+        run: |
+          mkdir -p dos-run dos-out
+          (cd dos && cargo run --locked -q -p dos-pack -- room ../story/first ../assets ../dos-run/ROOM.BIN)
+          nasm -f bin -i dos/lib/ dos/room/room.asm -o dos-run/ROOM.COM
+          ls -l dos-run
+      - name: Run it in DOSBox, without window or sound
+        run: |
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -exit \
+            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "ROOM.COM" -c "exit"
+          test -s dos-run/SHOT.RAW
+      - name: Compare the dump with ROOM.BIN, dot by dot, and make the picture
+        run: |
+          cp dos-run/SHOT.RAW dos-run/ROOM.BIN dos-run/ROOM.COM dos-out/
+          python3 dos/ci/shot.py dos-run/SHOT.RAW dos-out/room-shot.png dos-run/ROOM.BIN
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dos-room-show, path: dos-out, if-no-files-found: ignore }

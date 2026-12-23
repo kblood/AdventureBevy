@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Checks SHOT.RAW of the DOS test card and writes it as a PNG. Standard library only. Used in CI only, never shipped.
 
-    python dos/ci/shot.py SHOT.RAW out.png
+    python dos/ci/shot.py SHOT.RAW out.png [ROOM.BIN]
+
+With ROOM.BIN (from dos-pack) the dump must equal that room: its palette, and its dots in rows 0 to 179; the panel must be black.
 
 SHOT.RAW: 768 bytes of palette (6-bit DAC values, as read back), then four planes of 19,200 bytes each. Pixel (x, y) is
 in plane x mod 4 at byte y * 80 + x // 4. Exit 0 when the size, the palette and every pixel are as the card draws them;
@@ -32,6 +34,19 @@ def chunk(kind, body):
 
 def main():
     raw_path, png_path = sys.argv[1], sys.argv[2]
+    room = open(sys.argv[3], "rb").read() if len(sys.argv) > 3 else None
+    if room is not None and len(room) != 768 + 320 * ROOM_ROWS:
+        print(f"FAIL ROOM.BIN size: {len(room)}")
+        return 1
+
+    def want_dac(i):
+        return tuple(room[3 * i: 3 * i + 3]) if room is not None else expected_dac(i)
+
+    def want_pixel(x, y):
+        if room is None:
+            return expected_pixel(x, y)
+        return room[768 + y * W + x] if y < ROOM_ROWS else 0
+
     data = open(raw_path, "rb").read()
     if len(data) != RAW_SIZE:
         print(f"FAIL size: {len(data)} bytes, want {RAW_SIZE}")
@@ -40,14 +55,14 @@ def main():
     pal = data[:768]
     planes = [data[768 + p * PLANE: 768 + (p + 1) * PLANE] for p in range(4)]
 
-    bad_dac = [i for i in range(256) if tuple(pal[3 * i: 3 * i + 3]) != expected_dac(i)]
+    bad_dac = [i for i in range(256) if tuple(pal[3 * i: 3 * i + 3]) != want_dac(i)]
     bad_pixels = []
     scan = bytearray()
     for y in range(H):
         scan.append(0)  # PNG filter type 0
         for x in range(W):
             value = planes[x & 3][y * 80 + (x >> 2)]
-            if value != expected_pixel(x, y):
+            if value != want_pixel(x, y):
                 bad_pixels.append((x, y, value))
             r, g, b = pal[3 * value], pal[3 * value + 1], pal[3 * value + 2]
             scan += bytes((r * 255 // 63, g * 255 // 63, b * 255 // 63))
@@ -59,7 +74,7 @@ def main():
     print(f"palette entries wrong: {len(bad_dac)}")
     print(f"pixels wrong: {len(bad_pixels)} of {W * H}")
     for x, y, value in bad_pixels[:10]:
-        print(f"  x={x} y={y} got {value} want {expected_pixel(x, y)}")
+        print(f"  x={x} y={y} got {value} want {want_pixel(x, y)}")
     ok = not bad_dac and not bad_pixels
     print("OK" if ok else "FAIL")
     return 0 if ok else 1
