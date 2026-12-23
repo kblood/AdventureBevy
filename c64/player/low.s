@@ -7,6 +7,7 @@ UI = 3
 .section .zp.low,"aw",@nobits
 from:	.fill 2
 to:	.fill 2
+back:	.fill 1
 
 ; void cart_copy(void *to, u8 bank, u16 at, u16 n): __rc2/3, A, X/__rc4, __rc5/6
 .section .text.cart_copy,"ax",@progbits
@@ -19,6 +20,9 @@ cart_copy:
 	stx to
 	ldx __rc3
 	stx to+1
+	ldy bank_now
+	sty back
+	sta bank_now
 	sta $de00
 	ldy #0
 	ldx __rc6
@@ -45,7 +49,8 @@ cart_copy:
 	dex
 	bne .Lbyte
 .Ldone:
-	lda #UI
+	lda back                ; who called may lie in any bank
+	sta bank_now
 	sta $de00
 	rts
 
@@ -63,6 +68,7 @@ cart_mapped:
 	stx to+1
 	ldx __rc9
 	stx .Lmap+2
+	sta bank_now
 	sta $de00
 	ldy #0
 	inc __rc6
@@ -84,6 +90,7 @@ cart_mapped:
 	dec __rc6
 	bne .Lgo
 	lda #UI
+	sta bank_now
 	sta $de00
 	rts
 
@@ -100,6 +107,7 @@ cart_cells:
 	ldx __rc5
 	stx .Lm1+2
 	stx .Lm2+2
+	sta bank_now
 	sta $de00
 	ldy #0
 	lda (from),y
@@ -191,6 +199,7 @@ cart_cells:
 	bne .Lcell
 .Lend:
 	lda #UI
+	sta bank_now
 	sta $de00
 	rts
 
@@ -206,6 +215,7 @@ cart_restore:
 	ldx __rc5
 	stx .Lr1+2
 	stx .Lr2+2
+	sta bank_now
 	sta $de00
 	ldy #0
 	lda (from),y
@@ -293,6 +303,7 @@ cart_restore:
 3:	jmp .Lnext
 .Lready:
 	lda #UI
+	sta bank_now
 	sta $de00
 	rts
 

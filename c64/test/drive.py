@@ -101,10 +101,10 @@ def roms(to):
 
 
 class Vice:
-    def __init__(self, crt, roms, port=6510):
-        self.log = open("vice.log", "w")
+    def __init__(self, crt, roms, port=6510, more=("+sound", "-warp")):
+        self.log = open(f"vice-{port}.log", "w")
         args = ["xvfb-run", "-a", "x64sc", "-default", "-kernal", roms / "kernal", "-basic", roms / "basic", "-chargen", roms / "chargen"]
-        args += ["-drive8type", "0", "+sound", "-pal", "-warp", "-binarymonitor", "-binarymonitoraddress", f"ip4://127.0.0.1:{port}"]
+        args += ["-drive8type", "0", *more, "-pal", "-binarymonitor", "-binarymonitoraddress", f"ip4://127.0.0.1:{port}"]
         self.process = subprocess.Popen([*map(str, args), "-cartcrt", str(crt)], stdout=self.log, stderr=self.log)
         for _ in range(100):
             try:
@@ -390,4 +390,5 @@ def main():
     return 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())

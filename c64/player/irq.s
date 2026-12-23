@@ -694,6 +694,7 @@ begin:
 	lda #>__stack
 	sta __rc1
 	lda #3
+	sta bank_now
 	sta $de00
 	lda #$37
 	sta $01

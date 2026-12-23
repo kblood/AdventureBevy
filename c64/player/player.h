@@ -4,6 +4,8 @@
 #define PLAYER_H
 #include "rules.h"
 
+#define REG(at) (*(volatile u8 *)(at))
+
 enum { SCREEN = 0xcc00, DOTS = 0xe000, COLOURS = 0xd800, SPRITES = 0xc000 };
 enum { LETTERS = 128, PARTS = 32, PEOPLE = 2, CELL_ROW = 320 };
 
@@ -23,6 +25,20 @@ ZP u8 held_key __attribute__((section(".zp"))), light_pointer __attribute__((sec
 ZP u16 ticks __attribute__((section(".zp"))), mouse_x __attribute__((section(".zp")));
 extern u8 pr_kind[8], pr_x[8], pr_xh[8], pr_y[8];
 __attribute__((leaf)) void irq_begin(void);
+
+/* ---------- banks ---------- */
+
+#define BANK (*(volatile u8 *)0xde00)
+/* Banks: the screen's program (ui.c) is seen but for moments in here; the story with the ways, and once more with the clicks; the tables,
+   with what reads them. */
+enum { UI = 3, RULES = 4, CLICKS = 5, HOME = 6 };
+#define SEE(bank) do { bank_now = (bank); BANK = (bank); __asm__ volatile("" ::: "memory"); } while (0)
+#define SHUT() do { __asm__ volatile("" ::: "memory"); bank_now = UI; BANK = UI; } while (0)
+#define IN_TABLES __attribute__((noinline, section(".tables.text")))
+/* What is seen now: the interrupt looks elsewhere for a moment, for the sound. */
+ZP u8 bank_now __attribute__((section(".zp")));
+/* At the end of the lower half of the home bank: where the tables are, by what a saved game knows its story, the title. */
+#define HEADS ((const u16 *)0x9fc0)
 
 /* ---------- low.s ---------- */
 

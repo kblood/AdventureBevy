@@ -3,17 +3,8 @@
 #include <string.h>
 
 #define LOW __attribute__((noinline))
-#define BANK (*(volatile u8 *)0xde00)
-/* Banks: the screen's program (ui.c) is seen but for moments in here; the story with the ways, and once more with the clicks; the tables,
-   with what reads them. */
-enum { UI = 3, RULES = 4, CLICKS = 5, HOME = 6 };
-#define SEE(bank) do { BANK = (bank); __asm__ volatile("" ::: "memory"); } while (0)
-#define SHUT() do { __asm__ volatile("" ::: "memory"); BANK = UI; } while (0)
 #define IN_CLICKS __attribute__((noinline, section(".click.text")))
-#define IN_TABLES __attribute__((noinline, section(".tables.text")))
 
-/* At the end of the lower half of the home bank: where the tables are, by what a saved game knows its story, the title. */
-#define HEADS ((const u16 *)0x9fc0)
 static const u8 *index_, *people, *rooms;
 u8 letter_width[LETTERS] __attribute__((section(".spare"))), letter_rows[LETTERS * 8] __attribute__((section(".hidden.letters")));
 u8 voice[ACTORS], stamp[4];
@@ -30,7 +21,7 @@ static IN_TABLES void open_tables(u8 actors) {
     memcpy(letter_rows, l + n, (u16)n * 8);
     l += (u16)n * 9;
     memcpy(voice, l, actors);
-    memcpy(stamp, (const u8 *)(HEADS + 4), 4);
+    memcpy(stamp, (const u8 *)(HEADS + 5), 4);
 }
 LOW void low_open(void) {
     SEE(RULES);

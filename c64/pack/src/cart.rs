@@ -52,6 +52,11 @@ impl Banks {
         self.0[nr].extend(bytes);
         Ok(Place { bank: nr as u8, at })
     }
+    /// Puts something else where something was put.
+    pub fn patch(&mut self, to: Place, bytes: &[u8]) {
+        let at = (to.at - WINDOW) as usize;
+        self.0[to.bank as usize][at..at + bytes.len()].copy_from_slice(bytes);
+    }
     pub fn used(&self) -> usize {
         self.0.iter().filter(|b| !b.is_empty()).count()
     }

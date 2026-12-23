@@ -6,6 +6,7 @@ pub mod look;
 mod people;
 pub mod preview;
 mod rooms;
+mod sounds;
 mod words;
 
 use adv_contract::Story;
@@ -24,6 +25,15 @@ pub struct Told {
     /// Bytes by what they are for.
     pub sizes: Vec<(String, usize)>,
     pub warnings: Vec<String>,
+    /// In the order of the player's table; the last sound is that for things that are taken. A silent one has no length.
+    pub sounds: Vec<Sound>,
+}
+#[derive(Debug)]
+pub struct Sound {
+    pub kind: c64_sound::Kind,
+    pub name: String,
+    pub seconds: f32,
+    pub way: Option<c64_sound::Way>,
 }
 
 /// The words of a table, the way round that a 6502 likes.
@@ -66,9 +76,10 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
     let words = words::make(story, &packed, &mut banks, &mut told)?;
     let people = people::make(story, &packed.names, &mut art, &mut banks, &mut told)?;
     let rooms = rooms::make(story, &packed.names, &mut art, &mut banks, &mut told)?;
+    let sounds = sounds::make(&packed.names, assets, &mut banks, &mut told)?;
     let mut home = vec![];
     let mut heads = Bytes::default();
-    for table in [&words.index, &words.letters, &people, &rooms] {
+    for table in [&words.index, &words.letters, &people, &rooms, &sounds] {
         heads.w(cart::WINDOW + home.len() as u16);
         home.extend(table);
     }

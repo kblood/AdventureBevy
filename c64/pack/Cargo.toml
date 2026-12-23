@@ -14,6 +14,7 @@ ami-pack.workspace = true
 ami-rules.workspace = true
 adv-contract.workspace = true
 adv-view.workspace = true
+c64-sound.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,17 @@
+[package]
+name = "c64-sound"
+description = "Runs on the PC: turns sounds and tunes into orders for the three voices of a Commodore 64, and into files to listen to"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+adv-view.workspace = true
+# Reads .ogg. MIT or Apache-2.0.
+lewton = "0.10"
+
+[lints]
+workspace = true

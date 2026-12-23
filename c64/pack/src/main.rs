@@ -1,5 +1,5 @@
 //! `cargo run --release -p c64-pack -- [--story FOLDER] [--assets FOLDER] [--out FILE] [--look FOLDER]`
-//! With `--orders FILE` it writes the story's walkthrough for `test/drive.py`, too.
+//! With `--orders FILE` it writes the story's walkthrough for `test/drive.py`, with `--names FILE` its sounds for `test/hear.py`, too.
 use std::path::PathBuf;
 
 fn main() {
@@ -12,7 +12,7 @@ fn main() {
 fn run() -> c64_pack::Res<()> {
     let home = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (mut folder, mut assets, mut out) = (home.join("story/first"), home.join("assets"), PathBuf::from("story.crt"));
-    let (mut look, mut orders) = (None, None);
+    let (mut look, mut orders, mut names) = (None, None, None);
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let mut to = || args.next().map(PathBuf::from).ok_or(format!("{a} what?"));
@@ -21,6 +21,7 @@ fn run() -> c64_pack::Res<()> {
             "--assets" => assets = to()?,
             "--out" => out = to()?,
             "--look" => look = Some(to()?),
+            "--names" => names = Some(to()?),
             "--orders" => orders = Some(to()?),
             _ => return Err(format!("what is {a}?").into()),
         }
@@ -34,6 +35,10 @@ fn run() -> c64_pack::Res<()> {
     if let Some(to) = orders {
         let (steps, more) = (std::fs::read_to_string(folder.join("walkthrough.txt"))?, std::fs::read_to_string(home.join("c64/test/whole.txt"))?);
         std::fs::write(to, ami_pack::orders::orders(&story, &ami_pack::story::Names::new(&story), &steps, &more)?)?;
+    }
+    if let Some(to) = names {
+        let line = |s: &c64_pack::Sound| format!("{} {} {:.2}\n", if s.kind == c64_sound::Kind::Music { "music" } else { "sound" }, s.name, s.seconds);
+        std::fs::write(to, told.sounds.iter().map(line).collect::<String>())?;
     }
     if let Some(to) = look {
         c64_pack::preview::write(&story, &crt, &to)?;

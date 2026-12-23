@@ -15,7 +15,6 @@
 #pragma clang section text = ".ui.text" rodata = ".ui.rodata"
 
 #define SIZE(a) (u8)(sizeof(a) / sizeof(*(a)))
-#define REG(at) (*(volatile u8 *)(at))
 enum { BLACK, WHITE, RED, CYAN, PURPLE, GREEN, BLUE, YELLOW, ORANGE, BROWN, ROSE, COAL, GREY, LIME, SKY, PALE };
 
 /* Ticks, as on the Amiga: a done order stays to be read, a message does, clicks on answers that have just come do not count, the last

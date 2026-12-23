@@ -64,12 +64,22 @@ jobs:
           exit $ok
       - name: The cartridge
         run: |
-          mkdir -p /tmp/play && cd c64 && cargo run -q --locked -p c64-pack -- --out /tmp/play/story.crt --orders /tmp/play/orders.txt
+          mkdir -p /tmp/play && cd c64 && cargo run -q --locked -p c64-pack -- --out /tmp/play/story.crt --orders /tmp/play/orders.txt --names /tmp/play/names.txt
       - name: The whole story
         run: |
           cd /tmp/play && timeout 900 python3 "$GITHUB_WORKSPACE/c64/test/drive.py" story.crt "$GITHUB_WORKSPACE/c64/target-player/player.sym" orders.txt pictures > told 2>&1 && ok=0 || ok=$?
           cp told told.txt; python3 "$GITHUB_WORKSPACE/c64/test/show.py" told.txt
-          cat told; tail -20 vice.log
+          cat told; tail -20 vice-6510.log
+          exit $ok
+      - name: The sounds, by the player, with both kinds of the sound chip, into files
+        if: always()
+        run: |
+          cd /tmp/play; S="$GITHUB_WORKSPACE/c64/target-player/player.sym"; H="$GITHUB_WORKSPACE/c64/test/hear.py"
+          timeout 400 python3 "$H" story.crt "$S" names.txt sounds 6581 > a 2>&1 & A=$!
+          timeout 400 python3 "$H" story.crt "$S" names.txt sounds 8580 > b 2>&1 & B=$!
+          ok=0; wait $A || ok=1; wait $B || ok=1
+          (cd "$GITHUB_WORKSPACE/c64" && cargo run -q --release --locked -p c64-sound -- /tmp/play/sounds) > c 2>&1 || ok=1
+          cat a b c > sound.txt; cat sound.txt; python3 "$GITHUB_WORKSPACE/c64/test/show.py" sound.txt
           exit $ok
       - if: always()
         run: cd /tmp/play && python3 "$GITHUB_WORKSPACE/c64/test/show.py" pictures/99-fault.png pictures/02-title.png
@@ -82,3 +92,4 @@ jobs:
           path: |
             /tmp/play/story.crt
             /tmp/play/pictures
+            /tmp/play/sounds
