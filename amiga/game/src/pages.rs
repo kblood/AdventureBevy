@@ -32,7 +32,9 @@ pub enum Do {
 }
 
 pub const LOADING: &[u8] = b"One moment. The disk is being read.";
-pub const NO_DISK: &[u8] = b"Please put the disk of the game into the drive.";
+/// "Insert disk N into the drive.", with the number of the disk between the two parts.
+pub const INSERT: &[u8] = b"Insert disk ";
+pub const INSERT_END: &[u8] = b" into the drive.";
 pub const BAD_DISK: &[u8] = b"The disk can not be read. Another try follows.";
 pub const GO_TO: &[u8] = b"Go to";
 pub const SKIP: &[u8] = b"Esc skips the scene";

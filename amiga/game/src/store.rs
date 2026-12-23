@@ -50,13 +50,26 @@ impl Store {
     pub fn new(parts: Parts) -> Store {
         let (places, states) = ([core::ptr::null_mut(); PARTS], [State::Away; PARTS]);
         let list = parts.list();
-        let sector = |nr| list.part(nr).sector;
-        let first = core::array::from_fn(|nr| (0..nr.min(list.len())).find(|i| sector(*i) == sector(nr)).unwrap_or(nr) as u8);
+        // Sectors count on one disk only: the same sector on two disks is two different parts.
+        let place = |nr| (list.part(nr).disk, list.part(nr).sector);
+        let first = core::array::from_fn(|nr| (0..nr.min(list.len())).find(|i| place(*i) == place(nr)).unwrap_or(nr) as u8);
         Store { parts, places, states, first, now: None, tune: None, after: 0, turns: true }
     }
 
+    /// The part of this kind, id and sub: a copy on the disk that is in the drive if there is one, else the first.
     fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<usize> {
-        self.parts.find(kind, id, sub).map(|nr| self.first[nr] as usize)
+        let nr = self.parts.find(kind, id, sub)?;
+        let list = self.parts.list();
+        let drive = self.parts.drive();
+        let copy = if list.part(nr).disk == drive {
+            nr
+        } else {
+            (nr + 1..list.len()).find(|i| {
+                let p = list.part(*i);
+                p.kind == kind as u8 && p.id == id && p.sub == sub && p.disk == drive
+            }).unwrap_or(nr)
+        };
+        Some(self.first[copy] as usize)
     }
     /// The numbers of all parts, equal ones once.
     fn all(&self) -> impl Iterator<Item = usize> {

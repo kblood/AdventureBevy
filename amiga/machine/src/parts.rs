@@ -76,6 +76,10 @@ impl Parts {
     pub fn find(&self, kind: Kind, id: u8, sub: u8) -> Option<usize> {
         self.list.find(kind, id, sub)
     }
+    /// The disk that was last seen in the drive, counted from 0.
+    pub fn drive(&self) -> u8 {
+        self.disk
+    }
     /// The stamp of the story, for saved games.
     pub fn stamp(&self) -> u32 {
         self.list.head().stamp

@@ -177,7 +177,16 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   entries per machine, copies included). Tests: `amiga/pack/tests/disks.rs` (2, pass). Real story forced to 2 disks
   (`--disks 2`): 733 KB and 190 KB; read back with an independent Python reader (LZ4 decoded): every part equals the same part in
   the one-disk ADF, the lists are identical on both disks, room 0 is on both disks, room 1 on disk 2, the commons on disk 1.
-  Not yet: the game reads disk 1 only (T7).
+  CI: 63a79f1 (T6 commit) was cancelled twice by later pushes to the same branch (concurrency group; 57748b1 and 0f90ad8 by
+  other lanes). Run 51403159588 on 0f90ad8, which contains 63a79f1, is green: rules, code and disks (the single ADF test and
+  the editor tour). So T6 is verified in CI. The game still reads disk 1 only (T7).
+- **T7** (in progress, not committed when this was written): the game's prompt says `Insert disk N into the drive.` (N counted
+  from 1; `pages::INSERT`, `INSERT_END`). `Store::find` prefers a copy of the part on the disk in the drive (`Parts::drive()`);
+  `Store::new` no longer merges entries that have the same sector on different disks (before, it merged by sector only, which
+  would show the wrong part once two disks share sector numbers). The one-disk ADF is no longer `416de953…`: the game code
+  changed, so `made/` was rebuilt here (GCC 15.1 from the pinned vsix, sha checked; ir2c; nightly-2026-12-22): `make.py check`
+  passes, the ADF packs at 864 of 869 KB and has sha256 `49f32a96…`. It must still pass the CI single-ADF test before the
+  commit goes on. Not yet: the disk-2 test (T9/T10); nothing shows the prompt in an emulator yet.
 
 ## Traps
 

@@ -204,7 +204,14 @@ impl Play<'_> {
                 Err(t @ (Trouble::Disk(_) | Trouble::Broken)) => t,
                 done => return done,
             };
-            only(if trouble == Trouble::Broken { pages::BAD_DISK } else { pages::NO_DISK }, self.screen);
+            match trouble {
+                Trouble::Disk(nr) => {
+                    // Disks are counted from 1 for the player.
+                    let mut line = Line::new();
+                    only(line.text(pages::INSERT).number(nr as u32 + 1).text(pages::INSERT_END).bytes(), self.screen);
+                }
+                _ => only(pages::BAD_DISK, self.screen),
+            }
             self.m.disk.motor(false);
             loop {
                 for _ in 0..50 {
