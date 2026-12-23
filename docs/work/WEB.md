@@ -142,8 +142,8 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 
 | # | Task | Files | Check | Status |
 |---|------|-------|-------|--------|
-| T1 | Write this plan; commit and push | docs/work/WEB.md | pushed to try/editor | done (see log) |
-| T2 | `web/` skeleton: Cargo.toml (own workspace, wasm-only deps, release profile), src/lib.rs stub, Cargo.lock copied from the root and refreshed with `cargo metadata` (no compile) | web/Cargo.toml, web/Cargo.lock, web/src/lib.rs | `cargo metadata --locked` in web/ succeeds; CI `web` workflow builds nothing yet | todo |
+| T1 | Write this plan; commit and push | docs/work/WEB.md | pushed to try/editor | done (e58b020) |
+| T2 | `web/` skeleton: Cargo.toml (own workspace, wasm-only deps, release profile), src/lib.rs stub, Cargo.lock copied from the root and refreshed with `cargo metadata` (no compile) | web/Cargo.toml, web/Cargo.lock, web/src/lib.rs, web/src/bin/pack.rs | `cargo metadata --locked` OK; native stub `cargo build --locked --bins` OK (1 s, no Bevy) | done (this commit) |
 | T3 | adv-view `store.rs`: `read(path) -> Option<String>`, `write(path, text)`, `append(path, line)`; std::fs natively; localStorage on wasm (web-sys, wasm32 only) | crates/adv-view/src/store.rs, src/lib.rs (mod line), crates/adv-view/Cargo.toml, Cargo.lock | `cargo test -p adv-view --no-default-features` (CI `rules`) | todo |
 | T4 | Use `store` in open.rs (log, Settings read/write) and play.rs (save/load). Native behaviour unchanged | crates/adv-view/src/open.rs, play.rs | `cargo test -p adv-view --no-default-features`; CI `rules` | todo |
 | T5 | In-memory story: `open::story_from(files: Vec<(String, String)>)` next to `open::story`; `lamps::read` takes the Art (in-memory first) instead of a folder | crates/adv-view/src/open.rs, lamps.rs, show/space.rs | `cargo test -p adv-view --no-default-features`; CI `rules` | todo |
