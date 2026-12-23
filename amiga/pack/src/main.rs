@@ -5,6 +5,7 @@
 //!     ami-pack look --out x                  the pictures as each machine shows them, as PNG
 //!     ami-pack orders --more test/whole.txt --out x    the walkthrough for `test/look.cpp`
 //!     ami-pack disk ... --report disks.json --disks auto --place rooms.txt
+//!     ami-pack disk ... --out gannet.adf --hdf game.hdf    the same disk as a hard disk image (one disk only)
 //!
 //! `--story` and `--assets` name other folders than those of this repository. `--report` writes what lies on which disk
 //! (see `report.rs`); with `--out` alone the one-disk ADF is written. A story that needs more than one disk is reported, but
@@ -12,7 +13,7 @@
 
 use adv_contract::Story;
 use ami_contract::{Machine, disk::SECTOR};
-use ami_pack::{Made, Res, adf, elf, orders, pictures, preview, report, split};
+use ami_pack::{Made, Res, adf, elf, hdf, orders, pictures, preview, report, split};
 use std::path::PathBuf;
 
 struct Args {
@@ -27,6 +28,8 @@ struct Args {
     more: Option<PathBuf>,
     report: Option<PathBuf>,
     place: Option<PathBuf>,
+    /// The hard disk image of the one disk (see `hdf.rs`).
+    hdf: Option<PathBuf>,
     /// `auto`, or the number of disks.
     disks: Option<String>,
 }
@@ -45,6 +48,7 @@ fn args() -> Res<Args> {
         more: None,
         report: None,
         place: None,
+        hdf: None,
         disks: None,
     };
     let mut it = std::env::args().skip(1);
@@ -66,6 +70,7 @@ fn args() -> Res<Args> {
             "--more" => a.more = Some(v.into()),
             "--report" => a.report = Some(v.into()),
             "--place" => a.place = Some(v.into()),
+            "--hdf" => a.hdf = Some(v.into()),
             "--disks" => a.disks = Some(v),
             _ => return Err(format!("{k} {v}: what is that?").into()),
         }
@@ -168,6 +173,11 @@ fn disk(a: &Args) -> Res<()> {
     let disks = adf::disks(&boot, &sides, &lies, count)?;
     for (path, bytes) in names.iter().zip(&disks) {
         std::fs::write(path, bytes)?;
+    }
+    if let Some(path) = &a.hdf {
+        // The hard disk image holds one disk: its partition is the disk's bytes, so a story on more disks has none.
+        let [one] = disks.as_slice() else { return Err("--hdf needs a story that fits on one disk".into()) };
+        std::fs::write(path, hdf::image(one)?)?;
     }
     if count > 1 {
         println!("{count} disks written next to {}", out.display());

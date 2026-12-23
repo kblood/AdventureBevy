@@ -244,6 +244,20 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   - The header read after gannet-2 is still gannet-1's (disk field 0 of 2, not 1 of 2). The motor cycle before the read and the empty gap do not change it.
   - Conclusion: the cause is below the game's check, in the emulated drive's track data after a disk change (the read returns the track buffered for gannet-1). The game-side fixes so far do not change it. Stopped as instructed. Next step is outside this lane: a harness or emulator-side check of how vAmiga serves track reads after a disk change (the `in` order), or a decision to keep the split test red.
 
+## HDF progress (T13, T14)
+
+- T13 done: research and decision D5 in `docs/work/AMIGA-HDF.md`, with sources (Linux RDB header and amiga.c, read in full).
+- T14 done locally: `ami-pack disk ... --hdf FILE` (`amiga/pack/src/hdf.rs`). Three unit tests pass; the one-disk ADF is
+  byte-identical with and without `--hdf`. CI's `disks` job now also writes `dist/game.hdf` (artifact `amiga-disks`). CI result: see the commit line below.
+- Next: T15 (the game reads the partition through scsi.device) needs the game code and the emulator in CI, one step at a time.
+
+## Hand test files (CI artifact)
+
+- The two-disk set for a test by hand is in the artifact `amiga-disks` of every `amiga` run that passes the `disks`
+  job's upload step: `split/gannet-1.adf` and `split/gannet-2.adf` (the single disk is `gannet.adf` in the same artifact).
+  Download it from the run's page on GitHub, then insert gannet-1.adf and, when the game asks, gannet-2.adf.
+- The split test (`split-a500`, `split-aga`) stays red until a real Amiga swap has been tried. No more attempts on it.
+
 ## Traps
 
 - The lock and the stamp: any change to contract, rules, screen, sound, machine or game changes `made/` and needs T5 first.

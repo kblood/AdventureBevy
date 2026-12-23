@@ -3,7 +3,7 @@
 
     python make.py code  a500 aga    Rust to assembler, into made/ (needs ir2c, which is not in this repository)
     python make.py disk              made/ to one disk for both, into the folder of --out (needs only as, ld and cargo);
-                                     with --disks auto|N, --place FILE and --report FILE as ami-pack reads them
+                                     with --disks auto|N, --place FILE, --report FILE and --hdf FILE as ami-pack reads them
     python make.py tools             what the editor needs to make disks by itself, into the folder of --out (as `disk`)
     python make.py check             whether made/ belongs to the sources as they are now
     python make.py stamp             the stamp that made/ has to carry, printed
@@ -141,7 +141,7 @@ def program(machine):
 
 
 def disk(out, options):
-    """`options` are ami-pack's own: --disks auto|N, --place FILE, --report FILE."""
+    """`options` are ami-pack's own: --disks auto|N, --place FILE, --report FILE, --hdf FILE."""
     out.mkdir(parents=True, exist_ok=True)
     a500, aga = map(program, MACHINES)
     run("cargo", "run", "--release", "--locked", "-p", "ami-pack", "-j", os.environ.get("AMIGA_JOBS", "2"), "--", "disk",
@@ -150,8 +150,8 @@ def disk(out, options):
 
 
 def from_here(words):
-    """The files named after --place and --report, as they are named from where make.py is called (ami-pack runs in amiga/)."""
-    return [str(Path(w).resolve()) if i and words[i - 1] in ("--place", "--report") else w for i, w in enumerate(words)]
+    """The files named after --place, --report and --hdf, as they are named from where make.py is called (ami-pack runs in amiga/)."""
+    return [str(Path(w).resolve()) if i and words[i - 1] in ("--place", "--report", "--hdf") else w for i, w in enumerate(words)]
 
 
 def tools(out):
