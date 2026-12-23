@@ -91,6 +91,10 @@ fn edit(
 ) -> Result<Start, Vec<String>> {
     // Pictures of the editor must not depend on what somebody has done with it before, and leave nothing behind.
     let own = if shots.is_some() { Some(out.join("own")) } else { own };
+    if let (Some(own), Some(_)) = (&own, &shots) {
+        // What an earlier list of steps has left unsaved.
+        let _ = std::fs::remove_dir_all(own.join("editor/unsaved"));
+    }
     let editor = match folder {
         None => Editor::home(own.clone(), shots.is_some().then(|| out.join("games"))),
         Some(folder) => {
