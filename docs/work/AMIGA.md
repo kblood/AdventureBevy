@@ -267,3 +267,16 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
 - No Commodore ROM or file in the repo. AROS ROMs come from the emulator's sources in CI and are never committed.
 - Never compile Bevy or run an emulator on this PC; CI does. Tests silent.
 - The checkout is shared: `git commit -- <paths>`, never `add -A`, never reset, stash, rebase or switch.
+
+## MiSTer result, 2026-12-24 (test sub-agent)
+
+Run 51440007658 (head d732a46): `amiga-disks` uploaded (its `disks` job is red at the known split step `look.py`; the ADFs
+are the ones of that run). Only the `split/` pair was used. Bench profile `a1200-31` (Kickstart 3.1), gannet-1 in DF0,
+on the MiSTer's Minimig core (an FPGA, not a real Amiga). Rig returned to MENU, volume unchanged.
+
+- **Works:** boots, title shows, Begin starts the game, the verbs and the first quay scene come up. Walking to the shed
+  door on disk 1: the game shows **"Insert disk 2 into the drive."** (pictures `06-door-4s.png` and `08-door-12s.png` in
+  `E:/Devstuff/GameDev/AdventureBevy-lanes/mister-2026-12-24/amiga/a1200/`).
+- **Not done:** the disk swap itself. The bench's screenshots are core video only and do not show the OSD, and no
+  Minimig OSD key map is verified on this rig, so the swap was not driven blind. Not known on MiSTer: whether the game
+  goes on after gannet-2 is put in, what the wrong disk does, and the A500 profile.
