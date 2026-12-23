@@ -508,6 +508,12 @@ impl Job {
         } else {
             format!("{} disks for both: disk 1 boots. Put them into a real Amiga or an emulator in that order.", places.len())
         };
+        if places.len() > 1 {
+            said.push(warning(format!(
+                "The story is on {} disks, which does not fit one. Changing disks while the game runs is not yet proven: the Amiga lane's split test still fails (docs/AMIGA.md).",
+                places.len()
+            )));
+        }
         Ok(Done { said, made: places.first().cloned(), about })
     }
 }

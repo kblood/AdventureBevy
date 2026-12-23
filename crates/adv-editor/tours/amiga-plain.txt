@@ -1,0 +1,4 @@
+# The story as it is in story/first, with no change, built for the Amiga: one disk when it fits one (as amiga.yml's plain disk does).
+# With --out test-results/plain the disk lies at test-results/plain/build/first.adf; a second one would be first-2.adf.
+build amiga
+shot amiga-plain-built

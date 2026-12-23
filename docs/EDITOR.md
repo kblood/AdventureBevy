@@ -101,7 +101,7 @@ Makes a game to give away, as the story is now, into the folder named there.
 | Target | |
 |---|---|
 | Windows | a folder with the program, the story and its pictures. Give away the whole folder with its licence files. (On Linux: the same for Linux.) |
-| Amiga | disk files (ADF, 880 KB each; one or more, as the story needs) for the A500 with 1 MB and the A1200. Flat rooms only. Needs the folder `amiga-tools` beside the program; it is in the Windows build. The A500 has 32 colours a room, and all must fit on 880 KB: the panel says what is wrong |
+| Amiga | disk files (ADF, 880 KB each; one or more, as the story needs) for the A500 with 1 MB and the A1200. Flat rooms only. Needs the folder `amiga-tools` beside the program; it is in the Windows build. The A500 has 32 colours a room, and all must fit on 880 KB: the panel says what is wrong. A story that fits one disk gets one. When it needs more, the panel says that changing disks while the game runs is not yet proven: the split test of the Amiga lane still fails |
 | Commodore 64 | a cartridge (CRT for an EasyFlash). Flat rooms only, 16 colours. Needs the folder `c64-tools`, which is in the Windows build too. The panel says which things hide each other there |
 | Web | a folder for any web server, also under a sub-address. Needs the folder `web-player` beside the program (CI builds it into the Windows build). Open the address in a browser with WebGL 2; serve it compressed, the player is large |
 | DOS | not ready: the DOS packer does not yet write a story, and the editor does not fetch the DOS player. The panel says so, and nothing is written |

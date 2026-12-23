@@ -113,6 +113,11 @@ jobs:
           ls test-results/web/build/first-web/story test-results/web/build/first-web/assets >/dev/null
           test -f test-results/web/build/first-web/index.html && test -f test-results/web/build/first-web/player_bg.wasm
           test -f test-results/web/build/first-web/manifest.json && rm -r test-results/web/build
+          # The unchanged story for the Amiga: one disk when it fits one, as amiga.yml's plain disk (gannet.adf) is one.
+          timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/amiga-plain.txt --out test-results/plain
+          ls -l test-results/plain/build
+          test -f test-results/plain/build/first.adf && test ! -e test-results/plain/build/first-2.adf
+          test "$(stat -c %s test-results/plain/build/first.adf)" = 901120 && rm -r test-results/plain
           mapfile -t new < test-results/new/plays-at-once/args.txt
           printf 'look way_out\nshot new-06-played\nuse way_out\n' > new.txt
           timeout 200 ./target/release/AdventureBevy "${new[@]}" --shots new.txt --out test-results/new
