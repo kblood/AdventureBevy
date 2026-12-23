@@ -169,9 +169,10 @@ mod tests {
         let mut seen = [false; 256];
         bin[768..].iter().for_each(|&i| seen[i as usize] = true);
         assert!(seen.iter().filter(|s| **s).count() > 8, "the room should have more than a few colours");
-        let mut seen_panel = [false; 256];
-        panel.iter().for_each(|&i| seen_panel[i as usize] = true);
-        assert!(seen_panel.iter().filter(|s| **s).count() > 3, "the panel should show the name of the room in letters");
+        // The panel is one background colour with letters on it: the letters are the dots that are not the background.
+        let background = panel[0];
+        let letters = panel.iter().filter(|&&i| i != background).count();
+        assert!(letters > 40, "the panel should show the name of the room in letters, found {letters} dots");
     }
 
     #[test]
