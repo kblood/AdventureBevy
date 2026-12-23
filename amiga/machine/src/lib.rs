@@ -1,9 +1,11 @@
-//! The Amiga itself: Kickstart from 1.3 on, memory, disk, mouse, keys and the custom chips. Needs no Workbench and no
-//! dos.library. Only calls of version 33 and 34; the program never gives the machine back.
+//! The Amiga itself: Kickstart from 1.3 on, memory, disk, mouse, keys and the custom chips. Needs no Workbench; dos.library only
+//! for the hard disk image of the `hdf` build. Only calls of version 33 and 34; the program never gives the machine back.
 #![no_std]
 
 pub mod chips;
 pub mod disk;
+#[cfg(feature = "hdf")]
+pub mod hdf;
 pub mod input;
 pub mod memory;
 pub mod os;
@@ -27,6 +29,8 @@ pub struct Machine {
 pub unsafe fn start(request: *mut os::Request) -> Machine {
     unsafe {
         os::open_graphics();
+        #[cfg(feature = "hdf")]
+        os::open_dos();
         let (chip, other) = memory::take_all();
         time::start();
         input::start();

@@ -51,6 +51,30 @@ calls! { GRAPHICS.load(Relaxed);
     DisownBlitter() = -462;
 }
 
+// dos.library, for the hard disk image (D6): the file is read and written with Seek, Read and Write, so the sectors are where they
+// are on a disk. Only the `hdf` build has it.
+#[cfg(feature = "hdf")]
+static DOS: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
+
+#[cfg(feature = "hdf")]
+calls! { DOS.load(Relaxed);
+    Open(name: *const u8 = "d1", mode: i32 = "d2") -> u32 = -30;
+    Read(file: u32 = "d1", to: *mut u8 = "d2", length: i32 = "d3") -> i32 = -42;
+    Write(file: u32 = "d1", from: *mut u8 = "d2", length: i32 = "d3") -> i32 = -48;
+    Seek(file: u32 = "d1", at: i32 = "d2", mode: i32 = "d3") -> i32 = -66;
+}
+
+/// `MODE_OLDFILE` and `OFFSET_BEGINNING` of dos.library.
+#[cfg(feature = "hdf")]
+pub const MODE_OLD: i32 = 1005;
+#[cfg(feature = "hdf")]
+pub const BEGINNING: i32 = -1;
+
+#[cfg(feature = "hdf")]
+pub(crate) unsafe fn open_dos() {
+    unsafe { DOS.store(OpenLibrary(c"dos.library".as_ptr().cast(), 33), Relaxed) }
+}
+
 pub const CHIP: u32 = 2;
 pub const LARGEST: u32 = 0x20000;
 

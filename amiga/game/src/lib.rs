@@ -23,6 +23,8 @@ unsafe extern "C" fn amiga_main(request: *mut os::Request) -> ! {
     told::paint();
     told::begin();
     let mut machine = unsafe { ami_machine::start(request) };
+    #[cfg(feature = "hdf")]
+    machine.disk.use_hdf();
     let memory = [machine.chip.size() as u32, machine.other.size() as u32];
     let (mut store, mut screen) = begin(&mut machine).expect("something is missing on the disk");
     ami_sound::start();

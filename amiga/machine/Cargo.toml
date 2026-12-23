@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+# The hard disk image (D6), see src/hdf.rs. Only the HDF build has it.
+[features]
+hdf = []
+
 [dependencies]
 ami-contract.workspace = true
 

@@ -103,13 +103,16 @@ def right(steps):
 
 
 def code(machine):
+    # `hdf-a500` and `hdf-aga`: the same sources with the `hdf` feature, the game read from the hard disk image (D6).
+    base = machine.removeprefix("hdf-")
     rust = Path(os.environ.get("AMIGA_RUST") or sys.exit("AMIGA_RUST is not set, see the head of make.py"))
     work = TARGET / "code" / machine
     work.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, RUSTC=str(rust / "bin" / f"rustc{EXE}"), CARGO_TARGET_DIR=str(TARGET / "amiga"))
     # The way to the sources must not get into the program: it would differ from machine to machine.
     env["RUSTFLAGS"] = f"--remap-path-prefix={HOME}= --remap-path-prefix={rust}=rust -Zlocation-detail=line"
-    more = ["--features", "aga"] if machine == "aga" else []
+    features = (["aga"] if base == "aga" else []) + (["hdf"] if base != machine else [])
+    more = ["--features", ",".join(features)] if features else []
     run(rust / "bin" / f"cargo{EXE}", "rustc", "-p", "ami-game", "--release", "--target", HOME / "amiga.json", "-j",
         os.environ.get("AMIGA_JOBS", "2"), "-Zbuild-std=core,compiler_builtins", "-Zbuild-std-features=compiler-builtins-mem",
         "-Zjson-target-spec", *more, cwd=HOME, env=env)
@@ -122,7 +125,7 @@ def code(machine):
     run(os.environ.get("AMIGA_IR2C") or sys.exit("AMIGA_IR2C is not set"), text, "-o", c)
     out = HOME / "made" / f"{machine}.s"
     steps = work / "steps.txt"
-    run(tool("AMIGA_GCC", "m68k-amiga-elf-gcc"), *MACHINES[machine], *FLAGS, f"-fdump-rtl-reload={steps}", "-S", c, "-o", out)
+    run(tool("AMIGA_GCC", "m68k-amiga-elf-gcc"), *MACHINES[base], *FLAGS, f"-fdump-rtl-reload={steps}", "-S", c, "-o", out)
     right(steps)
     lines = [l for l in out.read_text().splitlines() if not l.startswith(("\t.file", "\t.ident", "#", "|"))]
     out.write_text(f"| Made by make.py from sources with this stamp: {stamp()}\n" + "\n".join(lines) + "\n", newline="\n")
