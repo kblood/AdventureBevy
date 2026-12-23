@@ -64,3 +64,111 @@ Nothing for web yet: no workflow, no build, no run. CI status for web: none **[C
 
 The web thread (`…delegate-task:586c9e7f-057a-4f64-ba1f-8e4d2d19523a`) was **not read** by the research agent. Its
 design, faults, half-finished work and CI runs are missing here. The web agent must read it first.
+
+
+---
+
+## Takeover: plan of the web agent (Haiku, 2026-12-23)
+
+Owner: the WEB agent (Haiku, from 2026-12-23). Branch `try/editor`. Public documentation goes to `docs/WEB.md` once the
+first version works; this file is the working plan and the state of each task.
+
+Goal: the editor can write a folder that plays a story in a browser. CI builds the wasm32 player once; packing only copies
+files. The folder works on any plain static server, also under a sub-path. Story and assets load over HTTP (or from one
+packed file, later). Saves stay in the browser. Sound starts after a click. The picture scales to the window. The download
+is as small as possible (sizes measured and written here). CI tests it in a headless browser with no sound, and the
+screenshots are looked at.
+
+## Handover
+
+- The research draft above (e521669) is kept unchanged; this plan builds on it. Its "not read" note is answered: the web
+  thread (delegated task 586c9e7f) was read. It ran five reads, was interrupted, and left no files and no commits. Its last
+  note: "Owner: Haiku from now on". Nothing from it is reused.
+- Other agents share this checkout: the editor (crates/adv-editor, crates/adv-edit) and a C64 lane (c64/). Rules: stay on
+  `try/editor`, commit only own paths with explicit pathspecs, no force push, no reset/stash/checkout.
+
+## What exists (verified by reading)
+
+- Root package `adventure-bevy` (src/main.rs): native entry. Reads args, finds the story folder with `open::find`, reads
+  `.adv` files with `open::story` (std::fs), then calls `adv_view::show::run(Options)`. Uses `adv_editor` (features `window`).
+- Workspace `crates/*` (adv-contract, adv-core, adv-script, adv-view, adv-editor, adv-edit). Bevy is pinned `=0.20.1` in the
+  root Cargo.toml with `default-features = false` and an explicit feature list (includes `bevy_audio`, `vorbis`, `wav`).
+- `crates/adv-view/src/show/mod.rs` `run()`: `DefaultPlugins` with `AssetPlugin { file_path: assets }`; a primary window with a
+  fixed resolution and `scale_factor_override 1.0`; `Art::new(assets)` then `art.lay_folder_over(over)`.
+  `Options { story, warnings, assets, over, own, settings, kept, size, seed, shots }`.
+- `crates/adv-view/src/art.rs`: every picture, sheet, model length and sound is read through `Art::bytes` (in-memory map
+  `over` first, then `std::fs::read` in `folder`). `Art::lay_over(BTreeMap<String, Arc<[u8]>>)` is public. Sounds become
+  `AudioSource { bytes }` from memory (show/sound.rs), so audio already works from bytes.
+  `find_looks` and `lay_folder_over` read directories with std::fs; `find_looks` already understands `over` entries.
+- `crates/adv-view/src/lamps.rs` `read(folder, room)`: reads `lights.json` with std::fs (the only other direct read).
+- `crates/adv-view/src/play.rs` save/load: `std::fs::write`/`read_to_string` under `file()` in the `own` folder.
+- `crates/adv-view/src/open.rs`: `find`, `assets`, `log` (append to `log.txt`), `story(folder)` (read_dir + read),
+  `own_folder()` (env vars), `Settings::read/write` (`settings.txt`). All std::fs.
+- `show/space.rs` loads `actors/<look>/model.glb` through Bevy's AssetServer, relative to `file_path`. On wasm32 Bevy 0.20.1
+  uses `HttpWasmAssetReader` (registry: `bevy_asset-0.20.1/src/io/source.rs:482`), so models come over HTTP.
+- Bevy 0.20.1 has a `webgl` feature (bevy_internal `webgl = [...]`, `bevy_render` → `wgpu/webgl`). `webgpu` also exists;
+  we use `webgl` so headless Chrome with SwiftShader works.
+- `c64/` and `amiga/` are separate workspaces with their own Cargo.lock. `c64` uses `adv-view` with
+  `default-features = false`. A change to adv-view's dependencies changes `c64/Cargo.lock`: say so when it happens.
+- `.github/workflows/build.yml`: `rules` (tests), `amiga-tools`, `check` (`cargo check --workspace`), `pictures`, `windows`.
+  No wasm job yet.
+- No `web/` directory, no wasm target, no wasm-bindgen anywhere yet.
+
+## Decisions
+
+1. **Separate package `web/`** (package `adventure-web`), with its own `[workspace]` and its own `Cargo.lock`, like `c64/`
+   and `amiga/`. The root workspace and the root Cargo.lock stay as they are. Bevy and the wasm-bindgen parts are
+   `cfg(target_arch = "wasm32")` dependencies, so the packer part of `web/` compiles natively in seconds without Bevy.
+2. **Story and assets in memory.** The browser loader fetches the story `.adv` files and the asset files (from the manifest
+   written by the packer) and hands them to wasm as a map of path → bytes. Story text goes to `adv_script::parse`;
+   assets go to `Art::lay_over`. This reuses the existing `over` mechanism, so no synchronous HTTP is needed.
+   Bevy's own AssetServer still loads the `.glb` models over HTTP from `assets/`.
+3. **Storage shim** in adv-view (`store.rs`): std::fs on native; `localStorage` on wasm, keyed by the virtual path.
+   Used for `log.txt`, `settings.txt`, and saved games. This needs `web-sys` as a wasm32-only dependency of adv-view.
+   Root and c64 Cargo.lock change when that lands; say so.
+4. **Sound after a click.** `index.html` shows a "Begin" button. The wasm module is loaded but `start()` is only called
+   from the click handler, so the AudioContext is created inside a user gesture.
+5. **Scaling.** Window `fit_canvas_to_parent: true` and a full-window canvas. Check on two viewport sizes in CI.
+6. **Packing** (`web/src/pack.rs`, std only): writes `index.html`, `player.js` and `player_bg.wasm` (copied from the CI
+   artifact), `story/`, `assets/`, `manifest.json` (every file with its size), `LICENSE-MIT`, `LICENSE-APACHE`,
+   `CREDITS.md`. All URLs relative (`./`), so the folder works under any sub-path. The editor calls the function; the CLI is
+   `cargo run --manifest-path web/Cargo.toml --bin pack -- <story> <out> --player <dir>`.
+7. **Size.** `profile.release` in web/: `opt-level = "s"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip`.
+   Then `wasm-opt -Oz` in CI. Gzip and Brotli sizes are measured and reported (the server may compress).
+
+## Tasks (small, in order; one commit each, then push, check CI, update this file)
+
+Status: `todo` / `doing` / `done` (commit) / `blocked`.
+
+| # | Task | Files | Check | Status |
+|---|------|-------|-------|--------|
+| T1 | Write this plan; commit and push | docs/work/WEB.md | pushed to try/editor | done (see log) |
+| T2 | `web/` skeleton: Cargo.toml (own workspace, wasm-only deps, release profile), src/lib.rs stub, Cargo.lock copied from the root and refreshed with `cargo metadata` (no compile) | web/Cargo.toml, web/Cargo.lock, web/src/lib.rs | `cargo metadata --locked` in web/ succeeds; CI `web` workflow builds nothing yet | todo |
+| T3 | adv-view `store.rs`: `read(path) -> Option<String>`, `write(path, text)`, `append(path, line)`; std::fs natively; localStorage on wasm (web-sys, wasm32 only) | crates/adv-view/src/store.rs, src/lib.rs (mod line), crates/adv-view/Cargo.toml, Cargo.lock | `cargo test -p adv-view --no-default-features` (CI `rules`) | todo |
+| T4 | Use `store` in open.rs (log, Settings read/write) and play.rs (save/load). Native behaviour unchanged | crates/adv-view/src/open.rs, play.rs | `cargo test -p adv-view --no-default-features`; CI `rules` | todo |
+| T5 | In-memory story: `open::story_from(files: Vec<(String, String)>)` next to `open::story`; `lamps::read` takes the Art (in-memory first) instead of a folder | crates/adv-view/src/open.rs, lamps.rs, show/space.rs | `cargo test -p adv-view --no-default-features`; CI `rules` | todo |
+| T6 | `show::Options` gets `memory: Option<BTreeMap<String, Arc<[u8]>>>` for the wasm start: `Art::lay_over(memory)` when set; native passes None | crates/adv-view/src/show/mod.rs | CI `pictures` still passes (native shots unchanged) | todo |
+| T7 | Window on wasm: `fit_canvas_to_parent`, canvas id, no `WinitPlugin` shot path; behind `cfg(target_arch = "wasm32")` | crates/adv-view/src/show/mod.rs | `cargo check --workspace` (CI `check`) | todo |
+| T8 | web/src/lib.rs (wasm32): `#[wasm_bindgen] pub fn start(story: JsValue, files: JsValue) -> Result<(), JsValue>`: parses the story, builds Options, calls `show::run` | web/src/lib.rs | CI `web`: `cargo build --release --target wasm32-unknown-unknown --locked` | todo |
+| T9 | web/src/pack.rs (std only): write the folder described in decision 6; manifest; relative URLs | web/src/pack.rs, web/src/bin/pack.rs | `cargo test` in web/ (native, no Bevy); a generated folder checked by unit test | todo |
+| T10 | web/index.html + web/loader.js: fetch manifest and files, "Begin" button, error text, full-window canvas, relative URLs | web/index.html, web/loader.js | CI headless test (T13) | todo |
+| T11 | `.github/workflows/web.yml`: build the wasm once (`wasm-bindgen-cli` version read from web/Cargo.lock; `wasm-opt -Oz`), upload `player` artifact; sizes in the job summary | .github/workflows/web.yml | workflow run green on try/editor | todo |
+| T12 | Headless test: puppeteer-core with the runner's Chrome, `--mute-audio`, SwiftShader WebGL; load under `/` and under `/sub/`; click Begin; wait for the first picture; screenshots at two sizes; fail on console errors | web/test/*.mjs, web.yml | CI green; screenshots looked at (Read) and described in this file | todo |
+| T13 | CLI and editor hook: `AdventureBevy --web <story> <out>` in src/main.rs calls the packer; root Cargo.toml gets a path dependency on `web` (root Cargo.lock changes: say so) | src/main.rs, Cargo.toml, Cargo.lock | `cargo check --workspace` (CI `check`) | todo |
+| T14 | Size: measure wasm, wasm-opt, gzip, Brotli; write the numbers here and in docs/WEB.md | docs/work/WEB.md | numbers from the CI job summary | todo |
+| T15 | docs/WEB.md: the folder, how to serve it, sub-paths, saves, sound, the function and the CLI | docs/WEB.md | read through once | todo |
+| T16 (later) | One packed file: `story.pack` with story + assets, read by the loader; Bevy `.glb` from the pack | web/, adv-view | CI headless test on the packed folder | todo |
+
+## Risks (unverified until CI runs)
+
+- Bevy 0.20.1 on wasm32 with the `webgl` feature may need extra features or fail to build (getrandom needs the `wasm_js`
+  backend on wasm32; check the lock and the first build log).
+- The `HttpWasmAssetReader` root is relative to the document: a sub-path URL without a trailing slash resolves wrongly.
+  Serve `index.html` at a URL ending in `/`; the test covers `/sub/`.
+- WebGL in headless Chrome uses SwiftShader and is slow; the first picture can take long. Timeouts in the test are generous.
+- Audio: Bevy's wasm audio goes through rodio/WebAudio; the test runs with `--mute-audio` and checks no error.
+- Synchronous reads elsewhere in adv-view that were not found yet would panic on wasm; the build and the test will show them.
+
+## Log
+
+- 2026-12-23: T1 plan written from the reads above (see the commit that adds this file).
