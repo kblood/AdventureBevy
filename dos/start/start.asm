@@ -97,7 +97,10 @@ start:
         call modex_init                 ; Mode X, 320 x 240, in real mode
         RMARK 'M'
         RMARK 'E'
-        xor ax, ax                      ; AX = 0: the client is 16-bit until the code below switches it
+        ; AX = 1: a 32-bit client. CWSDPMI's entry tests bit 0 and refuses AX = 0 ("16-bit DPMI unsupported.", exit 4C01).
+        ; Its client CODE descriptor is always 16-bit (base = our CS * 16), so the code after the call stays 16-bit; the data and
+        ; stack descriptors are 32-bit, and the 32-bit code below gets its own descriptor and a far jump.
+        mov ax, 1
         call far [entry_off]            ; to protected mode, and back here
         jmp pm16
 
