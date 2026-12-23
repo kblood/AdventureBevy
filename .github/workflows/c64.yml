@@ -68,9 +68,8 @@ jobs:
       - name: The whole story
         run: |
           cd /tmp/play && timeout 900 python3 "$GITHUB_WORKSPACE/c64/test/drive.py" story.crt "$GITHUB_WORKSPACE/c64/target-player/player.sym" orders.txt pictures > told 2>&1 && ok=0 || ok=$?
+          cp told told.txt; python3 "$GITHUB_WORKSPACE/c64/test/show.py" told.txt
           cat told; tail -20 vice.log
-          echo "::notice title=play::$(head -c 3000 told | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
-          [ $ok = 0 ] || echo "::notice title=vice::$(tail -c 1500 vice.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
           exit $ok
       - if: always()
         run: cd /tmp/play && python3 "$GITHUB_WORKSPACE/c64/test/show.py" pictures/99-fault.png pictures/02-title.png
