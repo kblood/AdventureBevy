@@ -2,7 +2,7 @@ name: dos
 on:
   push:
     branches: [main, "try/**"]
-    paths: ["dos/**", "docs/DOS.md", ".github/workflows/dos.yml"]
+    paths: ["dos/**", "story/**", "assets/**", "crates/**", "docs/DOS.md", ".github/workflows/dos.yml"]
   workflow_dispatch:
 concurrency:
   group: dos-${{ github.ref }}
@@ -39,3 +39,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-card, path: dos-out, if-no-files-found: ignore }
+
+  # The packer: its tests, then the start room of story/first as ROOM.BIN and a PNG to look at. Only Rust, no emulator here.
+  room-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: dos, workspaces: dos }
+      - run: cd dos && cargo test --locked --no-fail-fast
+      - name: Pack the start room of story/first
+        run: |
+          mkdir -p dos-out
+          cd dos && cargo run --locked -p dos-pack -- room ../story/first ../assets ../dos-out/ROOM.BIN --preview ../dos-out/room.png
+          ls -l ../dos-out
+      - uses: actions/upload-artifact@v4
+        with: { name: dos-room, path: dos-out }

@@ -15,3 +15,5 @@ the old lamp room in space (`art/space`), small things and the light of the lamp
 the shed, the lamp room, Barnaby, Odile, the icons and the painted look of Nell (`raw` pictures in `art/rooms`, `art/actors`, `art/icons`, `art/tries/painted`).
 
 The Commodore 64 cartridge: the player in `c64/player.bin` is made with llvm-mos, and only its small runtime (Apache-2.0 with the LLVM exception) ends up in it. `c64-sound` reads `.ogg` with `lewton`, which uses `ogg` (both as above; not in the cartridge). Only used to test, never shipped: VICE (GPL) in CI. No Commodore ROM is in the repository.
+
+The DOS build: DOSBox 0.74 (GPL 2.0), installed from Ubuntu's package in CI only, runs the DOS test programs headless with no sound. Never shipped, never on the owner's PC.
