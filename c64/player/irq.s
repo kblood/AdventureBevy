@@ -394,7 +394,7 @@ end:
 	ora #$81
 5:	sta $d015
 
-	; 50 ticks a second
+	; 50 ticks a second; the sounds are written for as many
 	lda is_pal
 	bne 6f
 	dec sixth
@@ -403,9 +403,10 @@ end:
 	sta sixth
 	bne 7f
 6:	inc ticks
-	bne 7f
+	bne 8f
 	inc ticks+1
-7:	jsr sound_frame
+8:	jsr sound_frame
+7:
 
 	lda #0
 	sta event

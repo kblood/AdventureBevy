@@ -1,6 +1,6 @@
 """Plays the cartridge in VICE as somebody at the machine would: puts the pointer somewhere, clicks, looks into the memory what came of it.
 
-    python drive.py story.crt player.sym orders.txt pictures/
+    python drive.py story.crt player.sym orders.txt pictures/ [ntsc]
 
 The orders are those of `c64-pack --orders`:
     page 1             waits until this page is open (0: none)
@@ -104,10 +104,10 @@ def roms(to):
 
 
 class Vice:
-    def __init__(self, crt, roms, port=6510, more=("+sound", "-warp")):
+    def __init__(self, crt, roms, port=6510, more=("+sound", "-warp"), system="-pal"):
         self.log = open(f"vice-{port}.log", "w")
         args = ["xvfb-run", "-a", "x64sc", "-default", "-kernal", roms / "kernal", "-basic", roms / "basic", "-chargen", roms / "chargen"]
-        args += ["-drive8type", "0", *more, "-pal", "-binarymonitor", "-binarymonitoraddress", f"ip4://127.0.0.1:{port}"]
+        args += ["-drive8type", "0", *more, system, "-binarymonitor", "-binarymonitoraddress", f"ip4://127.0.0.1:{port}"]
         self.process = subprocess.Popen([*map(str, args), "-cartcrt", str(crt)], stdout=self.log, stderr=self.log)
         for _ in range(100):
             try:
@@ -374,7 +374,7 @@ def main():
     folder.mkdir(exist_ok=True)
     roms(folder)
     at = {p[2]: int(p[0], 16) & 0xFFFF for p in (line.split() for line in symbols.read_text().splitlines()) if len(p) == 3}
-    vice = Vice(crt.absolute(), folder)
+    vice = Vice(crt.absolute(), folder, system="-ntsc" if "ntsc" in sys.argv[5:] else "-pal")
     begin, done, nr, line = time.time(), 0, 0, ""
     p = None
     try:
