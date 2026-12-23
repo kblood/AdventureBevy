@@ -37,6 +37,6 @@ sound off, Help shows the keys.
   `fs-uae --amiga_model=A500 --floppy_drive_0=gannet.adf` or `--amiga_model=A1200 --floppy_drive_0=gannet.adf`. Exact speed, not the fastest one.
 
 A Kickstart ROM belongs to a real Amiga or is bought; there is none here. The whole story was played on emulated machines with the free ROM of AROS. On a MiSTer
-the disk starts and plays with Kickstart 1.3 as an A500 and 3.0 as an A1200. Nobody has tried it on a real Amiga yet. How they are made: `docs/AMIGA.md`.
+it was played to the end as an A1200 with Kickstart 3.1; with 3.0, and with 1.3 as an A500, it starts and plays. Nobody has tried it on a real Amiga yet. How they are made: `docs/AMIGA.md`.
 
 Code: MIT or Apache-2.0. Art and story: CC0-1.0.

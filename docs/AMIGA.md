@@ -14,8 +14,8 @@ same chance must give the same game. The story files and the pictures of the PC 
 | Disk | one for both | the same |
 
 What works: the whole story from the title to the end, played by mouse on both emulated machines on GitHub for every push (see "Tests"), with saving, switching
-off and going on. On a MiSTer (the machine rebuilt in a chip) the same disk starts with Kickstart 1.3 as an A500 and with 3.0 as an A1200, and people walk and talk there.
-**Not seen yet:** a real Amiga, and the whole story with a real Kickstart.
+off and going on. On a MiSTer (the machine rebuilt in a chip) the same disk starts with Kickstart 1.3 as an A500 and with 3.0 and 3.1 as an A1200. As an A1200 with 3.1 the whole story was played there to the end, and games saved on one machine went on on the other, both ways.
+**Not seen yet:** a real Amiga, and the whole story as an A500 with a real Kickstart. **Known:** with Kickstart 1.3 a short press of F10 (the page with numbers) was missed the first time in three of three tries; again, or held longer, it comes. Other keys were not missed.
 
 ## How it is built
 ```
@@ -157,7 +157,7 @@ each with the place of the pointer at that moment; keys come from a handler of i
 KB of 1024 bytes. Measured on the emulated machine with a program of 32 KB: the game gets 484 KB chip and 467 KB other (`a500`)
 and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). The game itself has 128 and 134 KB.
 `e` is an estimate. **Free in the game** at the quay with every part in memory: `a500` 97 KB chip and 110 other, `aga` under AROS 7 and 100. With Kickstart 1.3 on a MiSTer the
-`a500` has 90 and 94. A sound for which there is no chip memory goes into the other, if the chips can read that too, as under AROS on an A1200. What finds no place is read when it is needed (`game/src/store.rs`).
+`a500` has 67 to 90 and 94 (the system does not always leave the same), the `aga` with 3.1 has 227 and 465. A sound for which there is no chip memory goes into the other, if the chips can read that too, as under AROS on an A1200. What finds no place is read when it is needed (`game/src/store.rs`).
 
 | Chip memory | `a500` | `aga` |
 |---|---|---|
