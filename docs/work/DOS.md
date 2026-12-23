@@ -115,5 +115,5 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
 | Task | State | CI run | Pictures |
 |---|---|---|---|
 | 1 Docs | done, pushed 1592cf2 | none (no workflow) | none |
-| 2 Test card | written, pushed for CI; CI run pending | pending | pending |
+| 2 Test card | done: CI run `51395244652` (job `card`, commit f5d716a) green; `shot.py` passed every pixel and palette entry | 51395244652 | artifact `dos-card`: `card.png` looked at: room bars on rows 0 to 179, 16-step ramp in the panel |
 | 3 to 15 | not started | none | none |

@@ -49,5 +49,6 @@ The editor reads `ok`, `faults` and `warnings`; codes are fixed strings, texts a
 
 ## How it is checked
 
-Nothing yet. The plan is in [work/DOS.md](work/DOS.md): a test card first, then one room, then the whole story, then
-sound. Each step is checked in `.github/workflows/dos.yml`.
+The test card runs on GitHub (`.github/workflows/dos.yml`, job `card`): it is built with NASM, run in DOSBox with no window
+and no sound, and every pixel and palette entry is checked. Run 51395244652 passed. The packer and the game come next, as
+listed in [work/DOS.md](work/DOS.md).
