@@ -74,7 +74,7 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
 
     // The home bank: the tables that the player looks at all the time, and at its end where those are.
     let words = words::make(story, &packed, &mut banks, &mut told)?;
-    let people = people::make(story, &packed.names, &mut art, &mut banks, &mut told)?;
+    let people = people::make(story, &packed.names, &mut art, &mut banks, &mut told, assets)?;
     let rooms = rooms::make(story, &packed.names, &mut art, &mut banks, &mut told)?;
     let sounds = sounds::make(&packed.names, assets, &mut banks, &mut told)?;
     let mut home = vec![];

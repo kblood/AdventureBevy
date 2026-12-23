@@ -7,23 +7,37 @@ use crate::{
 };
 use adv_contract::Story;
 use adv_view::{
-    art::{Art, frame},
+    art::{Art, Figure, frame, read_sheet},
     pixels::Pic,
 };
 use ami_pack::{pictures::acts, story::Names};
-use std::collections::HashMap;
+use std::{collections::HashMap, path::Path};
+
+/// A folder `c64` beside an actor's pictures (`actors/<folder>/c64`), with its own `sheet.json` and `sheet.png`, is used for the C64 in
+/// place of them: drawn by hand, as the rooms are not. Nothing else is read from it.
+fn hand_made(assets: &Path, name: &str) -> Res<Option<Figure>> {
+    let dir = assets.join("actors").join(name).join("c64");
+    if !dir.join("sheet.json").is_file() {
+        return Ok(None);
+    }
+    let sheet = read_sheet(&std::fs::read(dir.join("sheet.json"))?).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let pic = Pic::load(&dir.join("sheet.png"))?;
+    Ok(Some(Figure { pic, sheet, ..Figure::default() }))
+}
 
 /// For each actor a word: where their clips are, from the beginning of this table; then the clips, ended by 255, then the order of the
 /// pictures. A clip: its number, facing (front, back, left, right), pictures, whether it goes round, rate (pictures a tick, or for
 /// `walk` one dot of the way, in 1/65536), where its order begins. The order has for each picture its bank, address, and where its corner
 /// lies, seen from the foot.
-pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told: &mut Told) -> Res<Vec<u8>> {
+pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told: &mut Told, assets: &Path) -> Res<Vec<u8>> {
     let mut heads = Bytes::default();
     let mut rest = Bytes::default();
     let base = names.actors.len() * 2;
     let (mut known, mut bytes): (HashMap<Vec<u8>, Place>, _) = (HashMap::new(), 0);
     for actor in &names.actors {
-        let f = art.figure(story, actor);
+        let made = art.figure(story, actor);
+        let hand = hand_made(assets, &made.name)?;
+        let f: &Figure = hand.as_ref().unwrap_or(&*made);
         let sheet = &f.sheet;
         let mut clips = Bytes::default();
         let mut order = Bytes::default();
