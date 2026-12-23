@@ -249,10 +249,23 @@ jobs:
           timeout 300 ./start-game.sh --shots "$check/game.txt" --out "$check/game"
           test "$(stat -c %s "$check/game/linux-game.png")" -gt 20000
           printf 'shot linux-built-game\n' > "$check/built.txt"
-          (cd "$check/editor/build/first-linux" && timeout 300 "./The Lamp at Gannet Point" --shots "$check/built.txt" --out "$check/built")
+          set +e
+          (cd "$check/editor/build/first-linux" && timeout 300 "./The Lamp at Gannet Point" --shots "$check/built.txt" --out "$check/built") > "$check/built.log" 2>&1
+          code=$?
+          set -e
+          echo "built game exit code: $code"
+          cat "$check/built.log"
+          ls -la "$check/built" "$check/editor/build/first-linux" || true
+          cat "$HOME/.local/share/AdventureBevy/log.txt" || true
+          test "$code" = 0
           test "$(stat -c %s "$check/built/linux-built-game.png")" -gt 20000
       - uses: actions/upload-artifact@v4
         with: { name: AdventureBevy-linux, path: AdventureBevy-linux.tar.gz }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: linux-package-check, path: "${{ runner.temp }}/check/**/*.png", if-no-files-found: ignore }
+        with:
+          name: linux-package-check
+          path: |
+            ${{ runner.temp }}/check/**/*.png
+            ${{ runner.temp }}/check/*.log
+          if-no-files-found: ignore
