@@ -1,3 +1,0 @@
-# Gannet Quay, the walkway: a click at the right, then a click at the left. The hero walks to each.
-go 300 165
-go 40 165

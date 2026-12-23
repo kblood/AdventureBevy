@@ -145,36 +145,21 @@ jobs:
         with: { shared-key: dos, workspaces: dos }
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
-      - name: "Walk the hero across the quay: pack the frames and the orders, assemble the player"
+      - name: "Walk the hero: pack the room and the hero, assemble the player, copy the orders"
         run: |
-          mkdir -p dos-run dos-out
-          (cd dos && cargo run --locked -q -p dos-pack -- walk ../story/first ../assets ../dos/walk/clicks.txt ../dos-run)
+          mkdir -p dos-run dos-out/walk
+          (cd dos && cargo run --locked -q -p dos-pack -- walk ../story/first ../assets ../dos-run)
           nasm -f bin -i dos/lib/ dos/walk/walk.asm -o dos-run/WALK.COM
-          cat dos-run/ORDERS.TXT
+          cp dos/walk/orders.txt dos-run/ORDERS.TXT
+          cp dos/walk/orders.txt dos-out/walk/
       - name: Play the orders in DOSBox, one run, without window or sound
         run: |
-          rm -f dos-run/S[0-9][0-9][0-9].RAW
+          rm -f dos-run/S[0-9][0-9][0-9].RAW dos-run/SHOTS.BIN dos-run/TIMING.BIN
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 300 dosbox -exit \
             -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "WALK.COM" -c "exit"
           ls dos-run
-      - name: Check every frame dot by dot, make the pictures
-        run: |
-          mkdir -p dos-out/walk
-          failed=""
-          for frame in dos-run/F[0-9][0-9][0-9].BIN; do
-            n=$(basename "$frame" .BIN)
-            n=${n#F}
-            test -s "dos-run/S$n.RAW" || { echo "frame $n: no picture"; failed="$failed $n"; continue; }
-            set +e
-            python3 dos/ci/shot.py "dos-run/S$n.RAW" "dos-out/walk/S$n.png" "$frame" "dos-run/G$n.BIN"
-            code=$?
-            set -e
-            echo "frame $n: check exit $code"
-            if [ "$code" -ne 0 ]; then failed="$failed $n"; fi
-          done
-          cp -v dos-run/ORDERS.TXT dos-out/walk/
-          echo "failed:${failed:- none}"
-          test -z "$failed"
+      - name: "Check the walk dot by dot and its frame rate, make the pictures"
+        run: python3 dos/ci/walk_check.py dos-run dos/walk/orders.txt dos-out/walk
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-walk, path: dos-out, if-no-files-found: ignore }

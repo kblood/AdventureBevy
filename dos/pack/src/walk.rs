@@ -2,15 +2,15 @@
 //! plays it: before each step the game is let to settle, the step is done, the game settles again, and then the room the hero is in
 //! is drawn, unless that picture of that room is drawn already.
 
-use crate::palette::{dac_bytes, indices, pack, palette_for};
+use crate::palette::{KEY_INDEX, index_of, pack, palette_for};
 use crate::{ROOM_HIGH, Res, WIDE};
-use adv_contract::{Input, Story};
+use adv_contract::{Facing, Input, Layer, Spot, Story};
 use adv_core::Game;
 use adv_script::{Step, parse_steps};
 use adv_view::{
     art::Art,
     flat::{self, Eye},
-    pixels::Pic,
+    pixels::{Ink, Pic, ink},
 };
 use std::{path::Path, sync::Arc};
 
@@ -124,84 +124,100 @@ fn record(out: &mut Vec<State>, story: &Story, game: &Game, art: &mut Art, line:
     Ok(())
 }
 
-/// Ticks between two frames of a walk: 5 ticks is a tenth of a second, the rate the DOS player aims at.
-const FRAME_EVERY: u32 = 5;
+/// The hero's cell in a sprite: 64 dots across and 80 down, its feet at (32, 78) in it.
+pub const CELL_W: usize = 64;
+pub const CELL_H: usize = 80;
+const FOOT: (i32, i32) = (32, 78);
+/// Poses for each facing: the stand, then eight of the walk.
+pub const POSES: usize = 9;
+/// The colour `flat::draw_more` starts every picture with: where the hero is not, the cell has the key.
+const BACK: Ink = ink(0x05050c);
 
-/// A walk as frames for the DOS player. Frame `n` is `F{n}.BIN`: the room as `ROOM.BIN` holds it, with one palette for the whole
-/// walk, and `G{n}.BIN`: its panel as `PANEL.BIN` holds it. `orders` is `ORDERS.TXT`: a note line `#` for each `go` step and a line
-/// `F{n}` for each frame, in order.
-pub struct Walk {
-    pub room: String,
-    pub frames: Vec<(Vec<u8>, Vec<u8>)>,
-    pub orders: String,
+/// What the DOS player needs of a room and its hero: the room without the hero, its panel, the hero's cells (facing right, then
+/// left; each the stand and then the walk; index `facing * POSES + pose`; key where no hero), and the walk area with the hero's start:
+/// `[x0, y0, x1, y1, hero x, hero y]`.
+pub struct Parts {
+    pub room: Pic,
+    pub panel: Pic,
+    pub cells: Vec<u8>,
+    pub area: [u16; 6],
 }
 
-/// The picture of the room the hero is in, and its panel, at `elapsed` seconds. The walk must stay in one room.
-fn picture(story: &Story, game: &Game, art: &mut Art, elapsed: f32, room_name: &str) -> Res<(Pic, Pic)> {
-    let scene = game.scene();
-    if scene.room.to_string() != room_name {
-        return Err(format!("the walk leaves the room `{room_name}` for `{}`", scene.room).into());
-    }
-    let room = story.rooms.get(&scene.room).ok_or_else(|| format!("no room `{}`", scene.room))?;
-    let mut picture = Pic::new(WIDE as i32, ROOM_HIGH as i32);
-    let eye = Eye { x: flat::wanted_x(room, &scene), clock: elapsed, zoom: 1 };
-    flat::draw(&mut picture, story, &scene, art, eye);
-    Ok((picture, crate::panel::draw(story, &scene)))
-}
-
-/// Plays a script of `go` steps (the walkthrough's syntax; a `#` line is a note) and records a frame every `FRAME_EVERY` ticks while
-/// the hero walks, and one when each walk ends. The first frame is the room as the story begins it.
-pub fn frames(story: Story, assets: &Path, script: &str) -> Res<Walk> {
+/// The parts of the room the story begins in, with its hero.
+pub fn parts(story: Story, assets: &Path) -> Res<Parts> {
     let story = Arc::new(story);
-    let mut game = Game::new(story.clone(), 1);
+    let game = Game::new(story.clone(), 1);
     let mut art = Art::new(assets);
-    let room_name = game.scene().room.to_string();
-    let mut elapsed = 0.0f32;
-    let mut pictures: Vec<(Pic, Pic)> = vec![picture(&story, &game, &mut art, elapsed, &room_name)?];
-    let mut orders = String::from("F000\n");
-    for (nr, text) in script.lines().enumerate() {
-        let line = nr + 1;
-        let trimmed = text.trim();
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
+    let scene = game.scene();
+    let room = story.rooms.get(&scene.room).ok_or_else(|| format!("no room `{}`", scene.room))?;
+    let hero =
+        scene.actors.iter().find(|a| a.id == scene.hero).cloned().ok_or_else(|| format!("the hero `{}` is not in the room", scene.hero))?;
+
+    let mut without = scene.clone();
+    without.actors.retain(|a| a.id != scene.hero);
+    let mut room_pic = Pic::new(WIDE as i32, ROOM_HIGH as i32);
+    flat::draw(&mut room_pic, &story, &without, &mut art, Eye { x: flat::wanted_x(room, &scene), clock: 0.0, zoom: 1 });
+    let panel = crate::panel::draw(&story, &scene);
+    let palette = palette_for(&room_pic, &panel);
+
+    // The hero alone, on the picture's back colour, with its feet at (100, 100): the cell is cut out round that.
+    let pace = art.figure(&story, &hero.id).sheet.pace;
+    let mut cells = Vec::with_capacity(2 * POSES * CELL_W * CELL_H);
+    for facing in [Facing::Right, Facing::Left] {
+        for pose in 0..POSES {
+            let mut actor = hero.clone();
+            actor.at = Spot { x: 100.0, y: 100.0 };
+            actor.facing = facing;
+            let t = (pose.max(1) - 1) as f32 * 0.1;
+            if pose == 0 {
+                actor.clip = "stand".into();
+                actor.clip_time = 0.0;
+                actor.stride = 0.0;
+            } else {
+                actor.clip = "walk".into();
+                actor.clip_time = t;
+                actor.stride = t * pace;
+            }
+            let mut alone = scene.clone();
+            alone.actors = vec![actor];
+            let mut pic = Pic::new(WIDE as i32, ROOM_HIGH as i32);
+            flat::draw_more(&mut pic, &story, &alone, &mut art, Eye { x: 0.0, clock: 0.0, zoom: 1 }, 0.0, &|_: &Layer| false);
+            cells.extend(cell_of(&pic, &palette)?);
         }
-        let parsed = parse_steps(text).map_err(|f| format!("line {line}: {f:?}"))?;
-        let Some((_, step)) = parsed.into_iter().next() else { continue };
-        let Step::Go(at) = step else {
-            return Err(format!("line {line}: the walk script takes `go` steps only").into());
-        };
-        orders.push_str(&format!("# line {line}: {trimmed}\n"));
-        let mut left = REST;
-        while game.busy() && left > 0 {
-            game.tick(TICK);
-            elapsed += TICK;
-            left -= 1;
-        }
-        if !game.try_input(Input::Go(at)) {
-            return Err(format!("line {line}: `{trimmed}` can not be done now").into());
-        }
-        let mut ticks = 0u32;
-        let mut left = REST;
-        while game.busy() && left > 0 {
-            game.tick(TICK);
-            elapsed += TICK;
-            left -= 1;
-            ticks += 1;
-            if ticks % FRAME_EVERY == 0 {
-                pictures.push(picture(&story, &game, &mut art, elapsed, &room_name)?);
-                orders.push_str(&format!("F{:03}\n", pictures.len() - 1));
+    }
+
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for p in room.walk.iter().flatten() {
+        x0 = x0.min(p.x);
+        y0 = y0.min(p.y);
+        x1 = x1.max(p.x);
+        y1 = y1.max(p.y);
+    }
+    if x0 > x1 {
+        return Err(format!("the room `{}` has no walk area", scene.room).into());
+    }
+    let area = [x0 as u16, y0 as u16, x1 as u16, y1 as u16, hero.at.x.round() as u16, hero.at.y.round() as u16];
+    Ok(Parts { room: room_pic, panel, cells, area })
+}
+
+/// One cell cut from a picture of the hero alone: its dots as indices of the palette, the key where the picture has the back colour.
+/// Nothing of the hero may be outside the cell.
+fn cell_of(pic: &Pic, palette: &[[u8; 3]]) -> Res<Vec<u8>> {
+    let (x0, y0) = (100 - FOOT.0, 100 - FOOT.1);
+    for y in 0..pic.h {
+        for x in 0..pic.w {
+            let inside = x >= x0 && x < x0 + CELL_W as i32 && y >= y0 && y < y0 + CELL_H as i32;
+            if !inside && pic.at(x, y) != BACK {
+                return Err(format!("the hero is larger than its cell (dot {x}, {y})").into());
             }
         }
-        pictures.push(picture(&story, &game, &mut art, elapsed, &room_name)?);
-        orders.push_str(&format!("F{:03}\n", pictures.len() - 1));
     }
-    // One palette for the whole walk: the first picture's, so that the colours do not change from frame to frame.
-    let palette = palette_for(&pictures[0].0, &pictures[0].1);
-    let mut frames = Vec::with_capacity(pictures.len());
-    for (room, panel) in &pictures {
-        let mut bin = dac_bytes(&palette);
-        bin.extend(indices(&palette, room));
-        frames.push((bin, indices(&palette, panel)));
+    let mut out = Vec::with_capacity(CELL_W * CELL_H);
+    for cy in 0..CELL_H as i32 {
+        for cx in 0..CELL_W as i32 {
+            let px = pic.at(x0 + cx, y0 + cy);
+            out.push(if px == BACK { KEY_INDEX } else { index_of(palette, [px[0], px[1], px[2]]) });
+        }
     }
-    Ok(Walk { room: room_name, frames, orders })
+    Ok(out)
 }

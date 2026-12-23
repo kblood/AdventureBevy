@@ -123,17 +123,20 @@ pub fn write_states(states: &[State], folder: &Path) -> Res<()> {
     Ok(())
 }
 
-/// The frames of a walk for the DOS player: `F{n}.BIN` and `G{n}.BIN` for each frame, and `ORDERS.TXT`.
-pub fn write_walk(walk: &walk::Walk, folder: &Path) -> Res<()> {
-    if walk.frames.len() > 1000 {
-        return Err(format!("{} frames, 1000 at most", walk.frames.len()).into());
+/// The files of the walk for the DOS player: `ROOM.BIN` and `PANEL.BIN` (as `room` writes them), `SPRITE.BIN` (the hero's cells, as
+/// `walk::parts` makes them) and `AREA.BIN` (the walk area and the hero's start: six little-endian words).
+pub fn write_parts(parts: &walk::Parts, folder: &Path) -> Res<()> {
+    let expected = 2 * walk::POSES * walk::CELL_W * walk::CELL_H;
+    if parts.cells.len() != expected {
+        return Err(format!("{} dots of hero cells, {expected} expected", parts.cells.len()).into());
     }
     std::fs::create_dir_all(folder)?;
-    for (n, (room, panel)) in walk.frames.iter().enumerate() {
-        std::fs::write(folder.join(format!("F{n:03}.BIN")), room)?;
-        std::fs::write(folder.join(format!("G{n:03}.BIN")), panel)?;
-    }
-    std::fs::write(folder.join("ORDERS.TXT"), &walk.orders)?;
+    let (bin, panel) = pack(&parts.room, &parts.panel);
+    std::fs::write(folder.join("ROOM.BIN"), &bin)?;
+    std::fs::write(folder.join("PANEL.BIN"), &panel)?;
+    std::fs::write(folder.join("SPRITE.BIN"), &parts.cells)?;
+    let area: Vec<u8> = parts.area.iter().flat_map(|w| w.to_le_bytes()).collect();
+    std::fs::write(folder.join("AREA.BIN"), area)?;
     Ok(())
 }
 
@@ -190,14 +193,18 @@ mod tests {
     }
 
     #[test]
-    fn a_walk_gives_a_frame_for_each_order() {
+    fn the_hero_has_a_cell_for_each_pose() {
         let story = read_story(Path::new("../../story/first")).unwrap();
-        let walk = walk::frames(story, Path::new("../../assets"), "go 300 165\ngo 40 165\n").unwrap();
-        assert!(walk.frames.len() > 4, "a walk across the quay has more than a few frames");
-        assert!(walk.frames.iter().all(|(r, p)| r.len() == BIN_SIZE && p.len() == PANEL_BYTES));
-        let orders: Vec<&str> = walk.orders.lines().filter(|l| l.starts_with('F')).collect();
-        assert_eq!(orders.len(), walk.frames.len());
-        assert_eq!(orders[0], "F000");
+        let parts = walk::parts(story, Path::new("../../assets")).unwrap();
+        assert_eq!(parts.cells.len(), 2 * walk::POSES * walk::CELL_W * walk::CELL_H);
+        let key = palette::KEY_INDEX;
+        assert!(parts.cells.iter().filter(|&&i| i == key).count() > parts.cells.len() / 2, "most of a cell is empty");
+        assert!(parts.cells.iter().any(|&i| i != key), "the hero is drawn in its cells");
+        assert!(parts.area[2] > parts.area[0] && parts.area[3] > parts.area[1], "the walk area has a width and a depth");
+        let (bin, panel) = pack(&parts.room, &parts.panel);
+        assert_eq!(bin.len(), BIN_SIZE);
+        assert_eq!(panel.len(), PANEL_BYTES);
+        assert!(bin[768..].iter().all(|&i| i != key), "the room never uses the key");
     }
 
     #[test]

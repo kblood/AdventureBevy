@@ -2,18 +2,18 @@
 //!
 //!     dos-pack room <story folder> <assets folder> <out.bin> [--preview <out.png>]
 //!     dos-pack rooms <story folder> <assets folder> <walkthrough.txt> <out folder> [--sheet <out.png>]
-//!     dos-pack walk <story folder> <assets folder> <clicks.txt> <out folder>
+//!     dos-pack walk <story folder> <assets folder> <out folder>
 //!
 //! `room` writes the room to `<out.bin>` (ROOM.BIN) and the panel to PANEL.BIN in the same folder. `rooms` writes R###.BIN and
 //! P###.BIN (the panel of the same state) into the out folder, and ROOMS.TXT.
 
-use dos_pack::{Res, draw_start, pack, preview, read_story, sheet, walk, write_states, write_walk};
+use dos_pack::{Res, draw_start, pack, preview, read_story, sheet, walk, write_parts, write_states};
 use std::{path::Path, process::ExitCode};
 
 fn usage() -> ExitCode {
     eprintln!("usage: dos-pack room <story folder> <assets folder> <out.bin> [--preview <out.png>]");
     eprintln!("       dos-pack rooms <story folder> <assets folder> <walkthrough.txt> <out folder> [--sheet <out.png>]");
-    eprintln!("       dos-pack walk <story folder> <assets folder> <clicks.txt> <out folder>");
+    eprintln!("       dos-pack walk <story folder> <assets folder> <out folder>");
     ExitCode::from(2)
 }
 
@@ -55,12 +55,11 @@ fn pack_rooms(story_dir: &str, assets_dir: &str, walkthrough: &str, out: &str, p
     Ok(format!("{} room states written to {out}", states.len()))
 }
 
-fn pack_walk(story_dir: &str, assets_dir: &str, script: &str, out: &str) -> Res<String> {
+fn pack_walk(story_dir: &str, assets_dir: &str, out: &str) -> Res<String> {
     let story = read_story(Path::new(story_dir))?;
-    let text = std::fs::read_to_string(script)?;
-    let walk = walk::frames(story, Path::new(assets_dir), &text)?;
-    write_walk(&walk, Path::new(out))?;
-    Ok(format!("{} frames of {} written to {out}", walk.frames.len(), walk.room))
+    let parts = walk::parts(story, Path::new(assets_dir))?;
+    write_parts(&parts, Path::new(out))?;
+    Ok(format!("the hero in its walk area {:?}, cells and room written to {out}", parts.area))
 }
 
 fn main() -> ExitCode {
@@ -76,7 +75,7 @@ fn main() -> ExitCode {
             _ => None,
         }),
         "walk" => match rest {
-            [story, assets, script, out] => Some(pack_walk(story, assets, script, out)),
+            [story, assets, out] => Some(pack_walk(story, assets, out)),
             _ => None,
         },
         _ => None,

@@ -1,0 +1,21 @@
+# The walk, driven by input in DOSBox (CI copies this to ORDERS.TXT beside WALK.COM).
+# SHOT: a picture S###.RAW and a record in SHOTS.BIN. WAIT n: n frames. CLICK x y: the same as a click of the mouse.
+# KEY L / KEY R: the same as the left and right arrows. KEY E: Esc, the end.
+SHOT
+WAIT 3
+CLICK 300 165
+WAIT 5
+SHOT
+WAIT 60
+SHOT
+CLICK 40 165
+WAIT 60
+SHOT
+KEY R
+WAIT 30
+SHOT
+KEY L
+KEY L
+WAIT 30
+SHOT
+KEY E
