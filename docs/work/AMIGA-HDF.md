@@ -98,6 +98,31 @@ for sizes from 0 to the whole disk and find a corrupted block; the bitmap is che
 Not checked against AmigaDOS: the data sequence number is 1-based (AmigaOS developer documentation; the Linux code is not
 clear); the directory hash is the Linux one. The CI boot in vAmiga with the AROS ROM is the test (T16).
 
+## T15b status: the reader does not fit the one-disk ADF (2026-12-23)
+
+The game side is written but NOT committed: `machine/src/os.rs` (dos.library calls Open, Close, Read, Seek with their
+offsets -30, -36, -42, -66), `machine/src/disk.rs` (`use_hdf`: when `DH0:gannet.adf` opens, reads and seeks go to the file;
+writes, saves and the floppy path are unchanged), `machine/src/lib.rs` (opens dos.library), `game/src/lib.rs` (calls
+`use_hdf` at the start). `make.py code a500 aga` and `make.py check` pass with it locally.
+
+The one-disk ADF does not fit any more. Measured with `make.py disk --disks 1 --report` and the packer's report:
+
+- program: A500 133608 bytes (was 132308), AGA 141084 (was 139780): +1300 and +1304 bytes;
+- the story needs 604160 bytes on disk 1; the disk has 602624 for it (`space.first`): **1536 bytes (3 sectors) short**;
+- without `--disks 1` the packer splits the story over two disks (786 KB and 190 KB), so `--hdf` (one disk only) stops.
+
+Not done about the size, because the instruction was not to cut game content: the owner must choose. Options, with what each costs:
+
+1. Free at least 1536 bytes on the boot disk: shrink the reader (its checks are in eight `Disk` methods; a single helper
+   might save a few hundred bytes, not known to be enough), or shrink other code.
+2. Give the boot disk three more sectors: a change to the disk layout (`amiga/contract/src/disk.rs`), which moves the save area
+   or the list; this changes what every disk holds.
+3. Let the HDF path run from a two-disk ADF: the HDF would then need the content of both disks (today it holds only disk 1),
+   and the single-disk CI tries would need to become two-disk tries.
+
+Until one of these is chosen, the CI `disks` job keeps its single ADF build and does not get the `--hdf` step, which fails
+on the two-disk output.
+
 ## T14 status
 
 `ami-pack disk ... --hdf FILE` writes the image of the one disk (`amiga/pack/src/hdf.rs`). Checked on this PC: the three unit
