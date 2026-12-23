@@ -131,7 +131,7 @@ fn object(p: &mut Project, room: &str, name: &str, label: &str, area: [f32; 4], 
         p.set(&id, "state", Some(state), None);
     }
     if hidden {
-        p.set(&id, "hidden", Some("yes"), None);
+        p.set(&id, "hidden", Some(""), None);
     }
 }
 
@@ -195,6 +195,7 @@ fn lamp_room(p: &mut Project) {
 
 /// The hero, Barnaby and Odile, the items and the variables; the same as story/first.
 fn people_and_things(p: &mut Project) {
+    drop_remarks(p, &Id::new("actor", "nell"));
     p.set(&Id::new("actor", "nell"), "default", Some("look"), None);
     p.set(&Id::new("actor", "nell"), "color", Some("\"f2c14e\""), None);
     for (name, label, look, color, speed, default) in
@@ -362,3 +363,76 @@ fn the_logic_of_the_first_story_is_written_with_the_logic_operations_and_matches
     }
 }
 
+
+/// The rooms of story/first that have pictures.
+const ROOMS: [&str; 3] = ["quay", "shed", "lamproom"];
+
+/// Copies the pictures of story/first into the game as they are (the import of a picture is tested elsewhere), and writes its
+/// layers with `add_layer`, the operation the room page calls for a picture. Each layer then reads back as it was.
+fn pictures(p: &mut Project, reference: &Project) {
+    let assets = home().join("assets");
+    for room in ROOMS {
+        // The pictures of the room, and the things that were made apart by the art program: pictures, as they are.
+        for dir in [format!("rooms/{room}"), format!("things/{room}")] {
+            for entry in std::fs::read_dir(assets.join(&dir)).unwrap() {
+                let path = entry.unwrap().path();
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                if name.ends_with(".png") || name == "things.json" {
+                    let bytes = std::fs::read(&path).unwrap();
+                    assert!(p.change_files("picture", vec![(File::Asset(format!("{dir}/{name}")), Some(bytes))]), "{dir}/{name}");
+                }
+            }
+        }
+        let file = adv_editor::cut::room_file(room);
+        for layer in adv_editor::cut::layers(reference, &file) {
+            let mut pairs = vec![
+                ("file", adv_edit::quoted(&layer.file)),
+                ("at", format!("[{}, {}]", adv_edit::number(layer.at.0), adv_edit::number(layer.at.1))),
+            ];
+            if let Some(baseline) = layer.baseline {
+                pairs.push(("baseline", adv_edit::number(baseline)));
+            }
+            pairs.push(("drift", adv_edit::number(layer.drift)));
+            if let Some(of) = &layer.of {
+                pairs.push(("of", adv_edit::quoted(of)));
+            }
+            if let Some(state) = &layer.state {
+                pairs.push(("state", adv_edit::quoted(state)));
+            }
+            pairs.push(("frames", layer.frames.to_string()));
+            pairs.push(("fps", adv_edit::number(layer.fps)));
+            assert!(p.add_layer(&file, None, &pairs), "{room}: {}", layer.file);
+        }
+        assert_eq!(adv_editor::cut::layers(p, &file), adv_editor::cut::layers(reference, &file), "the layers of {room}");
+    }
+    // The sheets of the people that have one, and the icons of the items: as they are.
+    for name in ["barnaby", "odile"] {
+        for file in ["sheet.json", "sheet.png"] {
+            let bytes = std::fs::read(assets.join(format!("actors/{name}/{file}"))).unwrap();
+            assert!(p.change_files("sheet", vec![(File::Asset(format!("actors/{name}/{file}")), Some(bytes))]), "{name}/{file}");
+        }
+    }
+    for entry in std::fs::read_dir(assets.join("icons")).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(p.change_files("icon", vec![(File::Asset(format!("icons/{name}")), Some(bytes))]), "{name}");
+    }
+}
+
+/// The first story is made from nothing, saved, and its walkthrough is played to the end in the game that was made.
+#[test]
+fn the_game_made_from_nothing_plays_the_walkthrough_to_the_end() {
+    let copy = Copy(empty("rebuild-play"));
+    let mut e = new_game(&copy);
+    let reference = first();
+    quay(&mut e.project);
+    shed(&mut e.project);
+    lamp_room(&mut e.project);
+    people_and_things(&mut e.project);
+    pictures(&mut e.project, &reference);
+    logic(&mut e.project, &reference.story);
+    assert!(e.save(false), "{}", e.last_said());
+    let (folder, assets) = (e.project.folder.clone(), e.project.assets.clone());
+    plays(&folder, &assets, &walkthrough());
+}
