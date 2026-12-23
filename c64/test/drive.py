@@ -148,6 +148,11 @@ class Vice:
     def go(self):
         self.ask(0xAA)
 
+    def registers(self):
+        b = self.ask(0x31, b"\0")
+        found = {b[i + 1]: b[i + 2] | b[i + 3] << 8 for i in range(2, len(b) - 3, 4)}
+        return "/".join(f"{found.get(n, 0):x}" for n in (3, 0, 1, 2, 4))
+
     def picture(self):
         """Width, rows of colour numbers, palette."""
         b = self.ask(0x84, bytes([1, 0]))
@@ -347,6 +352,8 @@ def main():
     p = None
     try:
         time.sleep(1)
+        print("at first", vice.registers())
+        vice.go()
         p = Player(vice, at, out)
         for nr, line in enumerate(orders.read_text().splitlines(), 1):
             if line and not line.startswith("#"):
@@ -366,8 +373,14 @@ def main():
             try:
                 more = ", ".join(f"{n} {p.byte(n)}" for n in names if n in at)
                 print(f"ticks {p.ticks}, pictures {p.pictures}, room {s.room}, over {p.what} {p.nr} {p.thing:x}, left {p.left}, ended {s.ended}, speaking {s.speaking}, hero at {s.at[s.hero].x >> 4} {s.at[s.hero].y >> 4}, {more}")
-                registers = vice.ask(0x31, b"\0")
-                print("registers", registers.hex(), "stack", vice.peek(0x1E0, 32).hex(), "ports", vice.peek(0, 2).hex())
+                spots = []
+                for _ in range(12):
+                    spots.append(vice.registers())
+                    vice.go()
+                    time.sleep(0.003)
+                print("PC A X Y SP:", " ".join(spots))
+                print("stack", vice.peek(0x1C0, 64).hex(), "ports", vice.peek(0, 2).hex(), "zp", vice.peek(0x22, 64).hex())
+                print("$0314", vice.peek(0x314, 6).hex(), "$0800", vice.peek(0x800, 24).hex(), "$FF40", vice.peek(0xFF40, 32).hex(), "VIC", vice.peek(0xD010, 24).hex())
                 (out / "99-fault.png").write_bytes(png(*vice.picture()))
             except (Fault, OSError) as e:
                 print(e)
