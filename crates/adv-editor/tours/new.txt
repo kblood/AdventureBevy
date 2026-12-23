@@ -6,6 +6,10 @@ fill "new first" "The Mill Yard"
 shot new-02-named
 press "Make the game"
 shot new-03-made
+# The hero gets a sheet with its clips, taken as it is (the same files story/first uses).
+select actor ida_marsh
+import assets/actors/odile/sheet.json assets/actors/odile/sheet.png
+shot new-03b-sheet
 press "? Help"
 shot new-04-help
 press "? Help"

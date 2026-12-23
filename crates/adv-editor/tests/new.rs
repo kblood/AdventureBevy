@@ -3,6 +3,7 @@
 mod common;
 
 use adv_editor::{Editor, still::Still};
+use adv_view::art;
 use common::*;
 use std::path::PathBuf;
 
@@ -69,4 +70,38 @@ fn work_comes_back_when_the_editor_ends_without_a_word() {
     e.keep(Some(own));
     e.close_wanted();
     assert!(e.done);
+}
+
+/// A game from nothing takes a sheet with its clips for its hero, and the game still plays.
+#[test]
+fn a_game_from_nothing_takes_a_sheet_with_its_clips() {
+    let folder = Copy(empty("sheet"));
+    let (own, games) = (folder.0.join("own"), folder.0.join("games"));
+    let mut e = Editor::home(Some(own), Some(games));
+    let mut s = Still::new(1280, 800);
+    go(
+        &mut e,
+        &mut s,
+        "fill \"new title\" \"The Mill\"\nfill \"new hero\" \"Ida Marsh\"\nfill \"new first\" \"The Mill Yard\"\npress \"Make the game\"\n",
+    );
+    assert!(e.opened() && !e.unsaved(), "{}", e.last_said());
+    let hero = e.project.story.hero.clone();
+    assert_eq!(hero, "ida_marsh", "the tour selects the hero by this name");
+    let from = home().join("assets/actors/odile");
+    let (a, b) = (from.join("sheet.png"), from.join("sheet.json"));
+    go(&mut e, &mut s, &format!("select actor {hero}\nimport \"{}\" \"{}\"\n", b.display(), a.display()));
+    assert!(e.save(false), "{}", e.last_said());
+
+    let game = e.project.folder.clone();
+    let dir = game.join("assets/actors").join(&hero);
+    let read = |f: PathBuf| std::fs::read(f).unwrap();
+    for n in ["sheet.png", "sheet.json"] {
+        assert_eq!(read(dir.join(n)), read(from.join(n)), "{n} is taken as it is");
+    }
+    let sheet = art::read_sheet(&read(dir.join("sheet.json"))).unwrap();
+    // Clips are a movement and a view: `walk_side` is the walk seen from the side.
+    for clip in ["stand_side", "walk_side", "talk_side"] {
+        assert!(sheet.clips.contains_key(clip), "the sheet has its {clip} clip");
+    }
+    plays(&game, &game.join("assets"), "look way_out\nuse way_out\n");
 }
