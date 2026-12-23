@@ -24,6 +24,10 @@ pub const WIDE: usize = 320;
 pub const ROOM_HIGH: usize = 180;
 pub const ROOM_BYTES: usize = WIDE * ROOM_HIGH;
 pub const BIN_SIZE: usize = 768 + ROOM_BYTES;
+/// The room of the walk, as the DOS player's camera moves over it: at most this wide, a multiple of 4.
+pub const ROOM_W: usize = 480;
+/// The walk's `ROOM.BIN`: the palette, then the room's four planes (`planar`).
+pub const WALK_BIN_SIZE: usize = 768 + ROOM_W * ROOM_HIGH;
 pub const PANEL_HIGH: usize = 60;
 pub const PANEL_BYTES: usize = WIDE * PANEL_HIGH;
 
@@ -123,8 +127,25 @@ pub fn write_states(states: &[State], folder: &Path) -> Res<()> {
     Ok(())
 }
 
-/// The files of the walk for the DOS player: `ROOM.BIN` and `PANEL.BIN` (as `room` writes them), `SPRITE.BIN` (the hero's cells, as
-/// `walk::parts` makes them) and `AREA.BIN` (the walk area and the hero's start: six little-endian words).
+/// The room of the walk as the DOS player keeps it: the palette (768 bytes), then the four planes of the room, each a byte every fourth
+/// dot, row by row: plane `q` holds the dots `4 * b + q` of each row, `ROOM_W / 4` bytes a row.
+pub fn planar(bin: &[u8]) -> Res<Vec<u8>> {
+    if bin.len() != WALK_BIN_SIZE {
+        return Err(format!("a walk room is {WALK_BIN_SIZE} bytes, this is {}", bin.len()).into());
+    }
+    let (palette, chunky) = bin.split_at(768);
+    let mut out = palette.to_vec();
+    for q in 0..4 {
+        for row in chunky.chunks(ROOM_W) {
+            out.extend(row.iter().skip(q).step_by(4));
+        }
+    }
+    Ok(out)
+}
+
+/// The files of the walk for the DOS player: `ROOM.BIN` (the room, 480 dots wide, as `planar` writes it) and `PANEL.BIN` (as `room`
+/// writes them), `SPRITE.BIN` (the hero's cells, as `walk::parts` makes them) and `AREA.BIN` (the walk area, the hero's start and the
+/// room's width: seven little-endian words).
 pub fn write_parts(parts: &walk::Parts, folder: &Path) -> Res<()> {
     let expected = 2 * walk::POSES * walk::CELL_W * walk::CELL_H;
     if parts.cells.len() != expected {
@@ -132,6 +153,7 @@ pub fn write_parts(parts: &walk::Parts, folder: &Path) -> Res<()> {
     }
     std::fs::create_dir_all(folder)?;
     let (bin, panel) = pack(&parts.room, &parts.panel);
+    let bin = planar(&bin)?;
     std::fs::write(folder.join("ROOM.BIN"), &bin)?;
     std::fs::write(folder.join("PANEL.BIN"), &panel)?;
     std::fs::write(folder.join("SPRITE.BIN"), &parts.cells)?;
@@ -219,7 +241,8 @@ mod tests {
         assert!(parts.cells.iter().any(|&i| i != key), "the hero is drawn in its cells");
         assert!(parts.area[2] > parts.area[0] && parts.area[3] > parts.area[1], "the walk area has a width and a depth");
         let (bin, panel) = pack(&parts.room, &parts.panel);
-        assert_eq!(bin.len(), BIN_SIZE);
+        assert_eq!(bin.len(), WALK_BIN_SIZE);
+        assert_eq!(planar(&bin).unwrap().len(), WALK_BIN_SIZE);
         assert_eq!(panel.len(), PANEL_BYTES);
         assert!(bin[768..].iter().all(|&i| i != key), "the room never uses the key");
     }
@@ -237,9 +260,28 @@ mod tests {
         assert!(!on(0, 0), "outside the walk area is no floor");
         assert!(lamp.corners.contains(&(242, 166)), "the hatch's corner is a turning point: {:?}", lamp.corners);
         let quay = walk::parts(read_story(Path::new("../../story/first")).unwrap(), Path::new("../../assets"), None).unwrap();
+        assert_eq!(quay.area[6], 480, "the quay is 480 dots wide: the camera goes over it");
         assert_eq!(quay.layers.len(), 1, "the bollard is the one layer in front of the hero in the quay");
         assert_eq!(quay.layers[0].0, 175, "the bollard's baseline");
         assert!(quay.layers[0].1.iter().any(|&b| b != 0), "the bollard has dots");
+        // The dots the orders click on, out of the first screen: the far end of the quay is floor, and so is the bollard's foot.
+        assert!(walk::mask_at(&quay.floor, 452, 160), "the far end of the quay is floor");
+        assert!(walk::mask_at(&quay.floor, 400, 176), "the quay's edge at the bollard is floor");
+        let bollard = (160..178).any(|y| (430..470).any(|x| walk::mask_at(&quay.layers[0].1, x, y)));
+        assert!(bollard, "the bollard's dots are at its place in the room, near (438, 166)");
+    }
+
+    #[test]
+    fn the_planes_hold_every_fourth_dot() {
+        let mut bin = vec![7u8; 768];
+        bin.extend((0..ROOM_W * ROOM_HIGH).map(|i| (i % 251) as u8));
+        let planes = planar(&bin).unwrap();
+        assert_eq!(&planes[..768], &bin[..768], "the palette comes first");
+        let plane = |q: usize| &planes[768 + q * ROOM_W * ROOM_HIGH / 4..768 + (q + 1) * ROOM_W * ROOM_HIGH / 4];
+        // Row 2, dot 9 of the room is plane 1, byte 2 of its row (120 bytes a row).
+        assert_eq!(plane(1)[2 * (ROOM_W / 4) + 2], bin[768 + 2 * ROOM_W + 9]);
+        assert_eq!(plane(0)[0], bin[768]);
+        assert_eq!(plane(3)[ROOM_W / 4 - 1], bin[768 + ROOM_W - 1]);
     }
 
     #[test]

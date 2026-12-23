@@ -25,9 +25,10 @@ import zlib
 from shot import chunk
 
 W, H, ROOM_ROWS = 320, 240, 180
+ROOM_W = 480                    # the room of the walk, as the camera goes over it; floor, corners and layers are in its dots
 PANEL_ROWS = H - ROOM_ROWS
 PLANE = 80 * H
-MASK = W * ROOM_ROWS // 8
+MASK = ROOM_W * ROOM_ROWS // 8
 CELL_W, CELL_H, FOOT_X, FOOT_Y = 64, 96, 32, 84
 CELL_BYTES = CELL_W * CELL_H
 POSES = 9
@@ -38,21 +39,41 @@ ARRIVE_FRAMES = 60
 TICKS_PER_SECOND = 18.2065
 TARGET_FPS = 10.0
 MIN_FPS = 9.0
-ROOM_SIZE = 768 + W * ROOM_ROWS
-SHOT_RECORD = 12
+ROOM_SIZE = 768 + ROOM_W * ROOM_ROWS
+SHOT_RECORD = 14                # shot, hero x, hero y, facing, pose, frames so far, camera x: seven words
+AREA_BYTES = 14                 # x0 y0 x1 y1 x y width: seven words
 
 
 def on_floor(floor, x, y):
-    if not (0 <= x < W and 0 <= y < ROOM_ROWS):
+    if not (0 <= x < ROOM_W and 0 <= y < ROOM_ROWS):
         return False
-    i = y * W + x
+    i = y * ROOM_W + x
     return bool(floor[i >> 3] & (0x80 >> (i & 7)))
 
 
 def covered(layers, x, y, hy):
-    """Whether a layer in front of the hero (its baseline below the hero's feet at hy) has the dot (x, y)."""
-    i = y * W + x
+    """Whether a layer in front of the hero (its baseline below the hero's feet at hy) has the dot (x, y) of the room."""
+    i = y * ROOM_W + x
     return any(hy < base and mask[i >> 3] & (0x80 >> (i & 7)) for base, mask in layers)
+
+
+def unplanar(raw):
+    """ROOM.BIN as the packer writes it (the palette, then the four planes) back to the palette and the room's dots, row by row."""
+    palette, planes = raw[:768], raw[768:]
+    chunky = bytearray(ROOM_W * ROOM_ROWS)
+    per_plane = ROOM_W * ROOM_ROWS // 4
+    for q in range(4):
+        plane = planes[q * per_plane: (q + 1) * per_plane]
+        for y in range(ROOM_ROWS):
+            for b in range(ROOM_W // 4):
+                chunky[y * ROOM_W + 4 * b + q] = plane[y * (ROOM_W // 4) + b]
+    return bytes(palette) + bytes(chunky)
+
+
+def camera(hx, width):
+    """The camera's left edge, as walk.asm keeps it: the hero less half the screen, within the room, a multiple of 4."""
+    cam = min(max(0, hx - 160), max(0, width - W))
+    return cam & ~3
 
 
 def read_floor(raw):
@@ -103,10 +124,13 @@ def read_orders(path):
     return orders
 
 
-def compose(room, panel, cells, layers, hx, hy, facing, pose):
-    """The picture the walk should show: room rows 0 to 179, the hero's cell over them where no layer covers it, the panel below.
-    Returns the palette indices and the number of hero dots a layer covered."""
-    want = bytearray(room[768:])
+def compose(room, panel, cells, layers, hx, hy, facing, pose, cam):
+    """The picture the walk should show: the room's 320 dots from the camera's left edge, rows 0 to 179, the hero's cell over them
+    where no layer covers it, the panel below. `room` is the room's palette and dots (`unplanar`). Returns the palette indices and
+    the number of hero dots on the screen that a layer covered."""
+    want = bytearray()
+    for y in range(ROOM_ROWS):
+        want += room[768 + y * ROOM_W + cam: 768 + y * ROOM_W + cam + W]
     want += panel
     hidden = 0
     cell = (facing * POSES + pose) * CELL_BYTES
@@ -115,11 +139,11 @@ def compose(room, panel, cells, layers, hx, hy, facing, pose):
         for cx in range(CELL_W):
             value = cells[cell + cy * CELL_W + cx]
             x = hx - FOOT_X + cx
-            if value != KEY and 0 <= x < W and 0 <= y < ROOM_ROWS:
+            if value != KEY and 0 <= x < ROOM_W and 0 <= y < ROOM_ROWS and cam <= x < cam + W:
                 if covered(layers, x, y, hy):
                     hidden += 1
                     continue
-                want[y * W + x] = value
+                want[y * W + (x - cam)] = value
     return want, hidden
 
 
@@ -170,10 +194,12 @@ def main(argv):
     area_raw = read("AREA.BIN")
     if len(room) != ROOM_SIZE or len(panel) != W * PANEL_ROWS:
         failures.append("ROOM.BIN or PANEL.BIN has the wrong size")
+    else:
+        room = unplanar(room)
     if len(cells) != 2 * POSES * CELL_BYTES:
         failures.append(f"SPRITE.BIN has {len(cells)} bytes, want {2 * POSES * CELL_BYTES}")
-    if len(area_raw) != 12:
-        failures.append(f"AREA.BIN has {len(area_raw)} bytes, want 12")
+    if len(area_raw) != AREA_BYTES:
+        failures.append(f"AREA.BIN has {len(area_raw)} bytes, want {AREA_BYTES}")
     floor_info, problem = read_floor(read("FLOOR.BIN"))
     if problem:
         failures.append(problem)
@@ -184,8 +210,10 @@ def main(argv):
         print("\n".join(failures))
         return 1
     floor, corners, see, n_corners = floor_info
-    x0, y0, x1, y1, hx0, hy0 = struct.unpack("<6H", area_raw)
-    print(f"floor: {sum(bin(b).count('1') for b in floor)} dots; {n_corners} corners; layers in front: {len(layers)}")
+    x0, y0, x1, y1, hx0, hy0, width = struct.unpack("<7H", area_raw)
+    if not (W <= width <= ROOM_W and width % 4 == 0):
+        failures.append(f"the room is {width} dots wide: {W} to {ROOM_W}, a multiple of 4")
+    print(f"floor: {sum(bin(b).count('1') for b in floor)} dots; {n_corners} corners; layers in front: {len(layers)}; room {width} wide")
     if not on_floor(floor, hx0, hy0):
         failures.append(f"the hero starts at ({hx0},{hy0}), off the floor")
 
@@ -258,9 +286,11 @@ def main(argv):
         if len(records) < SHOT_RECORD * (shot_no + 1):
             failures.append(f"{name}: no record")
             break
-        got = struct.unpack("<6H", records[SHOT_RECORD * shot_no: SHOT_RECORD * (shot_no + 1)])
+        got = struct.unpack("<7H", records[SHOT_RECORD * shot_no: SHOT_RECORD * (shot_no + 1)])
         n_frames = got[5]
-        hx, hy, facing, pose = got[1], got[2], got[3], got[4]
+        hx, hy, facing, pose, cam = got[1], got[2], got[3], got[4], got[6]
+        if cam != camera(hx, width):
+            failures.append(f"S{shot_no:03d}: the camera at {cam}, the hero at {hx} wants {camera(hx, width)}")
         if got[0] != shot_no or n_frames != frames_so_far:
             failures.append(f"{name}: record {got}, the orders say frame {frames_so_far}")
             shot_no += 1
@@ -277,7 +307,7 @@ def main(argv):
             failures.append(f"{name}: facing {facing} pose {pose}, the hero moved in the last frame: {moved}")
         if aim is not None and frames_so_far - aim_frame >= ARRIVE_FRAMES and (hx, hy) != aim:
             failures.append(f"{name}: {ARRIVE_FRAMES} frames after the click at {aim}, the hero is at ({hx},{hy})")
-        want, hidden = compose(room, panel, cells, layers, hx, hy, facing, pose)
+        want, hidden = compose(room, panel, cells, layers, hx, hy, facing, pose, cam)
         total_hidden += hidden
         raw = os.path.join(run, f"{name}.RAW")
         if not os.path.exists(raw):

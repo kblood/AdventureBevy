@@ -3,7 +3,7 @@
 //! is drawn, unless that picture of that room is drawn already.
 
 use crate::palette::{KEY_INDEX, index_of, pack, palette_for};
-use crate::{ROOM_HIGH, Res, WIDE};
+use crate::{ROOM_HIGH, ROOM_W, Res, WIDE};
 use adv_contract::{Facing, Input, Layer, Room, Scene, Spot, Story};
 use adv_core::{Game, walk::Floor};
 use adv_script::{Step, parse_steps};
@@ -136,12 +136,13 @@ const BACK: Ink = ink(0x05050c);
 
 /// What the DOS player needs of a room and its hero: the room without the hero, its panel, the hero's cells (facing right, then
 /// left; each the stand and then the walk; index `facing * POSES + pose`; key where no hero), and the walk area with the hero's start:
-/// `[x0, y0, x1, y1, hero x, hero y]`.
+/// `[x0, y0, x1, y1, hero x, hero y, the room's width]`. The room is `ROOM_W` dots wide at most, and the floor, the corners and the
+/// layers are in its dots: the DOS player's camera moves over the room with the hero.
 pub struct Parts {
     pub room: Pic,
     pub panel: Pic,
     pub cells: Vec<u8>,
-    pub area: [u16; 6],
+    pub area: [u16; 7],
     /// The floor: one bit a dot (see `mask_at`), where the hero may stand: inside a walk polygon, not inside a hole.
     pub floor: Vec<u8>,
     /// The corners of the floor at which a way can turn, in dots, and which pairs see each other (`see[i * n + j]`, 1 or 0).
@@ -152,23 +153,23 @@ pub struct Parts {
     pub layers: Vec<(u16, Vec<u8>)>,
 }
 
-/// Bits of a mask over the room: one bit a dot, 320 dots a row, the first bit the first dot.
-pub const MASK_BYTES: usize = WIDE * ROOM_HIGH / 8;
-/// The most corners of the floor, and layers in front of the hero, that the DOS player holds.
+/// Bits of a mask over the room: one bit a dot, `ROOM_W` dots a row, the first bit the first dot.
+pub const MASK_BYTES: usize = ROOM_W * ROOM_HIGH / 8;
+/// The most corners of the floor, and layers in front of the hero, that the DOS player holds (its layers' masks fill its block).
 pub const CORNERS_MAX: usize = 24;
-pub const LAYERS_MAX: usize = 8;
+pub const LAYERS_MAX: usize = 5;
 
-/// Whether the mask has the dot (x, y). Outside the room: no.
+/// Whether the mask has the dot (x, y) of the room. Outside the room: no.
 pub fn mask_at(mask: &[u8], x: i32, y: i32) -> bool {
-    if x < 0 || y < 0 || x >= WIDE as i32 || y >= ROOM_HIGH as i32 {
+    if x < 0 || y < 0 || x >= ROOM_W as i32 || y >= ROOM_HIGH as i32 {
         return false;
     }
-    let i = y as usize * WIDE + x as usize;
+    let i = y as usize * ROOM_W + x as usize;
     mask[i / 8] & (0x80 >> (i % 8)) != 0
 }
 
 fn set_mask(mask: &mut [u8], x: i32, y: i32) {
-    let i = y as usize * WIDE + x as usize;
+    let i = y as usize * ROOM_W + x as usize;
     mask[i / 8] |= 0x80 >> (i % 8);
 }
 
@@ -209,7 +210,7 @@ pub fn on_floor(room: &Room, x: f32, y: f32) -> bool {
 pub fn floor_mask(room: &Room) -> Vec<u8> {
     let mut mask = vec![0u8; MASK_BYTES];
     for y in 0..ROOM_HIGH as i32 {
-        for x in 0..WIDE as i32 {
+        for x in 0..ROOM_W as i32 {
             if on_floor(room, x as f32, y as f32) {
                 set_mask(&mut mask, x, y);
             }
@@ -277,14 +278,13 @@ pub fn layers_in_front(story: &Story, art: &mut Art, scene: &Scene, room: &Room)
             continue;
         }
         let (file, at) = (layer.file.clone(), layer.at);
-        // The room with this one layer alone, on the back colour: the dots that differ from it are the layer's.
-        let mut pic = Pic::new(WIDE as i32, ROOM_HIGH as i32);
-        let eye = Eye { x: flat::wanted_x(room, scene), clock: 0.0, zoom: 1 };
-        let left = eye.x;
-        flat::draw_more(&mut pic, story, &alone, art, eye, left, &|l: &Layer| l.file == file && l.at == at);
+        // The whole room with this one layer alone, on the back colour: the dots that differ from it are the layer's. The room is
+        // drawn from its left edge, as the DOS player keeps it.
+        let mut pic = Pic::new(ROOM_W as i32, ROOM_HIGH as i32);
+        flat::draw_more(&mut pic, story, &alone, art, Eye { x: 0.0, clock: 0.0, zoom: 1 }, 0.0, &|l: &Layer| l.file == file && l.at == at);
         let mut mask = vec![0u8; MASK_BYTES];
         for y in 0..ROOM_HIGH as i32 {
-            for x in 0..WIDE as i32 {
+            for x in 0..ROOM_W as i32 {
                 if pic.at(x, y) != BACK {
                     set_mask(&mut mask, x, y);
                 }
@@ -319,8 +319,9 @@ pub fn parts(story: Story, assets: &Path, place: Option<(&str, Spot)>) -> Res<Pa
 
     let mut without = scene.clone();
     without.actors.retain(|a| a.id != scene.hero);
-    let mut room_pic = Pic::new(WIDE as i32, ROOM_HIGH as i32);
-    flat::draw(&mut room_pic, &story, &without, &mut art, Eye { x: flat::wanted_x(room, &scene), clock: 0.0, zoom: 1 });
+    // The whole room from its left edge: the DOS player's camera moves over it with the hero.
+    let mut room_pic = Pic::new(ROOM_W as i32, ROOM_HIGH as i32);
+    flat::draw(&mut room_pic, &story, &without, &mut art, Eye { x: 0.0, clock: 0.0, zoom: 1 });
     let panel = crate::panel::draw(&story, &scene);
     let palette = palette_for(&room_pic, &panel);
 
@@ -360,10 +361,15 @@ pub fn parts(story: Story, assets: &Path, place: Option<(&str, Spot)>) -> Res<Pa
     if x0 > x1 {
         return Err(format!("the room `{}` has no walk area", scene.room).into());
     }
+    if room.width > ROOM_W as f32 || room.width < WIDE as f32 || room.width as usize % 4 != 0 {
+        return Err(
+            format!("the room `{}` is {} dots wide: the player takes {WIDE} to {ROOM_W}, a multiple of 4", scene.room, room.width).into()
+        );
+    }
     if !on_floor(room, hero.at.x, hero.at.y) {
         return Err(format!("the hero starts at ({}, {}), off the floor of `{}`", hero.at.x, hero.at.y, scene.room).into());
     }
-    let area = [x0 as u16, y0 as u16, x1 as u16, y1 as u16, hero.at.x.round() as u16, hero.at.y.round() as u16];
+    let area = [x0 as u16, y0 as u16, x1 as u16, y1 as u16, hero.at.x.round() as u16, hero.at.y.round() as u16, room.width as u16];
     let floor = floor_mask(room);
     let (corners, see) = corners_of(room, &floor)?;
     let layers = layers_in_front(&story, &mut art, &scene, room)?;
