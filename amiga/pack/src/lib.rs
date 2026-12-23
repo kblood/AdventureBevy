@@ -3,6 +3,7 @@
 pub mod adf;
 pub mod elf;
 pub mod hdf;
+pub mod ofs;
 mod finer;
 mod floor;
 pub mod orders;

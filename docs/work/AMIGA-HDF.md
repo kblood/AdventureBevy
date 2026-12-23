@@ -89,6 +89,15 @@ Next steps once the decision in 1 is made: T15a the packer OFS volume with a rea
 the parts (the ADF changes, see 1); T16 the harness attaches the HDF and a CI run boots, loads and saves; T17 docs and the
 checklist.
 
+## T15a status (packer, 2026-12-23)
+
+`amiga/pack/src/ofs.rs` writes the volume: root block at the middle, bitmap (bit set = free, from block 2), file header with
+the table from the end, extension blocks of 72 pointers, data blocks of 488 bytes with their 24-byte headers. The HDF's
+partition is this volume with the one-disk image as the file `gannet.adf`. Checked on this PC: unit tests read the file back
+for sizes from 0 to the whole disk and find a corrupted block; the bitmap is checked against the blocks the file uses.
+Not checked against AmigaDOS: the data sequence number is 1-based (AmigaOS developer documentation; the Linux code is not
+clear); the directory hash is the Linux one. The CI boot in vAmiga with the AROS ROM is the test (T16).
+
 ## T14 status
 
 `ami-pack disk ... --hdf FILE` writes the image of the one disk (`amiga/pack/src/hdf.rs`). Checked on this PC: the three unit

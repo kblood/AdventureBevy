@@ -164,14 +164,20 @@ pub fn read(img: &[u8]) -> Res<Info> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ofs;
 
     #[test]
-    fn partition_is_the_disk_from_its_first_block() {
+    fn the_partition_holds_the_disk_as_a_file() {
         let disk: Vec<u8> = (0..1760 * BLOCK).map(|i| (i * 7 % 251) as u8).collect();
-        let img = image(&disk).unwrap();
+        let vol = ofs::volume("GANNET", "gannet.adf", &disk).unwrap();
+        let img = image(&vol).unwrap();
         let info = read(&img).unwrap();
-        assert_eq!(info, Info { cylinders: 56, first: 32, blocks: 1760, dos_type: DOS, name: "DH0".into() });
-        assert_eq!(&img[32 * BLOCK..][..disk.len()], &disk[..]);
+        assert_eq!(info.first, 32);
+        assert_eq!(info.blocks as usize * BLOCK, vol.len());
+        assert_eq!(info.dos_type, DOS);
+        assert_eq!(info.name, "DH0");
+        assert_eq!(&img[32 * BLOCK..][..vol.len()], &vol[..]);
+        assert_eq!(ofs::file(&img[32 * BLOCK..], "gannet.adf").unwrap(), disk);
     }
 
     #[test]
