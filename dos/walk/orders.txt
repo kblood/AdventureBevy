@@ -1,14 +1,18 @@
-# The walk, driven by input in DOSBox (CI copies this to ORDERS.TXT beside WALK.COM).
-# SHOT: a picture S###.RAW and a record in SHOTS.BIN. WAIT n: n frames. CLICK x y: the same as a click of the mouse.
-# KEY L / KEY R: the same as the left and right arrows. KEY E: Esc, the end.
+# The orders of the quay, played by WALK.COM in DOSBox (dos/ci/walk_check.py checks them). A click is on the floor, so the hero stands on it.
+# Behind the bollard: the hero's feet at 160, above the bollard's baseline (175): the bollard covers the hero where it has dots.
+# In front of it: the feet at 176, below the baseline: the hero is drawn over the bollard.
 SHOT
 WAIT 3
 CLICK 300 165
-WAIT 5
-SHOT
 WAIT 60
 SHOT
 CLICK 40 165
+WAIT 60
+SHOT
+CLICK 452 160
+WAIT 60
+SHOT
+CLICK 400 176
 WAIT 60
 SHOT
 KEY R

@@ -1,27 +1,37 @@
 ; WALK.COM: the DOS player of the walk, 16-bit, VGA Mode X. It reads what `dos-pack walk` wrote: ROOM.BIN (the room without the hero),
-; PANEL.BIN (the panel under it), SPRITE.BIN (the hero's cells: facing right, then left; each the stand and eight of the walk) and
-; AREA.BIN (the walk area and the hero's start: six words, x0 y0 x1 y1 x y).
+; PANEL.BIN (the panel under it), SPRITE.BIN (the hero's cells: facing right, then left; each the stand and eight of the walk),
+; AREA.BIN (the walk area and the hero's start: six words, x0 y0 x1 y1 x y), FLOOR.BIN (the floor as a mask of dots, the corners of
+; the floor and which corners see each other) and LAYERS.BIN (the layers that can stand in front of the hero: baseline and mask).
 ;
-; Input: a click with the left button moves the hero's target to that spot, kept in the walk area; the left and right arrow keys move
-; the target 16 dots along; Esc quits. ORDERS.TXT, when it is there, gives the same input by lines, in order (CI uses it, because
-; DOSBox gets no real mouse): WAIT n (n frames), CLICK x y, KEY L or KEY R or KEY ESC, SHOT (a picture S###.RAW and a record in
-; SHOTS.BIN: shot, hero x, hero y, facing, pose); a line that begins with # is a note.
+; Input: a click with the left button, or the left and right arrow keys (16 dots along), sets the hero's target. The target is put
+; on the nearest dot of the floor; the hero walks the way to it round the corners of the floor, never over a dot that is not floor.
+; Esc quits. ORDERS.TXT, when it is there, gives the same input by lines, in order (CI uses it, because DOSBox gets no real mouse):
+; WAIT n (n frames), CLICK x y, KEY L or KEY R or KEY E (end), SHOT (a picture S###.RAW and a record in SHOTS.BIN: shot, hero x,
+; hero y, facing, pose, frames so far); a line that begins with # is a note.
 ;
-; The hero walks 8 dots a frame along, 4 up or down, and a frame is 1/10 of a second (the BIOS clock, 18.2 ticks a second, paces it).
-; TIMING.BIN at the end: frames, ticks of the walk (pictures not counted), 1 when a mouse driver answered, the number of pictures.
+; The hero walks 8 dots a frame along the way, and a frame is 1/10 of a second (the BIOS clock, 18.2 ticks a second, paces it).
+; A hero dot is not drawn where a layer in front of the hero covers it: the layer's baseline is below the hero's feet and the layer has
+; the dot. TRACE.BIN: the hero's x and y after each counted frame (1024 frames at most). TIMING.BIN at the end: frames, ticks of the
+; walk (pictures not counted), 1 when a mouse driver answered, the number of pictures.
 ;
 ;   build:  nasm -f bin -i dos/lib/ dos/walk/walk.asm -o WALK.COM      (the files are read from the folder it runs in)
 
         bits 16
         org 0x100
 
-BIG_PARAS  equ 3650          ; 58400 bytes: the room's palette (768) and its indices (57600)
-CELL_BYTES equ 6144          ; 64 x 96 dots of the hero (its feet 84 down: walk.rs)
-POSES      equ 9             ; per facing: the stand, and eight of the walk
-ORDERS_MAX equ 1536
-SCROLL     equ 8             ; dots along a frame
-RISE       equ 4             ; dots up or down a frame
-KEY_INDEX  equ 255           ; the cell's dots with no hero
+BIG_PARAS   equ 3650         ; 58400 bytes: the room's palette (768) and its indices (57600)
+LAY_PARAS   equ 4050         ; 64800 bytes: the floor's mask (7200), then each layer's mask (7200 each, 8 at most)
+MASK_BYTES  equ 7200         ; 320 x 180 dots, a bit each
+CELL_BYTES  equ 6144         ; 64 x 96 dots of the hero (its feet 84 down: walk.rs)
+POSES       equ 9            ; per facing: the stand, and eight of the walk
+ORDERS_MAX  equ 1536
+SCROLL      equ 8            ; dots along the way a frame
+SEARCH      equ 40           ; rings of dots searched for the floor, round a click that is not on it
+MAX_CORNERS equ 24
+MAX_LAYERS  equ 8
+NODES_MAX   equ 26           ; the corners, the hero and the target
+MAX_FRAMES  equ 1024
+KEY_INDEX   equ 255          ; the cell's dots with no hero
 
 start:
         call modex_init
@@ -45,7 +55,7 @@ start:
         mov word [mouse], 0
 .mouse_done:
 
-        ; the room's block of memory: a .COM owns all the free memory, so the program first gives back all but 64 KB
+        ; the memory: a .COM owns all the free memory, so the program first gives back all but 64 KB
         push cs
         pop es
         mov ah, 0x4A
@@ -57,8 +67,14 @@ start:
         int 0x21
         jc fail
         mov [big], ax
+        mov ah, 0x48
+        mov bx, LAY_PARAS
+        int 0x21
+        jc fail
+        mov [lay_seg], ax
+        mov fs, ax                      ; FS: the floor and the layers' masks, for the whole walk
 
-        ; ROOM.BIN into it: the file is opened here, read into the block
+        ; ROOM.BIN into the room's block: the file is opened here, read into the block
         mov ax, 0x3D00
         mov dx, roomname
         int 0x21
@@ -123,6 +139,109 @@ start:
         mov ax, [area+10]
         mov [hy], ax
         mov [ty], ax
+
+        ; FLOOR.BIN: the floor's mask into the second block, then the corners and the see table
+        mov ax, 0x3D00
+        mov dx, floorname
+        int 0x21
+        jc fail
+        mov [handle], ax
+        mov bx, ax
+        push ds
+        mov ax, [lay_seg]
+        mov ds, ax
+        xor dx, dx
+        mov cx, MASK_BYTES
+        mov ah, 0x3F
+        int 0x21
+        pop ds
+        jc fail
+        cmp ax, MASK_BYTES
+        jne fail
+        mov bx, [handle]
+        mov ah, 0x3F
+        mov cx, 2
+        mov dx, ncorners
+        int 0x21
+        jc fail
+        cmp word [ncorners], MAX_CORNERS
+        ja fail
+        mov bx, [handle]
+        mov ax, [ncorners]
+        shl ax, 2
+        mov cx, ax
+        mov ah, 0x3F
+        mov dx, corners
+        int 0x21
+        jc fail
+        mov ax, [ncorners]
+        mul ax                          ; the see table: the corners squared, a byte each
+        mov [want], ax
+        mov cx, ax
+        mov bx, [handle]
+        mov ah, 0x3F
+        mov dx, see
+        int 0x21
+        jc fail
+        cmp ax, [want]
+        jne fail
+        mov bx, [handle]
+        mov ah, 0x3E
+        int 0x21
+
+        ; LAYERS.BIN: the number of layers, then each one's baseline (a word) and its mask, into the second block
+        mov ax, 0x3D00
+        mov dx, layersname
+        int 0x21
+        jc fail
+        mov [handle], ax
+        mov bx, ax
+        mov ah, 0x3F
+        mov cx, 2
+        mov dx, nlayers
+        int 0x21
+        jc fail
+        cmp word [nlayers], MAX_LAYERS
+        ja fail
+        mov word [li], 0
+.layer:
+        mov ax, [li]
+        cmp ax, [nlayers]
+        jae .layers_done
+        shl ax, 1
+        mov si, ax
+        mov bx, [handle]
+        mov ah, 0x3F
+        mov cx, 2
+        mov dx, lay_base
+        add dx, si
+        int 0x21
+        jc fail
+        mov ax, [li]
+        inc ax
+        mov cx, MASK_BYTES
+        mul cx                          ; AX: the layer's offset in the block
+        mov si, [li]
+        shl si, 1
+        mov [lay_off+si], ax
+        mov dx, ax
+        mov bx, [handle]
+        mov cx, MASK_BYTES
+        push ds
+        mov ax, [lay_seg]
+        mov ds, ax
+        mov ah, 0x3F
+        int 0x21
+        pop ds
+        jc fail
+        cmp ax, MASK_BYTES
+        jne fail
+        inc word [li]
+        jmp .layer
+.layers_done:
+        mov bx, [handle]
+        mov ah, 0x3E
+        int 0x21
 
         ; the hero's cells stay open: each frame seeks to its cell
         mov ax, 0x3D00
@@ -223,7 +342,9 @@ start:
         call parse_num
         mov bx, ax
         pop ax
+        push si
         call click_at
+        pop si
         call to_next_line
         jmp .script
 
@@ -245,11 +366,15 @@ start:
         call to_next_line
         jmp .script
 .key_l:
+        push si
         call key_left
+        pop si
         call to_next_line
         jmp .script
 .key_r:
+        push si
         call key_right
+        pop si
         call to_next_line
         jmp .script
 
@@ -302,8 +427,28 @@ start:
         mov ax, [shot_no]
         mov [timing+6], ax
         cmp word [test], 0
-        je .write_timing
+        je .trace
         mov bx, [shots_h]
+        mov ah, 0x3E
+        int 0x21
+.trace:
+        mov ax, [frames]
+        cmp ax, MAX_FRAMES
+        jbe .trace_n
+        mov ax, MAX_FRAMES
+.trace_n:
+        shl ax, 2
+        mov [trace_bytes], ax
+        mov ah, 0x3C
+        xor cx, cx
+        mov dx, tracename
+        int 0x21
+        jc fail
+        mov bx, ax
+        mov ah, 0x40
+        mov cx, [trace_bytes]
+        mov dx, trace
+        int 0x21
         mov ah, 0x3E
         int 0x21
 .write_timing:
@@ -324,62 +469,14 @@ start:
         mov ax, 0x4C00
         int 0x21
 
-; ---- one frame: the walk one step, the room and the hero drawn, the frame paced ----
+; ---- one frame: the way taken one step, the room and the hero drawn, the frame paced ----
 frame:
         cmp word [nomove], 0            ; the first picture: the room and the hero as they are, no step, no count
         jne .posed
-        ; along
-        mov ax, [hx]
-        mov bx, [tx]
-        cmp ax, bx
-        je .x_done
-        jl .x_plus
-        sub ax, SCROLL
-        cmp ax, bx
-        jge .x_left
-        mov ax, bx
-.x_left:
-        mov word [facing], 1
-        mov [hx], ax
-        jmp .x_done
-.x_plus:
-        add ax, SCROLL
-        cmp ax, bx
-        jle .x_right
-        mov ax, bx
-.x_right:
-        mov word [facing], 0
-        mov [hx], ax
-.x_done:
-        ; up or down
-        mov ax, [hy]
-        mov bx, [ty]
-        cmp ax, bx
-        je .y_done
-        jl .y_plus
-        sub ax, RISE
-        cmp ax, bx
-        jge .y_set
-        mov ax, bx
-        jmp .y_set
-.y_plus:
-        add ax, RISE
-        cmp ax, bx
-        jle .y_set
-        mov ax, bx
-.y_set:
-        mov [hy], ax
-.y_done:
-        ; the pose: the stand when there is nowhere to go, else the next of the walk
-        mov ax, [hx]
-        cmp ax, [tx]
-        jne .moving
-        mov ax, [hy]
-        cmp ax, [ty]
-        jne .moving
+        call step
         mov word [pose], 0
-        jmp .posed
-.moving:
+        cmp word [moving], 0
+        je .posed
         inc word [walkphase]
         mov ax, [walkphase]
         and ax, 7
@@ -438,7 +535,7 @@ frame:
         cmp word [plane], 4
         jb .bg_plane
 
-        ; the hero over it: its dots that are not the key
+        ; the hero over it: its dots that are not the key, and not covered by a layer in front of it
         mov word [ccy], 0
 .cy:
         mov word [ccx], 0
@@ -465,6 +562,11 @@ frame:
         jl .next
         cmp di, 179
         jg .next
+        cmp word [nlayers], 0
+        je .draw_dot
+        call hidden
+        jc .next
+.draw_dot:
         mov ax, 1
         mov bx, si
         and bx, 3
@@ -495,6 +597,16 @@ frame:
         jne .ret_frame
         ; the frame is counted, and not before its time: 10 a second from the start
         inc word [frames]
+        mov bx, [frames]
+        dec bx
+        cmp bx, MAX_FRAMES
+        jae .no_trace
+        shl bx, 2
+        mov ax, [hx]
+        mov [trace+bx], ax
+        mov ax, [hy]
+        mov [trace+bx+2], ax
+.no_trace:
         mov ax, [frames]
         mov cx, 182
         mul cx
@@ -511,7 +623,540 @@ frame:
 .ret_frame:
         ret
 
-; ---- a click at (AX, BX): the target, kept in the walk area ----
+; ---- a hero dot (SI, DI) covered by a layer in front of the hero: CF set. The layer is in front when the hero's feet are above
+; its baseline, and it has the dot. ----
+hidden:
+        push ax
+        push bx
+        push cx
+        push dx
+        push si
+        push di
+        mov word [hl_i], 0
+.layer:
+        mov ax, [hl_i]
+        cmp ax, [nlayers]
+        jae .visible
+        shl ax, 1
+        mov bx, ax
+        mov ax, [hy]
+        cmp ax, [lay_base+bx]
+        jge .next_layer                 ; the hero's feet are at or below the baseline: the hero is in front
+        mov ax, di
+        mov dx, 40
+        mul dx                          ; AX = y * 40
+        mov dx, si
+        shr dx, 3
+        add ax, dx                      ; y * 40 + x / 8
+        mov bx, [hl_i]
+        shl bx, 1
+        add ax, [lay_off+bx]            ; in the second block
+        mov bx, ax
+        mov cx, si
+        and cx, 7
+        mov dl, 0x80
+        shr dl, cl
+        test [fs:bx], dl
+        jnz .hidden
+.next_layer:
+        inc word [hl_i]
+        jmp .layer
+.visible:
+        clc
+        jmp .out
+.hidden:
+        stc
+.out:
+        pop di
+        pop si
+        pop dx
+        pop cx
+        pop bx
+        pop ax
+        ret
+
+; ---- the way: one step along the planned way (the segment, one waypoint at a time) ----
+; moving: 1 when the hero moved; facing is kept from the way's direction
+step:
+        mov word [moving], 0
+.next:
+        mov ax, [wp_i]
+        cmp ax, [wp_n]
+        jae .stop
+        cmp word [seg_on], 0
+        jne .go
+        mov ax, [wp_i]
+        shl ax, 1
+        mov si, ax
+        mov ax, [wpx+si]
+        mov [ex], ax
+        mov ax, [wpy+si]
+        mov [ey], ax
+        mov ax, [hx]
+        mov [sx], ax
+        mov ax, [hy]
+        mov [sy], ax
+        call seg_begin
+        cmp word [maj], 0
+        jne .start
+        inc word [wp_i]                 ; already there
+        jmp .next
+.start:
+        mov word [seg_on], 1
+        mov word [kk], 0
+.go:
+        mov ax, [kk]
+        add ax, SCROLL
+        cmp ax, [maj]
+        jbe .k
+        mov ax, [maj]
+.k:
+        mov [kk], ax
+        call seg_point
+        mov ax, [px]
+        mov [hx], ax
+        mov ax, [py]
+        mov [hy], ax
+        mov word [moving], 1
+        mov ax, [sdx]
+        test ax, ax
+        jz .faced
+        js .left
+        mov word [facing], 0
+        jmp .faced
+.left:
+        mov word [facing], 1
+.faced:
+        mov ax, [kk]
+        cmp ax, [maj]
+        jb .stop
+        inc word [wp_i]
+        mov word [seg_on], 0
+.stop:
+        ret
+
+; ---- the segment from (sx, sy) to (ex, ey): its deltas, its longer side (maj), which side is longer (xmaj) and the direction (sgn) ----
+seg_begin:
+        mov ax, [ex]
+        sub ax, [sx]
+        mov [sdx], ax
+        mov ax, [ey]
+        sub ax, [sy]
+        mov [sdy], ax
+        mov ax, [sdx]
+        call abs_ax
+        mov bx, ax
+        mov ax, [sdy]
+        call abs_ax
+        cmp bx, ax
+        jl .y_major
+        mov [maj], bx
+        mov word [xmaj], 1
+        mov ax, [sdx]
+        jmp .sign
+.y_major:
+        mov [maj], ax
+        mov word [xmaj], 0
+        mov ax, [sdy]
+.sign:
+        mov word [sgn], 1
+        test ax, ax
+        jns .done
+        mov word [sgn], -1
+.done:
+        ret
+
+; the point k dots along the segment (AX = k): px, py. The minor side is rounded towards zero: (minor delta * k) / maj.
+seg_point:
+        mov si, ax                      ; SI = k
+        mov ax, [sdy]
+        cmp word [xmaj], 0
+        jne .minor
+        mov ax, [sdx]
+.minor:
+        imul si                         ; DX:AX = the minor delta times k
+        idiv word [maj]                 ; AX = the minor offset
+        mov bx, ax
+        mov ax, si
+        imul word [sgn]                 ; AX = the major offset
+        cmp word [xmaj], 0
+        je .ymajor
+        add ax, [sx]
+        mov [px], ax
+        add bx, [sy]
+        mov [py], bx
+        ret
+.ymajor:
+        add ax, [sy]
+        mov [py], ax
+        add bx, [sx]
+        mov [px], bx
+        ret
+
+; the segment's dots, from (sx, sy) to (ex, ey) (the dots of seg_point, every one): CF set when one is not floor
+seg_ok:
+        call seg_begin
+        cmp word [maj], 0
+        jne .walk
+        mov si, [sx]
+        mov di, [sy]
+        jmp floor_dot
+.walk:
+        mov word [kk], 0
+.loop:
+        mov ax, [kk]
+        call seg_point
+        mov si, [px]
+        mov di, [py]
+        call floor_dot
+        jc .blocked
+        mov ax, [kk]
+        cmp ax, [maj]
+        jae .clear
+        inc word [kk]
+        jmp .loop
+.clear:
+        clc
+        ret
+.blocked:
+        stc
+        ret
+
+; the dot (SI, DI) is floor: CF clear. Not floor: CF set. The floor is the mask at offset 0 of the second block (FS).
+floor_dot:
+        cmp si, 0
+        jl .no
+        cmp si, 319
+        jg .no
+        cmp di, 0
+        jl .no
+        cmp di, 179
+        jg .no
+        mov ax, di
+        mov cx, 40
+        mul cx                          ; AX = y * 40
+        mov bx, si
+        shr bx, 3
+        add bx, ax
+        mov cx, si
+        and cx, 7
+        mov dl, 0x80
+        shr dl, cl
+        test [fs:bx], dl
+        jz .no
+        clc
+        ret
+.no:
+        stc
+        ret
+
+; AX = |AX|
+abs_ax:
+        cwd
+        xor ax, dx
+        sub ax, dx
+        ret
+
+; the floor's dot nearest to the target (tx, ty): the target moves there. CF set when no floor is found near it.
+near_floor:
+        mov si, [tx]
+        mov di, [ty]
+        call floor_dot
+        jc .search
+        clc
+        ret
+.search:
+        mov ax, [tx]
+        mov [ox], ax
+        mov ax, [ty]
+        mov [oy], ax
+        mov word [rad], 1
+.ring:
+        mov ax, [rad]
+        cmp ax, SEARCH
+        ja .none
+        mov ax, [rad]
+        neg ax
+        mov [yy], ax
+.yloop:
+        mov ax, [rad]
+        neg ax
+        mov [xx], ax
+.xloop:
+        mov ax, [xx]
+        call abs_ax
+        cmp ax, [rad]
+        je .try
+        mov ax, [yy]
+        call abs_ax
+        cmp ax, [rad]
+        jne .next
+.try:
+        mov ax, [ox]
+        add ax, [xx]
+        mov si, ax
+        mov ax, [oy]
+        add ax, [yy]
+        mov di, ax
+        call floor_dot
+        jnc .got
+.next:
+        inc word [xx]
+        mov ax, [xx]
+        cmp ax, [rad]
+        jle .xloop
+        inc word [yy]
+        mov ax, [yy]
+        cmp ax, [rad]
+        jle .yloop
+        inc word [rad]
+        jmp .ring
+.got:
+        mov [tx], si
+        mov [ty], di
+        clc
+        ret
+.none:
+        stc
+        ret
+
+; the way from the hero to the target (on the floor): straight when the line is floor, else round the corners (Dijkstra over the
+; nodes: the hero, the corners, the target). CF set when there is no way; then nothing changed.
+plan:
+        mov ax, [hx]
+        mov [sx], ax
+        mov ax, [hy]
+        mov [sy], ax
+        mov ax, [tx]
+        mov [ex], ax
+        mov ax, [ty]
+        mov [ey], ax
+        call seg_ok
+        jc .around
+        mov word [wp_n], 1
+        mov ax, [tx]
+        mov [wpx], ax
+        mov ax, [ty]
+        mov [wpy], ax
+        jmp .ready
+.around:
+        mov ax, [hx]
+        mov [nx], ax
+        mov ax, [hy]
+        mov [ny], ax
+        mov word [i], 0
+.copy:
+        mov ax, [i]
+        cmp ax, [ncorners]
+        jae .copied
+        shl ax, 2
+        mov si, ax                      ; the corner's bytes
+        mov ax, [i]
+        inc ax
+        shl ax, 1
+        mov bx, ax                      ; the node's bytes
+        mov ax, [corners+si]
+        mov [nx+bx], ax
+        mov ax, [corners+si+2]
+        mov [ny+bx], ax
+        inc word [i]
+        jmp .copy
+.copied:
+        mov ax, [ncorners]
+        add ax, 2
+        mov [nn], ax
+        dec ax
+        shl ax, 1
+        mov bx, ax                      ; the target is the last node
+        mov ax, [tx]
+        mov [nx+bx], ax
+        mov ax, [ty]
+        mov [ny+bx], ax
+        mov word [i], 0
+.init:
+        mov ax, [i]
+        cmp ax, [nn]
+        jae .inited
+        shl ax, 1
+        mov bx, ax
+        mov word [dist+bx], 0x7FFF
+        mov word [done+bx], 0
+        mov word [prev+bx], -1
+        inc word [i]
+        jmp .init
+.inited:
+        mov word [dist], 0
+.pick:
+        mov word [best], -1
+        mov word [bestd], 0x7FFF
+        mov word [i], 0
+.scan:
+        mov ax, [i]
+        cmp ax, [nn]
+        jae .picked
+        shl ax, 1
+        mov bx, ax
+        cmp word [done+bx], 0
+        jne .scan_next
+        mov ax, [dist+bx]
+        cmp ax, [bestd]
+        jae .scan_next
+        mov [bestd], ax
+        mov ax, [i]
+        mov [best], ax
+.scan_next:
+        inc word [i]
+        jmp .scan
+.picked:
+        cmp word [best], -1
+        je .unreached
+        mov ax, [best]
+        shl ax, 1
+        mov bx, ax
+        mov word [done+bx], 1
+        mov ax, [nn]
+        dec ax
+        cmp [best], ax
+        je .reached
+        mov word [j], 0
+.relax:
+        mov ax, [j]
+        cmp ax, [nn]
+        jae .pick
+        shl ax, 1
+        mov bx, ax
+        cmp word [done+bx], 0
+        jne .relax_next
+        call edge_ok
+        jc .relax_next
+        call node_cost                  ; AX: the cost of the way from best to j
+        mov cx, ax
+        mov bx, [best]
+        shl bx, 1
+        add cx, [dist+bx]
+        mov bx, [j]
+        shl bx, 1
+        cmp cx, [dist+bx]
+        jae .relax_next
+        mov [dist+bx], cx
+        mov ax, [best]
+        mov [prev+bx], ax
+.relax_next:
+        inc word [j]
+        jmp .relax
+.reached:
+        ; the waypoints: count the nodes from the target back to the hero, then fill them in order
+        mov word [wp_n], 0
+        mov ax, [nn]
+        dec ax
+        mov [cur], ax
+.count:
+        cmp word [cur], 0
+        je .counted
+        inc word [wp_n]
+        mov bx, [cur]
+        shl bx, 1
+        mov ax, [prev+bx]
+        mov [cur], ax
+        jmp .count
+.counted:
+        mov ax, [nn]
+        dec ax
+        mov [cur], ax
+        mov ax, [wp_n]
+        dec ax
+        mov [wp_i], ax
+.fill:
+        cmp word [cur], 0
+        je .ready
+        mov bx, [cur]
+        shl bx, 1
+        mov si, [wp_i]
+        shl si, 1
+        mov ax, [nx+bx]
+        mov [wpx+si], ax
+        mov ax, [ny+bx]
+        mov [wpy+si], ax
+        dec word [wp_i]
+        mov ax, [prev+bx]
+        mov [cur], ax
+        jmp .fill
+.ready:
+        mov word [wp_i], 0
+        mov word [seg_on], 0
+        clc
+        ret
+.unreached:
+        stc
+        ret
+
+; the way from node best to node j: CF set when it is not floor. Corners use the see table; the hero's and the target's ways are
+; tested on the floor (seg_ok).
+edge_ok:
+        cmp word [best], 0
+        je .geo
+        mov ax, [nn]
+        dec ax
+        cmp [j], ax
+        je .geo
+        mov ax, [best]
+        dec ax
+        mul word [ncorners]             ; (best - 1) * corners
+        add ax, [j]
+        dec ax
+        mov bx, ax
+        cmp byte [see+bx], 0
+        je .no
+        clc
+        ret
+.no:
+        stc
+        ret
+.geo:
+        mov bx, [best]
+        shl bx, 1
+        mov ax, [nx+bx]
+        mov [sx], ax
+        mov ax, [ny+bx]
+        mov [sy], ax
+        mov bx, [j]
+        shl bx, 1
+        mov ax, [nx+bx]
+        mov [ex], ax
+        mov ax, [ny+bx]
+        mov [ey], ax
+        jmp seg_ok
+
+; AX: the cost of the way from node best to node j: the longer side, and three eighths of the shorter one
+node_cost:
+        mov bx, [best]
+        shl bx, 1
+        mov si, bx
+        mov bx, [j]
+        shl bx, 1
+        mov ax, [nx+bx]
+        sub ax, [nx+si]
+        call abs_ax
+        mov cx, ax                      ; |dx|
+        mov ax, [ny+bx]
+        sub ax, [ny+si]
+        call abs_ax                     ; AX = |dy|
+        cmp cx, ax
+        jge .x_max
+        mov bx, ax                      ; the longer side is y
+        mov ax, cx
+        jmp .weigh
+.x_max:
+        mov bx, cx
+.weigh:
+        mov cx, ax                      ; the shorter side
+        add ax, ax
+        add ax, cx
+        shr ax, 3
+        add ax, bx
+        ret
+
+; a click at (AX, BX) on the screen: the target, kept in the walk area, then aimed
 click_at:
         cmp ax, [area]
         jge .x0
@@ -521,7 +1166,7 @@ click_at:
         jle .x1
         mov ax, [area+4]
 .x1:
-        mov [tx], ax
+        mov [cand_x], ax
         cmp bx, [area+2]
         jge .y0
         mov bx, [area+2]
@@ -530,8 +1175,8 @@ click_at:
         jle .y1
         mov bx, [area+6]
 .y1:
-        mov [ty], bx
-        ret
+        mov [cand_y], bx
+        jmp aim
 
 key_left:
         mov ax, [tx]
@@ -540,8 +1185,10 @@ key_left:
         jge .ok
         mov ax, [area]
 .ok:
-        mov [tx], ax
-        ret
+        mov [cand_x], ax
+        mov ax, [ty]
+        mov [cand_y], ax
+        jmp aim
 
 key_right:
         mov ax, [tx]
@@ -550,7 +1197,31 @@ key_right:
         jle .ok
         mov ax, [area+4]
 .ok:
+        mov [cand_x], ax
+        mov ax, [ty]
+        mov [cand_y], ax
+        jmp aim
+
+; the candidate target (cand_x, cand_y): on the nearest floor, with its way. When there is none, the old target stays.
+aim:
+        mov ax, [tx]
+        mov [old_tx], ax
+        mov ax, [ty]
+        mov [old_ty], ax
+        mov ax, [cand_x]
         mov [tx], ax
+        mov ax, [cand_y]
+        mov [ty], ax
+        call near_floor
+        jc .refuse
+        call plan
+        jc .refuse
+        ret
+.refuse:
+        mov ax, [old_tx]
+        mov [tx], ax
+        mov ax, [old_ty]
+        mov [ty], ax
         ret
 
 ; ---- a picture: S### in the name, the record in SHOTS.BIN ----
@@ -579,9 +1250,11 @@ do_shot:
         mov [rec+6], ax
         mov ax, [pose]
         mov [rec+8], ax
+        mov ax, [frames]
+        mov [rec+10], ax
         mov bx, [shots_h]
         mov ah, 0x40
-        mov cx, 10
+        mov cx, 12
         mov dx, rec
         int 0x21
         jc fail
@@ -754,14 +1427,18 @@ roomname:   db 'ROOM.BIN', 0
 panelname:  db 'PANEL.BIN', 0
 spritename: db 'SPRITE.BIN', 0
 areaname:   db 'AREA.BIN', 0
+floorname:  db 'FLOOR.BIN', 0
+layersname: db 'LAYERS.BIN', 0
 ordersname: db 'ORDERS.TXT', 0
 shotsname:  db 'SHOTS.BIN', 0
 shotname:   db 'S000.RAW', 0
 timingname: db 'TIMING.BIN', 0
+tracename:  db 'TRACE.BIN', 0
 
 handle:     dw 0
 sprite:     dw 0
 big:        dw 0
+lay_seg:    dw 0
 mouse:      dw 0
 was_down:   dw 0
 test:       dw 0
@@ -773,9 +1450,19 @@ hx:         dw 0
 hy:         dw 0
 tx:         dw 0
 ty:         dw 0
+old_tx:     dw 0
+old_ty:     dw 0
+cand_x:     dw 0
+cand_y:     dw 0
+ox:         dw 0
+oy:         dw 0
+rad:        dw 0
+xx:         dw 0
+yy:         dw 0
 facing:     dw 0
 pose:       dw 0
 walkphase:  dw 0
+moving:     dw 0
 nomove:     dw 0
 plane:      dw 0
 vga_off:    dw 0
@@ -789,11 +1476,52 @@ ccy:        dw 0
 idx:        db 0
 prow:       dw 0
 orders_end: dw 0
+hl_i:       dw 0
+want:       dw 0
+trace_bytes: dw 0
+li:         dw 0
+nlayers:    dw 0
+ncorners:   dw 0
 area:       times 6 dw 0
-rec:        times 5 dw 0
+rec:        times 6 dw 0
 timing:     times 4 dw 0
 rowbuf:     times 320 db 0
 palbuf:     times 768 db 0
 dumpbuf:    times 1200 db 0
 cell:       times CELL_BYTES db 0
 orders:     times ORDERS_MAX db 0
+trace:      times MAX_FRAMES * 4 db 0
+corners:    times MAX_CORNERS * 4 db 0
+see:        times MAX_CORNERS * MAX_CORNERS db 0
+lay_base:   times MAX_LAYERS dw 0
+lay_off:    times MAX_LAYERS dw 0
+
+; the way: the segment being walked, the waypoints, and the search for the way
+sx:         dw 0
+sy:         dw 0
+ex:         dw 0
+ey:         dw 0
+sdx:        dw 0
+sdy:        dw 0
+maj:        dw 0
+xmaj:       dw 0
+sgn:        dw 0
+px:         dw 0
+py:         dw 0
+kk:         dw 0
+seg_on:     dw 0
+wp_n:       dw 0
+wp_i:       dw 0
+wpx:        times NODES_MAX dw 0
+wpy:        times NODES_MAX dw 0
+nn:         dw 0
+nx:         times NODES_MAX dw 0
+ny:         times NODES_MAX dw 0
+dist:       times NODES_MAX dw 0
+done:       times NODES_MAX dw 0
+prev:       times NODES_MAX dw 0
+i:          dw 0
+j:          dw 0
+best:       dw 0
+bestd:      dw 0
+cur:        dw 0

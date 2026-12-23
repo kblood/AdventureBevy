@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """Checks the DOS walk: the orders played in DOSBox against what the walk should do, dot by dot. Standard library only. CI only.
 
-    python dos/ci/walk_check.py RUN_DIR ORDERS.TXT OUT_DIR
+    python dos/ci/walk_check.py RUN_DIR ORDERS.TXT OUT_DIR [--expect-hidden] [--via X,Y]
 
-RUN_DIR holds what dos-pack walk and WALK.COM wrote: ROOM.BIN, PANEL.BIN, SPRITE.BIN, AREA.BIN, SHOTS.BIN, TIMING.BIN and one
-S###.RAW per SHOT. The orders are replayed here with the rules of walk.asm (8 dots a frame along, 4 up or down, the target kept in
-the walk area, KEY L and KEY R move the target 16 dots). For every SHOT the hero's position, facing and pose must be what that
-replay gives, and the picture must be the room, the panel and the hero's cell at that place, every dot. The frame count must be
-the sum of the WAITs; the walk must run at about 10 frames a second (TIMING.BIN, the BIOS clock: 18.2065 ticks a second).
+RUN_DIR holds what dos-pack walk and WALK.COM wrote: ROOM.BIN, PANEL.BIN, SPRITE.BIN, AREA.BIN, FLOOR.BIN, LAYERS.BIN, SHOTS.BIN,
+TIMING.BIN, TRACE.BIN and one S###.RAW per SHOT. Checked:
 
+- the trace (the hero's dot after every counted frame) is on the floor, every dot, and never more than 8 dots from the frame before;
+- every SHOT's record (hero x, y, facing, pose, frames so far) is the trace's dot at that frame; the pose is a walk pose exactly when
+  the hero moved in that frame; the frames so far are the WAITs before the SHOT;
+- after a CLICK on the floor, 60 or more frames later the hero stands on that dot (the orders click on the floor and then wait);
+- the picture is the room, the panel and the hero's cell at that dot, every dot; a dot of the hero that a layer in front of the hero
+  covers shows the room instead (the layer's baseline is below the hero's feet and the layer has the dot);
+- the frame count is the sum of the WAITs; the walk runs at about 10 frames a second (TIMING.BIN, 18.2065 ticks a second).
+
+--expect-hidden: at least one picture has a hero dot covered by a layer. --via X,Y: the trace goes through that dot.
 Writes OUT_DIR/S###.png for every picture. Exit 0 when all of it is as the walk should be; 1 otherwise.
 """
 import os
@@ -21,58 +27,59 @@ from shot import chunk
 W, H, ROOM_ROWS = 320, 240, 180
 PANEL_ROWS = H - ROOM_ROWS
 PLANE = 80 * H
+MASK = W * ROOM_ROWS // 8
 CELL_W, CELL_H, FOOT_X, FOOT_Y = 64, 96, 32, 84
 CELL_BYTES = CELL_W * CELL_H
 POSES = 9
 KEY = 255
-SCROLL, RISE = 8, 4
+SCROLL = 8
+MAX_FRAMES = 1024
+ARRIVE_FRAMES = 60
 TICKS_PER_SECOND = 18.2065
 TARGET_FPS = 10.0
 MIN_FPS = 9.0
 ROOM_SIZE = 768 + W * ROOM_ROWS
+SHOT_RECORD = 12
 
 
-def simulate(area, orders):
-    """The walk as walk.asm runs it. Returns one (hx, hy, facing, pose) for every SHOT, and the frame count."""
-    x0, y0, x1, y1, hx, hy = area
-    tx, ty = hx, hy
-    facing = pose = phase = frames = 0
-    shots = []
+def on_floor(floor, x, y):
+    if not (0 <= x < W and 0 <= y < ROOM_ROWS):
+        return False
+    i = y * W + x
+    return bool(floor[i >> 3] & (0x80 >> (i & 7)))
 
-    def frame():
-        nonlocal hx, hy, tx, ty, facing, pose, phase
-        if hx < tx:
-            hx = min(hx + SCROLL, tx)
-            facing = 0
-        elif hx > tx:
-            hx = max(hx - SCROLL, tx)
-            facing = 1
-        if hy < ty:
-            hy = min(hy + RISE, ty)
-        elif hy > ty:
-            hy = max(hy - RISE, ty)
-        if hx == tx and hy == ty:
-            pose = 0
-        else:
-            phase += 1
-            pose = (phase & 7) + 1
 
-    for kind, args in orders:
-        if kind == "WAIT":
-            for _ in range(args[0]):
-                frame()
-                frames += 1
-        elif kind == "CLICK":
-            tx = min(max(args[0], x0), x1)
-            ty = min(max(args[1], y0), y1)
-        elif kind == "KEY":
-            if args[0] == "L":
-                tx = max(tx - 16, x0)
-            elif args[0] == "R":
-                tx = min(tx + 16, x1)
-        elif kind == "SHOT":
-            shots.append((hx, hy, facing, pose))
-    return shots, frames
+def covered(layers, x, y, hy):
+    """Whether a layer in front of the hero (its baseline below the hero's feet at hy) has the dot (x, y)."""
+    i = y * W + x
+    return any(hy < base and mask[i >> 3] & (0x80 >> (i & 7)) for base, mask in layers)
+
+
+def read_floor(raw):
+    """FLOOR.BIN: the mask, the number of corners (a word), each corner (x, y words), and the see table (a byte a pair)."""
+    if len(raw) < MASK + 2:
+        return None, "FLOOR.BIN is too short"
+    n = struct.unpack_from("<H", raw, MASK)[0]
+    if n > 24 or len(raw) != MASK + 2 + 4 * n + n * n:
+        return None, f"FLOOR.BIN has {len(raw)} bytes for {n} corners"
+    corners = [struct.unpack_from("<HH", raw, MASK + 2 + 4 * i) for i in range(n)]
+    see = raw[MASK + 2 + 4 * n:]
+    return (raw[:MASK], corners, see, n), None
+
+
+def read_layers(raw):
+    """LAYERS.BIN: the number of layers (a word), then each: its baseline (a word) and its mask."""
+    if len(raw) < 2:
+        return None, "LAYERS.BIN is too short"
+    n = struct.unpack_from("<H", raw, 0)[0]
+    if len(raw) != 2 + n * (2 + MASK):
+        return None, f"LAYERS.BIN has {len(raw)} bytes for {n} layers"
+    layers = []
+    for i in range(n):
+        at = 2 + i * (2 + MASK)
+        base = struct.unpack_from("<H", raw, at)[0]
+        layers.append((base, raw[at + 2: at + 2 + MASK]))
+    return layers, None
 
 
 def read_orders(path):
@@ -96,10 +103,12 @@ def read_orders(path):
     return orders
 
 
-def compose(room, panel, cells, hx, hy, facing, pose):
-    """The picture the walk should show: room rows 0 to 179, the hero's cell over them, the panel below. Palette indices."""
+def compose(room, panel, cells, layers, hx, hy, facing, pose):
+    """The picture the walk should show: room rows 0 to 179, the hero's cell over them where no layer covers it, the panel below.
+    Returns the palette indices and the number of hero dots a layer covered."""
     want = bytearray(room[768:])
     want += panel
+    hidden = 0
     cell = (facing * POSES + pose) * CELL_BYTES
     for cy in range(CELL_H):
         y = hy - FOOT_Y + cy
@@ -107,8 +116,11 @@ def compose(room, panel, cells, hx, hy, facing, pose):
             value = cells[cell + cy * CELL_W + cx]
             x = hx - FOOT_X + cx
             if value != KEY and 0 <= x < W and 0 <= y < ROOM_ROWS:
+                if covered(layers, x, y, hy):
+                    hidden += 1
+                    continue
                 want[y * W + x] = value
-    return want
+    return want, hidden
 
 
 def check_picture(raw_path, png_path, room, want):
@@ -139,45 +151,80 @@ def check_picture(raw_path, png_path, room, want):
     return None
 
 
-def main():
-    run, orders_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
+def main(argv):
+    run, orders_path, out = argv[1], argv[2], argv[3]
+    flags = argv[4:]
+    expect_hidden = "--expect-hidden" in flags
+    via = None
+    if "--via" in flags:
+        via = tuple(int(v) for v in flags[flags.index("--via") + 1].split(","))
     os.makedirs(out, exist_ok=True)
     failures = []
 
-    room = open(os.path.join(run, "ROOM.BIN"), "rb").read()
-    panel = open(os.path.join(run, "PANEL.BIN"), "rb").read()
-    cells = open(os.path.join(run, "SPRITE.BIN"), "rb").read()
-    area_raw = open(os.path.join(run, "AREA.BIN"), "rb").read()
+    def read(name):
+        return open(os.path.join(run, name), "rb").read()
+
+    room = read("ROOM.BIN")
+    panel = read("PANEL.BIN")
+    cells = read("SPRITE.BIN")
+    area_raw = read("AREA.BIN")
     if len(room) != ROOM_SIZE or len(panel) != W * PANEL_ROWS:
         failures.append("ROOM.BIN or PANEL.BIN has the wrong size")
     if len(cells) != 2 * POSES * CELL_BYTES:
         failures.append(f"SPRITE.BIN has {len(cells)} bytes, want {2 * POSES * CELL_BYTES}")
     if len(area_raw) != 12:
         failures.append(f"AREA.BIN has {len(area_raw)} bytes, want 12")
+    floor_info, problem = read_floor(read("FLOOR.BIN"))
+    if problem:
+        failures.append(problem)
+    layers, problem = read_layers(read("LAYERS.BIN"))
+    if problem:
+        failures.append(problem)
     if failures:
         print("\n".join(failures))
         return 1
-    area = struct.unpack("<6H", area_raw)
+    floor, corners, see, n_corners = floor_info
+    x0, y0, x1, y1, hx0, hy0 = struct.unpack("<6H", area_raw)
+    print(f"floor: {sum(bin(b).count('1') for b in floor)} dots; {n_corners} corners; layers in front: {len(layers)}")
+    if not on_floor(floor, hx0, hy0):
+        failures.append(f"the hero starts at ({hx0},{hy0}), off the floor")
 
     orders = read_orders(orders_path)
-    want_shots, want_frames = simulate(area, orders)
-    shot_count = len(want_shots)
+    frames_want = sum(args[0] for kind, args in orders if kind == "WAIT")
+    shots_want = sum(1 for kind, _ in orders if kind == "SHOT")
 
-    records = open(os.path.join(run, "SHOTS.BIN"), "rb").read()
-    if len(records) != 10 * shot_count:
-        failures.append(f"SHOTS.BIN has {len(records) // 10} records, the orders have {shot_count} SHOT lines")
-    timing_raw = open(os.path.join(run, "TIMING.BIN"), "rb").read()
+    timing_raw = read("TIMING.BIN")
     if len(timing_raw) != 8:
-        failures.append(f"TIMING.BIN has {len(timing_raw)} bytes, want 8")
-        print("\n".join(failures))
+        print(f"TIMING.BIN has {len(timing_raw)} bytes, want 8")
         return 1
     frames, ticks, mouse, shots_made = struct.unpack("<4H", timing_raw)
-
     print(f"mouse driver answered: {'yes' if mouse else 'no'}")
-    if frames != want_frames:
-        failures.append(f"frames: {frames}, the WAITs say {want_frames}")
-    if shots_made != shot_count:
-        failures.append(f"pictures made: {shots_made}, the orders have {shot_count}")
+
+    # the trace: the hero's dot after each counted frame; position 0 is the start
+    trace_raw = read("TRACE.BIN")
+    counted = min(frames, MAX_FRAMES)
+    if len(trace_raw) != 4 * counted:
+        failures.append(f"TRACE.BIN has {len(trace_raw)} bytes for {frames} frames, want {4 * counted}")
+    path = [(hx0, hy0)] + [struct.unpack_from("<HH", trace_raw, 4 * i) for i in range(len(trace_raw) // 4)]
+    for f, (x, y) in enumerate(path):
+        if not on_floor(floor, x, y):
+            failures.append(f"frame {f}: the hero at ({x},{y}) is not on the floor")
+            break
+    for f in range(1, len(path)):
+        (ax, ay), (bx, by) = path[f - 1], path[f]
+        if max(abs(bx - ax), abs(by - ay)) > SCROLL:
+            failures.append(f"frame {f}: the hero moved from ({ax},{ay}) to ({bx},{by}), more than {SCROLL} dots")
+            break
+    if via is not None and via not in path:
+        failures.append(f"the trace does not go through {via}")
+
+    records = read("SHOTS.BIN")
+    if len(records) != SHOT_RECORD * shots_want:
+        failures.append(f"SHOTS.BIN has {len(records) // SHOT_RECORD} records, the orders have {shots_want} SHOT lines")
+    if shots_made != shots_want:
+        failures.append(f"pictures made: {shots_made}, the orders have {shots_want}")
+    if frames != frames_want:
+        failures.append(f"frames: {frames}, the WAITs say {frames_want}")
     if ticks <= 0:
         failures.append("the walk took no time on the BIOS clock")
     else:
@@ -186,27 +233,67 @@ def main():
         if fps < MIN_FPS:
             failures.append(f"{fps:.2f} frames a second, below {MIN_FPS:.0f}")
 
-    for n, (hx, hy, facing, pose) in enumerate(want_shots):
-        if n < shot_count and len(records) >= 10 * (n + 1):
-            got = struct.unpack("<5H", records[10 * n: 10 * n + 10])
-        else:
-            got = None
-        name = f"S{n:03d}"
-        if got != (n, hx, hy, facing, pose):
-            failures.append(f"{name}: record {got}, the replay says {(n, hx, hy, facing, pose)}")
+    # the orders in turn: the frames so far, and where a click on the floor should bring the hero
+    frames_so_far = 0
+    aim = None
+    aim_frame = 0
+    shot_no = 0
+    total_hidden = 0
+    for kind, args in orders:
+        if kind == "WAIT":
+            frames_so_far += args[0]
             continue
-        want = compose(room, panel, cells, hx, hy, facing, pose)
+        if kind == "CLICK":
+            x, y = args
+            aim = (x, y) if on_floor(floor, x, y) and x0 <= x <= x1 and y0 <= y <= y1 else None
+            aim_frame = frames_so_far
+            if aim is None:
+                failures.append(f"CLICK {x} {y} is not on the floor: the orders must click on it")
+            continue
+        if kind == "KEY":
+            aim = None
+            continue
+        # SHOT
+        name = f"S{shot_no:03d}"
+        if len(records) < SHOT_RECORD * (shot_no + 1):
+            failures.append(f"{name}: no record")
+            break
+        got = struct.unpack("<6H", records[SHOT_RECORD * shot_no: SHOT_RECORD * (shot_no + 1)])
+        n_frames = got[5]
+        hx, hy, facing, pose = got[1], got[2], got[3], got[4]
+        if got[0] != shot_no or n_frames != frames_so_far:
+            failures.append(f"{name}: record {got}, the orders say frame {frames_so_far}")
+            shot_no += 1
+            continue
+        if n_frames > len(path) - 1 and n_frames <= MAX_FRAMES:
+            failures.append(f"{name}: frame {n_frames} is not in the trace")
+            shot_no += 1
+            continue
+        here = path[min(n_frames, len(path) - 1)]
+        if (hx, hy) != here:
+            failures.append(f"{name}: record at ({hx},{hy}), the trace says {here} at frame {n_frames}")
+        moved = 0 < n_frames < len(path) and path[n_frames] != path[n_frames - 1]
+        if (pose != 0) != moved or pose > POSES - 1 or facing > 1:
+            failures.append(f"{name}: facing {facing} pose {pose}, the hero moved in the last frame: {moved}")
+        if aim is not None and frames_so_far - aim_frame >= ARRIVE_FRAMES and (hx, hy) != aim:
+            failures.append(f"{name}: {ARRIVE_FRAMES} frames after the click at {aim}, the hero is at ({hx},{hy})")
+        want, hidden = compose(room, panel, cells, layers, hx, hy, facing, pose)
+        total_hidden += hidden
         raw = os.path.join(run, f"{name}.RAW")
         if not os.path.exists(raw):
             failures.append(f"{name}: no picture")
+            shot_no += 1
             continue
         problem = check_picture(raw, os.path.join(out, f"{name}.png"), room, want)
-        print(f"{name}: hero at ({hx},{hy}) facing {facing} pose {pose}: {'OK' if problem is None else 'FAIL ' + problem}")
+        print(f"{name}: hero at ({hx},{hy}) facing {facing} pose {pose} frame {n_frames}, "
+              f"{hidden} dots behind a layer: {'OK' if problem is None else 'FAIL ' + problem}")
         if problem:
             failures.append(f"{name}: {problem}")
+        shot_no += 1
 
-    moved = {(hx, hy) for hx, hy, _, _ in want_shots}
-    if len(moved) < 2:
+    if expect_hidden and total_hidden == 0:
+        failures.append("no picture has a hero dot behind a layer: the walk-behind is not shown")
+    if len({p for p in path}) < 2:
         failures.append("the hero never moved")
 
     if failures:
@@ -219,4 +306,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv))

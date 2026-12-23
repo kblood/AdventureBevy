@@ -23,7 +23,7 @@ Command line, written in Rust, shipped with the editor:
 dos-pack story <story folder> --assets <assets folder> --out <folder> [--report report.json]   (planned)
 dos-pack room <story folder> <assets folder> <out.bin> [--preview <out.png>]                  (built: task 3; also writes PANEL.BIN next to out.bin: task 6)
 dos-pack rooms <story folder> <assets folder> <walkthrough.txt> <out folder> [--sheet <out.png>]  (built: task 5; also writes P###.BIN per state: task 6)
-dos-pack walk <story folder> <assets folder> <out folder>                                 (built: task 9; writes ROOM.BIN, PANEL.BIN, SPRITE.BIN (the hero's cells), AREA.BIN (walk area and start); WALK.COM plays it with the mouse and keys, or with ORDERS.TXT)
+dos-pack walk <story folder> <assets folder> <out folder> [<room> <x> <y>]                 (built: task 9, the floor and walk-behind: task 9b; writes SPRITE.BIN (the hero's cells), AREA.BIN (walk area and start), FLOOR.BIN (the floor's dots, corners, see table), LAYERS.BIN (layers in front of the hero: baseline and dots); ROOM.BIN and PANEL.BIN as before; the optional room puts the hero at x, y in that room; WALK.COM plays it with the mouse and keys, or with ORDERS.TXT, and writes TRACE.BIN)
 ```
 
 - Exit code **0**: written. **1**: the story does not fit; nothing written. **2**: wrong use of the command.

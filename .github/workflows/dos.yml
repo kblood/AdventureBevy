@@ -145,21 +145,34 @@ jobs:
         with: { shared-key: dos, workspaces: dos }
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
-      - name: "Walk the hero: pack the room and the hero, assemble the player, copy the orders"
+      - name: "Walk the hero: pack the quay and the lamp room, assemble the player, copy the orders"
         run: |
-          mkdir -p dos-run dos-out/walk
+          mkdir -p dos-run dos-run-lamp dos-out/walk dos-out/walk-lamp
           (cd dos && cargo run --locked -q -p dos-pack -- walk ../story/first ../assets ../dos-run)
+          (cd dos && cargo run --locked -q -p dos-pack -- walk ../story/first ../assets ../dos-run-lamp lamproom 238 160)
           nasm -f bin -i dos/lib/ dos/walk/walk.asm -o dos-run/WALK.COM
+          cp dos-run/WALK.COM dos-run-lamp/WALK.COM
           cp dos/walk/orders.txt dos-run/ORDERS.TXT
-          cp dos/walk/orders.txt dos-out/walk/
-      - name: Play the orders in DOSBox, one run, without window or sound
+          cp dos/walk/orders-lamp.txt dos-run-lamp/ORDERS.TXT
+          cp dos/walk/orders.txt dos/walk/orders-lamp.txt dos-out/walk/
+          cp dos/walk/orders-lamp.txt dos-out/walk-lamp/
+          ls -l dos-run dos-run-lamp
+      - name: Play the quay orders in DOSBox, one run, without window or sound
         run: |
-          rm -f dos-run/S[0-9][0-9][0-9].RAW dos-run/SHOTS.BIN dos-run/TIMING.BIN
+          rm -f dos-run/S[0-9][0-9][0-9].RAW dos-run/SHOTS.BIN dos-run/TIMING.BIN dos-run/TRACE.BIN
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 300 dosbox -exit \
             -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "WALK.COM" -c "exit"
           ls dos-run
-      - name: "Check the walk dot by dot and its frame rate, make the pictures"
-        run: python3 dos/ci/walk_check.py dos-run dos/walk/orders.txt dos-out/walk
+      - name: Play the lamp room orders in DOSBox, one run, without window or sound
+        run: |
+          rm -f dos-run-lamp/S[0-9][0-9][0-9].RAW dos-run-lamp/SHOTS.BIN dos-run-lamp/TIMING.BIN dos-run-lamp/TRACE.BIN
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 300 dosbox -exit \
+            -c "mount c $GITHUB_WORKSPACE/dos-run-lamp" -c "c:" -c "WALK.COM" -c "exit"
+          ls dos-run-lamp
+      - name: "Check the quay walk dot by dot and its frame rate, make the pictures"
+        run: python3 dos/ci/walk_check.py dos-run dos/walk/orders.txt dos-out/walk --expect-hidden
+      - name: "Check the lamp room walk: the way round the hatch's corner"
+        run: python3 dos/ci/walk_check.py dos-run-lamp dos/walk/orders-lamp.txt dos-out/walk-lamp --via 242,166
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-walk, path: dos-out, if-no-files-found: ignore }

@@ -137,6 +137,23 @@ pub fn write_parts(parts: &walk::Parts, folder: &Path) -> Res<()> {
     std::fs::write(folder.join("SPRITE.BIN"), &parts.cells)?;
     let area: Vec<u8> = parts.area.iter().flat_map(|w| w.to_le_bytes()).collect();
     std::fs::write(folder.join("AREA.BIN"), area)?;
+    // FLOOR.BIN: the floor's mask, then the number of corners (a word), each corner's x and y (words), and the see table (a byte
+    // a pair of corners, row by row).
+    let mut floor = parts.floor.clone();
+    floor.extend((parts.corners.len() as u16).to_le_bytes());
+    for (x, y) in &parts.corners {
+        floor.extend(x.to_le_bytes());
+        floor.extend(y.to_le_bytes());
+    }
+    floor.extend(&parts.see);
+    std::fs::write(folder.join("FLOOR.BIN"), floor)?;
+    // LAYERS.BIN: the number of layers in front (a word), then each: its baseline (a word) and its mask.
+    let mut layers = (parts.layers.len() as u16).to_le_bytes().to_vec();
+    for (baseline, mask) in &parts.layers {
+        layers.extend(baseline.to_le_bytes());
+        layers.extend(mask);
+    }
+    std::fs::write(folder.join("LAYERS.BIN"), layers)?;
     Ok(())
 }
 
@@ -195,7 +212,7 @@ mod tests {
     #[test]
     fn the_hero_has_a_cell_for_each_pose() {
         let story = read_story(Path::new("../../story/first")).unwrap();
-        let parts = walk::parts(story, Path::new("../../assets")).unwrap();
+        let parts = walk::parts(story, Path::new("../../assets"), None).unwrap();
         assert_eq!(parts.cells.len(), 2 * walk::POSES * walk::CELL_W * walk::CELL_H);
         let key = palette::KEY_INDEX;
         assert!(parts.cells.iter().filter(|&&i| i == key).count() > parts.cells.len() / 2, "most of a cell is empty");
@@ -205,6 +222,24 @@ mod tests {
         assert_eq!(bin.len(), BIN_SIZE);
         assert_eq!(panel.len(), PANEL_BYTES);
         assert!(bin[768..].iter().all(|&i| i != key), "the room never uses the key");
+    }
+
+    #[test]
+    fn the_floor_keeps_out_of_the_hole_and_the_bollard_is_in_front() {
+        let story = read_story(Path::new("../../story/first")).unwrap();
+        let stand = adv_contract::Spot { x: 238.0, y: 160.0 };
+        let lamp = walk::parts(story, Path::new("../../assets"), Some(("lamproom", stand))).unwrap();
+        let on = |x: i32, y: i32| walk::mask_at(&lamp.floor, x, y);
+        assert!(!on(260, 155), "the stair hatch is a hole: no floor in it");
+        assert!(on(260, 172), "below the hatch is floor");
+        assert!(on(230, 155), "left of the hatch is floor");
+        assert!(on(300, 176), "the far corner of the walk area is floor");
+        assert!(!on(0, 0), "outside the walk area is no floor");
+        assert!(lamp.corners.contains(&(242, 166)), "the hatch's corner is a turning point: {:?}", lamp.corners);
+        let quay = walk::parts(read_story(Path::new("../../story/first")).unwrap(), Path::new("../../assets"), None).unwrap();
+        assert_eq!(quay.layers.len(), 1, "the bollard is the one layer in front of the hero in the quay");
+        assert_eq!(quay.layers[0].0, 175, "the bollard's baseline");
+        assert!(quay.layers[0].1.iter().any(|&b| b != 0), "the bollard has dots");
     }
 
     #[test]

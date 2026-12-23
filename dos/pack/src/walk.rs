@@ -4,8 +4,8 @@
 
 use crate::palette::{KEY_INDEX, index_of, pack, palette_for};
 use crate::{ROOM_HIGH, Res, WIDE};
-use adv_contract::{Facing, Input, Layer, Spot, Story};
-use adv_core::Game;
+use adv_contract::{Facing, Input, Layer, Room, Scene, Spot, Story};
+use adv_core::{Game, walk::Floor};
 use adv_script::{Step, parse_steps};
 use adv_view::{
     art::Art,
@@ -142,14 +142,177 @@ pub struct Parts {
     pub panel: Pic,
     pub cells: Vec<u8>,
     pub area: [u16; 6],
+    /// The floor: one bit a dot (see `mask_at`), where the hero may stand: inside a walk polygon, not inside a hole.
+    pub floor: Vec<u8>,
+    /// The corners of the floor at which a way can turn, in dots, and which pairs see each other (`see[i * n + j]`, 1 or 0).
+    pub corners: Vec<(u16, u16)>,
+    pub see: Vec<u8>,
+    /// The layers that can be in front of the hero: their baseline, rounded up, and their dots (one bit each, as the floor).
+    /// The hero's feet above the baseline put the hero behind the layer.
+    pub layers: Vec<(u16, Vec<u8>)>,
 }
 
-/// The parts of the room the story begins in, with its hero.
-pub fn parts(story: Story, assets: &Path) -> Res<Parts> {
+/// Bits of a mask over the room: one bit a dot, 320 dots a row, the first bit the first dot.
+pub const MASK_BYTES: usize = WIDE * ROOM_HIGH / 8;
+/// The most corners of the floor, and layers in front of the hero, that the DOS player holds.
+pub const CORNERS_MAX: usize = 24;
+pub const LAYERS_MAX: usize = 8;
+
+/// Whether the mask has the dot (x, y). Outside the room: no.
+pub fn mask_at(mask: &[u8], x: i32, y: i32) -> bool {
+    if x < 0 || y < 0 || x >= WIDE as i32 || y >= ROOM_HIGH as i32 {
+        return false;
+    }
+    let i = y as usize * WIDE + x as usize;
+    mask[i / 8] & (0x80 >> (i % 8)) != 0
+}
+
+fn set_mask(mask: &mut [u8], x: i32, y: i32) {
+    let i = y as usize * WIDE + x as usize;
+    mask[i / 8] |= 0x80 >> (i % 8);
+}
+
+/// Whether the point is inside the polygon, by the even-odd rule.
+fn inside(poly: &[Spot], x: f32, y: f32) -> bool {
+    let n = poly.len();
+    let mut inside = false;
+    for i in 0..n {
+        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        if (a.y > y) != (b.y > y) && x < a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x) {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+/// Whether the point is within `reach` dots of an edge of the polygon.
+fn near_edge(poly: &[Spot], x: f32, y: f32, reach: f32) -> bool {
+    let n = poly.len();
+    (0..n).any(|i| {
+        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let d2 = dx * dx + dy * dy;
+        let t = if d2 == 0.0 { 0.0 } else { (((x - a.x) * dx + (y - a.y) * dy) / d2).clamp(0.0, 1.0) };
+        let (px, py) = (a.x + dx * t - x, a.y + dy * t - y);
+        px * px + py * py <= reach * reach
+    })
+}
+
+/// Whether the floor of the room has the point (x, y): inside a walk polygon or on its edge, and not inside a hole. A hole's own
+/// edge is floor, so that one can walk along it, as `adv-core` does.
+pub fn on_floor(room: &Room, x: f32, y: f32) -> bool {
+    let walk = room.walk.iter().filter(|p| p.len() > 2).any(|p| inside(p, x, y) || near_edge(p, x, y, 0.5));
+    walk && !room.holes.iter().filter(|h| h.len() > 2).any(|h| inside(h, x, y) && !near_edge(h, x, y, 0.5))
+}
+
+/// The floor of the room as a mask: every dot that `on_floor` says is floor.
+pub fn floor_mask(room: &Room) -> Vec<u8> {
+    let mut mask = vec![0u8; MASK_BYTES];
+    for y in 0..ROOM_HIGH as i32 {
+        for x in 0..WIDE as i32 {
+            if on_floor(room, x as f32, y as f32) {
+                set_mask(&mut mask, x, y);
+            }
+        }
+    }
+    mask
+}
+
+/// The way from `a` to `b` as the DOS player walks it, dot by dot: along the longer side one dot a step, and the shorter side
+/// at `shorter * k / longer` (rounded towards zero). Whether every dot of it is floor. This is the player's own test (`seg_ok`
+/// in walk.asm): the see table and the way the hero takes are the same dots.
+pub fn line_on_floor(floor: &[u8], a: (i32, i32), b: (i32, i32)) -> bool {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let major = dx.abs().max(dy.abs());
+    if major == 0 {
+        return mask_at(floor, a.0, a.1);
+    }
+    let xmaj = dx.abs() >= dy.abs();
+    let (along, across) = if xmaj { (dx, dy) } else { (dy, dx) };
+    let sgn = if along < 0 { -1 } else { 1 };
+    (0..=major).all(|k| {
+        let minor = across * k / major;
+        let (x, y) = if xmaj { (a.0 + sgn * k, a.1 + minor) } else { (a.0 + minor, a.1 + sgn * k) };
+        mask_at(floor, x, y)
+    })
+}
+
+/// The corners of the floor at which a shortest way can turn, as `adv-core` finds them (its `Floor::corners`), in dots (those on
+/// the floor); and which pairs of them see each other on the floor (`see[i * n + j]`, 1 or 0, from corner i to corner j).
+pub fn corners_of(room: &Room, floor: &[u8]) -> Res<(Vec<(u16, u16)>, Vec<u8>)> {
+    let adv = Floor::new(&room.walk, &room.holes);
+    let mut corners: Vec<(u16, u16)> = vec![];
+    for c in adv.corners() {
+        let (x, y) = (c.x.round() as i32, c.y.round() as i32);
+        if mask_at(floor, x, y) && !corners.contains(&(x as u16, y as u16)) {
+            corners.push((x as u16, y as u16));
+        }
+    }
+    if corners.len() > CORNERS_MAX {
+        return Err(format!("{} corners in the floor, the player holds {CORNERS_MAX}", corners.len()).into());
+    }
+    let n = corners.len();
+    let at = |c: (u16, u16)| (c.0 as i32, c.1 as i32);
+    let mut see = vec![0u8; n * n];
+    for i in 0..n {
+        for j in 0..n {
+            if i != j {
+                see[i * n + j] = u8::from(line_on_floor(floor, at(corners[i]), at(corners[j])));
+            }
+        }
+    }
+    Ok((corners, see))
+}
+
+/// The layers of the room that are shown and have a baseline, with their dots: the ones that can stand in front of the hero.
+pub fn layers_in_front(story: &Story, art: &mut Art, scene: &Scene, room: &Room) -> Res<Vec<(u16, Vec<u8>)>> {
+    let look: &str = if room.look.is_empty() { &scene.room } else { &room.look };
+    let backdrop = art.backdrop(look);
+    let mut alone = scene.clone();
+    alone.actors.clear();
+    let mut out = vec![];
+    for (layer, _) in &backdrop.layers {
+        let Some(baseline) = layer.baseline else { continue };
+        if flat::layer_shows(layer, room, scene) != Some(true) {
+            continue;
+        }
+        let (file, at) = (layer.file.clone(), layer.at);
+        // The room with this one layer alone, on the back colour: the dots that differ from it are the layer's.
+        let mut pic = Pic::new(WIDE as i32, ROOM_HIGH as i32);
+        let eye = Eye { x: flat::wanted_x(room, scene), clock: 0.0, zoom: 1 };
+        let left = eye.x;
+        flat::draw_more(&mut pic, story, &alone, art, eye, left, &|l: &Layer| l.file == file && l.at == at);
+        let mut mask = vec![0u8; MASK_BYTES];
+        for y in 0..ROOM_HIGH as i32 {
+            for x in 0..WIDE as i32 {
+                if pic.at(x, y) != BACK {
+                    set_mask(&mut mask, x, y);
+                }
+            }
+        }
+        out.push((baseline.ceil() as u16, mask));
+    }
+    if out.len() > LAYERS_MAX {
+        return Err(format!("{} layers in front of the hero, the player holds {LAYERS_MAX}", out.len()).into());
+    }
+    Ok(out)
+}
+
+/// The parts of a room with its hero: the story's first room by default, or the room and the place the hero stands in it (given
+/// by `place`, which must be on that room's floor, else this fails).
+pub fn parts(story: Story, assets: &Path, place: Option<(&str, Spot)>) -> Res<Parts> {
     let story = Arc::new(story);
     let game = Game::new(story.clone(), 1);
     let mut art = Art::new(assets);
-    let scene = game.scene();
+    let mut scene = game.scene();
+    if let Some((name, at)) = place {
+        scene.room = name.into();
+        let hero_id = scene.hero.clone();
+        scene.actors.retain(|a| a.id == hero_id);
+        for actor in &mut scene.actors {
+            actor.at = at;
+        }
+    }
     let room = story.rooms.get(&scene.room).ok_or_else(|| format!("no room `{}`", scene.room))?;
     let hero =
         scene.actors.iter().find(|a| a.id == scene.hero).cloned().ok_or_else(|| format!("the hero `{}` is not in the room", scene.hero))?;
@@ -197,8 +360,14 @@ pub fn parts(story: Story, assets: &Path) -> Res<Parts> {
     if x0 > x1 {
         return Err(format!("the room `{}` has no walk area", scene.room).into());
     }
+    if !on_floor(room, hero.at.x, hero.at.y) {
+        return Err(format!("the hero starts at ({}, {}), off the floor of `{}`", hero.at.x, hero.at.y, scene.room).into());
+    }
     let area = [x0 as u16, y0 as u16, x1 as u16, y1 as u16, hero.at.x.round() as u16, hero.at.y.round() as u16];
-    Ok(Parts { room: room_pic, panel, cells, area })
+    let floor = floor_mask(room);
+    let (corners, see) = corners_of(room, &floor)?;
+    let layers = layers_in_front(&story, &mut art, &scene, room)?;
+    Ok(Parts { room: room_pic, panel, cells, area, floor, corners, see, layers })
 }
 
 /// One cell cut from a picture of the hero alone: its dots as indices of the palette, the key where the picture has the back colour.
