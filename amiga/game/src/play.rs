@@ -43,6 +43,8 @@ use core::convert::Infallible;
 /// picture is seen before the last page comes.
 const TASK: u32 = 110;
 const NOTE: u32 = 100;
+/// Of a message that nobody has seen yet: its time begins when the panel shows it, however long a room is loaded until then.
+const LATER: u32 = u32::MAX;
 const HASTY: u32 = 75;
 const LAST: u32 = 100;
 /// Most ticks between two pictures. A machine that is slower than that slows the story down.
@@ -451,6 +453,9 @@ impl Play<'_> {
 
     fn board(&mut self) {
         let (over, noted) = (self.over.place, self.noted());
+        if self.note.1 == LATER {
+            self.note.1 = time::ticks() + NOTE;
+        }
         if self.lines() {
             if noted {
                 return self.screen.board(&Board::Rows { rows: &[(self.note.0.bytes(), false)], more: [false; 2] }, over);
@@ -600,7 +605,7 @@ impl Play<'_> {
     // ---------- what the player does ----------
 
     fn say(&mut self, words: &[&[u8]]) {
-        self.note.1 = time::ticks() + NOTE;
+        self.note.1 = LATER;
         self.note.0.clear();
         words.iter().for_each(|w| _ = self.note.0.text(w));
     }

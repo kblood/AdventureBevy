@@ -23,7 +23,7 @@ The same story runs on two kinds of Amiga from **one disk**, `gannet.adf`. It st
 | Machine | |
 |---|---|
 | A500, A500+, A600, A2000 | from Kickstart 1.3, 512 KB chip memory and 512 KB more. 32 colours |
-| A1200, A4000 | Kickstart 3.0 or later, 2 MB chip memory. 256 colours |
+| A1200, A4000 | Kickstart 3.0 or later, 2 MB chip memory. 256 colours, and sounds and tunes with more in them |
 
 Leave the disk writable: saved games are kept on it, and a game saved on one of them goes on on the other. Mouse in port 1. Left click does the likely thing, right click looks, Esc skips a scene, F5 saves, F9 loads, M turns the
 sound off, Help shows the keys.

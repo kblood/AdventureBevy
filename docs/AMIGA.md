@@ -51,6 +51,8 @@ panel shows how many went wrong; both numbers must be 0.
   (`blit::own`) while a read waits stands still for ever. The screen part holds it only while it draws.
 - Orders for the disk go out with `SendIO` and `WaitIO`, never with `DoIO`: then AROS does some of them in our task, and that waits for ever when the
   drive's own task is just looking for a new disk. A disk that was put in is noticed after about 2.5 seconds.
+- The AROS of July to November 2026 can lose a task for ever when an interrupt wakes one while another is put to sleep (mended there on 2026-11-12, `d0b5fa16ab`).
+  If it is the task of the drive, the game stands still in the middle of saving. Kickstart has nothing of it; see "Tests".
 - Ask whether a disk is protected before writing (`Saves` does): AROS forgets to look, and reads its own copy back as if all were well.
 - Only calls of version 33 and 34, no dos.library: a disk has no file system.
 - On an OCS machine a sprite is not shown in lines without bitplanes. While a room is loaded its planes stay on, all colours black
@@ -104,8 +106,11 @@ The room and its people share one palette that is made for the room. The same nu
 | 0 | black, and a hole in small pictures |
 | 17, 18, 19 | pointer: edge, fill, mark. Pictures use them too: a night, a cream, a gold |
 | 20, 21 | words of the two who spoke last; `ami-screen` sets them |
-| 22 on, 10 (`a500`) or up to 32 (`aga`) | the hero, the same in every room: one figure on the disk and in memory for all rooms |
-| the rest: 16 or about 218 | the room and who else is in it |
+| 22 to 31 | the hero, the same in every room: one figure on the disk and in memory for all rooms |
+| the rest: 16 | the room and who else is in it |
+
+**The A1200 has the same first five planes.** Behind each of the 32 lie eight finer colours: its number is that of the `a500` + 32 x (0 to 7), and planes 5 to 7 only say which of the
+eight it is. So the five planes lie on the disk once for both, and the three finer ones, with the 256 colours of each palette, are parts that only the `aga` has in its list.
 
 Each ground of a room has a palette of its own (the lamp room: dark and lit). The numbers of people and small things are the same in all of them, so these
 need no second picture; only the colours change with the light.
@@ -113,8 +118,18 @@ need no second picture; only the colours change with the light.
 How the 32 are chosen (`pack/src/palette.rs`): like somebody who paints for the machine, not by the smallest error. Distances are those of the eye (OKLab), a
 wrong hue counts three times a wrong light; light and strong colours (coat, flame, lens) count more than walls, heads three times the rest of a figure, each person as
 much as the whole room; neighbours that were different should stay so. Then the best sixteen are searched for with single exchanges and dice that always fall the
-same way: 25 seconds for all rooms, the same pictures always give the same colours. Nothing is dithered but the shadows. The `aga` shows the PC's pictures dot for dot
-(`pack/tests/pictures.rs`).
+same way: 25 seconds for all rooms, the same pictures always give the same colours. Nothing is dithered but the shadows.
+
+The finer ones come after that and change nothing of it (`pack/src/finer.rs`): behind each number are the colours that the PC has there. If there are more than eight, the two groups that harm least share one. The finer
+colours of the hero are the same in all rooms too; others may use them, but not change them. How far the `aga` is from the PC, all pictures of the story:
+
+| | Dots with another colour | By how much, of 255 |
+|---|---|---|
+| All four grounds; Nell, Barnaby, Odile; small things of the shed | none | |
+| Small things of the lamp room | 4.5 % of 12,664 | 18, one 58 |
+| Small things of the quay | 12.5 % of 3,166 | 4, one 15 |
+
+On the screens of `look` that is at most 114 dots of 81,920. `ami-pack numbers --machine aga` prints it anew, and `pack/tests/pictures.rs` compares the grounds with the PC.
 
 **For the screen:** as 17 to 19 are in pictures too, they must get dark with the rest while a room fades, or the moon goes out last. They have to be lit again
 when the room is gone and only the pointer is seen.
@@ -140,9 +155,9 @@ each with the place of the pointer at that moment; keys come from a handler of i
 
 ## Memory
 KB of 1024 bytes. Measured on the emulated machine with a program of 32 KB: the game gets 484 KB chip and 467 KB other (`a500`)
-and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). The game itself has 131 and 135 KB.
-`e` is an estimate. **Free in the game** at the quay with every part in memory: `a500` 97 KB chip and 110 other, `aga` under AROS 0.7 and 193. With Kickstart 1.3 on a MiSTer the
-`a500` has 90 and 94. What finds no place is read when it is needed (`game/src/store.rs`).
+and 666 + 654 KB (`aga`, under AROS, which keeps more for itself than Kickstart 3). The game itself has 128 and 134 KB.
+`e` is an estimate. **Free in the game** at the quay with every part in memory: `a500` 97 KB chip and 110 other, `aga` under AROS 7 and 100. With Kickstart 1.3 on a MiSTer the
+`a500` has 90 and 94. A sound for which there is no chip memory goes into the other, if the chips can read that too, as under AROS on an A1200. What finds no place is read when it is needed (`game/src/store.rs`).
 
 | Chip memory | `a500` | `aga` |
 |---|---|---|
@@ -173,19 +188,19 @@ If the story gets a new `play`, `face` or `walk`, the pictures for it come by th
 
 Pictures, bytes in memory (packed on the disk):
 
-| | `a500` | `aga` |
+| | both | besides on the `aga` |
 |---|---|---|
-| Ground quay | 54,000 (22,480) | 92,160 (39,133) |
-| Ground shed | 36,000 (25,766) | 57,600 (32,655) |
-| Ground lamp room lit, dark | 36,000 (26,402), 36,000 (22,049) | 57,600 (26,292), 57,600 (30,277) |
-| Room quay, shed, lamp room | 3,886 (2,679), 6,932 (5,059), 9,564 (7,170) | 7,060 (4,790), 11,924 (7,126), 17,064 (11,010) |
-| Nell | 76,312 (51,673) | 121,552 (79,016) |
-| Barnaby | 9,410 (6,775) | 14,990 (8,568) |
-| Odile | 7,926 (2,997) | 12,594 (4,911) |
-| Letters, panel | 2,474 (1,466), 3,404 (2,000) | 2,474 (1,466), 3,468 (1,932) |
-| Story, words | 6,968 (5,734), 29,718 (20,144) | the same |
+| Ground quay | 54,000 (22,480) | 32,400 (18,206) |
+| Ground shed | 36,000 (25,766) | 21,600 (11,980) |
+| Ground lamp room lit, dark | 36,000 (26,402), 36,000 (22,049) | 21,600 (10,665), 21,600 (8,822) |
+| Room quay, shed, lamp room | 3,886 (2,679), 6,932 (5,059), 9,564 (7,170) | 3,238 (2,043), 5,056 (2,442), 7,628 (4,802) |
+| Nell | 76,312 (51,673) | 45,240 (21,624) |
+| Barnaby | 9,410 (6,775) | 5,580 (4,375) |
+| Odile | 7,926 (2,997) | 4,668 (1,741) |
+| Letters, panel | 2,474 (1,466), 3,404 (2,000) | the `aga` has a panel of its own: 3,468 (1,932) |
+| Story, words | 6,968 (5,734), 29,718 (20,144) | |
 
-`cargo run -p ami-pack -- numbers --machine a500` prints them anew, `-- look --out FOLDER` writes whole screens as the machine
+`cargo run -p ami-pack -- numbers --machine a500` prints them anew, `-- look --out FOLDER` writes whole screens as each machine
 shows them, read back from the parts: every room with its people, words and the panel, once for each of its grounds.
 
 ## Time
@@ -213,13 +228,15 @@ blank two people still walk at about 20 pictures a second. Do not work out the s
 
 | Disk, with all waiting | `a500` | `aga` |
 |---|---|---|
-| From the program's start to the quay with Nell and Barnaby | 9.8 s | 12.8 s |
-| Shed | 3.4 s | 3.4 s |
-| Lamp room with Odile | 6.3 s | 6.3 s |
+| From the program's start to the first page | 12.7 s | 14.1 s |
+| Shed | 3.4 s | about 3.8 s |
+| Lamp room with Odile | 6.3 s | about 7 s |
+| Lamp room, quay, shed, when they are in memory, without the fade | 1.5, 1.0, 0.7 s | 0.9, 0.7, 0.4 s |
 | Save, read again and compared | 2.8 s | 2.4 s |
 | Load | 2.1 s | 1.9 s |
 
-While the drive reads a track, the one before it is unpacked (`Parts`), so a room takes as long as the disk alone: 14 to 19 KB a second.
+While the drive reads a track, the one before it is unpacked (`Parts`), so a room takes as long as the disk alone: 14 to 19 KB a second. The two
+"about" are reckoned from that: the `aga` reads 5 KB more for the shed and 12 more for the lamp room than when it had pictures of its own.
 
 Time in the game is the clock, not pictures: `Game::tick` is called for every tick that went by, at most ten times for one picture.
 
@@ -245,7 +262,7 @@ List: head of 16 bytes, then 16 bytes for each part, at most 63.
 | Head | | Part | |
 |---|---|---|---|
 | 0..4 | `GANT` | 0 | kind |
-| 4..6 | format, 2 (`FORMAT`: one more whenever a byte changes) | 1, 2 | `id`, `sub` |
+| 4..6 | format, 3 (`FORMAT`: one more whenever a byte changes) | 1, 2 | `id`, `sub` |
 | 6 | machine, 0 `a500`, 1 `aga` | 3 | disk, from 0 |
 | 7, 8 | this disk, number of disks | 4..6 | sector |
 | 9 | number of parts | 6, 7 | 1: packed, 0 |
@@ -263,6 +280,7 @@ List: head of 16 bytes, then 16 bytes for each part, at most 63.
 | 7 figure | actor, room; or 255: fits in every room (the hero) | |
 | 8 sound | number of the sound, 0; id 255: `pickup` once more, for every thing that was got (may point to the same sectors) | only those that the story names. Equal parts lie on the disk once: the same sector |
 | 9 music | number of the piece, 0 | |
+| 10, 11, 12 finer ground, room, figure | as 5, 6, 7 | only for the `aga` |
 
 Rooms, actors, items, talks, scripts and vars have the number of their place in the alphabet, as in the maps of `adv-contract`
 (quay 1, Nell 1). Verbs are in the order of the story. Sounds and music too are in the order of the alphabet.
@@ -277,15 +295,15 @@ In this order: what is needed from the beginning, the sounds, each room with its
 
 - **Which machine it is** the boot block asks Agnus: bit 9 of `VPOSR` ($DFF004) is only in the numbers of Alice ($22, $23, with NTSC $32, $33). An A500+ or A600 is an `a500`. If
   AGA is switched off in the menu of Kickstart 3, it is an `aga` all the same: the program sets the chips itself.
-- **Room:** 852 KB of 869. The **sounds and tunes are those of the `a500` on both** (`heard` in `pack/src/lib.rs`); with their own for the A1200, e 162 KB more, the disk is too small.
+- **Pictures:** planes 0 to 4 are for both, see "Colours". The `aga` has three more in parts of their own, 87 KB; a second set of pictures took 238.
+- **Sounds and tunes:** each machine has its own, the `aga` better ones (`heard` in `pack/src/lib.rs`), 163 KB. Bell, lamp and trapdoor are the same.
+- **Room:** 863 KB of 869. A longer story needs a second disk, or the `aga` gives up some of its sounds again (the three tunes are 84 KB); those of the `a500` are good for both.
 - **Saved games:** one for both, for the rules and the story are the same.
 
-**Next, wanted by the owner: one set of pictures.** It makes room for the better sounds of the A1200 and for a longer story. Not built yet.
-- Planes 0 to 4 are the picture with 32 colours, planes 5 to 7 only say which finer colour lies behind it: number on the A1200 = number on the A500 + 32 x (0 to 7). The A500 loads the first five planes and never sees the
-  others. The A1200 loads both parts and puts them together, row by row.
-- The packer chooses the A500's numbers first and then the finer ones, at most 8 behind each; the rest takes the nearest. With today's pictures never more than 7 colours of the PC lie behind one of the 32 on the screens of
-  `look`. `Palettes` knows the number of each source, so the finer number is its place among those that share one. Palettes for both in each room; colours 17 to 21 and the hero's have the same numbers on both.
-- On the disks of f4d1273 the three planes took a third of the five. If that still holds, all pictures take e 225 KB in place of 169 + 238.
+How the `aga` puts the two parts together:
+- **Figures and small pictures** stay two. The blitter takes planes 0 to 4 from the one and 5 to 7 from the other (`Stamp`), so this costs neither time nor memory. The mask comes from the first five: what is there never
+  has number 0 of the 32.
+- **Grounds** are unpacked into a page on which nothing lies yet, one part behind the other, and from there laid row by row into the clean ground (`room::join`), whose rows are longer. That takes no memory either.
 
 ## Parts, to the byte
 The code in `amiga/contract/src` reads all of these and is the truth where the two differ.
@@ -297,8 +315,8 @@ the story follow from 127 on.
 **Panel** (`panel.rs`). 0, 1 number of icons and of pointers; 2..4 0; 32 colours; pointers of 68 bytes: the dot that points x, y, 0, 0, 16 rows of two words for
 sprite 0; icons of 400 bytes in the order of the items: 20 rows of 5 planes of 2 words. A colour is a word 0x0RGB (`a500`) or a long 0x00RRGGBB (`aga`).
 
-**Ground.** The bytes of the screen: 180 rows, in each all planes one after another. A plane of a row has width / 8 bytes, on the `aga`
-rounded up to 8. 480 wide: 60 or 64 bytes.
+**Ground.** 180 rows, in each the planes 0 to 4 one after another, in the finer part 5 to 7. A plane of a row has width / 8 bytes in both. That is the screen of the `a500`; on that of the `aga` a row is rounded up
+to 8 bytes. 480 wide: 60 and 64.
 
 **Room** (`room.rs`).
 
@@ -309,9 +327,11 @@ rounded up to 8. 480 wide: 60 or 64 bytes.
 | 6..8, 8..10, 10..12 | where the palettes and the layers begin; 0 |
 | 12..16 | where the dots begin |
 | 16 on | grounds, 4 bytes: object, state, palette, 0. The first one whose object is in its state is shown; the last has 255 and always is |
-| palettes | 32 or 256 colours each |
+| palettes | 32 colours each |
 | layers | 16 bytes: 0 object or 255; 1 state or 255; 2 frames; 3 ticks for each; 4..6 x; 6..8 y; 8..10 baseline, 0: lies on the ground, else it hides who stands further back; 10 words; 11 rows; 12..16 where in the dots |
-| dots | small pictures: rows, in each all planes one after another, `words` words a plane. No mask: where all planes are 0 is a hole |
+| dots | small pictures: rows, in each the planes 0 to 4 one after another, `words` words a plane. No mask: where all five are 0 is a hole |
+
+The finer room: as many palettes of 256 colours, then planes 5 to 7 of the same small pictures in the same order. So a picture begins there at 3/5 of its place in the dots here.
 
 **Figure** (`figure.rs`).
 
@@ -323,6 +343,8 @@ rounded up to 8. 480 wide: 60 or 64 bytes.
 | 16 on | clips, 8 bytes: 0 name (stand walk talk take low use shrug, then the story's own); 1 view (front, back, side); 2 pictures; 3 1: again and again; 4..6 first in the order; 6..8 pictures a tick in 1/65536, for `walk`: pictures a dot of the way |
 | order | a byte for each picture of each clip: number of the frame |
 | frames | 8 bytes: 0..4 where in the dots; 4, 5 left and top seen from the foot, signed; 6 words; 7 rows |
+
+The finer figure has nothing but planes 5 to 7 of the same frames, in the same order.
 
 No shadow is in the frames; the screen draws it. Who looks left is the side view in a mirror. All frames are at size 1; the screen makes them smaller after `ActorNow::size`.
 
@@ -500,7 +522,10 @@ Measured on the emulated 68000 with the whole walkthrough, 29,628 ticks (the end
 - `disks`: makes the disk (artifact `amiga-disks`) and starts the same file on both machines (artifact `amiga-pictures`). The emulator is the core of vAmiga (MPL-2.0) without a
   window and without sound, driven by `amiga/test/look.cpp`; the ROM is AROS (its own free licence). Both are fetched there and never shipped. The same orders
   give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys, takes the disk out, protects it and keeps pictures;
-  `test/look.py` has the list of tries. `whole.txt` is the whole story, `proof.txt` pages, saving and the disk: three to six minutes of the Amiga in about one.
+  `test/look.py` has the list of tries. `whole.txt` is the whole story, `proof.txt` pages, saving and the disk, `over.txt` a game that the other machine has saved: three to six minutes of the Amiga in about one.
+
+The AROS there is of 2026-08-20 and can lose a task (see "Traps of the machine"). `look.py` closes that gap, one byte, in a copy for the test, and stops if the ROM is another one: then a newer
+AROS has come and `mended` can go. The order `tasks` tells what every task waits for, if something stands still again.
 
 Honest limits: this AROS does not start on 1 MB, so the `a500` gets 2 MB more there. Our boot block puts the game into the slow memory at $C00000 and our pool takes only that, as on the real one. An older AROS starts on 1 MB but
 takes half of it; there the test is that the game says so. A real Kickstart 1.3, its trackdisk.device and a real drive are not in the

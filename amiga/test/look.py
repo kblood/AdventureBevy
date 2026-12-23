@@ -5,6 +5,7 @@ The ROMs are AROS (free, AROS Public License), from the emulator's own sources; 
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -26,6 +27,19 @@ OVER = [
 ]
 # The whole story, which `ami-pack orders` has put together from the walkthrough and whole.txt.
 WHOLE = "whole.orders"
+# When this AROS takes the processor from a task and an interrupt wakes another one just then, it can lose one of the two for ever: the
+# game stands still if it is the task of the drive. AROS has mended it on 2026-11-12 (d0b5fa16ab, "mask interrupts while Switch()
+# requeues the outgoing task"); until the emulator brings a newer one we close the same gap, in the copy for the test only.
+SWITCH = bytes.fromhex("46fc 2000 2f0d 4e6d 48e5fffe 2b5f0034 3b1f 2b1f 2f0d 4eb9")
+
+
+def mended(rom, to):
+    was = rom.read_bytes()
+    if rom.name.startswith("aros-20260820"):
+        if was.count(SWITCH) != 1:
+            sys.exit(f"{rom.name} is not the AROS that is mended here")
+        was = was.replace(SWITCH, bytes.fromhex("46fc 2700") + SWITCH[4:])
+    (to / rom.name).write_bytes(was)
 
 
 def png(ppm):
@@ -59,7 +73,10 @@ def one(tried, look, roms, disks, out):
 def main():
     look, roms, disks, out = map(Path, sys.argv[1:5])
     bad = []
-    with ThreadPoolExecutor(4) as pool:
+    with tempfile.TemporaryDirectory() as copies, ThreadPoolExecutor(4) as pool:
+        for rom in roms.glob("*.bin"):
+            mended(rom, Path(copies))
+        roms = Path(copies)
         for tries in [TRIES, OVER]:
             for tried, (code, said) in zip(tries, pool.map(lambda t: one(t, look, roms, disks, out), tries)):
                 print(said, flush=True)

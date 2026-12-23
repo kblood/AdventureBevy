@@ -162,6 +162,10 @@ impl Store {
             Ok(bytes) if part.packed => return if lz4::unpack(bytes, to) { Ok(()) } else { Err(Trouble::Broken) },
             Ok(bytes) => to.copy_from_slice(bytes),
             Err(Trouble::NoMemory) => {
+                // The drive may still bring another part.
+                while self.now.is_some() {
+                    self.step(m, ALL, true)?;
+                }
                 self.turns = true;
                 // SAFETY: nobody else has `to` until the part is there.
                 unsafe { self.parts.begin(&mut m.disk, nr, to.as_mut_ptr(), false)? }

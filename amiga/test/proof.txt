@@ -63,10 +63,13 @@ run 60
 numbers
 picture 08-numbers 20
 key 45
+# On the cat: the message is seen before what a click would do.
+point 161 111
 key 54
 run 175
 picture 09-saved 20
 run 200
+picture 09-then 20
 numbers
 tasks
 disk after.adf
