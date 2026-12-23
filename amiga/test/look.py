@@ -47,7 +47,7 @@ def one(tried, look, roms, disks, out):
     command = [look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast), out / disk[0] if disk else disks / "gannet.adf",
                orders, folder]
     try:
-        done = subprocess.run(command, timeout=900, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        done = subprocess.run(command, timeout=900, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         code, said = done.returncode, done.stdout
     except subprocess.TimeoutExpired as e:
         code, said = "too slow", (e.stdout or b"").decode(errors="replace")

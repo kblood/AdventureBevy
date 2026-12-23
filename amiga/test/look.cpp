@@ -288,7 +288,7 @@ struct Player {
             for (u32 a = full(node + 10); a && s.size() < 40; a++) {
                 char c = char(half(a & ~1) >> (a & 1 ? 0 : 8));
                 if (!c) break;
-                s += c;
+                s += c < ' ' || c > '~' ? '?' : c;
             }
             return s;
         };
