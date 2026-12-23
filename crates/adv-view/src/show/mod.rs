@@ -34,7 +34,7 @@ use bevy::{
     window::{CursorOptions, ExitCondition, PrimaryWindow, WindowMode, WindowResolution},
     winit::WinitPlugin,
 };
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc, time::Duration};
 
 pub struct Options {
     /// What is wrong is shown on a page of its own, in a window: a title and lines.
@@ -45,6 +45,8 @@ pub struct Options {
     pub assets: PathBuf,
     /// Pictures and lists of layers that go before those in `assets`: what the editor has not saved yet.
     pub over: Option<PathBuf>,
+    /// Files in memory, by the paths they have in `assets` (a browser has no folder): used instead of `over` when not empty.
+    pub memory: BTreeMap<String, Arc<[u8]>>,
     /// For saved games and settings. `None`: nothing is kept.
     pub own: Option<PathBuf>,
     pub settings: Settings,
@@ -106,7 +108,7 @@ const FINEST: i32 = 4;
 
 /// Runs until the window is closed or the last picture is taken. The number is the exit code.
 pub fn run(options: Options) -> u8 {
-    let Options { story, warnings, assets, over, own, settings, kept, size, seed, shots } = options;
+    let Options { story, warnings, assets, over, memory, own, settings, kept, size, seed, shots } = options;
     let title = story.as_ref().map_or_else(|e| e.0.clone(), |s| s.title.clone());
     let mut app = App::new();
     let engine = DefaultPlugins
@@ -154,7 +156,9 @@ pub fn run(options: Options) -> u8 {
     match story {
         Ok(story) => {
             let mut art = Art::new(assets);
-            if let Some(over) = &over {
+            if !memory.is_empty() {
+                art.lay_over(memory);
+            } else if let Some(over) = &over {
                 art.lay_folder_over(over);
             }
             art.wear(settings.look.clone());

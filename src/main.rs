@@ -46,6 +46,7 @@ fn main() -> ExitCode {
                     warnings: Vec::new(),
                     assets: PathBuf::from("assets"),
                     over: None,
+                    memory: Default::default(),
                     own: None,
                     settings: Settings::default(),
                     kept: Settings::default(),
@@ -182,7 +183,8 @@ fn options(args: &[String], own: Option<PathBuf>) -> Result<Start, Vec<String>> 
         }
         let story = story.map_err(|faults| ("This story has faults".to_owned(), faults));
         let warnings = if writing { warnings } else { Vec::new() };
-        return Ok(Start::Play(Box::new(Options { story, warnings, assets, over, own, settings, kept, size, seed, shots: None })));
+        let memory = Default::default();
+        return Ok(Start::Play(Box::new(Options { story, warnings, assets, over, memory, own, settings, kept, size, seed, shots: None })));
     };
     let story = story?;
     let text = std::fs::read_to_string(&shots).map_err(|e| vec![format!("{}: {e}", shots.display())])?;
@@ -192,7 +194,7 @@ fn options(args: &[String], own: Option<PathBuf>) -> Result<Start, Vec<String>> 
     let settings = Settings { sharp, sound: false, whole_screen: false, look };
     let kept = settings.clone();
     let (story, shots) = (Ok(story), Some((film, out)));
-    Ok(Start::Play(Box::new(Options { story, warnings: Vec::new(), assets, over, own: None, settings, kept, size, seed: 1, shots })))
+    Ok(Start::Play(Box::new(Options { story, warnings: Vec::new(), assets, over, memory: Default::default(), own: None, settings, kept, size, seed: 1, shots })))
 }
 
 fn pair(text: &str) -> Option<(u32, u32)> {
