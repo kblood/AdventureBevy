@@ -79,7 +79,7 @@ jobs:
       - name: Run it in DOSBox with the host resident, without window or sound
         run: |
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -exit \
-            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "CWSDPMI.EXE -p" -c "START.COM" -c "exit"
+            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "CWSDPMI.EXE -p -s-" -c "START.COM" -c "exit"
           test -s dos-run/SHOT.RAW
       - name: Show where START.COM stopped (its stage letters)
         if: always()
