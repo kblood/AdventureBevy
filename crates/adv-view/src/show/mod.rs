@@ -127,6 +127,9 @@ pub fn run(options: Options) -> u8 {
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(1.0 / 60.0)));
     } else {
         let window = Window { title, resolution: WindowResolution::new(size.0, size.1).with_scale_factor_override(1.0), ..default() };
+        // In a browser the canvas of the page is the window: it takes the page's size, and `fit` scales the picture to it.
+        #[cfg(target_arch = "wasm32")]
+        let window = Window { canvas: Some("#adventure".into()), fit_canvas_to_parent: true, prevent_default_event_handling: true, ..window };
         app.add_plugins(engine.set(WindowPlugin {
             primary_window: Some(window),
             primary_cursor_options: Some(CursorOptions { visible: story.is_err(), ..default() }),
