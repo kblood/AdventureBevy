@@ -6,9 +6,32 @@ use crate::{
     ops::{ends_line, indent, laid, least, line_end, rest_of_line, whole},
     project::File,
 };
-use adv_contract::Stmt;
-use adv_script::{Body, outline};
+use adv_contract::{Fault, Stmt};
+use adv_script::{Body, Step, check_steps, outline, parse_steps};
 use std::ops::Range;
+
+/// The walkthrough of a story: one step a line, read from `walkthrough.txt` in the story folder.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Walk {
+    /// Each step with its line number.
+    pub steps: Vec<(usize, Step)>,
+    /// What cannot be read, or names the story does not have. Empty when every step can be run.
+    pub faults: Vec<Fault>,
+}
+
+/// The walkthrough of the open story, read from the disk and checked against the story as it is now. Nothing is written: the
+/// steps are edited as text, and this only says what they are. `None` when the story has no walkthrough.
+pub fn walkthrough(project: &Project) -> Option<Walk> {
+    const FILE: &str = "walkthrough.txt";
+    let text = std::fs::read_to_string(project.folder.join(FILE)).ok()?;
+    Some(match parse_steps(&text) {
+        Ok(steps) => {
+            let faults = check_steps(&project.story, FILE, &steps);
+            Walk { steps, faults }
+        }
+        Err(faults) => Walk { steps: Vec::new(), faults },
+    })
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {

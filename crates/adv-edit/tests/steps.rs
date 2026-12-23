@@ -189,3 +189,18 @@ fn it_is_known_where_things_are_named() {
     assert!(!of("var", "cat_moved", "is set").is_empty() && !of("var", "cat_moved", "is asked for").is_empty());
     assert!(!of("sound", "bell", "is heard").is_empty());
 }
+
+#[test]
+fn the_walkthrough_of_the_first_story_is_read_and_every_step_can_be_run() {
+    let p = game("first");
+    let walk = adv_edit::steps::walkthrough(&p).expect("story/first has a walkthrough");
+    assert!(!walk.steps.is_empty());
+    assert!(walk.faults.is_empty(), "{:?}", walk.faults);
+}
+
+#[test]
+fn a_story_without_a_walkthrough_has_no_steps_to_read() {
+    let folder = std::env::temp_dir().join(format!("adv-edit-no-walkthrough-{}", std::process::id()));
+    let p = Project::open(&folder, &folder.join("assets")).unwrap();
+    assert!(adv_edit::steps::walkthrough(&p).is_none());
+}
