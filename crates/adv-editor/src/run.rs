@@ -648,7 +648,7 @@ impl Editor {
             };
             let list = [
                 (Target::Pc, pc.0, pc.1, Ok(())),
-                (Target::Amiga, "Amiga", "One disk (ADF, 880 KB) for the A500 with 1 MB and the A1200. Only flat rooms of one or more screens; 32 colours a room on the A500. Sounds of yours may take 12 seconds, music 16.", amiga),
+                (Target::Amiga, "Amiga", "Disks (ADF, 880 KB each), one or more, for the A500 with 1 MB and the A1200. Only flat rooms of one or more screens; 32 colours a room on the A500. Sounds of yours may take 12 seconds, music 16.", amiga),
                 (Target::Dos, "DOS", "For old PCs.", Err(DOS_NOT_READY)),
                 (Target::Hdf, "Amiga hard disk (HDF)", "The same story on a hard disk image, for a story that does not fit one floppy.", Err(HDF_NOT_READY)),
                 (Target::C64, "Commodore 64", "A cartridge (CRT, for an EasyFlash). Flat rooms in 16 colours. Its sound chip plays its own version of every sound and tune, also of yours: they will not sound the same.", c64),
