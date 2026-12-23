@@ -69,7 +69,8 @@ def main():
 
     header = struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(scan), 9)) + chunk(b"IEND", b"")
-    open(png_path, "wb").write(png)
+    with open(png_path, "wb") as out:
+        out.write(png)
 
     print(f"palette entries wrong: {len(bad_dac)}")
     print(f"pixels wrong: {len(bad_pixels)} of {W * H}")

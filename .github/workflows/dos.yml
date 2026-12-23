@@ -122,9 +122,16 @@ jobs:
           for bin in dos-run/R*.BIN; do
             n=$(basename "$bin" .BIN)
             test -s "dos-run/$n.RAW"
+            set +e
             python3 dos/ci/shot.py "dos-run/$n.RAW" "dos-out/shots/$n.png" "$bin"
+            code=$?
+            set -e
+            echo "$n: check exit $code"
+            if [ "$code" -ne 0 ]; then failed="$failed $n"; fi
           done
-          cp dos-run/ROOMS.TXT dos-out/
+          echo "failed:${failed:- none}"
+          cp -v dos-run/ROOMS.TXT dos-out/
+          test -n "$failed" && exit 1 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-rooms, path: dos-out, if-no-files-found: ignore }
