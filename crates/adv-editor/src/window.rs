@@ -145,7 +145,8 @@ fn closing(
 
 /// No window holds the frames back here: without this, a slow processor that draws would have thousands of them waiting.
 fn keep_pace(device: Res<RenderDevice>) {
-    if let Err(e) = device.poll(PollType::wait_indefinitely()) {
+    // Bounded: a picture that never comes back must not keep the program from ending (on Windows it hung until CI killed it).
+    if let Err(e) = device.poll(PollType::Wait { submission_index: None, timeout: Some(Duration::from_secs(30)) }) {
         error!("drawing: {e}");
     }
 }
@@ -212,6 +213,7 @@ fn work(
         Now::Dry(Some(name), _) => {
             let file = studio.out.join(format!("{name}.png"));
             let _ = std::fs::remove_file(&file);
+            eprintln!("picture {name}: asked at {:.1}s, frame {}", studio.since.elapsed().as_secs_f32(), studio.frames);
             output.map(|output| {
                 commands
                     .spawn(Screenshot::image(output.0.clone()))
@@ -228,7 +230,13 @@ fn work(
                 if file.is_file() {
                     println!("{}", file.display());
                 } else {
-                    eprintln!("{}: this picture was not written", file.display());
+                    eprintln!(
+                        "{}: this picture was not written (late: {late}, frame {}, screenshots waiting: {}, taken: {})",
+                        file.display(),
+                        studio.frames,
+                        !waiting.is_empty(),
+                        studio.taken
+                    );
                     studio.failed = true;
                 }
                 Some(if studio.failed { Now::Over } else { Now::Run })
