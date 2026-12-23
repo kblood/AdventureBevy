@@ -270,13 +270,16 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
 
 ## MiSTer result, 2026-12-24 (test sub-agent)
 
-Run 51440007658 (head d732a46): `amiga-disks` uploaded (its `disks` job is red at the known split step `look.py`; the ADFs
-are the ones of that run). Only the `split/` pair was used. Bench profile `a1200-31` (Kickstart 3.1), gannet-1 in DF0,
-on the MiSTer's Minimig core (an FPGA, not a real Amiga). Rig returned to MENU, volume unchanged.
+Second pass (same day). Files left on the rig for hand tests: `/media/fat/games/Amiga/AdventureBevy/gannet-1.adf` and
+`gannet-2.adf` (MD5 cb0e8550... and 3bddf820...); test profile `/media/fat/config/AdventureBevy.cfg` (Kickstart 3.1,
+two floppy drives). Run 51440007658 (head d732a46), core `_Computer/Minimig_20260907`.
 
-- **Works:** boots, title shows, Begin starts the game, the verbs and the first quay scene come up. Walking to the shed
-  door on disk 1: the game shows **"Insert disk 2 into the drive."** (pictures `06-door-4s.png` and `08-door-12s.png` in
-  `E:/Devstuff/GameDev/AdventureBevy-lanes/mister-2026-12-24/amiga/a1200/`).
-- **Not done:** the disk swap itself. The bench's screenshots are core video only and do not show the OSD, and no
-  Minimig OSD key map is verified on this rig, so the swap was not driven blind. Not known on MiSTer: whether the game
-  goes on after gannet-2 is put in, what the wrong disk does, and the A500 profile.
+- **Works:** both disks at boot, by MGL: `<file delay="1" type="f" index="0" .../gannet-1.adf/>` and `<file delay="2"
+  type="f" index="1" .../gannet-2.adf/>`. The game starts, and at the shed door it asks "Insert disk 2 into the drive."
+  The game reads DF0 only, so the mounted DF1 does not help yet.
+- **Not verified:** the swap in the OSD (F12, Enter on the DF0 row, Down, Enter, F12). Thirteen seconds later the prompt is
+  still there. Whether the OSD mounted gannet-2 is not known: no OSD picture, Main's log goes to the console, and the ADFs
+  are not held open by Main. The wrong disk and the A500 profile were not tried.
+- **From Main's source:** a mid-game MGL cannot swap a disk: `xml_load` always loads the RBF, so the core resets. A swap
+  has to go through the OSD. Each floppy row is `dfx:`, one per drive; the row number is the MGL index. Drive count is
+  the second byte of `mm_floppyTYPE` (speed, drives) at 0x410 in the profile: drives 1 gives two drives.
