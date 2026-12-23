@@ -102,7 +102,11 @@ impl Disk {
     }
     /// Forgets what the device still holds: the next read asks the disk itself.
     pub fn forget(&mut self) {
-        let _ = self.go(CLEAR, 0, core::ptr::null_mut(), 0);
+        let _ = self.clear();
+    }
+    /// The same order, and whether the device took it.
+    pub fn clear(&mut self) -> Result<(), Fault> {
+        self.go(CLEAR, 0, core::ptr::null_mut(), 0).map(|_| ())
     }
 }
 

@@ -230,6 +230,11 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   with the header it gets. Not yet tried: a motor cycle before the read, or a check of the CLEAR result. Stopped here: two
   attempts (the probe, then fix attempt 1) are not enough to settle it, and the next step needs a decision (see the report).
 
+- **T9/T10 last diagnostic (commit pending):** the probe now has 12 words: 9 the clear command's result (0 ok), 10 the change
+  count after the header read, 11 the first two bytes of the header read ('GA' expected). The game does a motor cycle before the
+  header read, and the track-1 read of attempt 1 is gone. The harness empties the drive for six seconds between the eject
+  and the insert of gannet-2 (before, it replaced gannet-1 at once, with no empty drive). One attempt, then stop and report.
+
 ## Traps
 
 - The lock and the stamp: any change to contract, rules, screen, sound, machine or game changes `made/` and needs T5 first.

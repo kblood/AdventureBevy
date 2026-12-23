@@ -103,13 +103,20 @@ impl Parts {
             disk.motor(false);
             return false;
         }
-        disk.forget();
+        let cleared = disk.clear();
+        see(9, match cleared {
+            Ok(()) => 0,
+            Err(Fault::NoDisk) => 1,
+            Err(Fault::Protected) => 2,
+            Err(_) => 3,
+        });
+        // A motor cycle: the drive starts again, and the device has to ask the disk for what it reads next.
+        disk.motor(false);
+        disk.motor(true);
         // SAFETY: nobody else uses the tracks now.
         let read = unsafe { core::slice::from_raw_parts_mut(self.tracks[0], SECTOR) };
-        // The device keeps the track it read last, and a change of disk does not always drop it: the probe showed the header of
-        // the disk before. So a sector of the next track is read first; that replaces the kept track.
-        let _ = disk.read(TRACK / SECTOR, read);
         let good = ours(disk, read, self.stamp(), nr).is_ok();
+        see(10, disk.changes() as u16);
         if good {
             (self.disk, self.changes) = (nr, changes);
         }
@@ -243,6 +250,7 @@ pub(crate) fn ours(disk: &mut Disk, read: &mut [u8], stamp: u32, nr: u8) -> Resu
     });
     got?;
     // The head is enough here, and that of the other machine has the same number and stamp.
+    see(11, u16::from_be_bytes([read[0], read[1]]));
     let head = List::head_of(read);
     see(4, head.map_or(0xFFFF, |h| h.disk as u16 | (h.disks as u16) << 8));
     see(5, head.map_or(0xFFFF, |h| h.stamp as u16));
@@ -255,7 +263,7 @@ pub(crate) fn ours(disk: &mut Disk, read: &mut [u8], stamp: u32, nr: u8) -> Resu
 /// 0 the disk asked for, 1 the changes of the drive, 2 whether a disk is there (2: taken as known), 3 the read of the list (0 good,
 /// 1 no disk, 2 protected, 3 other), 4 the disk and disks of the head read (0xFFFF: no head), 5 its stamp, 6 the stamp of the game,
 /// 7 the disk taken to be in the drive, 8 how often `look` was asked. Low 16 bits only.
-pub const SEEN_LEN: usize = 9;
+pub const SEEN_LEN: usize = 12;
 static SEEN: [AtomicU16; SEEN_LEN] = [const { AtomicU16::new(0) }; SEEN_LEN];
 fn see(at: usize, value: u16) {
     SEEN[at].store(value, Ordering::Relaxed);

@@ -40,6 +40,8 @@ in gannet-1.adf
 run 200
 probe
 disk probe-1.adf
+out
+run 300
 in gannet-2.adf
 run 300
 probe
