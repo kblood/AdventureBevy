@@ -246,16 +246,20 @@ class Player:
         self.wait(lambda: (self.pictures - before) & 0xFFFF > 2, 600, "the pointer")
 
     def people(self):
-        """How many of a hundred dots of each half of each person are on the screen as they should be: [[upper, lower], ...]."""
+        """How many of a hundred dots of each half of each person are on the screen as they should be: [[upper, lower], ...]. VICE's picture
+        may lie a line too high, with everything in it."""
         nx = self.v.peek(self.at["nx"], 35)
         w, rows, _ = self.v.picture()
+        return max((self.fit(nx, w, rows, up) for up in (0, 1)), key=lambda have: sum(map(sum, have)))
+
+    def fit(self, nx, w, rows, up):
         same = [c & 15 for c in self.v.peek(0xD025, 2)]
         out = []
         for i in range(2):
             if not nx[9] >> (1 + i * 3) & 1:
                 continue
             halves = []
-            for p, c, y in (10, 16, nx[6 + i] - 50), (22, 28, nx[6 + i] - 29):
+            for p, c, y in (10, 16, nx[6 + i] - 50 - up), (22, 28, nx[6 + i] - 29 - up):
                 good = all_ = 0
                 seen = set()
                 for n in range(i * 3, i * 3 + 3):

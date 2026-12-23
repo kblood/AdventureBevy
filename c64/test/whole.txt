@@ -12,6 +12,7 @@ run 20
 picture 05-speech
 @ talk barnaby
 calm 6000
+run 250
 picture 06-choices
 @ choose Your boat has a lantern hook.
 talking

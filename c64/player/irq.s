@@ -4,6 +4,9 @@
 ; Interrupts come at some lines of the picture, in the order of `l_line`: people whose upper half ends get their lower half, at the end of the
 ; room begins the panel, below the panel everything for the next picture is set.
 
+; An interrupt comes so many lines before its event: with sprites on them, the way there takes nearly four.
+LEAD = 5
+
 .globl nx, nx_ready, ticks, mouse_x, mouse_y, pr_in, pr_out, pr_kind, pr_x, pr_xh, pr_y, held_key, light_pointer, show_pointer, is_pal
 
 ; What a picture consists of, see `Stage` in player.h.
@@ -199,13 +202,13 @@ next:
 	ldx event
 	lda l_line,x
 	sec
-	sbc #3
+	sbc #LEAD
 	sbc $d012               ; there is time to leave, or not
 	bcc again
 	cmp #2
 	bcc again
 	lda l_line,x
-	sbc #3
+	sbc #LEAD
 	sta $d012
 	jmp leave
 jumps:	.short first, second, both, panel, end
@@ -425,7 +428,7 @@ end:
 	sta event
 	lda l_line
 	sec
-	sbc #3
+	sbc #LEAD
 	sta $d012
 	jmp leave
 keep_on: .fill 1
