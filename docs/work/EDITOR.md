@@ -145,7 +145,7 @@ Test: `crates/adv-editor/tests/rebuild.rs`. Each test starts from the new game (
 - Sounds: built-in names are in the statements compared by the logic test; the sounds page and import are tested in `sounds.rs`. story/first has no sound files (NEEDS.md lists the names; a missing sound does not stop the story).
 - Things folders (`assets/things/<room>/`, made by `art/things/build.py`) are copied as they are: the viewer reads them (`art.rs`). Their layers are not made by the editor.
 
-**Still open:** nothing in parent's (a)-(c) list. Pictures and windows CI on the final head: see the status below.
+**CI status (2026-12-23):** on head `3ae4b5d` (run 51425344835): `rules` success, and its step `cargo test -p adv-editor --locked` (which runs the walkthrough test) success; `check`, `amiga-tools`, `web-player / build`, `windows` success; `pictures` cancelled by a later push, not failed. Later heads from other lanes (`0a83eb9`, `d049a4a`) are not checked by this file. The walkthrough is therefore played to its end in CI, as parent asked. Still open: `pictures` green on a head with this commit (parent's (d)); task 17 and 13-15.
 
 ## Traps
 
