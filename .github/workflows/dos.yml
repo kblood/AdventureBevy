@@ -64,21 +64,25 @@ jobs:
     env:
       DPMI_URL: https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
     steps:
-      - name: Install DOSBox, a virtual display and ImageMagick
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq dosbox xvfb imagemagick
-      - name: Fetch the host and make the run folder
+      - uses: actions/checkout@v4
+      - name: Install NASM, DOSBox, a virtual display and ImageMagick
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox xvfb imagemagick
+      - name: Fetch the host, build the probe, make the run folder
         run: |
           mkdir -p dos-run dos-host dos-out
           curl -sfL -o dos-host/host.zip "$DPMI_URL"
           python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
           cp dos-host/bin/CWSDPMI.EXE dos-run/
+          nasm -f bin dos/start/probe.asm -o dos-run/PROBE.COM
           printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
-          dosbox -version 2>&1 | head -3 || true
-      - name: Run CWSDPMI -p in DOSBox and take screenshots of the window
+          # RUN.BAT: the probe before CWSDPMI (-p -s-, as in the test), then the probe after it, each printed on the screen
+          printf '@ECHO OFF\r\nPROBE.COM > P1.TXT\r\nTYPE P1.TXT\r\nCWSDPMI.EXE -p -s-\r\nPROBE.COM > P2.TXT\r\nTYPE P2.TXT\r\nDIR\r\n' > dos-run/RUN.BAT
+          cat dos-run/RUN.BAT
+      - name: Run the probe around CWSDPMI -p in DOSBox and take screenshots of the window
         run: |
           cat > dos-host/diag.sh <<'EOF'
           #!/bin/bash
-          dosbox -conf dos-host/dosbox.conf -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "CWSDPMI.EXE -p -s-" -c "DIR" > dos-out/dosbox-diag.log 2>&1 &
+          dosbox -conf dos-host/dosbox.conf -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "RUN.BAT" > dos-out/dosbox-diag.log 2>&1 &
           PID=$!
           sleep 8;  import -window root dos-out/screen-08s.png
           sleep 12; import -window root dos-out/screen-20s.png
@@ -87,7 +91,12 @@ jobs:
           EOF
           chmod +x dos-host/diag.sh
           SDL_VIDEODRIVER=x11 timeout 300 xvfb-run -a -s "-screen 0 1024x768x24" dos-host/diag.sh
+          cp dos-run/P1.TXT dos-run/P2.TXT dos-out/ || true
           ls -l dos-out
+      - name: Show the probe output in the log
+        if: always()
+        run: |
+          for f in P1.TXT P2.TXT; do echo "== $f"; cat "dos-run/$f" 2>/dev/null || echo "(no file)"; echo; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-dpmi-diag, path: dos-out, if-no-files-found: ignore }
