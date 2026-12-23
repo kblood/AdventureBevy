@@ -1,102 +1,137 @@
-# The editor: handover and plan
+# Editor: handover
 
-State of 2026-12-23, branch try/editor, head 1986abe. Written by the research sub-agent in a hurry, because the owner
-changed the plan: the editor agent now takes this file over and may edit it. It is a first draft, not a finished handover.
+State of 2026-12-23, branch `try/editor`. The editor lane took this file over from the research pass (commit `e521669`) and rewrote it. For whoever goes on, without other context.
 
-Marks used below: **[C]** = checked by reading the code or running a read-only command here. **[T]** = only read in an
-earlier agent thread; not checked against the code. Nothing was compiled or run (CI does that).
+- User manual for the owner: [../EDITOR.md](../EDITOR.md). Plan and rules: [../PLAN.md](../PLAN.md). Story language: [../SCRIPT.md](../SCRIPT.md).
+- Not ours, do not edit: `amiga/**`, `c64/**`, `web/**`, `dos/**` and their docs (`docs/work/AMIGA.md`, `C64.md`, `WEB.md`, `DOS.md`, `docs/AMIGA.md`, `docs/C64.md`, `docs/WEB.md`, `docs/DOS.md`).
+- Marks: **[C]** checked by reading the code or the CI results here. **[T]** only read in an earlier agent's thread. Nothing was compiled here (no Bevy on this PC); CI does that.
 
-## In one sentence
+## Goal (the owner's words, shortened)
 
-The editor (`crates/adv-editor`, logic in `crates/adv-edit`) opens `story/first`, edits rooms, logic steps, people,
-sounds, and plays from here in a separate game window on Windows. The owner's round-two goals (no opaque text, a new game
-from nothing, record-and-replay test help, Build for Amiga, C64, DOS and Web from the panel) are mostly not done.
+1. The whole game logic is set up in the editor without writing code, from picture and animation assets only.
+2. The result is the same game as `story/first`, passing the same walkthrough.
+3. `story/first` opens and all its logic shows in structured tools: step lists, talk trees, room map, where variables and items are used. No opaque text blocks.
+4. New game from nothing. Import sprite sheets and define animations (stand, walk, talk, take, use).
+5. Rooms from several image formats; walk areas; walk-behind cut-outs.
+6. Sound page: listen on a button; import `.wav` / `.ogg`; back to built-in.
+7. Play with unsaved changes.
+8. Test help: record and replay a walkthrough, list steps nothing can reach, play the game inside the editor.
+9. Build for Windows, Amiga (ADF, several ADFs, HDF), C64 (cartridge), DOS and Web. Other lanes' packers are wired in when their interfaces are written in their docs.
+10. Acceptance [T, from the research pass]: open and save are byte-identical; an edit changes only the bytes it edits; the walkthrough passes; it plays from the editor; it builds for Windows and Amiga; `story/space` is not damaged.
+11. Every lane writes down what it made here: short, plain, with numbered next steps.
 
 ## What exists
 
 | Part | Where | Mark |
 |---|---|---|
-| Pages Edit, Logic, Map, Sounds, Text, Build | `crates/adv-editor/src/` and `docs/EDITOR.md` (the user manual, 117 lines) | [C] |
-| Logic as forms; each `Stmt` variant has a form; Text toggle, forced when a block is unfinished (about line 979) | `crates/adv-editor/src/logic.rs` | [C] |
-| Edit layer without a window: `.adv` and `room.json` are the truth; changes replace only their own bytes; undo and saving in `Project` | `crates/adv-edit/src/lib.rs`, `steps.rs` (`What::Do / Note / Fault`) | [C] |
-| Build targets `enum Target { Pc, Amiga, Dos, C64 }` | `crates/adv-editor/src/run.rs` about lines 232-246 | [C] |
-| DOS target returns "not made yet" | `run.rs` about line 342; labels "Not made yet." about lines 572-587 | [C] |
-| C64 build (`c64()`, finds `c64-tools/c64-pack`) | `run.rs` about line 413 (C64.md task 3 says it is missing: that is stale) | [C] |
-| Amiga build (`amiga()`, `with_packer`, `ami-pack`) | `run.rs`; packer in `amiga/pack` | [C] |
-| People page: costumes, movements, file names like `walk_side_1.png` | `crates/adv-editor/src/studio.rs` | [C] |
-| Sounds page, `TUNE = 12.0` s, endings ogg and wav | `crates/adv-editor/src/sounds.rs` | [C] (partly read) |
-| Play from here: game runs as its own process | `run.rs` | [C] |
-| Tests by name (not run): `first.rs`, `logic.rs`, `new.rs`, `people.rs`, `sounds.rs` | `crates/adv-editor/tests/` | [C] names only |
-| Tour files `logic.txt`, `new.txt`, `people.txt`, `sounds.txt`, `wav.py` | `crates/adv-editor/tours/` | [C] names only |
+| Pages Edit, Logic, Map, Sounds, Text, Build; user manual | `crates/adv-editor/src/` (`lib.rs` main page), `docs/EDITOR.md` | [C] |
+| Logic as forms and step lists; each statement has a form; Text view for typing | `crates/adv-editor/src/logic.rs` (1378 lines), `cond.rs`, `forms.rs` | [C] |
+| Talk tree, room map, where things are used | `talk.rs`, `map.rs`, `uses.rs` (adv-edit) | [C] (commits b52720e, f5f8ca3) |
+| Steps, conditions, answers as data, written back as text | `crates/adv-edit/src/` (`steps.rs`, `write.rs`, `ops.rs`, `tree.rs`, `uses.rs`, `project.rs`, `json.rs`, `preview.rs`) | [C] (commit 86baa70) |
+| Room editor: floor, holes, things, exits, pictures in front and behind | `room.rs`, `cut.rs`, `figure.rs` | [C] |
+| Pictures from elsewhere: PNG, JPEG, BMP, GIF, TGA, WebP, PCX, IFF/ILBM | `import.rs` | [C] |
+| People: sprite sheets, costumes, movements | `studio.rs`, `figure.rs` (commit 66fb7c7) | [C] |
+| Sounds page: listen, import `.wav` / `.ogg`, built-in back | `sounds.rs`, `crates/adv-view/src/heard.rs`, `tone.rs` (commit 9e73afd) | [C] |
+| New game from nothing; first page; help; unsaved work kept | `home.rs`, `help.rs`, `dialogs.rs` (commit fc34864) | [C] |
+| Play from here (F5), own game process, unsaved changes | `run.rs` | [C] (a separate window, not inside the editor) |
+| Build targets: `enum Target { Pc, Amiga, Dos, C64 }` | `run.rs` (enum about line 239) | [C] |
+| Build Windows folder | `run.rs` | [C] |
+| Build Amiga ADF via `ami-pack` in `amiga-tools` | `run.rs` `amiga()` ~396, `amiga_in()` ~428 | [C] |
+| Build C64 cartridge via `c64-pack` in `c64-tools` | `run.rs` `c64()` ~413 | [C] |
+| Build DOS: a label, returns "not made yet" | `run.rs` ~342 and labels ~572–587 | [C] |
+| Build Web | not present | [C] |
+| Tests, no Bevy: `crates/adv-editor/tests/` (`first.rs`, `logic.rs`, `new.rs`, `people.rs`, `sounds.rs`, `common/mod.rs`) | run by CI job `rules` | [C] names; results in CI |
+| Tours (shot files for pictures): `crates/adv-editor/tours/` (`logic.txt`, `new.txt`, `people.txt`, `sounds.txt`, `wav.py`) | run by CI job `pictures` and `windows` | [C] |
 
-Not checked by me: whether round-two items exist in code (new game from nothing, character clips stand/walk/talk/take/use,
-items with a listen button, conversation tree and room map, test help with record and replay, list of unreachable steps).
-Grep before anyone claims them.
+## How it is verified
 
-## Owner's wishes
+- **On this PC:** no Bevy, no game, no editor, no emulator. Only non-Bevy cargo, with `CARGO_TARGET_DIR=E:/Devstuff/GameDev/AdventureBevy-target` and `CARGO_HOME=E:/Devstuff/GameDev/AdventureBevy-cargo`. Run `cargo tree -i bevy` first; if Bevy comes in, do not run it.
+- **CI** (`.github/workflows/build.yml`, branches `try/**`; docs-only pushes are ignored by its `paths-ignore`):
+  - `rules`: `cargo rules-test`, `cargo test -p adv-view --no-default-features`, `cargo test -p adv-editor`.
+  - `check`: `cargo check --workspace`.
+  - `amiga-tools`: builds `ami-pack` (Amiga lane) and `c64-pack`.
+  - `pictures`: Linux build; editor tours write PNGs to `test-results`; then the built game plays `story/first/walkthrough.txt` to its end (`whole.txt`); the job fails if the editor changed `story` or `assets` (`git diff --exit-code -- story assets`). Artifact `pictures`.
+  - `windows`: Windows folder; the editor tours run on Windows with `timeout 400` and `timeout 200`. Artifact `pictures-windows`. Its concurrency group does not cancel: a newer push waits.
+- **Reading CI** without a browser: token from `git credential fill` (GCM_INTERACTIVE=never, GIT_TERMINAL_PROMPT=0), never printed. `GET /repos/kblood/AdventureBevy/actions/runs?branch=try%2Feditor`, then `/actions/runs/<id>/jobs`, then `/actions/jobs/<id>/logs`.
+- **Pictures:** looked at from the artifacts and the note on the run page.
 
-- [T] Round one: the whole game set up in the editor with only the assets and the editor; `story/first` logic visible
-  through the editor's tools, no opaque text blocks; new game from nothing; sprite sheets and animations; rooms from
-  PNG, JPEG, BMP, GIF, TGA, WebP, PCX, IFF/ILBM; sound page; Play with unsaved changes; Build for Windows, Amiga, C64,
-  DOS, Web.
-- [T] Round two: characters with clips stand/walk/talk/take/use; items and sounds with a listen button; actions
-  without typing (step lists); conversations as a tree and a room map; test help with record and replay and a list of
-  unreachable steps.
-- [T] Acceptance, with `story/first` as the test game: byte-identical open and save; an edit changes only the bytes it
-  edits; the walkthrough passes; it plays from the editor; it builds for Windows and Amiga. `story/space` must not be
-  damaged.
+## CI on the branch (read at about 17:24 UTC, 2026-12-23) [C]
 
-## How it was checked
+| Run | Commit | Result |
+|---|---|---|
+| `51393104678` build | `1986abe` | rules, check, amiga-tools green; `pictures` and `windows` still running at that time |
+| `51392434499` build | `ba5b00d` | cancelled by the next push (normal) |
+| `51392434674` amiga | `ba5b00d` | **red** in job `rules`, step `python3 amiga/make.py check`. The Amiga lane's file; its `cargo test` steps passed. Not ours. |
+| `51389054751` build | `2d83407` | rules, check, amiga-tools, pictures green; `windows` running since 17:02 UTC |
+| `51383404631` build | `0fe53d7` | `windows` red: step "The editor on Windows", exit 124 (the `timeout 400` ran out; the software renderer is slow). Pictures green [T for the cause] |
+| `51388714878` build | `f5f8ca3` | red (check, pictures, windows); superseded |
+| c64 runs | `ba5b00d`, `33863be`, `496059d`, … | green (C64 lane) |
 
-CI on try/editor, read through the GitHub API at about 17:24 UTC on 2026-12-23 **[C]**:
+Pattern: no `windows` run for the newest editor head has finished green in the runs read here.
 
-- build 51393104678 (head 1986abe): amiga-tools, check, rules green; pictures in progress; windows pending.
-- build 51392434499 (ba5b00d): cancelled by a newer push; check, rules, amiga-tools green.
-- build 51389054751 (2d83407): rules, check, amiga-tools, pictures green; windows still running since 17:02 UTC.
-- build 51388714878 (f5f8ca3): check failed (cargo check); pictures and windows failed; superseded.
-- build 51383404631 (0fe53d7): windows **red**: step "The editor on Windows" exit 124 (the `timeout 400` ran out; the
-  software renderer is slow). Pictures green.
-- c64 runs 51392434784 (ba5b00d, all six jobs green), 51389940017, 51386179642, 51383404634: green.
-- amiga run 51392434674 (ba5b00d): rules **red** (stamp, see AMIGA.md), disks green.
+## Where the branch stands
 
-Pattern: no Windows run for the newest editor head has finished green. The editor agent said (in its thread) it was
-fixing "frames piling up" in the window; not verified by me.
+- Head `e521669` (docs only, no CI run). Before it: `71e057d` (C64 handover), `1986abe`, `ba5b00d`, `9e73afd`, `b5330c6`, …
+- Working tree: this file is being rewritten by the editor lane.
 
-Commits around 17:18-17:19 UTC (the editor agent said it committed in three steps: sounds, C64, credits): not verified
-by me.
+## The earlier editor agent's plan (thread `delegated-task:95c9f48a`; stopped 17:20 UTC, when the owner moved the lanes to Haiku)
 
-## Plan (numbered small tasks)
+Its work was NOT committed. The repo had no Test page at `1986abe`. Ideas to take as a plan [T]:
 
-1. **Get the Windows job green.** Find why "The editor on Windows" passes 400 s (`.github/workflows/build.yml`, the
-   `windows` job). Check the frame fix is on the head. Check: windows job green on try/editor.
-2. **Fix the stale C64.md task 3** (it says the C64 build is missing; `run.rs` has `c64()`). Doc only: `docs/work/C64.md`.
-   Check: the text matches `run.rs`.
-3. **Logic with no opaque text.** Grep `logic.rs` for blocks that still fall back to Text; make each one a form or a
-   step list. Files: `crates/adv-editor/src/logic.rs`, `crates/adv-edit/src/steps.rs`. Check: `tests/logic.rs` plus a
-   CI picture of each logic view of `story/first`.
-4. **Test help: record and replay** (not started [T]). Record inputs from Play, replay them as a walkthrough check, and
-   list steps that nothing can reach. Files: `crates/adv-editor/src/` (new page), `crates/adv-view` (input hook).
-   Check: a recorded `story/first` walkthrough replays to the end.
-5. **New game from nothing** [T]. Create an empty game folder from the editor; it must play at once.
-   Test name already exists: `tests/new.rs::a_new_game_plays_at_once_and_is_remembered`. Check: that test passes in CI.
-6. **Characters and clips** [T]: stand, walk, talk, take, use from sprite sheets. Files: `studio.rs`. Check: picture of a
-   person page in CI.
-7. **Build panel.** Amiga and C64 are wired. Wire DOS and Web only after the packer interfaces exist in
-   `docs/DOS.md` and `docs/WEB.md` (other agents own those). Check: each target builds from the panel in CI.
-8. **Acceptance run on `story/first`**: byte-identical open and save; walkthrough passes; Play from editor; Windows and
-   Amiga builds. Check: CI pictures and the walkthrough result; `story/space` unchanged.
+1. **Test page**, a new tab next to Edit/Logic/Map/Sounds/Text/Build. Left: steps of `walkthrough.txt` in plain words, each pass/fail coloured. Clicking one shows its picture and a small form. Checks can be added after a step; steps can be deleted.
+2. **Record and replay.** `adv-view` `Play` gets an optional `Record` (new file `crates/adv-view/src/record.rs`). In `give()`, before `take_input`, the input is written down (go, act, choose, next, ...). Interrupted walks are dropped. After each recorded input, room and items are compared before and after, and `expect ...` lines are added. Off by default, so normal play is unchanged.
+3. **Film** (`adv-view`): a `one()` that runs one step and returns its line, step and result, reused by `run`; `rests()` says whether the next step waits on the player. A `Steps` file kind in `adv-edit` reads only `walkthrough.txt` (`adv-script` has `parse_steps`, `check_steps`).
+4. **Pictures in the runner:** after a step the runner ticks while the game is busy and takes the picture as soon as a line starts being said. Steps with exact timing (`shot`, `wait`, `skip`) get no look-ahead.
+5. **Coverage:** when recording, the play object collects the lines said, rooms entered and items gained. Matched against the story by the spoken text (parsed keys may not carry the real keys). Lists the lines the walkthrough never reaches.
+6. **Play on from a line:** insert steps after the selected line; the rest stays, so a re-run shows whether later steps still hold. A full re-run may be fast enough as the default: measure first.
+7. **Live game in the editor:** the 320 x 180 picture scaled to the width, nearest-neighbour; keys only when the view is live and nothing else has focus. Needs the `window` feature (`window.rs`). Idea: draw the frame in software to avoid a second window.
+
+## Known faults
+
+- `windows` job: the editor run on Windows can exceed `timeout 400` (run `51383404631`, exit 124). Fix the cause or the timeout. [T for cause]
+- Reported in the earlier thread, NOT verified here; check the pictures before trusting:
+  - "There is unsaved work" leftovers covering the logic pictures; each tour should start clean.
+  - Map arrowheads too large.
+  - Text page did not scroll to a requested line (reported fixed).
+  - Windows picture run stalled because frames piled up on the software renderer (fix was in progress).
+  - Sound names "winch" and "wind" were missing from the silent list (reported fixed; a test was to check it).
+- The `with ...` form of Play used to close on the first click in it (reported fixed).
+- Amiga `rules` job red (see table). Not the editor's file.
+- The stale line in `docs/work/C64.md` (task 3 says the C64 build is missing; `run.rs` has `c64()`) belongs to the C64 lane: tell them, do not edit.
+
+## Half-finished work
+
+- Nothing in the repo for the Test page, record, film, coverage or live play. See the plan above.
+- Build: DOS and Web not wired; Amiga several-ADF and HDF not wired. Each waits for its lane's interface in its docs (`docs/AMIGA.md`, `docs/DOS.md`, `docs/WEB.md`, `docs/C64.md`). At `e521669` the DOS and Web docs exist under `docs/work/` only; check `docs/DOS.md` and `docs/WEB.md` before wiring.
+- Logic: some blocks may still fall back to Text. Not yet grepped (task 3).
+
+## Numbered tasks
+
+Do one at a time: build, commit, push, check CI, update this file. "Check" names the CI job; local runs only if `cargo tree -i bevy` shows no Bevy.
+
+1. **CI on the head is green.** Read run `51393104678` (or the newest build run) with the API. If `windows` or `pictures` is red, read the failing step; fix only editor-side causes. Files: `.github/workflows/build.yml` (the editor steps), `crates/adv-editor/`. Check: all jobs of the newest build run success.
+2. **Windows timeout.** Make "The editor on Windows" finish inside its limit (measure from `windows` job logs; shorten a tour or raise the timeout with reason). Files: `build.yml`, the tour files. Check: `windows` job green.
+3. **No opaque text in Logic.** Grep `crates/adv-editor/src/logic.rs` and `crates/adv-edit/src/steps.rs` for places that still send the user to Text; make each a form or a step list. Check: `cargo test -p adv-editor` in `rules`; a logic tour picture of `story/first`.
+4. **Verify the known faults** above from the pictures (`tours/logic.txt`, map, text page, sound tour); fix what is still wrong. Check: the named picture.
+5. **Record inputs (adv-view).** New `crates/adv-view/src/record.rs`; `Play` gets `Option<Record>`; hook in `give()` before `take_input` (`crates/adv-view/src/play.rs`). Off by default. Check: `rules` (`cargo test -p adv-view --no-default-features`) plus one unit test that a recorded `story/first` run gives its input list.
+6. **Film one step (adv-view).** Split the step loop into `one()`; `run` reuses it; add `rests()`. Check: `rules`; `tours/logic.txt` pictures unchanged.
+7. **Steps file kind (adv-edit).** Reads only `walkthrough.txt` via `adv-script` `parse_steps` / `check_steps`. Files: `crates/adv-edit/src/project.rs`, `steps.rs`. Check: `rules`; a test that `story/first` has no step faults.
+8. **Testing tab, read-only (adv-editor).** New `crates/adv-editor/src/testing.rs`; a new middle tab in `lib.rs`. Lists steps in plain words and shows their pictures when present. Check: `cargo test -p adv-editor` in `rules`; a new tour `crates/adv-editor/tours/testing.txt` with `shot` lines in `pictures`.
+9. **Pass/fail per step.** Run the walkthrough with the record; mark each step; write results to `test-results`. Check: `pictures` prints the counts; all pass on `story/first`.
+10. **Coverage.** Lines said, rooms entered, items gained vs the story; list the lines never reached. Check: the count printed in `pictures`; the number written here.
+11. **Play on from a line.** Insert steps after the selected line. Check: a tour inserts one step in a copy and the rest still passes.
+12. **Live game inside the editor.** Only with the `window` feature (`window.rs`). Check: `windows` job and `pictures-windows` show a frame. Never run here.
+13. **Build: DOS.** Only after `docs/DOS.md` names the packer interface. Replace the "not made yet" branch of `Target::Dos` in `run.rs` with a call to it. Check: `windows` builds the folder; `pictures` runs the build tour.
+14. **Build: Web.** Only after `docs/WEB.md` names the interface. Add the target next to the others. Check: as 13.
+15. **Build: Amiga several ADFs and HDF.** Only after `docs/AMIGA.md` names the interface. The Amiga lane writes the packer; the editor only calls it and lists the results. Check: the `pictures` build tour.
+16. **New game from nothing with a sprite sheet.** A tour: new game, import a sheet, define its clips, play one clip. Files: `tours/`, `studio.rs`. Check: `tests/new.rs` in `rules` and the new tour's pictures.
+17. **Acceptance run on `story/first`.** Byte-identical open and save; walkthrough passes; Play from the editor; Windows and Amiga builds; `story/space` unchanged. Check: CI `pictures` and `windows` results, noted here.
 
 ## Traps
 
-- Never compile Bevy or run an emulator on this PC; CI does it. Tests silent (no sound).
-- The checkout is shared. At 17:19 UTC another agent had an uncommitted change in `src/main.rs` [C, from its thread].
-  Commit only your own paths; never `git add -A`.
-- The Windows run has a hard 400 s limit; a slow picture step turns the whole run red.
-- `docs/EDITOR.md` and the Build labels still say DOS is "not made yet". Keep them in step.
-- Play from here is a separate process window [C]; "play inside the editor" is an idea [T] only.
-- Never switch, reset, rebase or stash branches; stay on try/editor.
-
-## Not read
-
-The round-two part of the editor thread between positions 0 and 106 was read only in part [T]. Everything else of the
-editor thread was read (messages 106-693, activity 685-698).
+- Every tour is a shot file: `--edit <story> --shots <file> --out <dir>`. Tours must start clean.
+- Never let a tour change `story/` or `assets/`: `pictures` fails on any diff there.
+- Clean room: no SCUMM, ScummVM, AGS or published game sources. Nothing from the owner's private projects.
+- Tests stay silent (no sound). Do not touch Desk 09 or the MiSTer.
+- Commit only own files with explicit paths: `git commit -m "..." -- <paths>`; `git add <path>` for new files. Never `git add -A`, `git add .`, `commit -a`. Push without force; on rejection stop and report.
+- Commit messages end with `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
