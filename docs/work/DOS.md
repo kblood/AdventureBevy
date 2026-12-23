@@ -74,9 +74,16 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
    (good file passes, one wrong byte fails); the assembly is untested until CI runs.
    `.github/workflows/dos.yml` job `card`: installs `nasm` and `dosbox`, builds `CARD.COM`, runs DOSBox headless
    (`timeout`), checks the file size, makes the PNG, uploads artifact `dos-card`. Check: green run; the PNG is looked at.
-3. **Room packer (Rust, `dos/pack`).** `dos-pack room <png> <out>`: reads a room picture of 320 x 180, reduces to 256
-   colours with a palette, writes `ROOM.BIN` (768 palette bytes + 57,600 bytes, one byte a dot, row by row). Start from one
-   picture in `assets/rooms/quay`. Check: `cargo test -p dos-pack` in CI; file size; palette entries in range.
+3. **Room packer (Rust, `dos/pack`).** `dos-pack room <folder> <out.bin>`: draws one room of 320 x 180 and reduces it to 256
+   colours; writes `ROOM.BIN` (768 palette bytes + 57,600 bytes, one byte a dot, row by row).
+   **Found on 2026-12-23:** a room is not one PNG. `assets/rooms/quay/room.json` lists layers (file, position, state, drift),
+   and the Amiga packer composes them. The composition is in `crates/adv-view`: `flat::draw(out: &mut Pic, story, scene, art,
+   eye)` into a `Pic`, with `Art::new(folder)` to read the files. `adv-view` already depends on `png = "0.18"`, so `dos/pack`
+   takes `adv-view` and `adv-contract`/`adv-core`/`adv-script` as path dependencies (none of them changed). Start: read how
+   `amiga/pack/src/pictures.rs` calls `flat::draw` for a room, then copy that call with 320 x 180. Palette: start with the
+   fixed 3-3-2 palette of the card (simple, visibly coarse); a palette per room (median cut, or the Amiga's method) is a later
+   task. Check: `dos/Cargo.toml` with its own `[workspace]` and a committed `Cargo.lock` (CI runs `--locked`); `cargo test`
+   in CI; `ROOM.BIN` of `quay` has 57,600 + 768 bytes.
 4. **Show `ROOM.BIN`.** `dos/card` (or a second program) reads `ROOM.BIN` through INT 21h, puts it into the planes (dot x goes
    to plane x mod 4), dumps `SHOT.RAW`. CI compares the dump with `ROOM.BIN` dot by dot. Check: the comparison step is green.
 5. **All rooms.** The packer does every room of `story/first`; the test build moves between rooms from an orders file.
@@ -100,6 +107,12 @@ Each task: change, commit (explicit paths), push, check CI, update this file. A 
 14. **Walkthrough to the end.** Orders from `story/first/walkthrough.txt`; run in DOSBox on GitHub; pictures looked at.
 15. **Editor wiring:** "Build DOS" in `crates/adv-editor` is the editor agent's job; it calls the packer's library/CLI.
     Not in these paths.
+
+## Open for the owner or the editor agent
+
+- `docs/CREDITS.md` has no entry for DOSBox (GPL 2.0, used in CI only). That file is not in these paths.
+- The first commit of this work (`1592cf2`) says "320 x 200" in its message: the correction is in D1 and in f5d716a; history is not rewritten.
+- `docs/work/TARGETS.md` says 320 x 240 and needs no change.
 
 ## Traps
 
