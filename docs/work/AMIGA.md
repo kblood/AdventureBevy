@@ -216,13 +216,19 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
   `look.py` checks it against the file that was put in (the disk change reaches the emulated drive). Single ADF: 868 of 869 KB.
   The result of the probe goes here with the fix.
 
-- **T9/T10 probe result (CI 51409612704, af81975's successor, commit 232ea80), both machines:** the probe words after
+- **T9/T10 probe result (CI 51409612704, commit 232ea80), both machines:** the probe words after
   gannet-1 went in: the header read was gannet-1's (disk 0 of 2), refused correctly. After gannet-2 went in: the drive changes
   counted up (4), a disk was there, the read was OK, but the header was still gannet-1's (disk 0 of 2): stale. The drive held
   gannet-2 (the dump after the run matches it byte for byte). The stamps agree (3842). So the cause is the device's track cache:
   the game read track 0 of gannet-1 before, `forget()` (CLEAR) did not drop it, and the header read of track 0 returned it.
   Fix attempt 1 (commit after 232ea80): after `forget()`, read the first sector of track 1 (replaces the kept track), then read
-  the header. The probe stays. Single ADF: 868 of 869 KB. Result of the CI run: to follow here.
+  the header. The probe stays. Single ADF: 868 of 869 KB.
+  **Result of fix attempt 1 (CI 51411254664, commit 89869e8): red, both machines.** The probe after gannet-2 went in still read
+  gannet-1's header (disk 0 of 2, read OK), so the stale header is not only the one track kept. The harness dump after the run
+  holds gannet-2 (byte for byte), so the drive has the right disk. The read still returns the old disk's header. The cause is
+  below the game's disk check (trackdisk.device or the emulator's disk change), and the game's check is doing what it should
+  with the header it gets. Not yet tried: a motor cycle before the read, or a check of the CLEAR result. Stopped here: two
+  attempts (the probe, then fix attempt 1) are not enough to settle it, and the next step needs a decision (see the report).
 
 ## Traps
 
