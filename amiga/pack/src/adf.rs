@@ -25,11 +25,21 @@ pub fn pack(bytes: &[u8]) -> (bool, Vec<u8>) {
 
 /// One disk for all of them.
 pub fn disk(boot: &[u8], sides: &[Side]) -> Res<Vec<u8>> {
-    if boot.len() != 2 * SECTOR || sides.iter().any(|s| s.parts.len() > PARTS) {
-        return Err(format!("a boot block of {} bytes, or more than {PARTS} parts", boot.len()).into());
+    let lies: Vec<Vec<Vec<usize>>> = sides.iter().map(|s| vec![vec![0]; s.parts.len()]).collect();
+    Ok(disks(boot, sides, &lies, 1)?.remove(0))
+}
+
+/// The disks of a story, `count` of them. Disk 1 boots and has the programs; the others have no boot block. `lies[s][p]` is the
+/// disks, from 0, where part `p` of side `s` lies, the first one where it is listed first. The list of a machine names every
+/// entry of every disk, in the same order on each disk, with the disk and the sector of each; so the game finds a part on any
+/// disk from any disk.
+pub fn disks(boot: &[u8], sides: &[Side], lies: &[Vec<Vec<usize>>], count: usize) -> Res<Vec<Vec<u8>>> {
+    if boot.len() != 2 * SECTOR || count == 0 || lies.len() != sides.len() || count > u8::MAX as usize {
+        return Err(format!("a boot block of {} bytes, {count} disks, or the plan does not match the parts", boot.len()).into());
     }
-    let mut disk = boot.to_vec();
-    disk.resize(PROGRAM_AT * SECTOR, 0);
+    let mut bufs: Vec<Vec<u8>> = (0..count).map(|_| vec![0; PROGRAM_AT * SECTOR]).collect();
+    bufs[0][..boot.len()].copy_from_slice(boot);
+    let disk = &mut bufs[0];
     for s in sides {
         let (p, code) = (&s.program, s.program.bytes()?);
         println!("{:?}: program {} bytes and {} to clear, {} addresses", s.machine, p.image.len(), p.bss, p.addresses.len());
@@ -41,58 +51,78 @@ pub fn disk(boot: &[u8], sides: &[Side]) -> Res<Vec<u8>> {
         disk.resize(disk.len().next_multiple_of(SECTOR), 0);
     }
 
-    // What is there twice lies on the disk once, for one machine or for both, so the game sees by the sector that it has it already.
-    let mut known = BTreeMap::new();
+    // What is there twice on a disk lies on it once, for one machine or for both, so the game sees by the sector that it has it.
+    let mut known: Vec<BTreeMap<&[u8], usize>> = vec![BTreeMap::new(); count];
     let mut stamps = vec![];
-    for s in sides {
-        println!("{:?}", s.machine);
-        let (mut list, mut stamp) = (vec![], 0);
-        for p in &s.parts {
-            let (packed, bytes) = pack(&p.bytes);
-            let end = disk.len() / SECTOR;
-            let sector = *known.entry(&p.bytes).or_insert(end);
-            let part = Part {
-                kind: p.kind as u8,
-                id: p.id,
-                sub: p.sub,
-                disk: 0,
-                sector: sector as u16,
-                packed,
-                stored: bytes.len() as u32,
-                size: p.bytes.len() as u32,
-            };
-            if p.kind == Kind::Story {
-                stamp = sum(&p.bytes);
-            }
-            println!("  {:5} {:8} {:24} {:7} of {:7}", part.sector, format!("{:?}", p.kind), p.name, part.stored, part.size);
-            list.extend(part.write());
-            if sector == end {
-                disk.extend(bytes);
-                disk.resize(disk.len().next_multiple_of(SECTOR), 0);
+    let mut lists = vec![];
+    for (s, side) in sides.iter().enumerate() {
+        println!("{:?}", side.machine);
+        if lies[s].len() != side.parts.len() {
+            return Err("the plan does not have every part".into());
+        }
+        let (mut list, mut stamp, mut entries) = (vec![], 0, 0);
+        for (p, part) in side.parts.iter().enumerate() {
+            let (packed, bytes) = pack(&part.bytes);
+            for &d in &lies[s][p] {
+                let end = bufs[d].len() / SECTOR;
+                let sector = *known[d].entry(part.bytes.as_slice()).or_insert(end);
+                let entry = Part {
+                    kind: part.kind as u8,
+                    id: part.id,
+                    sub: part.sub,
+                    disk: d as u8,
+                    sector: sector as u16,
+                    packed,
+                    stored: bytes.len() as u32,
+                    size: part.bytes.len() as u32,
+                };
+                if part.kind == Kind::Story {
+                    stamp = sum(&part.bytes);
+                }
+                println!("  {:5} {:8} {:24} {:7} of {:7} on disk {}", sector, format!("{:?}", part.kind), part.name, entry.stored, entry.size, d + 1);
+                list.extend(entry.write());
+                entries += 1;
+                if sector == end {
+                    bufs[d].extend(&bytes);
+                    let len = bufs[d].len().next_multiple_of(SECTOR);
+                    bufs[d].resize(len, 0);
+                }
             }
         }
-        let at = list_at(s.machine) * SECTOR;
-        let head = Head { machine: s.machine as u8, disk: 0, disks: 1, stamp }.write(s.parts.len());
-        disk[at..at + HEAD].copy_from_slice(&head);
-        disk[at + HEAD..at + HEAD + list.len()].copy_from_slice(&list);
+        if entries > PARTS {
+            return Err(format!("{:?}: {entries} entries, a list holds {PARTS}", side.machine).into());
+        }
         stamps.push(stamp);
-    }
-    println!("{} KB of {} used", disk.len().div_ceil(1024), SAVES_AT * SECTOR / 1024);
-    if disk.len() > SAVES_AT * SECTOR {
-        return Err("too much for one disk".into());
+        lists.push((side.machine, entries, list));
     }
     if stamps.windows(2).any(|s| s[0] != s[1]) {
         return Err("the machines do not have the same story, so they could not have the same saved games".into());
     }
-    disk.resize(SECTORS * SECTOR, 0);
 
-    // Kickstart starts a boot block whose longs add up to all ones, with what overflows added again.
-    let sum = disk[..2 * SECTOR].chunks_exact(4).fold(0u32, |sum, b| {
-        let (n, over) = sum.overflowing_add(u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
-        n + over as u32
-    });
-    disk[4..8].copy_from_slice(&(!sum).to_be_bytes());
-    Ok(disk)
+    let mut out = vec![];
+    for (d, mut disk) in bufs.into_iter().enumerate() {
+        println!("disk {}: {} KB of {} used", d + 1, disk.len().div_ceil(1024), SAVES_AT * SECTOR / 1024);
+        if disk.len() > SAVES_AT * SECTOR {
+            return Err(if count == 1 { "too much for one disk".to_string() } else { format!("too much for disk {}", d + 1) }.into());
+        }
+        for ((machine, entries, list), stamp) in lists.iter().zip(&stamps) {
+            let at = list_at(*machine) * SECTOR;
+            let head = Head { machine: *machine as u8, disk: d as u8, disks: count as u8, stamp: *stamp }.write(*entries);
+            disk[at..at + HEAD].copy_from_slice(&head);
+            disk[at + HEAD..at + HEAD + list.len()].copy_from_slice(list);
+        }
+        disk.resize(SECTORS * SECTOR, 0);
+        if d == 0 {
+            // Kickstart starts a boot block whose longs add up to all ones, with what overflows added again.
+            let sum = disk[..2 * SECTOR].chunks_exact(4).fold(0u32, |sum, b| {
+                let (n, over) = sum.overflowing_add(u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+                n + over as u32
+            });
+            disk[4..8].copy_from_slice(&(!sum).to_be_bytes());
+        }
+        out.push(disk);
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

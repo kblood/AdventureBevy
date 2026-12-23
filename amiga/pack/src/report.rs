@@ -37,6 +37,20 @@ pub fn plan(parts: &[Made], walk: &[u8], space: Space, disks: Option<usize>, pla
     split::plan(&groups, walk, space, disks, place)
 }
 
+/// Where each part lies, from the plan: `lies[s][p]` for part `p` of side `s`, whose parts are `lens[s]` long and come one side
+/// after the other in `parts`.
+pub fn lies(parts: &[Made], lens: &[usize], plan: &Plan) -> Vec<Vec<Vec<usize>>> {
+    let groups = split::groups(parts);
+    let mut at = 0;
+    lens.iter()
+        .map(|n| {
+            let out = groups[at..at + n].iter().map(|g| plan.disks_of(g)).collect();
+            at += n;
+            out
+        })
+        .collect()
+}
+
 /// The override: room name to disk (from 0). A line that does not read, a room that is not in the story, and a disk that is not
 /// there (when the number of disks is fixed) are faults.
 pub fn place(text: &str, rooms: &[String], disks: Option<usize>) -> (BTreeMap<u8, usize>, Vec<Fault>) {

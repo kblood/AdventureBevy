@@ -12,7 +12,7 @@
 
 use adv_contract::Story;
 use ami_contract::{Machine, disk::SECTOR};
-use ami_pack::{Made, Res, adf, elf, orders, pictures, preview, report};
+use ami_pack::{Made, Res, adf, elf, orders, pictures, preview, report, split};
 use std::path::PathBuf;
 
 struct Args {
@@ -119,7 +119,13 @@ fn disk(a: &Args) -> Res<()> {
 
     let code_lens = sides.iter().map(|s| s.program.bytes().map(|c| c.len())).collect::<Res<Vec<_>>>()?;
     let space = report::space(&code_lens);
-    let walk = orders::visits(&story, &packed.names, &std::fs::read_to_string(a.story.join("walkthrough.txt"))?)?;
+    // The walkthrough is what the story is played by; a story without one (the editor's staged copy) has no walk, so nothing is
+    // copied and no change is counted.
+    let walk = match std::fs::read_to_string(a.story.join("walkthrough.txt")) {
+        Ok(steps) => orders::visits(&story, &packed.names, &steps)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
+        Err(e) => return Err(e.into()),
+    };
     let (place, mut faults) = match &a.place {
         Some(file) => report::place(&std::fs::read_to_string(file)?, &packed.names.rooms, disks),
         None => Default::default(),
@@ -128,10 +134,25 @@ fn disk(a: &Args) -> Res<()> {
     let plan = report::plan(&all, &walk, space, disks, &place);
     faults.extend(plan.faults.iter().cloned());
 
-    let file = a.out.as_ref().and_then(|o| o.file_name()).map(|f| f.to_string_lossy().into_owned());
-    let files: Vec<String> = match (&file, plan.disks()) {
-        (Some(f), 1) => vec![f.clone()],
-        _ => vec![],
+    let count = plan.disks();
+    let lens: Vec<usize> = sides.iter().map(|s| s.parts.len()).collect();
+    let lies = report::lies(&all, &lens, &plan);
+    if lies.iter().flatten().any(|d| d.is_empty()) {
+        faults.push(split::Fault { code: "part-nowhere", text: "a part lies on no disk: the plan does not name its room".into() });
+    }
+    for (side, lie) in sides.iter().zip(&lies) {
+        let entries: usize = lie.iter().map(|d| d.len()).sum();
+        if entries > ami_contract::disk::PARTS {
+            faults.push(split::Fault {
+                code: "too-many-parts",
+                text: format!("{:?} has {entries} entries on the disks, a list holds {}", side.machine, ami_contract::disk::PARTS),
+            });
+        }
+    }
+    let names: Vec<PathBuf> = (0..count).map(|d| disk_name(a.out.as_deref(), d, count)).collect();
+    let files: Vec<String> = match &a.out {
+        Some(_) => names.iter().map(|n| n.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect(),
+        None => vec![],
     };
     if let Some(path) = &a.report {
         let text = report::json(&all, &plan, space, &packed.names.rooms, &["a500", "aga"], &files, &faults);
@@ -141,14 +162,28 @@ fn disk(a: &Args) -> Res<()> {
         let text: Vec<String> = faults.iter().map(|f| f.text.clone()).collect();
         return Err(text.join("\n").into());
     }
-    if plan.disks() > 1 {
-        return Err(format!("the story takes {} disks; writing several disks is not done yet, see the report", plan.disks()).into());
-    }
     let Some(out) = &a.out else { return Ok(()) };
     let boot = a.boot.as_ref().ok_or("--boot is needed to write the disk")?;
     let boot = elf::section(&std::fs::read(boot)?, ".text")?.1;
-    std::fs::write(out, adf::disk(&boot, &sides)?)?;
+    let disks = adf::disks(&boot, &sides, &lies, count)?;
+    for (path, bytes) in names.iter().zip(&disks) {
+        std::fs::write(path, bytes)?;
+    }
+    if count > 1 {
+        println!("{count} disks written next to {}", out.display());
+    }
     Ok(())
+}
+
+/// The file of disk `d` (from 0): the --out file when there is one disk; else the name with the number before the extension.
+fn disk_name(out: Option<&std::path::Path>, d: usize, count: usize) -> PathBuf {
+    let out = out.map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("disk.adf"));
+    if count == 1 {
+        return out;
+    }
+    let stem = out.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let ext = out.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    out.with_file_name(format!("{stem}-{}{ext}", d + 1))
 }
 
 fn main() -> Res<()> {

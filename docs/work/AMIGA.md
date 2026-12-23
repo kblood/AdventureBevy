@@ -160,7 +160,24 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
 - **T5** made here, with the tools the parent named (ir2c in the editor's target folder, nightly-2026-12-22 as `AMIGA_RUST`,
   GCC 15.1 as `AMIGA_GCC`): `make.py code a500 aga` writes `made/*.s` byte-identical to the committed files (git shows no
   change under `amiga/made`). The workflow has a new job `code` (rust-amiga at 19a8fd6, `--locked`; the nightly from rustup;
-  GCC from the vsix by sha; `git diff --exit-code -- amiga/made`). Its CI result is still to be read.
+  GCC from the vsix by sha). CI result of 1ef2be7: **red**. Linux makes different code from the same sources: not only symbol
+  hashes (`Cs…`, `g_anon_…`, `_llvm_…`) but register allocation and frame sizes (about 13000 lines per machine differ after
+  normalising the hashes). So a byte compare across hosts can never pass. Changed (commit pending): the job still builds and
+  uploads its `made/`, and shows `git diff --stat` for information. `made/` stays what the PC made; `make.py check` (stamp)
+  guards it. The byte compare was my design error; the owner should decide whether CI should keep a Linux copy at all.
+- **T4 regression, found by CI (disks job of 1ef2be7, step "The same with a story changed in the editor").** The packer read
+  `walkthrough.txt` from `--story`, and the editor's staged story has none, so `ami-pack disk` failed (uncaught io error).
+  Fixed (commit pending): no walkthrough means an empty walk: nothing copied, no changes counted. Checked: the one-disk ADF is
+  still `416de953…` with and without the walkthrough.
+- **T6** per-disk layout (D4), in `adf::disks`. Disk 1 boots and has the programs; disks 2 and up have no boot block. Each
+  machine's list names every entry of every disk, in the same order on each disk; each entry has the disk and the sector on
+  that disk. `FORMAT` stays 3: the fields `disk` and `disks` were already there, and a bump would change the one-disk ADF.
+  The bump waits until the game reads the disk field (T7); until then a multi-disk set must not be shipped.
+  Output: `gannet.adf` for one disk, `gannet-1.adf`, `gannet-2.adf` ... for more. Faults: `too-many-parts` (a list holds 63
+  entries per machine, copies included). Tests: `amiga/pack/tests/disks.rs` (2, pass). Real story forced to 2 disks
+  (`--disks 2`): 733 KB and 190 KB; read back with an independent Python reader (LZ4 decoded): every part equals the same part in
+  the one-disk ADF, the lists are identical on both disks, room 0 is on both disks, room 1 on disk 2, the commons on disk 1.
+  Not yet: the game reads disk 1 only (T7).
 
 ## Traps
 
