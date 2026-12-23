@@ -57,6 +57,41 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: dos-room, path: dos-out }
 
+  # Diagnosis of the DPMI host (task 7): CWSDPMI -p run directly in DOSBox under a virtual X display, with screenshots of the
+  # DOSBox window at 8, 20 and 40 seconds, so what the host prints or waits for can be read. Nothing is tested here.
+  dpmi-diag:
+    runs-on: ubuntu-latest
+    env:
+      DPMI_URL: https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
+    steps:
+      - name: Install DOSBox, a virtual display and ImageMagick
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq dosbox xvfb imagemagick
+      - name: Fetch the host and make the run folder
+        run: |
+          mkdir -p dos-run dos-host dos-out
+          curl -sfL -o dos-host/host.zip "$DPMI_URL"
+          python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
+          cp dos-host/bin/CWSDPMI.EXE dos-run/
+          printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          dosbox -version 2>&1 | head -3 || true
+      - name: Run CWSDPMI -p in DOSBox and take screenshots of the window
+        run: |
+          cat > dos-host/diag.sh <<'EOF'
+          #!/bin/bash
+          dosbox -conf dos-host/dosbox.conf -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "CWSDPMI.EXE -p -s-" -c "DIR" > dos-out/dosbox-diag.log 2>&1 &
+          PID=$!
+          sleep 8;  import -window root dos-out/screen-08s.png
+          sleep 12; import -window root dos-out/screen-20s.png
+          sleep 20; import -window root dos-out/screen-40s.png
+          kill $PID; wait $PID || true
+          EOF
+          chmod +x dos-host/diag.sh
+          SDL_VIDEODRIVER=x11 timeout 300 xvfb-run -a -s "-screen 0 1024x768x24" dos-host/diag.sh
+          ls -l dos-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dos-dpmi-diag, path: dos-out, if-no-files-found: ignore }
+
   # The 32-bit entry (task 7): START.COM switches to protected mode through a DPMI host and draws the test card. The host is
   # CWSDPMI, fetched here from the official DJGPP site for this test only: it is not in the repo and not in the artifact (the
   # licence choice is with the owner). The URL is an env setting, so another host can be put in its place.
