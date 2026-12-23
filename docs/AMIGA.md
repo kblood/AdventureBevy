@@ -15,7 +15,7 @@ same chance must give the same game. The story files and the pictures of the PC 
 
 What works: the whole story from the title to the end, played by mouse on both emulated machines on GitHub for every push (see "Tests"), with saving, switching
 off and going on. On a MiSTer (the machine rebuilt in a chip) the same disk starts with Kickstart 1.3 as an A500 and with 3.0 and 3.1 as an A1200. As an A1200 with 3.1 the whole story was played there to the end, and games saved on one machine went on on the other, both ways.
-**Not seen yet:** a real Amiga, and the whole story as an A500 with a real Kickstart. **Known:** with Kickstart 1.3 a short press of F10 (the page with numbers) was missed the first time in three of three tries; again, or held longer, it comes. Other keys were not missed.
+**Not seen yet:** a real Amiga, and the whole story as an A500 with a real Kickstart. **Known:** with Kickstart 1.3 a short press of F10 (the page with numbers) was missed four times; it came on another try, once when held longer. Why is not known. Other keys were not missed.
 
 ## How it is built
 ```
