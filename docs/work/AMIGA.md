@@ -283,3 +283,18 @@ two floppy drives). Run 51440007658 (head d732a46), core `_Computer/Minimig_2026
 - **From Main's source:** a mid-game MGL cannot swap a disk: `xml_load` always loads the RBF, so the core resets. A swap
   has to go through the OSD. Each floppy row is `dfx:`, one per drive; the row number is the MGL index. Drive count is
   the second byte of `mm_floppyTYPE` (speed, drives) at 0x410 in the profile: drives 1 gives two drives.
+
+## T8 part 2: DF1 reads (2026-12-24)
+
+- **Build split.** The second drive is in the `two` build only: `make.py code two-a500 two-aga` and `make.py disk --disks 2 --two`
+  (the program with `two`). The plain single ADF is the HEAD program with the same code paths, so it stays one disk: 132564 bytes
+  of program (HEAD 132308), disk 1 at 869 of 869 KB. A two-drive program in the single ADF did not fit (the story needed a second
+  disk, "room 0 has no disk left"), so the second drive is not in the plain build.
+- **Code.** `machine/src/disk.rs`: `select(drive)`, drive 1 opened once with its own request and port (`Request::open_unit`); a read
+  that is begun finishes on the drive that began it. `machine/src/parts.rs`: `look` first finds the drive that is known to hold
+  the disk (no read), then reads the drives whose contents are not known (a drive found with another disk is skipped until its
+  changes count moves). A part keeps its drive and is selected again before each step.
+- **CI.** `amiga.yml` builds `dist/two` (gannet-1.adf and gannet-2.adf, in the `amiga-disks` artifact). `look.py` has the tries
+  `two-a500` and `two-aga`: gannet-1 in DF0 and gannet-2 in DF1 from the start, the walk to the shed, then `is 2 3`. No swap.
+- **Status:** not yet tested in CI (this entry is written before its run). The other drives (DF2, DF3) are not used: a default
+  A500 or A1200 has only DF0 and DF1 in the emulator.
