@@ -9,12 +9,18 @@ It is written from scratch. It contains no code and no data from other adventure
 - `crates/adv-core` runs a story, without pictures
 - `crates/adv-script` reads `.adv` files
 - `crates/adv-view` shows it with Bevy
+- `crates/adv-editor` the editor, `crates/adv-edit` changes story files without touching the rest of them
 - `story/` the stories: `first` is the game, `space` a small one in a room of models (`--story story/space`)
 - `art/` the programs that draw it, `assets/` what they drew
 
 Play: `cargo run --release`, or take `AdventureBevy-windows` from the last run under Actions. Left click does the likely
 thing, right click looks, Tab opens the satchel, 1-9 answer, Esc skips a scene, F5 saves, F9 loads, F1 shows all keys.
 Esc at any other moment, or the wheel in the corner, opens the settings: there the hero can be drawn in other ways.
+
+## Make your own
+`AdventureBevy --edit story/first`, or `Editor.cmd` in the Windows build, opens the editor: rooms, floors, things and exits with the mouse, pictures
+from other programs, talks and scripts with their faults shown at once, "Play from here", and games built for Windows and the Amiga. See
+`docs/EDITOR.md`; the language itself is in `docs/SCRIPT.md`.
 
 ## On an Amiga
 The same story runs on two kinds of Amiga from **one disk**, `gannet.adf`. It starts by itself and finds out which one it is in. Get it under

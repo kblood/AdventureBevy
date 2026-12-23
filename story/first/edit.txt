@@ -1,0 +1,73 @@
+# A walk through the editor, for pictures of it: AdventureBevy --edit story/first --shots story/first/edit.txt --out test-results
+# The steps are in crates/adv-editor/src/tour.rs. Nothing here saves; changes are only played and built.
+shot edit-01-room
+room shed
+shot edit-02-shed
+room lamproom
+shot edit-03-lamproom
+room quay
+select object shed_door
+shot edit-04-exit
+select layer 7
+shot edit-05-layer
+select outline walk 0
+shot edit-06-floor
+page text
+line quay.adv 40
+shot edit-07-text
+select actor barnaby
+shot edit-08-actor
+select talk barnaby_first
+shot edit-09-talk
+select item oil
+shot edit-10-item
+
+# The bell goes elsewhere, a hole into the floor, and the crates become something to walk behind.
+room quay
+select object bell
+drag 222 84 242 80
+shot edit-11-bell-moved
+tool hole
+click 240 158
+click 290 158
+click 290 170
+click 240 170
+key enter
+tool cut
+click 148 112
+click 194 112
+click 194 146
+click 148 146
+key enter
+drag 171 146 171 164
+figure 171 157
+shot edit-12-behind
+figure 171 172
+shot edit-13-in-front
+play here
+
+# Something new, and a picture from elsewhere.
+room shed
+tool object
+drag 120 60 160 90
+type "Old map"
+shot edit-14-new-object
+accept
+shot edit-15-made
+import art/rooms/raw/quay.png
+shot edit-16-import
+accept
+shot edit-17-imported
+key ctrl+z
+
+# A fault, and back.
+page text
+line quay.adv 5
+type "}"
+shot edit-18-fault
+key ctrl+z
+
+# Last, because it needs the folder amiga-tools.
+build pc
+build amiga
+shot edit-19-built

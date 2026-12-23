@@ -46,6 +46,7 @@ path = "src/main.rs"
 bevy.workspace = true
 adv-contract.workspace = true
 adv-core.workspace = true
+adv-editor = { path = "crates/adv-editor", features = ["window"] }
 adv-script.workspace = true
 adv-view.workspace = true
 

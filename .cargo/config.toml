@@ -2,6 +2,7 @@
 [alias]
 rules-check = "check -j 2 -p adv-contract -p adv-core -p adv-script -p adv-edit"
 rules-test = "test -j 2 -p adv-contract -p adv-core -p adv-script -p adv-edit"
+editor-test = "test -j 2 -p adv-editor"
 
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]

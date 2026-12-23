@@ -1,0 +1,83 @@
+# The editor
+
+It opens a story, shows its rooms as the game draws them, and changes them with the mouse. No coordinates to write by hand.
+
+**Start it.** From the Windows build: double-click `Editor.cmd`. Or, for any story:
+
+    AdventureBevy --edit story/first
+
+The `.adv` files and the pictures in `assets` stay the only truth. There is no project file. Saving changes only the lines you have
+changed: your comments, order and line breaks stay. Nothing is written before you press **Save** (Ctrl+S).
+
+## The window
+- **Left**: everything in the story. `+` makes a new room, person, item or talk.
+- **Middle**: `Room`, `Text` or `Build`, chosen at the top.
+- **Right**: what is selected, as a form.
+- **Below**: faults (red) and warnings (yellow), with file and line. Click one to go there. With a fault in the story you can go on
+  editing and save, but not play or build.
+
+Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z does it again. Closing with unsaved changes asks first. If another program has changed a file
+meanwhile, the editor asks whose version to keep.
+
+## A room
+Wheel: larger and smaller. Pull with the right or middle button: move the picture. `Fit` shows all of it.
+**Select** picks things up: pull a thing to move it, its corners to size it. The arrow keys move by one dot, with Shift by ten.
+Del deletes, Esc drops an outline you have begun.
+
+| In the picture | |
+|---|---|
+| green outline | the floor: where one can walk. Pull its corners; the small dots between them make new ones; Del takes a corner away |
+| red outline | a hole in the floor: one walks round it |
+| yellow box | a thing, with a pin where one stands to use it |
+| blue box | an exit; "from ..." is where one arrives through it |
+| violet pin | where a person is put by the story |
+| orange line | where a picture stands on the floor, see below |
+| circles on the left edge | how large people are at that height |
+
+**Draw floor** and **Draw hole**: click corner after corner; click the first one again, or Enter, to close.
+**New object** and **New exit**: pull a box, then give a name; for an exit also the room it leads to. Where one
+arrives there is a blue pin in that room: pull it to its place.
+
+The **test figure** is your hero. Pull it about: it keeps to the floor, has the right size, and goes behind and in front of things
+exactly as in the game. `what the player sees` hides all lines.
+
+## Pictures from elsewhere
+Drop a picture on the window, or press **Picture ...**. PNG, JPEG, BMP, GIF, TGA, WebP, PCX and Amiga IFF/ILBM are read. It can become
+the background, one more layer, or a new room. The preview shows how it is scaled or cropped: a room is 180 dots high and 320 wide, or
+wider and then scrolls. The editor keeps its own copy as PNG; your file is not touched. Of a GIF only the first picture is taken.
+
+## In front and behind
+A flat picture can still have things to walk behind:
+1. **Cut out**, then click round the thing in the picture. Enter closes the outline.
+2. Pull the **orange line** to where the thing touches the floor. Who stands above the line is behind the thing, who stands on it or
+   below is in front.
+3. Try it with the test figure.
+
+Pull the green corners to change the outline later. Del takes the cut-out away; the background was never changed. If you bring in
+another background, the cut-outs are cut from that one. A picture that is already see-through can be brought in as a layer and
+gets such a line with `People can walk behind it`.
+
+## People, items, talks, answers
+Select them on the left. Names, colours and pictures are fields; what is said and done is story language, in small text fields that
+are taken over as soon as their braces match. The language is in `docs/SCRIPT.md`. `Text` opens the place in its file.
+
+## Play from here
+The green button (F5) starts the game in the room you see, where the test figure stands, with everything as it is now, saved or not. Under
+`with ...` you can write what has happened before, such as `get oil` or `state crates to open`. Your own saved games are not touched.
+
+## Build
+Makes a game to give away, as the story is now, into the folder named there.
+
+| Target | |
+|---|---|
+| Windows | a folder with the program, the story and its pictures. Give away the whole folder with its licence files. (On Linux: the same for Linux.) |
+| Amiga | one disk file (ADF) for the A500 with 1 MB and the A1200. Flat rooms only. Needs the folder `amiga-tools` beside the program; it is in the Windows build. The A500 has 32 colours a room, and all must fit on 880 KB: the panel says what is wrong |
+| DOS, Commodore 64 | not made yet |
+
+## Good to know
+- Rooms in space (3D) can be looked at in `Text` and `Play from here`, but not changed with the mouse.
+- A line of speech keeps its key (for translations and voices) while its place in the story stays the same.
+- For `story/first`: running `art/rooms/build.py` or `art/things/build.py` makes `assets/rooms` anew and overwrites what the editor
+  changed there. Its cut-outs are lost then.
+- For pictures of the editor without a window: `--shots story/first/edit.txt --out folder`. The steps are described in
+  `crates/adv-editor/src/tour.rs`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Starts the disk on emulated Amigas and keeps pictures. Only for GitHub: python look.py <look> <roms> <disks> <out>
+"""Starts the disk on emulated Amigas and keeps pictures. Only for GitHub: python look.py <look> <roms> <disks> <out> [names of tests]
 
 The ROMs are AROS (free, AROS Public License), from the emulator's own sources; they are fetched for the test and never shipped."""
 import struct
@@ -72,12 +72,13 @@ def one(tried, look, roms, disks, out):
 
 def main():
     look, roms, disks, out = map(Path, sys.argv[1:5])
+    only = sys.argv[5:]
     bad = []
     with tempfile.TemporaryDirectory() as copies, ThreadPoolExecutor(4) as pool:
         for rom in roms.glob("*.bin"):
             mended(rom, Path(copies))
         roms = Path(copies)
-        for tries in [TRIES, OVER]:
+        for tries in [[t for t in TRIES if not only or t[0] in only], [] if only else OVER]:
             for tried, (code, said) in zip(tries, pool.map(lambda t: one(t, look, roms, disks, out), tries)):
                 print(said, flush=True)
                 if code:

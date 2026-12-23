@@ -1,10 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! AdventureBevy [--story story/first] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder]
+//! AdventureBevy --edit story/first [--size WxH] [--shots file --out folder]
 //!
-//! Plays a story in a window. With `--shots` it needs no window, makes no sound, plays the steps of the file, writes a PNG for each
-//! `shot` and ends: 0 when all went well, 1 when something in the file did not hold, 2 when the story or the file can not be read.
-//! What is wrong is also written to `log.txt` in the folder of the saved games: a release for Windows has no console.
+//! Plays a story in a window, or opens it in the editor (docs/EDITOR.md). With `--shots` it needs no window, makes no sound, plays the
+//! steps of the file, writes a PNG for each `shot` and ends: 0 when all went well, 1 when something in the file did not hold, 2 when the story or the file can not be read.
+//! `--assets folder`, `--over folder` (pictures that go before those) and `--own folder` (saved games) are for the editor, when it
+//! starts the game. What is wrong is also written to `log.txt` in the folder of the saved games: a release for Windows has no console.
 
+use adv_editor::{Editor, tour::Tour};
 use adv_view::{
     art::Art,
     film::Film,
@@ -18,20 +21,23 @@ use std::{
 };
 
 const SIZE: (u32, u32) = (1280, 720);
-const USE: &str = "AdventureBevy [--story folder] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder]";
+const USE: &str =
+    "AdventureBevy [--story folder] [--size WxH] [--sharp] [--silent] [--look name] [--shots file --out folder], or --edit folder";
 
 /// Whether there is no console to speak to.
 const MUTE: bool = cfg!(all(windows, not(debug_assertions)));
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let own = open::own_folder();
+    let named = args.iter().position(|a| a == "--own").and_then(|i| args.get(i + 1)).map(PathBuf::from);
+    let own = named.or_else(open::own_folder);
     if let Some(folder) = &own {
         // One start, one log.
         let _ = std::fs::remove_file(folder.join(open::LOG));
     }
     match options(&args, own.clone()) {
-        Ok(options) => ExitCode::from(show::run(options)),
+        Ok(Start::Play(options)) => ExitCode::from(show::run(*options)),
+        Ok(Start::Edit(editor, size, shots)) => ExitCode::from(adv_editor::window::run(*editor, size, shots)),
         Err(lines) => {
             lines.iter().for_each(|line| say(own.as_deref(), line));
             if MUTE && !args.iter().any(|a| a == "--shots") {
@@ -39,6 +45,7 @@ fn main() -> ExitCode {
                     story: Err(("This can not be started".into(), lines)),
                     warnings: Vec::new(),
                     assets: PathBuf::from("assets"),
+                    over: None,
                     own: None,
                     settings: Settings::default(),
                     kept: Settings::default(),
@@ -57,19 +64,63 @@ fn say(own: Option<&Path>, line: &str) {
     open::log(own, line);
 }
 
-fn options(args: &[String], own: Option<PathBuf>) -> Result<Options, Vec<String>> {
+enum Start {
+    Play(Box<Options>),
+    Edit(Box<Editor>, (u32, u32), Option<(Tour, PathBuf)>),
+}
+
+/// The story when none is named. A game that was built has only one, beside the program, whatever its name.
+fn usual() -> PathBuf {
+    let beside = std::env::current_exe().ok().and_then(|p| Some(p.parent()?.join("story")));
+    let entries = beside.and_then(|p| std::fs::read_dir(p).ok()).into_iter().flatten().flatten();
+    let mut folders = entries.map(|e| e.path()).filter(|p| p.is_dir());
+    match (folders.next(), folders.next()) {
+        (Some(only), None) => only,
+        _ => PathBuf::from("story/first"),
+    }
+}
+
+/// Opens the editor instead of the game.
+fn edit(
+    folder: &Path,
+    assets: Option<PathBuf>,
+    size: Option<(u32, u32)>,
+    shots: Option<PathBuf>,
+    out: &Path,
+) -> Result<Start, Vec<String>> {
+    let place = open::find(folder).ok_or_else(|| vec![format!("{}: there is no such folder", folder.display())])?;
+    let assets = assets.or_else(|| open::assets(Some(&place))).unwrap_or_else(|| place.join("assets"));
+    let editor = Editor::open(&place, &assets).map_err(|e| vec![e])?;
+    let shots = match shots {
+        None => None,
+        Some(file) => {
+            let text = std::fs::read_to_string(&file).map_err(|e| vec![format!("{}: {e}", file.display())])?;
+            let out = std::path::absolute(out).unwrap_or(out.to_path_buf());
+            std::fs::create_dir_all(&out).map_err(|e| vec![format!("{}: {e}", out.display())])?;
+            Some((Tour::new(&file.display().to_string(), &text, Path::new("."), &out), out))
+        }
+    };
+    Ok(Start::Edit(Box::new(editor), size.unwrap_or((1280, 800)), shots))
+}
+
+fn options(args: &[String], own: Option<PathBuf>) -> Result<Start, Vec<String>> {
     let (mut story, mut shots, mut out) = (None, None, PathBuf::from("test-results"));
-    let (mut size, mut sharp, mut silent, mut look) = (SIZE, false, false, None);
+    let (mut editing, mut named, mut over): (Option<PathBuf>, Option<PathBuf>, Option<PathBuf>) = (None, None, None);
+    let (mut asked, mut sharp, mut silent, mut look) = (None, false, false, None);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut value = || rest.next().ok_or_else(|| vec![format!("{arg} needs a value"), USE.to_owned()]);
         match arg.as_str() {
+            "--edit" => editing = Some(PathBuf::from(value()?)),
+            "--assets" => named = Some(std::path::absolute(value()?).unwrap_or_default()),
+            "--over" => over = Some(PathBuf::from(value()?)),
+            "--own" => drop(value()?),
             "--story" => story = Some(PathBuf::from(value()?)),
             "--shots" => shots = Some(PathBuf::from(value()?)),
             "--out" => out = value()?.into(),
             "--size" => {
                 let text = value()?;
-                size = pair(text).ok_or_else(|| vec![format!("{text} is no size such as 1280x720")])?;
+                asked = Some(pair(text).ok_or_else(|| vec![format!("{text} is no size such as 1280x720")])?);
             }
             "--sharp" => sharp = true,
             "--silent" => silent = true,
@@ -78,12 +129,17 @@ fn options(args: &[String], own: Option<PathBuf>) -> Result<Options, Vec<String>
         }
     }
 
+    if let Some(folder) = editing {
+        return edit(&folder, named, asked, shots, &out);
+    }
+    let size = asked.unwrap_or(SIZE);
+
     // Whoever names a story is probably writing it.
     let writing = story.is_some();
-    let name = story.unwrap_or_else(|| PathBuf::from("story/first"));
+    let name = story.unwrap_or_else(usual);
     let place = open::find(&name);
     // Pictures and sounds that are missing are no reason to stop, so neither is their folder.
-    let assets = open::assets(place.as_deref()).unwrap_or_else(|| PathBuf::from("assets"));
+    let assets = named.or_else(|| open::assets(place.as_deref())).unwrap_or_else(|| PathBuf::from("assets"));
     let read = match &place {
         Some(place) => open::story(place),
         None => Err(vec![format!("{}: there is no such folder", name.display())]),
@@ -111,7 +167,7 @@ fn options(args: &[String], own: Option<PathBuf>) -> Result<Options, Vec<String>
         }
         let story = story.map_err(|faults| ("This story has faults".to_owned(), faults));
         let warnings = if writing { warnings } else { Vec::new() };
-        return Ok(Options { story, warnings, assets, own, settings, kept, size, seed, shots: None });
+        return Ok(Start::Play(Box::new(Options { story, warnings, assets, over, own, settings, kept, size, seed, shots: None })));
     };
     let story = story?;
     let text = std::fs::read_to_string(&shots).map_err(|e| vec![format!("{}: {e}", shots.display())])?;
@@ -120,7 +176,8 @@ fn options(args: &[String], own: Option<PathBuf>) -> Result<Options, Vec<String>
     std::fs::create_dir_all(&out).map_err(|e| vec![format!("{}: {e}", out.display())])?;
     let settings = Settings { sharp, sound: false, whole_screen: false, look };
     let kept = settings.clone();
-    Ok(Options { story: Ok(story), warnings: Vec::new(), assets, own: None, settings, kept, size, seed: 1, shots: Some((film, out)) })
+    let (story, shots) = (Ok(story), Some((film, out)));
+    Ok(Start::Play(Box::new(Options { story, warnings: Vec::new(), assets, over, own: None, settings, kept, size, seed: 1, shots })))
 }
 
 fn pair(text: &str) -> Option<(u32, u32)> {

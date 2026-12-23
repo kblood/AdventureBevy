@@ -43,6 +43,8 @@ pub struct Options {
     pub warnings: Vec<String>,
     /// The folder with pictures, models and sounds; a whole path.
     pub assets: PathBuf,
+    /// Pictures and lists of layers that go before those in `assets`: what the editor has not saved yet.
+    pub over: Option<PathBuf>,
     /// For saved games and settings. `None`: nothing is kept.
     pub own: Option<PathBuf>,
     pub settings: Settings,
@@ -104,7 +106,7 @@ const FINEST: i32 = 4;
 
 /// Runs until the window is closed or the last picture is taken. The number is the exit code.
 pub fn run(options: Options) -> u8 {
-    let Options { story, warnings, assets, own, settings, kept, size, seed, shots } = options;
+    let Options { story, warnings, assets, over, own, settings, kept, size, seed, shots } = options;
     let title = story.as_ref().map_or_else(|e| e.0.clone(), |s| s.title.clone());
     let mut app = App::new();
     let engine = DefaultPlugins
@@ -152,6 +154,9 @@ pub fn run(options: Options) -> u8 {
     match story {
         Ok(story) => {
             let mut art = Art::new(assets);
+            if let Some(over) = &over {
+                art.lay_folder_over(over);
+            }
             art.wear(settings.look.clone());
             let mut play = Play::new(Arc::new(story), art, own.clone(), seed);
             (play.sharp, play.sound, play.warned) = (settings.sharp, settings.sound, warnings);

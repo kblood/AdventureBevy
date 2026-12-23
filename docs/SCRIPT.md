@@ -18,6 +18,7 @@ everything on this page, `story/space` shows a room in space.
 ## Start and files
 
     AdventureBevy --story my/story              # plays it; without it: story/first
+    AdventureBevy --edit my/story               # opens it in the editor, see EDITOR.md
     AdventureBevy --story my/story --shots my/story/shots.txt --out pictures    # plays a file of steps, see the end of this page
 
 Also `--size 1600x900`, `--sharp`, `--silent`, `--look code`; they hold for this one start. With `--story` the warnings are

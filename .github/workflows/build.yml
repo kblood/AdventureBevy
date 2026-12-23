@@ -21,6 +21,28 @@ jobs:
         with: { shared-key: rules }
       - run: cargo rules-test --locked --no-fail-fast
       - run: cargo test -p adv-view --no-default-features --locked --no-fail-fast
+      - run: cargo test -p adv-editor --locked --no-fail-fast
+  # What the editor needs to make disks for the Amiga: GCC's as and ld are only used here, never shipped.
+  amiga-tools:
+    runs-on: ubuntu-latest
+    env:
+      GCC: https://github.com/BartmanAbyss/vscode-amiga-debug/releases/download/1.8.2/amiga-debug-1.8.2.vsix
+      GCC_SHA256: c1e2b11175a5c5036d47eef095a21a616fbeb9f1a681364519c7910583d7ee3e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: amiga-tools, workspaces: amiga }
+      - uses: actions/cache@v4
+        id: gcc
+        with: { path: /home/runner/gcc, key: "gcc-${{ env.GCC_SHA256 }}" }
+      - if: steps.gcc.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL -o /tmp/gcc.zip "$GCC" && echo "$GCC_SHA256  /tmp/gcc.zip" | sha256sum -c
+          unzip -q /tmp/gcc.zip 'extension/bin/linux/opt/bin/*' -d /tmp/gcc
+          mkdir -p ~/gcc && cp /tmp/gcc/extension/bin/linux/opt/bin/m68k-amiga-elf-{as,ld} ~/gcc/ && chmod 755 ~/gcc/*
+      - run: AMIGA_GCC=~/gcc AMIGA_JOBS=4 python3 amiga/make.py tools --out amiga-tools
+      - uses: actions/upload-artifact@v4
+        with: { name: amiga-tools-linux, path: amiga-tools }
   # Every error of the Bevy half as fast as possible.
   check:
     runs-on: ubuntu-latest
@@ -32,6 +54,7 @@ jobs:
       - run: cargo check --workspace --locked --keep-going --message-format=short
   # The story with pictures, drawn by the processor.
   pictures:
+    needs: amiga-tools
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,11 +66,29 @@ jobs:
       - run: timeout 200 ./target/release/AdventureBevy --look forge --shots story/first/looks.txt --out test-results
       # The other half of the engine: a room in space.
       - run: timeout 200 ./target/release/AdventureBevy --story story/space --shots story/space/shots.txt --out test-results
+      - uses: actions/download-artifact@v4
+        if: always()
+        with: { name: amiga-tools-linux, path: amiga-tools }
+      # The editor, by mouse and keys; then the game as "Play from here" starts it, and the one it has built, to its end.
+      - name: The editor
+        if: always()
+        run: |
+          chmod +x amiga-tools/ami-pack && mkdir -p test-results
+          timeout 300 ./target/release/AdventureBevy --edit story/first --shots story/first/edit.txt --out test-results
+          mapfile -t here < test-results/here/args.txt
+          printf 'wait 1\nshot edit-20-played-from-here\ngo 171 157\nwait 1\nshot edit-21-played-behind\n' > here.txt
+          timeout 200 ./target/release/AdventureBevy "${here[@]}" --shots here.txt --out test-results
+          game=(test-results/build/first-linux/The*Point)
+          (cat story/first/walkthrough.txt; echo 'shot edit-22-built-game-at-its-end') > whole.txt
+          cd / && timeout 300 "$GITHUB_WORKSPACE/$game" --shots "$GITHUB_WORKSPACE/whole.txt" --out "$GITHUB_WORKSPACE/test-results"
+          git -C "$GITHUB_WORKSPACE" diff --exit-code -- story assets
+          rm -r "$GITHUB_WORKSPACE/test-results/build/first-linux"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: test-results, if-no-files-found: ignore }
   windows:
-    if: github.ref == 'refs/heads/main'
+    needs: amiga-tools
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/try/editor'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +96,24 @@ jobs:
         with: { shared-key: windows-release }
       - run: cargo build --release --locked
       - shell: bash
-        run: mkdir dist && cp target/release/AdventureBevy.exe dist/ && cp -r assets story LICENSE-* README.md dist/
+        run: |
+          (cd amiga && cargo build --release --locked -p ami-pack)
+          mkdir dist && cp target/release/AdventureBevy.exe dist/ && cp -r assets story LICENSE-* README.md docs/CREDITS.md docs/EDITOR.md dist/
+          printf '@start "" "%%~dp0AdventureBevy.exe" --edit "%%~dp0story\\first"\r\n' > dist/Editor.cmd
+      - uses: actions/download-artifact@v4
+        with: { name: amiga-tools-linux, path: dist/amiga-tools }
+      - shell: bash
+        run: rm dist/amiga-tools/ami-pack && cp amiga/target/release/ami-pack.exe dist/amiga-tools/
       - uses: actions/upload-artifact@v4
         with: { name: AdventureBevy-windows, path: dist }
+      # The same steps with the programs for Windows, on the processor (there is no graphics card).
+      - name: The editor on Windows
+        shell: bash
+        run: |
+          mkdir -p test-results && cp -r art dist/
+          (cd dist && timeout 400 ./AdventureBevy.exe --edit story/first --shots story/first/edit.txt --out ../test-results)
+          cat "$LOCALAPPDATA/AdventureBevy/log.txt" || true
+          ls -l test-results test-results/build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-windows, path: "test-results/*.png", if-no-files-found: ignore }

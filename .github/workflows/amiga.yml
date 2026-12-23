@@ -34,7 +34,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: amiga-disks, workspaces: amiga }
+        with:
+          shared-key: amiga-disks
+          workspaces: |
+            amiga
+            .
       - uses: actions/cache@v4
         id: tools
         with:
@@ -58,6 +62,16 @@ jobs:
         with: { name: amiga-disks, path: dist }
       - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole.txt --out ../dist/whole.orders
       - run: python3 amiga/test/look.py ~/tools/look ~/tools/roms dist test-results
+      # The editor changes the story, builds the disk with its own tools, and that game is played to its end too.
+      - name: The same with a story changed in the editor
+        run: |
+          AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py tools --out amiga-tools
+          cargo run --release --locked -p adv-editor --example tour -- story/first amiga/test/edited.txt test-results/edited
+          cd test-results/edited/build && mv first.adf gannet.adf
+          "$GITHUB_WORKSPACE/amiga-tools/ami-pack" orders --more "$GITHUB_WORKSPACE/amiga/test/whole.txt" --out whole.orders \
+            --story first-linux/story/first --assets first-linux/assets
+          cd "$GITHUB_WORKSPACE" && python3 amiga/test/look.py ~/tools/look ~/tools/roms test-results/edited/build test-results/edited a500 aga
+          rm -r test-results/edited/build/first-linux
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: amiga-pictures, path: test-results, if-no-files-found: ignore }

@@ -3,6 +3,7 @@
 
     python make.py code  a500 aga    Rust to assembler, into made/ (needs ir2c, which is not in this repository)
     python make.py disk              made/ to one disk for both, into the folder of --out (needs only as, ld and cargo)
+    python make.py tools             what the editor needs to make disks by itself, into the folder of --out (as `disk`)
     python make.py check             whether made/ belongs to the sources as they are now
 
 Rust's own compiler makes wrong code for these processors. So `code` lets rustc write LLVM's bitcode, joins it, lets ir2c turn it
@@ -17,6 +18,7 @@ Environment:
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -113,6 +115,15 @@ def disk(out):
         "--a500", a500 / "game.elf", "--aga", aga / "game.elf", "--boot", a500 / "boot.o", "--out", out / "gannet.adf", cwd=HOME)
 
 
+def tools(out):
+    out.mkdir(parents=True, exist_ok=True)
+    for machine in MACHINES:
+        shutil.copy(program(machine) / "game.elf", out / f"{machine}.elf")
+    shutil.copy(TARGET / "disks/a500/boot.o", out)
+    run("cargo", "build", "--release", "--locked", "-p", "ami-pack", "-j", os.environ.get("AMIGA_JOBS", "2"), cwd=HOME)
+    shutil.copy(TARGET / f"release/ami-pack{EXE}", out)
+
+
 def main():
     what, *names = sys.argv[1:] or ["help"]
     out = TARGET / "disks"
@@ -126,6 +137,8 @@ def main():
             code(m)
     elif what == "disk":
         disk(out)
+    elif what == "tools":
+        tools(out)
     elif what == "check":
         for m in names:
             head = (HOME / "made" / f"{m}.s").open().readline()
