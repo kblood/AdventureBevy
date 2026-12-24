@@ -298,11 +298,24 @@ impl<'a> Game<'a> {
         !self.s.ended && self.choosing().is_none() && (acting() || self.body(self.s.hero).is_some_and(|b| b.walk.is_some()))
     }
 
-    /// Diagnostics, read-only (no behaviour): the counts that `save` checks, in order: held items, choices, actors speaking,
-    /// and the deepest thread. The DOS player prints them when a save fails.
-    pub fn save_counts(&self) -> [u32; 4] {
-        let deep = self.s.threads.iter().map(|t| u32::from(t.deep)).max().unwrap_or(0);
-        [u32::from(self.s.held), u32::from(self.s.choices), u32::from(self.s.speaking), deep]
+    /// Diagnostics, read-only (no behaviour): runs the serialiser `save` runs, into `to`, and reports what it saw, before it
+    /// clamps anything: [held, choices, speaking, deepest thread, largest thread kind, largest wait why, largest frame what,
+    /// bytes the game takes (counted past the end of `to` too), 1 when the game is kept]. The DOS player prints them when a save
+    /// fails.
+    pub fn save_report(&mut self, to: &mut [u8]) -> [u32; 9] {
+        let (mut kind, mut why, mut what, mut deep) = (0u32, 0u32, 0u32, 0u32);
+        for t in self.s.threads.iter().filter(|t| t.id != 0) {
+            kind = kind.max(t.kind as u32);
+            why = why.max(t.wait.why as u32);
+            deep = deep.max(u32::from(t.deep));
+            for f in &t.frames[..(t.deep as usize).min(t.frames.len())] {
+                what = what.max(f.what as u32);
+            }
+        }
+        let before = [u32::from(self.s.held), u32::from(self.s.choices), u32::from(self.s.speaking)];
+        let mut tape = Tape::to(to);
+        let good = self.s.all(&mut tape, &self.story);
+        [before[0], before[1], before[2], deep, kind, why, what, tape.at as u32, u32::from(good)]
     }
 
     /// Writes the game down and tells how many bytes it took, up to [`SAVED`]. 0: `to` is too short.

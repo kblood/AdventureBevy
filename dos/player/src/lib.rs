@@ -170,8 +170,9 @@ pub struct Cache {
     pub load_len: u32,
     /// The same save into a 64 KB buffer (the window's area, free between steps): its length, 0 when the rules refuse it at all.
     pub save_big: u32,
-    /// When a save fails: the counts the rules check (held, choices, speaking, deepest thread; see `Game::save_counts`).
-    pub save_counts: [u32; 4],
+    /// When a save fails: the rules' report (see `Game::save_report`): held, choices, speaking, deepest thread, the largest kind,
+    /// why and what, the bytes the game takes, and whether it is kept.
+    pub save_counts: [u32; 9],
     pub fig_id: [i32; FIG_SLOTS],
     pub fig_len: [u32; FIG_SLOTS],
     /// The verb chosen for the next click, plus one (0: none), as the Amiga's `verb` (choose_verb).
@@ -521,7 +522,7 @@ unsafe fn save_game(g: &mut Game<'static>, c: &mut Cache, live: &mut Live) -> Fl
     c.save_bytes = n as u32;
     c.save_big = g.save(unsafe { bytes_mut(WINDOW, FRAME - WINDOW) }) as u32;
     if n == 0 {
-        c.save_counts = g.save_counts();
+        c.save_counts = g.save_report(unsafe { bytes_mut(WINDOW, FRAME - WINDOW) });
         return Flow::Idle;
     }
     let mut name = [0u8; 16];
@@ -925,6 +926,11 @@ unsafe fn finish(g: &Game<'static>, c: &Cache, mail: &mut Mail, live: &mut Live,
     out.line("save choices ", c.save_counts[1] as i64);
     out.line("save speaking ", c.save_counts[2] as i64);
     out.line("save deep ", c.save_counts[3] as i64);
+    out.line("save kind ", c.save_counts[4] as i64);
+    out.line("save why ", c.save_counts[5] as i64);
+    out.line("save what ", c.save_counts[6] as i64);
+    out.line("save takes ", c.save_counts[7] as i64);
+    out.line("save good ", c.save_counts[8] as i64);
     out.line("room ", scene.room as i64);
     out.line("ended ", scene.ended as i64);
     if mail.line != 0 {
