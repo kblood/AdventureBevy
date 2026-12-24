@@ -398,6 +398,7 @@ exc_0e: push dword 0x0E
 fault_common:
         mov ax, [cs:sel_data]           ; the interrupted DS may be the block's: the variables are in sel_data
         mov ds, ax
+        ; the raw frame first, eight dwords from the top of the stack: the vector, then the host's frame as it is
         mov eax, [esp]
         mov [fault_vec], eax
         mov eax, [esp+4]
@@ -406,6 +407,14 @@ fault_common:
         mov [fault_eip], eax
         mov eax, [esp+12]
         mov [fault_cs], eax
+        mov eax, [esp+16]
+        mov [fault_f4], eax
+        mov eax, [esp+20]
+        mov [fault_f5], eax
+        mov eax, [esp+24]
+        mov [fault_f6], eax
+        mov eax, [esp+28]
+        mov [fault_f7], eax
         mov dword [esp+8], recover
         movzx eax, word [cs:sel_code]
         mov [esp+12], eax
@@ -425,7 +434,7 @@ recover:
         call dos21
         movzx ebx, ax
         mov eax, 0x4000                 ; write the four dwords
-        mov ecx, 16
+        mov ecx, 32
         mov edx, fault_vec
         call dos21
         mov eax, 0x3E00
@@ -569,6 +578,10 @@ fault_vec: dd 0
 fault_err: dd 0
 fault_eip: dd 0
 fault_cs:  dd 0
+fault_f4:  dd 0
+fault_f5:  dd 0
+fault_f6:  dd 0
+fault_f7:  dd 0
 name_stage: db 'STAGE.TXT', 0
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
 rm_call:    times 50 db 0
