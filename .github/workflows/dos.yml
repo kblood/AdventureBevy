@@ -211,6 +211,13 @@ jobs:
         # 32-bit like the player, so the game state's bytes can be compared (a 64-bit host has other pointers and layout).
         continue-on-error: true
         run: cd dos/packstory && cargo run --release -q --target i686-unknown-linux-gnu -- ../../story/first ../../assets ../../dos-run/host32
+      - name: Run the rules32 library as a plain 32-bit program, the same build the player links (diagnosis)
+        # If this save is 296 bytes, the rules32 build is fine and the fault is in the player's set-up; if 0, the build is at fault.
+        continue-on-error: true
+        run: |
+          gcc -m32 -O1 -o dos-run/rules-check dos/rules32/check/rules_check.c dos/rules32/target/i686-unknown-linux-gnu/release/libdos_rules32.a -Wl,--allow-multiple-definition
+          mkdir -p dos-run/check
+          dos-run/rules-check dos-run/STORY.BIN dos-run/WORDS.BIN dos-run/check
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: Assemble the player
@@ -242,7 +249,9 @@ jobs:
           echo "--- rules_begin's arguments: game, story, story_len, words, words_len, seed lo, seed hi (u32 each)"
           od -An -t u4 -w28 ARGS.BIN || true
           echo "--- game state after begin: player vs i686 host, bytes that differ (offset, octal player, octal host)"
-          ls -l GAMEDUMP.BIN host32/GAME.BIN || true
+          ls -l GAMEDUMP.BIN host32/GAME.BIN check/GAME.BIN || true
+          echo "--- game state: player vs the rules32 build run as a plain program: differing bytes $(cmp -l GAMEDUMP.BIN check/GAME.BIN 2>/dev/null | wc -l)"
+          cmp -l GAMEDUMP.BIN check/GAME.BIN 2>/dev/null | head -80 || true
           echo "differing bytes: $(cmp -l GAMEDUMP.BIN host32/GAME.BIN 2>/dev/null | wc -l)"
           cmp -l GAMEDUMP.BIN host32/GAME.BIN 2>/dev/null | head -80 || true
 
