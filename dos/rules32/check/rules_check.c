@@ -10,6 +10,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* The staticlib refers to the unwinder's personality routine; the rules are built with panic = "abort", so it is never called. */
+void rust_eh_personality(void) {}
+
 size_t rules_game_size(void);
 void rules_init(void *g);
 void rules_begin(void *g, const uint8_t *story, size_t story_len, const uint8_t *words, size_t words_len, uint64_t seed);
