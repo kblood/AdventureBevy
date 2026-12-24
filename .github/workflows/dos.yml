@@ -61,7 +61,6 @@ jobs:
   # DOSBox window at 8, 20 and 40 seconds, so what the host prints or waits for can be read. Nothing is tested here.
   dpmi-diag:
     runs-on: ubuntu-latest
-    env:
     steps:
       - uses: actions/checkout@v4
       - name: Install NASM, DOSBox, a virtual display and ImageMagick
@@ -107,7 +106,6 @@ jobs:
   # licence choice is with the owner). The URL is an env setting, so another host can be put in its place.
   dpmi:
     runs-on: ubuntu-latest
-    env:
     steps:
       - uses: actions/checkout@v4
       - name: Install NASM and DOSBox
@@ -190,7 +188,6 @@ jobs:
   # it is not in the repo, and the check step removes the host before the artifact.
   play:
     runs-on: ubuntu-latest
-    env:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
