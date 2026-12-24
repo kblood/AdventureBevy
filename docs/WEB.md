@@ -68,11 +68,31 @@ deletes the saves.
 ## Sound
 
 The browser does not allow sound before the player has done something on the page. The game therefore starts its sound
-only after the player clicks Begin.
+only after the player clicks Begin (a tap on a phone counts too). The headless test checks that the browser's audio is
+running after that tap, with no flag that lets sound start by itself.
 
 ## Screen
 
-The game fills the window and scales to it. The canvas has the id `adventure`.
+The game fills the window and scales to it. The canvas has the id `adventure`. The picture is enlarged by a whole number,
+so on a phone it does not fill the whole screen: on a 844 x 390 phone held sideways the picture is 640 x 360, with black on
+the sides. A phone held upright gets a notice to turn it (only for touch screens, so a narrow desktop window is left
+alone). The page stops the browser's own zoom, scrolling, text selection, long-press menu and tap highlight on the picture.
+
+## Phone and touch
+
+A finger is the pointer. A tap is a left click where the finger went down. A press held still for half a second is a right
+click (look, or put away). A finger that moves more than a few dots drags the pointer, for the hover text, and clicks
+nothing. Only the first finger counts. The mouse works as before. The rules are in `crates/adv-view/src/touch.rs`, with unit
+tests; `show/mod.rs` turns the touches of Bevy into those rules.
+
+Everything the keys do is reachable by touch:
+
+- Esc on a scene that can be skipped: a tap skips it.
+- Settings (the button at the top right of the picture) opens the page. Its rows are Look, Picture (large dots or full
+  resolution), Sound, Names (the names of things, which the H key shows while held), Save game, Load game, Help and Back.
+- Space and the next line: a tap on the words. The satchel and the verbs are on the top edge.
+
+F11 (whole screen) is left to the browser. The keys of the page are the same as on a computer.
 
 ## Testing it
 
@@ -80,6 +100,11 @@ CI builds the player once (job `player` in `.github/workflows/web.yml`), packs t
 the packed folder in headless Chrome with no sound (`web/test/browser.mjs`). The test loads the game at a sub-path and at
 the root, clicks Begin, resizes the window twice, saves, and fails on any console error or failed request. Its screenshots
 are kept as the artifact `web-screens`.
+
+A third session plays a phone: 844 x 390 landscape with a device pixel ratio of 2, and real touch input from Chrome. It taps
+Begin and checks that sound runs, turns the phone to portrait and back, skips the opening scene with taps, and then uses the
+settings page by touch: Save game (the saved game is checked in the browser), Sound, Names, Help. It also holds a press for a
+right click and drags a finger. Its screenshots are `phone-*.png` in the same artifact.
 
 To run the same test locally: `node web/test/browser.mjs <game folder> <screenshot folder>`, with `CHROME_PATH` set to a
 Chrome or Chromium, after `npm install --no-save puppeteer-core@23.11.1` in `web/test`.

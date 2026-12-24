@@ -158,6 +158,11 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 | T17 | Smaller player: `opt-level = "z"` and no automatic reflection registration (the game does not use reflection). Features left as they are: the space rooms use 3D, lights, glTF and post-processing, the editor accepts .ogg, and the first story ships three .glb models | web/Cargo.toml | CI `web` run: sizes from the artifact, headless test | done (662c646): wasm 20,040,351 -> 16,849,675 bytes (-16%); gzip 7,139,033 -> 6,088,555; Brotli 4,441,979 -> 4,001,974. The two changes are not measured apart. Not done: a feature list cut (needs more CODE measurements) |
 | T14 | Size: measure wasm, wasm-opt, gzip, Brotli; write the numbers here and in docs/WEB.md | docs/work/WEB.md | numbers from the CI job summary | measured (run 51397272600, artifact web-player): wasm after wasm-opt -Oz 20,040,351 bytes, gzip -9 7,139,033, Brotli -q 11 4,441,979; player.js 110,209 bytes, gzip -9 17,123. Sections: code 16.4 MB, data 3.3 MB. Not yet reduced (T17) |
 | T15 | docs/WEB.md: the folder, how to serve it, sub-paths, saves, sound, the function and the CLI | docs/WEB.md | read through once | done (this commit; T13 and T17 are its open parts) |
+| T18 | Touch input: `touch.rs` without Bevy (tap, a hold of half a second is a right click, drag, first finger only; unit tests); `show::hands` reads Bevy's `Touches` and gives the same clicks as the mouse; the mouse is left as it was; the hold uses real frame time | crates/adv-view/src/touch.rs, lib.rs, show/mod.rs | `cargo test -p adv-view --no-default-features` (22 pass here: 13 older, 8 new touch tests, 1 new menu test); CI `check` and `web` compile it | done (this commit, pending CI) |
+| T19 | What only the keys did, now also rows of the settings page: Sound, Names, Save game, Load game, Help (they act like their keys; Left does nothing on them); a tap skips a scene that can be skipped; the H key changes names only when it is pressed or released, so a touch on Names stays | crates/adv-view/src/menu.rs, play.rs, show/mod.rs | unit test `a_row_does_what_its_key_does` (pass here); CI | done (this commit, pending CI) |
+| T20 | Web page for touch: viewport without zoom, `touch-action: none`, no callout, no selection, no tap highlight, the canvas's touches prevented (one click per tap), no long-press menu, a notice to turn the phone for portrait touch screens | web/index.html, web/loader.js | `node --check` here; CI `web` (the packed page) | done (this commit, pending CI) |
+| T21 | Headless test: a phone session (844 x 390, device pixel ratio 2, touch) with real touch events; Begin by a tap and sound running after it; portrait notice and back; skip by taps; settings rows by touch (Save game kept in the browser, Sound, Names, Help); a held press; a drag; screenshots `phone-*` | web/test/browser.mjs | CI `web` green and the screenshots looked at | todo until CI runs |
+| T22 (not done) | A picture that fills a phone in landscape: the picture is enlarged by a whole number (844 x 390 gives 640 x 360). A fractional scale changes the drawing of every window; it needs a look at a real build | crates/adv-view/src/show/mod.rs (`fit`), flat.rs | decision for the owner: whole-number pixels or fill | open |
 | T16 (later) | One packed file: `story.pack` with story + assets, read by the loader; Bevy `.glb` from the pack | web/, adv-view | CI headless test on the packed folder | todo |
 
 ## Risks (unverified until CI runs)
@@ -168,6 +173,10 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
   Serve `index.html` at a URL ending in `/`; the test covers `/sub/`.
 - WebGL in headless Chrome uses SwiftShader and is slow; the first picture can take long. Timeouts in the test are generous.
 - Audio: Bevy's wasm audio goes through rodio/WebAudio; the test runs with `--mute-audio` and checks no error.
+- Touch on wasm: winit may also send a mouse click for a touch; the page stops the browser's copies, but if a tap does two
+  things (Sound toggled twice, say), the CI phone session shows it.
+- The hold is timed by Bevy's frame time; on a very slow frame the release may come first and the press counts as a tap.
+- `(pointer: coarse)` decides the portrait notice; the phone session fails if the emulated phone does not match it.
 - Synchronous reads elsewhere in adv-view that were not found yet would panic on wasm; the build and the test will show them.
 
 ## Log
@@ -200,6 +209,9 @@ Status: `todo` / `doing` / `done` (commit) / `blocked`.
 - 2026-12-23: the player job is now a reusable workflow (`web-player.yml`), called by `web.yml` and `build.yml`.
 - 2026-12-23: T17 (662c646): `opt-level = "z"` and no `reflect_auto_register`; `web` run green (player, pack, test); sizes
   in the T17 row and in docs/WEB.md.
+- 2026-12-24: touch and phone (T18 to T21). The touch rules and the settings rows are tested without Bevy here (22 pass);
+  the Bevy side, the page and the phone session are not built or run here: they wait for CI `web`. Nothing was published.
+  Not done: a picture that fills a phone (T22); the picture keeps whole-number pixels, so a phone has bars.
 - Lock notes: root Cargo.lock +741 lines at T13 (the browser player's Bevy crates are listed in the lock; not compiled
   for the native build); root Cargo.lock and web/Cargo.lock +1 line each (web-sys edge of adv-view); amiga/Cargo.lock and
   c64/Cargo.lock +114 lines each (31a4b74), all from the adv-view wasm32 dependency.

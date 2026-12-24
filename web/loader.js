@@ -8,6 +8,14 @@ const begin = document.getElementById('begin');
 const button = document.getElementById('start');
 const status = document.getElementById('status');
 
+// A finger draws the game and nothing else: a touch on the picture is not a scroll, a zoom, a click for the page or a menu.
+// Preventing the touch also stops the browser's own mouse copy of it, so a tap is one click, as the game expects.
+for (const type of ['touchstart', 'touchmove', 'touchend']) {
+  canvas.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+}
+canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+document.addEventListener('gesturestart', (event) => event.preventDefault(), { passive: false });
+
 function say(text, failed = false) {
   status.textContent = text;
   begin.classList.toggle('failed', failed);
@@ -55,7 +63,7 @@ async function load() {
   button.disabled = false;
   button.addEventListener('click', () => {
     begin.hidden = true;
-    // Started inside the click: the sound may start with it.
+    // Started inside the click: the sound may start with it. The browser lets sound start only after this gesture.
     player.start(story, assets);
     canvas.focus();
   });
