@@ -11,6 +11,53 @@ fn on_panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
+// The C routines the rules call (no C runtime is linked). Volatile accesses keep the compiler from turning these loops back
+// into a call to themselves.
+
+/// # Safety
+/// `d` and `s` must be valid for `n` bytes and must not overlap.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn memcpy(d: *mut u8, s: *const u8, n: usize) -> *mut u8 {
+    let mut i = 0;
+    while i < n {
+        unsafe { core::ptr::write_volatile(d.add(i), core::ptr::read_volatile(s.add(i))) };
+        i += 1;
+    }
+    d
+}
+
+/// # Safety
+/// `d` and `s` must be valid for `n` bytes; they may overlap.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn memmove(d: *mut u8, s: *const u8, n: usize) -> *mut u8 {
+    if (d as usize) <= (s as usize) || (d as usize) >= (s as usize) + n {
+        let mut i = 0;
+        while i < n {
+            unsafe { core::ptr::write_volatile(d.add(i), core::ptr::read_volatile(s.add(i))) };
+            i += 1;
+        }
+    } else {
+        let mut i = n;
+        while i > 0 {
+            i -= 1;
+            unsafe { core::ptr::write_volatile(d.add(i), core::ptr::read_volatile(s.add(i))) };
+        }
+    }
+    d
+}
+
+/// # Safety
+/// `d` must be valid for `n` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn memset(d: *mut u8, c: i32, n: usize) -> *mut u8 {
+    let mut i = 0;
+    while i < n {
+        unsafe { core::ptr::write_volatile(d.add(i), c as u8) };
+        i += 1;
+    }
+    d
+}
+
 /// The size of the rules' state in bytes.
 #[unsafe(no_mangle)]
 pub extern "C" fn rules_game_size() -> usize {
