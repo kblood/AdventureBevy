@@ -324,9 +324,10 @@ pm32_entry:
         int 0x21
 
 ; dos21: one DOS call in real mode, through DPMI 0301h. In: EAX, EBX, ECX, EDX as the call needs them. Out: EAX = the real-mode
-; AX, cf_flag = 1 if the call set the carry flag. EBX, ECX and EDX are not changed.
+; AX, cf_flag = 1 if the call set the carry flag. EBX is kept; ECX and EDX are not.
 dos21:
         push es
+        push ebx                        ; EBX is the caller's DOS handle: it must come back unchanged
         mov [rm_call+28], eax
         mov [rm_call+16], ebx
         mov [rm_call+24], ecx
@@ -336,12 +337,13 @@ dos21:
         mov es, ax
         mov edi, rm_call
         mov ax, 0x0301
-        xor bx, bx
+        xor ebx, ebx                    ; BX = 0 for 0301h (the call's own flags)
         xor ecx, ecx
         int 0x31
         mov eax, [rm_call+28]
         test byte [rm_call+32], 1
         setnz byte [cf_flag]
+        pop ebx
         pop es
         ret
 
