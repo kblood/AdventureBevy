@@ -17,6 +17,8 @@ play plays-at-once
 press "Games"
 shot new-05-recent
 # The same new game for the Commodore 64. A refusal ends the tour: the panel says why (the reason is in the log too).
-# Not the Amiga yet: its packer stops on this new game (a division by zero in amiga/pack/src/palette.rs, `shake`). Amiga lane's bug.
 build c64
 shot new-06-built-c64
+# The same new game for the Amiga: the packer used to divide by zero on it (palette.rs `shake`), fixed in 21abd75.
+build amiga
+shot new-07-built-amiga
