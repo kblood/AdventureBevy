@@ -420,8 +420,9 @@ fn every_answer_is_the_same() {
             for (verb, with) in plain.chain(with) {
                 if seen.insert(format!("{state} {verb:?} {target} {with:?}")) {
                     let mut trial = p.again();
-                    trial.input(pc::Input::Act { verb, target: target.clone(), with });
+                    trial.input(pc::Input::Act { verb: verb.clone(), target: target.clone(), with: with.clone() });
                     trial.rest();
+                    can_save(&mut trial.ami, &format!("{state} {verb:?} {target} {with:?}"));
                     tried += 1;
                 }
             }
@@ -440,6 +441,7 @@ fn wild(mut p: Pair, seed: u64, inputs: usize, seen: &mut [u32; 3]) -> bool {
         } else {
             p.rest();
         }
+        can_save(&mut p.ami, &format!("wild game {seed}"));
         let scene = p.core.scene();
         if scene.ended {
             break;
@@ -554,4 +556,38 @@ fn ways_are_as_short() {
 fn sizes() {
     println!("the game takes {} bytes, a script {}", size_of::<Game>(), size_of::<crate::state::Thread>());
     assert!(size_of::<crate::state::Frame>() == 4 && What::Lead as u8 == 5);
+}
+
+/// A live game can be saved at any moment: `State::all` must pass, or the save is 0 bytes (the DOS lane saw that in play).
+fn can_save(ami: &mut Game, what: &str) {
+    let (held, choices, speaking) = (ami.s.held, ami.s.choices, ami.s.speaking);
+    let deep = ami.s.threads.iter().map(|t| t.deep).max().unwrap_or(0);
+    let mut bytes = vec![0; crate::SAVED];
+    let n = ami.save(&mut bytes);
+    assert!(
+        n > 0,
+        "{what}: save is {n} bytes: held {held} of {}, choices {choices} of {}, speaking {speaking} of {}, deepest thread {deep} of {}",
+        ami_contract::scene::ITEMS,
+        crate::state::CHOICES,
+        crate::state::ACTORS,
+        crate::state::FRAMES,
+    );
+}
+
+/// A live game saves after one click, in a new game.
+#[test]
+fn saves_after_one_click() {
+    let b = shipped();
+    let mut p = Pair::new(&b, 1);
+    p.input(pc::Input::Go(pc::Spot { x: 160.0, y: 120.0 }));
+    can_save(&mut p.ami, "a walk click");
+    // Every place on the screen, one click each, from the same new game.
+    for y in (0..240).step_by(20) {
+        for x in (0..320).step_by(20) {
+            let mut trial = Pair::new(&b, 1);
+            trial.input(pc::Input::Go(pc::Spot { x: x as f32, y: y as f32 }));
+            trial.rest();
+            can_save(&mut trial.ami, &format!("a walk click to {x},{y}"));
+        }
+    }
 }

@@ -316,3 +316,16 @@ two floppy drives). Run 51440007658 (head d732a46), core `_Computer/Minimig_2026
   `build amiga` runs on it. The new game is made by the editor, so that build is the editor lane's to run.
 - **For the editor lane.** `new.txt` (line 20) still says the Amiga packer stops on this game. It can now take `build amiga` and a
   shot after the `build c64` line. That file is not the Amiga lane's, so it was not edited here.
+
+## DOS lane: save in play returns 0 bytes (2026-12-24)
+
+- **Asked.** `Game::save` returns 0 in the DOS player after one click (docs/work/DOS.md, d0d1ca4), so `State::all` seems to fail a
+  count bound.
+- **Host tests, all save after every step now.** `same.rs`: `saves_after_one_click` (a walk click from a new game, then a grid of
+  walk clicks across the 320 x 240 screen); `every_answer_is_the_same` (every verb and item on every thing, at every walkthrough step,
+  each trial saved); `wild_players_see_the_same` (random inputs, saved after each one; 40 games of 300 inputs at most, run once wide).
+  All pass: no state reached on the host fails `State::all`. The bug is not reproduced.
+- **Amiga.** The Amiga saves with the same `Game::save`, so the same states are covered there; no failure found on the Amiga.
+- **Still open.** The DOS failure is in a live 32-bit game. What remains is either a state the host tests never reach, or the DOS side
+  (a buffer or memory overlap in the loader or the player). The count that fails would show it: the message of `can_save` names
+  held, choices, speaking and the deepest thread against their bounds; the DOS player should print the same numbers at the failure.
