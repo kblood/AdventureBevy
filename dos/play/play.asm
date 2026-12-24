@@ -623,6 +623,7 @@ present:
         mov word [rm_call+42], rm_frame
         call rm_go
         mov word [rm_call+42], rm_pause
+        mov dword [rm_call+32], 0x0200  ; FLAGS with IF: the clock ticks while the pause waits for it
         call rm_go
         mov word [rm_call+42], rm_int21
         mov ax, [real_cs]               ; DOS calls use the image's segment again
