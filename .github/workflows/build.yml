@@ -181,8 +181,8 @@ jobs:
   # The Linux package for the editor and the game (AdventureBevy-linux.tar.gz). Built on Ubuntu 22.04, the oldest runner image,
   # so that it runs on systems with an older glibc. Then it is unpacked into an empty folder and started as a user would start it,
   # software-rendered, without a screen: the editor opens story/first and builds a PC folder, the game starts, and the built game starts.
+  # No concurrency group: with one, a newer push's job replaces a queued one, and this package would never be made.
   linux-package:
-    concurrency: { group: "build-linux-package-${{ github.ref }}", cancel-in-progress: false }
     needs: [amiga-tools, web-player]
     runs-on: ubuntu-22.04
     steps:
