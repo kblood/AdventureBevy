@@ -19,7 +19,9 @@ The orders are those of `c64-pack --orders`:
 No sound, no window. The ROMs of a C64 may not be passed on, so there is a stand-in for them, see `roms`."""
 
 import ctypes
+import os
 import pathlib
+import signal
 import socket
 import struct
 import subprocess
@@ -103,12 +105,23 @@ def roms(to):
         (to / name).write_bytes(data)
 
 
+def free_port():
+    """A port that nothing listens on now: a VICE left running from an earlier game would answer on a fixed one."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 class Vice:
-    def __init__(self, crt, roms, port=6510, more=("+sound", "-warp"), system="-pal"):
+    def __init__(self, crt, roms, port=None, more=("+sound", "-warp"), system="-pal"):
+        port = port or free_port()
         self.log = open(f"vice-{port}.log", "w")
         args = ["xvfb-run", "-a", "x64sc", "-default", "-kernal", roms / "kernal", "-basic", roms / "basic", "-chargen", roms / "chargen"]
         args += ["-drive8type", "0", *more, system, "-binarymonitor", "-binarymonitoraddress", f"ip4://127.0.0.1:{port}"]
-        self.process = subprocess.Popen([*map(str, args), "-cartcrt", str(crt)], stdout=self.log, stderr=self.log)
+        # Its own process group: closing it ends xvfb-run and the emulator behind it, not only the wrapper.
+        self.process = subprocess.Popen(
+            [*map(str, args), "-cartcrt", str(crt)], stdout=self.log, stderr=self.log, start_new_session=os.name != "nt"
+        )
         for _ in range(100):
             try:
                 self.socket = socket.create_connection(("127.0.0.1", port), 30)
@@ -121,6 +134,14 @@ class Vice:
             raise Fault("VICE does not answer")
         self.socket.settimeout(60)
         self.id = 0
+
+    def close(self):
+        if os.name != "nt":
+            try:
+                os.killpg(self.process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        self.process.kill()
 
     def read(self, n):
         out = b""
@@ -178,7 +199,10 @@ def come_up(vice, at):
         if time.time() - since > 60:
             irq, page, ready = vice.peek(0x314, 2), vice.peek(at["page"], 1), vice.peek(at["nx_ready"], 1)
             hero, room, fresh, ended = vice.peek(at["s"], 4)  # the first bytes of State: hero, room, fresh, ended
-            raise Fault(f"the player does not come up: irq vector {irq.hex()} (want {at['irq']:04x}), page {page[0]} (want 1 or 7), nx_ready {ready[0]} (want 0), room {room}, fresh {fresh}, ended {ended}")
+            raise Fault(
+                f"the player does not come up: irq vector {struct.unpack('<H', irq)[0]:04x} (want {at['irq']:04x}), page {page[0]} (want 1 or 7), "
+                f"nx_ready {ready[0]} (want 0), room {room}, fresh {fresh}, ended {ended}"
+            )
         vice.go()
         time.sleep(0.02)
 
@@ -484,7 +508,7 @@ def main():
                 print(e)
         return 1
     finally:
-        vice.process.kill()
+        vice.close()
     return 0
 
 
