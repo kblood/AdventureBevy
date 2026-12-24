@@ -1,0 +1,72 @@
+# The whole story from the first line to the last. Run by `parse_steps` and checked by `check_steps` in crates/adv-script/tests/story.rs.
+# --- square: Aksel speaks first; the star is gone, the key is in his pocket with his fingers
+expect ida in square and aksel in square
+talk aksel
+choose Hvor er stjernen?
+choose Kan vi ikke tænde det uden?
+choose Hvad nu?
+choose Må jeg kigge i tårnet?
+choose Farvel.
+
+# --- bakery: the oven is out; one little flame
+click bakery_door
+expect ida in bakery and lund in bakery
+talk lund
+choose Kan jeg få en varm bolle?
+choose Er der nyt fra bedstemor?
+choose Farvel.
+
+# --- square: the candle from her own snow lantern
+click square_door
+expect ida in square
+look snow_lantern
+take snow_lantern
+expect has candle and state snow_lantern is empty
+
+# --- bakery: the candle lights the oven; Lund gives the first bun
+click bakery_door
+use oven with candle
+expect state oven is lit and has bun and has candle
+
+# --- square: the bun is a bribe, and Aksel's fingers are warm again
+click square_door
+use aksel with bun
+expect has key and not has bun and key_given
+
+# --- the tower door, with the key
+click tower_door
+expect ida in belfry
+
+# --- belfry: the joke, and the jackdaw's foot on the star
+use rope
+look nest
+take nest
+expect nest_seen
+
+# --- bakery: a cutter, now that the star is known (only after the nest)
+click stairs
+expect ida in square
+click bakery_door
+talk lund
+choose Har du noget, der glimter?
+expect has cutter and state cutters is empty
+choose Farvel.
+
+# --- belfry: the jackdaw trades the star for the cutter, and wears it as a collar
+click square_door
+click tower_door
+expect ida in belfry
+use nest with cutter
+expect has star and not has cutter and state nest is swapped
+
+# --- square: the candle goes back into the snow lantern; the star on the tree
+click stairs
+expect ida in square
+use snow_lantern with candle
+expect state snow_lantern is lit and not has candle
+use tree with star
+expect state tree is star and not has star
+
+# --- the lever: the tree lights, Gran's window blinks twice, and the bell rings
+use switch
+expect state tree is lit and state window is lit

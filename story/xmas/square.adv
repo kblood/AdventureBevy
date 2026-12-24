@@ -1,0 +1,114 @@
+# Enebærtorvet at night: the tree, the snow lantern, Gran's window, the lever, the tower door.
+room square "Enebærtorvet" flat {
+  look "square"
+  walk (6,150) (314,150) (314,178) (6,178)
+  scale 150:0.9 178:1.0
+  enter { music square }
+
+  object tree "juletræ" {
+    area 128,24,64,126  stand 160,153 back  state bare  default use
+    on look {
+      if state tree is bare {
+        ida: "Et stort træ med lamper, der hænger og venter. Der mangler en stjerne."
+      } else if state tree is star {
+        ida: "Stjernen sidder øverst. Der mangler kun lyset."
+      } else {
+        ida: "Lyset brænder i træet, og Aksel ser ud, som om han har gjort det selv."
+      }
+    }
+    on use {
+      ida: "Den er for høj til at nå, og der mangler stadig en stjerne."
+    }
+    on use with star {
+      cutscene {
+        lose star
+        play ida take
+        fade out 1
+        state tree to star
+        fade in 1
+        aksel: "Paragraf ni: Jeg holder stigen."
+        ida: "Sidder den lige?"
+        aksel: "Nej. Lad den være."
+      }
+    }
+    on use with candle {
+      ida: "Lys i træet? Ikke før stjernen er oppe. Så er det en ting ad gangen."
+    }
+  }
+
+  object switch "håndtag" {
+    area 214,96,22,30  stand 225,153 back  default use
+    on look { ida: "Et langt håndtag på en stolpe. Aksel holder øje med det, som om det var hans." }
+    on use {
+      if state tree is star {
+        call ending
+      } else {
+        ida: "Der hænger ingen stjerne på træet endnu."
+      }
+    }
+    on take { ida: "Det sidder fast, og det er ikke mit." }
+  }
+
+  object snow_lantern "snelygte" {
+    area 70,132,18,16  stand 92,153 back  state lit  default look
+    on look {
+      if state snow_lantern is lit {
+        ida: "Nitten snebolde og ét lys, som stadig brænder. Den er til bedstemor, så hun har noget at se på imens."
+      } else {
+        ida: "Nitten snebolde og intet lys. Den venter på at blive tændt igen."
+      }
+    }
+    on take {
+      if state snow_lantern is lit {
+        state snow_lantern to empty
+        get candle
+        ida: "Undskyld, bedstemor. Jeg låner det bare."
+      } else {
+        ida: "Der er ikke andet i den end sne."
+      }
+    }
+    on use with candle {
+      if state snow_lantern is empty {
+        lose candle
+        state snow_lantern to lit
+        ida: "Tilbage i sneen, hvor bedstemor kan se det."
+      } else {
+        ida: "Den brænder allerede. Ét lys er nok til en lygte."
+      }
+    }
+    on use { ida: "Den er til at kigge på, ikke til at rode i." }
+  }
+
+  object window "vindue" {
+    area 28,30,16,18  stand 38,153 back  state dark  default look
+    on look {
+      if state window is lit {
+        ida: "Bedstemor. Hun ser træet nu, og hun blinker."
+      } else {
+        ida: "Bedstemors vindue. Mørkt, fordi hun sover, og fordi hun er forkølet."
+      }
+    }
+    on use { ida: "Man banker ikke på vinduer, når folk er syge." }
+    on take { ida: "Det sidder fast i bageren." }
+  }
+
+  object tower_door "tårndør" {
+    area 262,86,44,64  stand 282,153 back  state locked  default use
+    on look {
+      if state tower_door is locked {
+        ida: "En tung dør med en tavle: 'Kun for klokkeren'. Der har ikke været en klokker i mange år."
+      } else {
+        ida: "Døren står åben, og der går en trappe op mod lyden af vinden."
+      }
+    }
+    on use { call tower_in }
+    on use with key { call tower_in }
+    on take { ida: "Den sidder på tårnet, ikke på mig." }
+  }
+
+  exit bakery_door "til bageren" {
+    area 18,92,40,58  stand 40,153 back  to bakery 284,160 left
+    on look { ida: "Bageren. Lys i vinduet, og en dør, der står lidt på klem for at lukke varmen ud." }
+    on take { ida: "Man kan ikke tage en dør. Man kan kun lukke den." }
+  }
+}

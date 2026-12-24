@@ -1,0 +1,44 @@
+# The two new tunes of the Christmas story, in the engine's own format: the `Piece` of crates/adv-view/src/tone.rs.
+# Each entry is a literal to paste into PIECES there (the array then has 5 entries, not 3, and both names join TUNES).
+# Beat: seconds a beat. Bar: beats a chord lasts. Chords: MIDI notes (69 = A4). Tune: (beat, beats long, note).
+# Both were written for this story, not copied from any recording or score. The square tune is original, 12 s, and loops.
+# The carol has its harmony and bass only; its melody line is NOT in this file yet: see NEEDS.md.
+
+("square", Piece {
+    beat: 0.5,
+    bar: 4,
+    chords: &[&[43, 59, 62, 67], &[40, 59, 64, 67], &[36, 60, 64, 67], &[38, 57, 62, 66], &[43, 59, 62, 67], &[38, 57, 62, 66]],
+    tune: &[
+        (0.0, 1.0, 74),
+        (1.0, 1.0, 71),
+        (2.0, 2.0, 67),
+        (4.0, 1.0, 69),
+        (5.0, 1.0, 71),
+        (6.0, 2.0, 72),
+        (8.0, 1.0, 71),
+        (9.0, 1.0, 69),
+        (10.0, 2.0, 67),
+        (12.0, 1.0, 64),
+        (13.0, 1.0, 67),
+        (14.0, 2.0, 69),
+        (16.0, 1.0, 71),
+        (17.0, 1.0, 69),
+        (18.0, 2.0, 67),
+        (20.0, 1.0, 66),
+        (21.0, 1.0, 69),
+        (22.0, 2.0, 74),
+    ],
+    bright: 0.6,
+    sea: 0.0,
+}),
+
+# The ending, *Højt fra træets grønne top*. 14.4 s, so it fits the Amiga's 16 s for music. Harmony and bass only: `tune` stays
+# empty until the melody is transcribed from the public-domain printed score. Until then the carol is not finished.
+("carol", Piece {
+    beat: 0.6,
+    bar: 4,
+    chords: &[&[43, 59, 62, 67], &[38, 57, 62, 66], &[40, 59, 64, 67], &[36, 60, 64, 67], &[38, 57, 62, 66], &[43, 59, 62, 67]],
+    tune: &[],
+    bright: 0.8,
+    sea: 0.0,
+}),

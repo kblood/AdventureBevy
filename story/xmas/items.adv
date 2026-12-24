@@ -1,0 +1,31 @@
+# The five things Ida carries. Each is given for something and lost only when it has done its job.
+
+item candle "lys" {
+  icon "candle"
+  on look { ida: "Det brænder stadig. Det er ikke til at tage fejl af." }
+  on use { ida: "Den er til at lyse med, ikke til at vifte med." }
+}
+
+item bun "bolle" {
+  icon "bun"
+  on look { ida: "Skæv og varm. Den er aftenens første, og det kan man se." }
+  on use { ida: "Hvis jeg spiser den, fryser Aksel. Det er tæt på." }
+}
+
+item key "nøgle" {
+  icon "key"
+  on look { ida: "Messing med en stor ring. Den passer til en dør, der har været låst i mange år." }
+  on use { ida: "Den er til en dør. Jeg skal bare finde den rigtige." }
+}
+
+item cutter "stjerneudstik" {
+  icon "cutter"
+  on look { ida: "En stjerne af tin med et hul i midten, og den ene tak er bøjet ud til siden." }
+  on use { ida: "Den skal bruges til noget. Ikke til at ridse i bordet med." }
+}
+
+item star "stjerne" {
+  icon "star"
+  on look { ida: "Massiv guld, fem takker, og næsten for tung til et træ." }
+  on use { ida: "Den skal op i træet. Ikke i lommen." }
+}

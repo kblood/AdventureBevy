@@ -1,0 +1,97 @@
+# The people: Ida (the hero), Aksel the tree warden, Mrs Lund the baker, and their talks.
+
+actor ida "Ida Brandt" {
+  look "ida"
+  color "f7d9a8"
+  speed 60
+  on look { ida: "Rød hat med en cremefarvet stribe, en fletning der ikke vil sidde stille, og en teal frakke. Det er mig." }
+}
+
+actor aksel "Aksel Hald" {
+  look "aksel"
+  color "bcd6f2"
+  default talk
+  on talk { talk aksel }
+  on look { ida: "Grå frakke, flad kasket og et klembræt. Han ser ud, som om han selv har skrevet reglerne." }
+  on take { ida: "Man tager ikke en vagt. Og han har nøglen." }
+  on use { ida: "Han er ikke et værktøj. Han er hjælpsom, men han er ikke et værktøj." }
+  on use with bun {
+    lose bun
+    get key
+    set key_given to yes
+    aksel: "Er det bestikkelse?"
+    ida: "Det er en bolle."
+    aksel: "Der står intet om boller. ...Nå. Jeg har ti fingre igen. Her er nøglen til tårnet."
+  }
+}
+
+actor lund "Fru Lund" {
+  look "lund"
+  color "ffe0a8"
+  default talk
+  on talk { talk lund }
+  on look { ida: "Melet på forklædet, håret sat op og en stemme, der lyder varm selv på afstand." }
+  on take { ida: "Hun ville nok sige, at man bare skulle spørge pænt." }
+  on use { ida: "Hun har ikke tid til det, og det har jeg heller ikke." }
+  on use with candle { ida: "Hun har brug for en ovn, ikke et lys." }
+}
+
+# Aksel guards the tree. He speaks first; the last option always ends the talk.
+talk aksel {
+  open {
+    turns {
+      { aksel: "Det bliver ikke tændt. Der mangler en stjerne." }
+      { aksel: "Stadig ingen stjerne. Stadig ingen lys." }
+      { aksel: "Træet står der og venter. Det gør jeg også." }
+    }
+  }
+  option "Hvor er stjernen?" once {
+    aksel: "I sin kasse i tårnet, paragraf to. I morges var kassen tom. Bortset fra en sort fjer."
+  }
+  option "Kan vi ikke tænde det uden?" once {
+    aksel: "Paragraf fire: Ingen stjerne, intet lys. Jeg har selv skrevet den. Jeg var i dårligt humør."
+  }
+  option "Må jeg kigge i tårnet?" once {
+    aksel: "Nøglen er i min lomme. Det er mine fingre også. Jeg har stået vagt siden middag, og jeg kan ikke længere mærke forskel."
+    ida: "Så skal der noget varmt til."
+  }
+  option "Hvad nu?" {
+    if key_given {
+      aksel: "Så er tårnet åbent for dig. Stjernen ligger i kassen, hvis den da ikke er flyttet."
+    } else if has bun {
+      aksel: "En bolle er ikke en nøgle. Men den er et skridt i den rigtige retning."
+    } else {
+      aksel: "Paragraf et: Den, der har noget varmt, skal dele det. Bageren ligger til venstre, og hun har ovnen."
+    }
+  }
+  option "Farvel." silent {
+    end talk
+  }
+}
+
+# Mrs Lund bakes. The bun and the cutter are her two gifts; each option is offered only at its time.
+talk lund {
+  open {
+    if state oven is lit {
+      lund: "Hun kører, skat. Hold dig væk fra hende."
+    } else {
+      lund: "Hvad kan jeg gøre for dig, skat?"
+    }
+  }
+  option "Kan jeg få en varm bolle?" if state oven is cold once {
+    lund: "Du kan få en kold klump dej. Ovnen er gået ud, og jeg har brugt min sidste tændstik. Bare én lille flamme, så kører hun igen."
+  }
+  option "Er der nyt fra bedstemor?" once {
+    lund: "Hun har banket i mit loft tre gange. To gange for træet og én gang for en bolle."
+  }
+  option "Har du noget, der glimter?" if nest_seen and not has cutter once {
+    get cutter
+    state cutters to empty
+    lund: "Mit stjerneudstik, skat. Den ene tak er bøjet, så alle mine stjerner halter."
+    ida: "Hvad koster det?"
+    lund: "For en allike juleaften? Ingenting. Hils fra bageren."
+  }
+  option "Farvel." silent {
+    end talk
+  }
+}

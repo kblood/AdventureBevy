@@ -1,0 +1,61 @@
+# The bell tower: beams, the bell rope, and the jackdaw's nest with the star in it.
+room belfry "Klokketårnet" flat {
+  look "belfry"
+  walk (10,150) (310,150) (310,178) (10,178)
+  enter {
+    music off
+    sound wind
+  }
+
+  object nest "allikens rede" {
+    area 196,72,56,40  stand 220,153 back  state star  default look
+    on look {
+      if state nest is star {
+        set nest_seen to yes
+        ida: "En allike på en rede af halm, snor og én kæmpestor guldstjerne. Hun ligner en, der er færdig med at pynte."
+      } else {
+        ida: "Halm og snor, og en tin-stjerne om halsen på allike. Hun er meget stolt af den."
+      }
+    }
+    on take {
+      if state nest is star {
+        set nest_seen to yes
+        ida: "Hun sætter en fod på stjernen. Vi ser på hinanden. Hun har prøvet det her før."
+        ida: "Jeg kan ikke bare tage den. Det er også jul for hende. Men måske vil hun bytte."
+      } else {
+        ida: "Hun har byttet, og det har jeg ikke noget at sige til."
+      }
+    }
+    on use with cutter {
+      lose cutter
+      get star
+      state nest to swapped
+      ida: "Vil du bytte? Den her har et hul, så man kan kigge ud."
+      ida: "Den passer. Nu har hun en krave, og jeg har en stjerne."
+    }
+    on use with candle {
+      ida: "Ild og halm. Nej."
+    }
+    on use { ida: "Det er hendes rede. Den er ikke til at bruge." }
+  }
+
+  object rope "klokkereb" {
+    area 120,30,14,118  stand 127,153 back  default use
+    on look { ida: "Et reb, der går op i mørket. For enden hænger en klokke, og den kan ringe." }
+    on use {
+      sound bell
+      turns {
+        { ida: "Alliken blinker ikke engang. Hun bor jo i en klokke." }
+        { ida: "Hun har hørt det før." }
+        { ida: "Hun har ikke tænkt sig at flytte." }
+      }
+    }
+    on take { ida: "Det er ikke mit reb, og det er ikke mit tårn." }
+  }
+
+  exit stairs "trappen" {
+    area 0,92,30,58  stand 20,153 back  to square 282,158 front
+    on look { ida: "Trappen ned. Den er ikke så kold som tårnet." }
+    on take { ida: "Den er for stor til lommen." }
+  }
+}

@@ -1,0 +1,63 @@
+# Lund's bakery: the cold oven, the first bun, the cookie cutters that cannot be taken.
+room bakery "Lunds bageri" flat {
+  look "bakery"
+  walk (8,150) (312,150) (312,178) (8,178)
+  enter {
+    if visited bakery {
+      lund: "Luk døren, skat."
+    } else {
+      lund: "Kom ind, skat, og luk døren. Kulden går med ind, og den køber aldrig noget."
+    }
+    music home
+  }
+
+  object oven "ovn" {
+    area 24,70,64,80  stand 60,153 back  state cold  default use
+    on look {
+      if state oven is cold {
+        ida: "Mund på ovnen er mørk. Den er gået ud, og det er ikke en fornærmelse."
+      } else {
+        ida: "Den brænder og knitrer af glæde."
+      }
+    }
+    on use {
+      if state oven is cold {
+        ida: "Den er kold. Den skal have ild, og jeg har ingen tændstikker."
+      } else {
+        ida: "Den er varm nok til alle."
+      }
+    }
+    on use with candle {
+      if state oven is cold {
+        state oven to lit
+        get bun
+        sound fire
+        play lund take
+        lund: "Dér kører hun! Træd tilbage, hun er grådig."
+        lund: "Værsgo, aftenens første. Den første bliver altid skæv. De skæve smager bedst."
+      } else {
+        ida: "Hun kører allerede. Det kan jeg godt se."
+      }
+    }
+  }
+
+  object cutters "kageudstikkere" {
+    area 190,60,40,30  stand 210,153 back  state full  default look
+    on look {
+      if state cutters is full {
+        ida: "Kageudstikkere på en tavle, i rækker: hjerter, mænd og stjerner."
+      } else {
+        ida: "En tom krog, hvor en stjerne plejede at hænge."
+      }
+    }
+    on take, use {
+      lund: "Hvad vil du bruge dem til, skat? Spørg, når du ved det."
+    }
+  }
+
+  exit square_door "til torvet" {
+    area 280,92,32,58  stand 292,153 back  to square 48,158 front
+    on look { ida: "Døren ud til torvet. Der ligger sne på trinnet, hård og blå." }
+    on take { ida: "Man kan ikke tage en dør. Man kan kun lukke den." }
+  }
+}

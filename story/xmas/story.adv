@@ -1,0 +1,98 @@
+# Stjernen på Enebærtorvet. Frame of the story: verbs, memory, beginning, shared scripts, fallbacks.
+story "Stjernen på Enebærtorvet" hero ida
+
+verb look "Se på"
+verb use "Brug" joiner "med"
+verb take "Tag"
+verb talk "Tal med"
+
+# What Ida knows
+var nest_seen = no         # Ida has looked at the jackdaw's nest (and the star in it): Lund can be asked for a cutter
+var key_given = no         # Aksel has traded the tower key for a bun
+
+# Start: the square at night. The first lines are the promise.
+start {
+  put aksel in square at 196,158 left
+  put lund in bakery at 150,158 right
+  put ida in square at 60,166 right
+  cutscene {
+    fade in 1.5
+    ida: "Fyrre år i træk har bedstemor tændt træet på Enebærtorvet."
+    ida: "I aften ligger hun i sengen med snue, deroppe over bageren. Når hun ser træet lyse, blinker hun to gange med lampen."
+    ida: "Det er en aftale."
+  }
+}
+
+# The end: the lever is pulled once the star is on the tree. Gran's window blinks twice, the bell rings by itself.
+script ending {
+  cutscene {
+    aksel: "Håndtaget dér er din bedstemors. Fyrre år. ...Hun ville have, at det var dig."
+    play ida take
+    sound click
+    state tree to lit
+    music carol
+    wait 1
+    aksel: "Nå?"
+    ida: "Vent."
+    state window to lit
+    wait 1.2
+    state window to dark
+    wait 0.6
+    state window to lit
+    ida: "To gange."
+    wait 1
+    sound bell
+    wait 1.5
+    aksel: "Hvem ringer? Tårnet er tomt."
+    ida: "Nej. Der bor nogen."
+    aksel: "Det her er der ingen paragraf for."
+    ida: "Så skriv en."
+    aksel: "Paragraf tolv: Træet tændes af Ida. Glædelig jul."
+    wait 1
+    fade out 2
+  }
+  end story
+}
+
+# Ida goes up to the belfry, by her own key or through the open door. The tower is the only place that needs the key.
+script tower_in {
+  if state tower_door is locked {
+    if not has key {
+      ida: "Låst. Nøglen må være hos vagten, han holder jo på alt andet."
+      return
+    }
+    play ida take
+    lose key
+    state tower_door to open
+  }
+  cutscene {
+    sound door
+    fade out 0.8
+    put ida in belfry at 40,160 right
+    fade in 0.8
+  }
+}
+
+# When a thing has no answer of its own. These must fit a hand, an item and a person alike.
+fallback look {
+  { ida: "Jeg har kigget. Nu kigger den tilbage." }
+  { ida: "Der er ikke mere at se, end der er." }
+  { ida: "Det er præcis, hvad det ser ud til. Det er sjældnere, end man tror." }
+}
+fallback use {
+  { ida: "Nej. Det ville ingen have godt af, og mindst mig." }
+  { ida: "Det gør ingenting, og det gør det grundigt." }
+  { ida: "Der er ingen mening i det. Men jeg prøver lige én gang til i hovedet." }
+  { ida: "Hvis jeg gør det, får jeg to ting at undskylde for." }
+  { ida: "Nej. Ikke engang juleaften." }
+}
+fallback take {
+  { ida: "Det er bedst, hvor det er." }
+  { ida: "Nej. Nogen ville savne det." }
+  { ida: "Jeg tager ikke ting, der ikke er mine." }
+}
+fallback talk {
+  { ida: "Godaften. ...Nej? Så ikke." }
+  { ida: "Den holder sin mening for sig selv." }
+  { ida: "Det ville bedstemor grine af. Bagefter ville hun sige nej." }
+}
