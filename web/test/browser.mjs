@@ -216,10 +216,11 @@ async function phone(address, label) {
   await sleep(4_000);
   if (await turnShown()) problems.push('the page still asks to turn the phone after it is turned');
 
-  // The opening scene is locked: a tap skips it, as Esc does for a keyboard.
-  for (let i = 0; i < 3; i++) {
-    await tap(160, 90);
-    await sleep(1_500);
+  // The opening scene is locked: each tap ends a line of it, or skips it when no line is showing (as Esc does for a keyboard).
+  // Software drawing is slow, so the taps go on for a while; the settings button answers only when the scene is open.
+  for (let i = 0; i < 10; i++) {
+    await tap(160, 150);
+    await sleep(2_000);
   }
   // Rows of the page, from the top: Look, Picture, Sound, Names, Save game, Load game, Help, Back.
   const row = (nr) => 52 + nr * 15;
@@ -241,7 +242,7 @@ async function phone(address, label) {
   await tap(182, row(4)); // Save game
   await sleep(2_000);
   const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('adventure-bevy:saves/')));
-  if (kept.length === 0) problems.push('Save game by a finger did not keep a game (the settings page did not answer the touch)');
+  if (kept.length === 0) problems.push('Save game by a finger did not keep a game (the settings page did not open: by touch, and by the mouse control above; the scene may still be locked)');
   await page.screenshot({ path: join(shots, `${label}-5-saved.png`) });
   await tap(182, row(2)); // Sound: off, then on again below
   await sleep(1_000);
