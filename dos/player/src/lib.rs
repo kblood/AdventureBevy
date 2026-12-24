@@ -168,6 +168,8 @@ pub struct Cache {
     pub last_key: u32,
     pub save_bytes: u32,
     pub load_len: u32,
+    /// The same save into a 64 KB buffer (the window's area, free between steps): its length, 0 when the rules refuse it at all.
+    pub save_big: u32,
     pub fig_id: [i32; FIG_SLOTS],
     pub fig_len: [u32; FIG_SLOTS],
     /// The verb chosen for the next click, plus one (0: none), as the Amiga's `verb` (choose_verb).
@@ -515,6 +517,7 @@ unsafe fn live_flow(g: &mut Game<'static>, c: &mut Cache, live: &mut Live, verbs
 unsafe fn save_game(g: &mut Game<'static>, c: &mut Cache, live: &mut Live) -> Flow {
     let n = g.save(unsafe { bytes_mut(SAVE, SAVE_CAP) });
     c.save_bytes = n as u32;
+    c.save_big = g.save(unsafe { bytes_mut(WINDOW, FRAME - WINDOW) }) as u32;
     if n == 0 {
         return Flow::Idle;
     }
@@ -914,6 +917,7 @@ unsafe fn finish(g: &Game<'static>, c: &Cache, mail: &mut Mail, live: &mut Live,
     out.line("last key ", c.last_key as i64);
     out.line("save bytes ", c.save_bytes as i64);
     out.line("load bytes ", c.load_len as i64);
+    out.line("save big ", c.save_big as i64);
     out.line("room ", scene.room as i64);
     out.line("ended ", scene.ended as i64);
     if mail.line != 0 {
