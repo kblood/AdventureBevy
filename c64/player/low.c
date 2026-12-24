@@ -6,13 +6,23 @@
 #define IN_CLICKS __attribute__((noinline, section(".click.text")))
 
 static const u8 *index_, *people, *rooms;
+/* The languages: each one's index of words, and its code. The first is that of the files. */
+static const u8 *lang_index[4];
+static u8 lang_code[4][2], lang_count;
 u8 letter_width[LETTERS] __attribute__((section(".spare"))), letter_rows[LETTERS * 8] __attribute__((section(".hidden.letters")));
 u8 voice[ACTORS], stamp[4];
 
 static u16 le(const u8 *at) { return at[0] | (u16)at[1] << 8; }
 
 static IN_TABLES void open_tables(u8 actors) {
-    index_ = (const u8 *)HEADS[0];
+    const u8 *h = (const u8 *)HEADS;
+    lang_count = h[64] && h[64] <= 4 ? h[64] : 1;
+    for (u8 i = 0; i < lang_count; i++) {
+        lang_index[i] = (const u8 *)HEADS[33 + i];
+        lang_code[i][0] = h[74 + 2 * i];
+        lang_code[i][1] = h[75 + 2 * i];
+    }
+    index_ = lang_index[0];
     const u8 *l = (const u8 *)HEADS[1];
     people = (const u8 *)HEADS[2];
     rooms = (const u8 *)HEADS[3];
@@ -49,6 +59,9 @@ LOW u8 low_text(u16 nr, u8 *to) {
     SHUT();
     return n;
 }
+u8 low_languages(void) { return lang_count; }
+void low_language(u8 n) { index_ = lang_index[n]; }
+const u8 *low_language_code(u8 n) { return lang_code[n]; }
 u8 see_ways(void) { u8 was = bank_now; SEE(RULES); return was; }
 void see_again(u8 bank) { SEE(bank); }
 /* Called by the rules, which want their bank back. The text was packed with blanks for breaks: both count as one letter. */
@@ -195,3 +208,27 @@ static IN_TABLES void person(u8 who) {
     }
 }
 LOW Cut low_person(u8 who) { SEE(HOME); person(who); SHUT(); return cut; }
+
+/* ---------- flags ---------- */
+
+/* A flag: white where this is, on its field (red for Denmark, blue for the United Kingdom). Hires has two colours in a cell of 8 x 8,
+   so the red of the Union Jack is drawn white: the cross and the saltire of white on blue. */
+static IN_TABLES bool flag_white(u8 flag, u8 x, u8 y) {
+    if (y == 3 || y == 4) return true;
+    if (flag == FLAG_DK) return x == 7 || x == 8;
+    if (x == 11 || x == 12) return true;
+    i16 d1 = 6 * y + 3 - (2 * x + 1), d2 = 6 * y + 3 + (2 * x + 1) - 48;
+    if (d1 < 0) d1 = -d1;
+    if (d2 < 0) d2 = -d2;
+    return d1 <= 5 || d2 <= 5;
+}
+static IN_TABLES void flag_in(u8 flag, u8 *to) {
+    for (u8 c = 0; c < 3; c++)
+        for (u8 y = 0; y < 8; y++) {
+            u8 b = 0;
+            for (u8 x = 0; x < 8; x++)
+                if (flag_white(flag, c * 8 + x, y)) b |= 0x80 >> x;
+            to[c * 8 + y] = b;
+        }
+}
+LOW void low_flag(u8 flag, u8 *to) { SEE(HOME); flag_in(flag, to); SHUT(); }

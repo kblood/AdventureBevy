@@ -37,8 +37,10 @@ enum { UI = 3, RULES = 4, CLICKS = 5, HOME = 6 };
 #define IN_TABLES __attribute__((noinline, section(".tables.text")))
 /* What is seen now: the interrupt looks elsewhere for a moment, for the sound. */
 ZP u8 bank_now __attribute__((section(".zp")));
-/* At the end of the lower half of the home bank: where the tables are, by what a saved game knows its story, the title. */
-#define HEADS ((const u16 *)0x9fc0)
+/* At $9fa0, the top of the lower half of the home bank (96 bytes): where the tables are (five pointers), the stamp by which a saved
+   game knows its story (byte 10), the title (from byte 14), the number of languages (byte 64), the index of words of each (66 + 2 i)
+   and its two-letter code (74 + 2 i). */
+#define HEADS ((const u16 *)0x9fa0)
 
 /* ---------- low.s ---------- */
 
@@ -82,6 +84,13 @@ u16 low_next_thing(u16 thing, i16 left, i16 right, Spot *at);
 u8 low_verbs(void);
 /* A text, 0-ended; gives its length. */
 u8 low_text(u16 nr, u8 *to);
+/* The languages of the cartridge: the first is that of the files. The words are read in the language chosen. */
+u8 low_languages(void);
+void low_language(u8 n);
+const u8 *low_language_code(u8 n);
+/* The flag: 24 x 8 points, three cells of 8 x 8 written into `to` (cells of the row); see low.c. */
+enum { NO_FLAG, FLAG_DK, FLAG_UK };
+void low_flag(u8 flag, u8 *to);
 
 /* The picture of the room that suits the states of its objects and somebody at `x`, seen from `left` by now. */
 typedef struct { u8 bank; i16 left; } View;

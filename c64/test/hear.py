@@ -14,7 +14,7 @@ import wave
 
 from drive import Vice, come_up, roms
 
-HOME, HEADS = 6, 0x9FC0
+HOME, HEADS = 6, 0x9FA0
 
 
 def bank(crt, nr):

@@ -20,8 +20,9 @@ enum { BLACK, WHITE, RED, CYAN, PURPLE, GREEN, BLUE, YELLOW, ORANGE, BROWN, ROSE
 /* Ticks, as on the Amiga: a done order stays to be read, a message does, clicks on answers that have just come do not count, the last
    picture is seen before the last page comes. Most ticks between two pictures. */
 enum { TASK = 110, NOTED = 100, HASTY = 75, LAST = 100, MOST = 10 };
-enum { P_NONE, P_START, P_MENU, P_SURE, P_HELP, P_ABOUT, P_END };
-enum { D_BEGIN = 200, D_CLOSE, D_SAVE, D_LOAD, D_SOUND, D_ASK, D_HELP, D_ABOUT, D_NOTHING = 255 };
+enum { P_NONE, P_START, P_MENU, P_SURE, P_HELP, P_ABOUT, P_END, P_LANG };
+/* D_LANG + n: the language n of the cartridge, the first being that of the files. */
+enum { D_BEGIN = 200, D_CLOSE, D_SAVE, D_LOAD, D_SOUND, D_ASK, D_HELP, D_ABOUT, D_LANG = 208, D_NOTHING = 255 };
 enum { AT_NOTHING, AT_ROOM, AT_VERB, AT_CELL, AT_ROW, AT_MENU, AT_BACK, AT_FORTH };
 enum { ROOM_HIGH = 144, ROW_TASK = 18, ROW_SPOKEN = 19, ROW_PLAY = 21, ROWS = 6, CELLS = 8, ITEM_LEFT = 9, ITEM_WIDE = 14, MENU_LEFT = 37 };
 
@@ -497,30 +498,48 @@ static void draw_play(void) {
     }
     cell_more = more;
 }
+/* ---------- languages ---------- */
+
+/* The flag of language n by its code: Denmark, the United Kingdom; none for another. */
+static u8 flag_of(u8 n) {
+    const u8 *c = low_language_code(n);
+    if (c[0] == 'd' && c[1] == 'a') return FLAG_DK;
+    if (c[0] == 'e' && c[1] == 'n') return FLAG_UK;
+    return NO_FLAG;
+}
+/* The colours of the flag's three cells: white, and the field. Re-set after each painting of the row. */
+static void flag_colours(u8 row, u8 flag) { memset((u8 *)SCREEN + (u16)row * 40, WHITE << 4 | (flag == FLAG_DK ? RED : BLUE), 3); }
+/* The language a row of the page of languages stands for, or NO_FLAG for a row that is no language. */
+static u8 language_flag(u8 what) {
+    if (what < D_LANG || what >= D_LANG + low_languages()) return NO_FLAG;
+    return flag_of(what - D_LANG);
+}
+
 static void draw_rows(void) {
     u8 end = row_end(row_first);
     for (u8 r = 0; r < ROWS; r++) {
-        u8 row = ROW_SPOKEN + r, nr = row_first + r;
+        u8 row = ROW_SPOKEN + r, nr = row_first + r, what = row_what(r), flag = language_flag(what), c = SKY;
         if (mode != M_ROWS) {
             clean();
             if (nr < end) {
                 if (rows[nr].own) strcpy((char *)text, rows[nr].own);
                 else low_text(rows[nr].text, text);
                 u8 *t = text + rows[nr].from, n = rows[nr].n;
-                write(rows[nr].from ? 12 : 4, 298, t, n);
+                write(rows[nr].from ? 12 : flag ? 32 : 4, 298, t, n);
             }
+            if (flag) low_flag(flag, cells);
             if (r == 0 && row_first) write(MENU_LEFT * 8, 320, (const u8 *)"up", 2);
             if (r == ROWS - 1 && end < row_count) write(MENU_LEFT * 8, 320, (const u8 *)"more", 4);
             put_row(row);
             memset(shown_colour[row], NO, 3);
         }
-        u8 what = row_what(r), c = SKY;
         if (what != D_NOTHING) {
             c = PALE;
             /* All rows of the same line light up. */
             if (page != P_HELP && page != P_ABOUT && over.what == AT_ROW && row_what(over.nr) == what) c = WHITE;
         }
         colour_cells(row, 0, 0, MENU_LEFT, c);
+        if (flag) flag_colours(row, flag);
         c = (r ? over.what == AT_FORTH : over.what == AT_BACK) ? WHITE : SKY;
         colour_cells(row, 1, MENU_LEFT, 3, c);
     }
@@ -607,6 +626,16 @@ static void drop(void) {
     verb = held_item = NO;
     over.known = false;
 }
+/* A language by its name in itself, or by its code. */
+static const char *language_name(u8 n) {
+    static char code[3];
+    const u8 *c = low_language_code(n);
+    if (flag_of(n) == FLAG_DK) return "Dansk";
+    if (flag_of(n) == FLAG_UK) return "English";
+    code[0] = c[0];
+    code[1] = c[1];
+    return code;
+}
 static void open_page(u8 to) {
     page = to;
     drop();
@@ -614,6 +643,10 @@ static void open_page(u8 to) {
     choice_count = 0;
     clear_rows();
     switch (to) {
+        case P_LANG:
+            add_row(0, "Choose a language.", D_NOTHING);
+            for (u8 i = 0; i < low_languages(); i++) add_row(0, language_name(i), D_LANG + i);
+            break;
         case P_START:
             add_row(0, "The lighthouse has gone dark,", D_NOTHING);
             add_row(0, "and the keeper says it is not broken.", D_NOTHING);
@@ -720,7 +753,19 @@ static void turn_sound(void) {
     sound_on = !sound_on;
     sound_allow(sound_on);
 }
+/* The words of the game in that language from here on. The title is drawn again, for it was drawn in the other one. */
+static void choose_language(u8 n) {
+    low_language(n);
+    mode = M_NEW;
+    spoken_text = 0xfffe;
+    memset(shown_order, 0xff, sizeof shown_order);
+    open_page(P_START);
+}
 static void do_row(u8 what) {
+    if (what >= D_LANG && what < D_LANG + low_languages()) {
+        choose_language(what - D_LANG);
+        return;
+    }
     switch (what) {
         case D_BEGIN: begin(); break;
         case D_CLOSE: close_page(); break;
@@ -736,7 +781,7 @@ static void click_room(i16 x, u8 y) {
     if (page) {
         if (page == P_START) do_row(saved ? D_LOAD : D_BEGIN);
         else if (page == P_END) do_row(D_BEGIN);
-        else close_page();
+        else if (page != P_LANG) close_page();
     } else if (next_line() || s.ended) {
     } else if (choice_count) {
         hasty(x, y);
@@ -808,7 +853,8 @@ static void key(u8 k) {
         if (digits[i] == k) digit = i;
     if (k == K_LEFT) k = K_STOP;
     if (page) {
-        if ((k == K_SPACE || k == K_RETURN) && page == P_START) do_row(saved ? D_LOAD : D_BEGIN);
+        if (page == P_LANG && digit != NO && digit < low_languages()) do_row(D_LANG + digit);
+        else if ((k == K_SPACE || k == K_RETURN) && page == P_START) do_row(saved ? D_LOAD : D_BEGIN);
         else if (k == K_STOP && (page == P_START || page == P_END)) return;
         else if (k == K_SPACE || k == K_RETURN || k == K_STOP || k == K_F1) close_page();
         else if (k == K_M) turn_sound();
@@ -989,7 +1035,7 @@ int main(void) {
     saved = have_game();
     low_begin(0);
     news();
-    open_page(P_START);
+    open_page(low_languages() > 1 ? P_LANG : P_START);
     last = ticks;
     for (;;) {
         while (pr_out != pr_in) {

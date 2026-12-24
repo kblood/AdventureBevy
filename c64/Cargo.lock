@@ -121,6 +121,7 @@ name = "c64-pack"
 version = "0.1.0"
 dependencies = [
  "adv-contract",
+ "adv-script",
  "adv-view",
  "ami-contract",
  "ami-pack",

@@ -11,6 +11,9 @@ const HOME: usize = 6;
 const SAVES: usize = 56;
 /// What the player leaves free in the banks 4 to 6.
 pub const HALF: usize = BANK / 2;
+/// The top of the home bank's lower half, read by the player at $9FA0 (`HEADS` in player/player.h): the addresses of the tables, the
+/// stamp and the title in its first 64 bytes; from byte 64 on, the number of languages, the address of each one's words and its code.
+pub const HEADS: usize = 96;
 
 /// Where something lies: the address is the one at which the C64 sees it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

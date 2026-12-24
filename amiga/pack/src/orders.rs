@@ -14,7 +14,13 @@ const REST: u32 = 6000;
 /// `more`: orders to put in between. Behind `@ look lighthouse` stand those that follow this step, and `@ look lighthouse` again means
 /// the next one like it; those before the first `@` come first.
 pub fn orders(story: &Story, names: &Names, steps: &str, more: &str) -> Res<String> {
+    orders_in(story, names, steps, more, None)
+}
+
+/// The same, with the lines read in the language `language` (a code of the story's translations); none: the language of the files.
+pub fn orders_in(story: &Story, names: &Names, steps: &str, more: &str, language: Option<&str>) -> Res<String> {
     let mut game = Game::new(Arc::new(story.clone()), 1);
+    game.set_language(language);
     let (mut out, mut more) = (String::new(), more.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).peekable());
     let mut insert = |out: &mut String, step: &str| {
         if step.is_empty() || more.peek().is_some_and(|l| l.strip_prefix('@').is_some_and(|l| l.trim() == step)) {
@@ -31,7 +37,7 @@ pub fn orders(story: &Story, names: &Names, steps: &str, more: &str) -> Res<Stri
         let Some((_, step)) = parsed.into_iter().next() else { continue };
         let words = line.split("  #").next().unwrap_or_default().trim();
         writeln!(out, "# {words}")?;
-        if !matches!(step, Step::Wait(_) | Step::Shot(_)) {
+        if !quiet(&step) {
             let mut left = REST;
             while game.busy() && left > 0 {
                 game.tick(0.02);
@@ -75,6 +81,10 @@ pub fn orders(story: &Story, names: &Names, steps: &str, more: &str) -> Res<Stri
                 writeln!(out, "picture {name} 20")?;
                 None
             }
+            Step::Set { what, to } if what == "language" => {
+                set_language_step(&mut game, story, &to, nr)?;
+                None
+            }
             Step::Settings | Step::Set { .. } => return Err(format!("line {}: not on the Amiga", nr + 1).into()),
         };
         if let Some(input) = input
@@ -98,7 +108,7 @@ pub fn visits(story: &Story, names: &Names, steps: &str) -> Res<Vec<u8>> {
     for (nr, line) in steps.lines().enumerate() {
         let parsed = parse_steps(line).map_err(|f| format!("line {}: {f:?}", nr + 1))?;
         let Some((_, step)) = parsed.into_iter().next() else { continue };
-        if !matches!(step, Step::Wait(_) | Step::Shot(_)) {
+        if !quiet(&step) {
             let mut left = REST;
             while game.busy() && left > 0 {
                 game.tick(0.02);
@@ -117,6 +127,10 @@ pub fn visits(story: &Story, names: &Names, steps: &str) -> Res<Vec<u8>> {
             Step::Expect(_) | Step::Wait(_) | Step::Shot(_) => None,
             Step::Next => Some(Input::NextLine),
             Step::Skip => Some(Input::SkipScene),
+            Step::Set { what, to } if what == "language" => {
+                set_language_step(&mut game, story, &to, nr)?;
+                None
+            }
             Step::Settings | Step::Set { .. } => return Err(format!("line {}: not on the Amiga", nr + 1).into()),
         };
         if let Some(input) = input
@@ -127,6 +141,25 @@ pub fn visits(story: &Story, names: &Names, steps: &str) -> Res<Vec<u8>> {
         out.push(Names::nr(&names.rooms, &game.scene().room)?);
     }
     Ok(out)
+}
+
+/// Steps that the emulator does not wait for: nothing happens in the game for them.
+fn quiet(step: &Step) -> bool {
+    match step {
+        Step::Wait(_) | Step::Shot(_) => true,
+        Step::Set { what, .. } => what == "language",
+        _ => false,
+    }
+}
+
+/// `set language`: the lines are read in that language from here on, as the flags let the player choose on the Amiga. The
+/// language of the files is `None` for the game, as on the PC.
+fn set_language_step(game: &mut Game, story: &Story, to: &str, nr: usize) -> Res<()> {
+    if !story.languages().iter().any(|code| code == to) {
+        return Err(format!("line {}: the story has no language `{to}`", nr + 1).into());
+    }
+    game.set_language((to != story.source_language()).then_some(to));
+    Ok(())
 }
 
 /// Where the hero is and what they carry.

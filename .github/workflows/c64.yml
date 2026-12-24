@@ -64,6 +64,8 @@ jobs:
           target/release/c64-pack --out /tmp/play/story.crt --orders /tmp/play/orders.txt --names /tmp/play/names.txt
           # The Christmas story (story/xmas): its own cartridge and walkthrough orders, with the pictures named in test/whole-xmas.txt.
           target/release/c64-pack --story ../story/xmas --out /tmp/play/xmas.crt --more test/whole-xmas.txt --orders /tmp/play/orders-xmas.txt
+          # The same cartridge, played in English: its orders take the steps of story/xmas/walkthrough.en.txt, and the language page picks English.
+          target/release/c64-pack --story ../story/xmas --out /tmp/play/xmas-en.crt --more test/whole-xmas-en.txt --walk ../story/xmas/walkthrough.en.txt --orders /tmp/play/orders-xmas-en.txt
       - uses: actions/upload-artifact@v4
         with: { name: c64, path: /tmp/play }
 
@@ -118,6 +120,13 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "c64-xmas-pictures-${{ matrix.tv }}", path: play/pictures-xmas, if-no-files-found: ignore }
+      - name: The whole Christmas story in English
+        run: |
+          cd play && timeout 900 python3 drive.py xmas.crt player.sym orders-xmas-en.txt pictures-xmas-en ${{ matrix.tv }} > told-xmas-en.txt 2>&1 && ok=0 || ok=$?
+          cat told-xmas-en.txt; python3 show.py told-xmas-en.txt; exit $ok
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "c64-xmas-en-pictures-${{ matrix.tv }}", path: play/pictures-xmas-en, if-no-files-found: ignore }
 
   # All sounds by the player itself, with both kinds of the sound chip, into files; nothing is played aloud.
   sounds:

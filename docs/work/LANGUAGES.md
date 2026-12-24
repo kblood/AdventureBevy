@@ -20,8 +20,8 @@ the code of a `lang/<code>.txt` file, and `warnings(story)` gives the same warni
 number in its own table, as it does for the source text today. A language is a second table indexed by the same numbers, where
 an empty entry means "use the source text". The keys themselves are not stored on the target.
 
-- **C64:** a text table per language in spare banks, switched in when the language is chosen. The rules and the 8 KB budget
-  do not change. The English table should be checked against the bank map the way `make.py` and `calls.py` check the rules.
+- **C64:** built, see docs/C64.md (Languages): each language's index of words in bank 6, its texts in the spare banks, chosen on
+  a page of flags. The rules and the 8 KB budget do not change.
 - **Amiga:** a text part per language, in the parts that the disk split already places. Disk 1 keeps the source language.
   The English table goes to a later disk, which the game asks for, or to the HDF.
 - **DOS:** `LANG_<code>.BIN` beside `WORDS.BIN`, loaded when the language is chosen. `STORY.BIN` stays the source.

@@ -1,6 +1,6 @@
 //! Words and letters.
 
-use crate::{Bytes, Res, Told, cart::Banks, look};
+use crate::{Bytes, Res, Told, cart::{Banks, Place}, look};
 use adv_contract::Story;
 use adv_view::{
     letters::{self, Face},
@@ -23,10 +23,13 @@ pub struct Made {
     /// By which a saved game knows its story.
     pub stamp: [u8; 4],
     pub title: Vec<u8>,
+    /// Where each text lies in the banks, by its number.
+    pub places: Vec<Place>,
 }
 
-pub fn make(story: &Story, packed: &Packed, banks: &mut Banks, told: &mut Told) -> Res<Made> {
-    let all: Vec<char> = (FIRST..127).map(char::from).chain(packed.codes.0.iter().copied()).collect();
+/// `codes`: the letters beyond ASCII, which are those of the story and of the translations (see `language.rs`).
+pub fn make(story: &Story, packed: &Packed, codes: &[char], banks: &mut Banks, told: &mut Told) -> Res<Made> {
+    let all: Vec<char> = (FIRST..127).map(char::from).chain(codes.iter().copied()).collect();
     let mut widths = vec![];
     let mut rows = vec![];
     for c in &all {
@@ -108,7 +111,8 @@ pub fn make(story: &Story, packed: &Packed, banks: &mut Banks, told: &mut Told) 
     packed.story.iter().chain(&packed.words).for_each(|b| stamp = (stamp ^ *b as u32).wrapping_mul(0x0100_0193));
     let mut title: Vec<u8> = story.title.chars().filter_map(|c| all.iter().position(|k| *k == c)).map(|n| n as u8 + FIRST).take(48).collect();
     title.push(0);
-    Ok(Made { index: index.0, letters: made.0, stamp: stamp.to_le_bytes(), title })
+    let places = places.iter().map(|&(bank, at)| Place { bank, at }).collect();
+    Ok(Made { index: index.0, letters: made.0, stamp: stamp.to_le_bytes(), title, places })
 }
 
 /// Into how many rows the player breaks it: see `write_text` in ui.c.

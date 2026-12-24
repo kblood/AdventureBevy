@@ -3,10 +3,12 @@
 
 pub mod cart;
 pub mod look;
+mod language;
 mod people;
 pub mod preview;
 mod rooms;
 mod sounds;
+pub mod walk;
 mod words;
 
 use adv_contract::Story;
@@ -57,6 +59,27 @@ impl Bytes {
     }
 }
 
+/// The story of a folder as the PC reads it: its `.adv` files, and the translations in `lang/` (docs/SCRIPT.md, Languages).
+pub fn read_story(folder: &Path) -> Res<adv_contract::Story> {
+    let mut files = vec![];
+    let read = |dir: &Path, ext: &str, prefix: &str, files: &mut Vec<(String, String)>| -> Res<()> {
+        for f in std::fs::read_dir(dir)? {
+            let path = f?.path();
+            if path.extension().is_some_and(|e| e == ext) {
+                let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                files.push((format!("{prefix}{name}"), std::fs::read_to_string(&path)?));
+            }
+        }
+        Ok(())
+    };
+    read(folder, "adv", "", &mut files)?;
+    if folder.join("lang").is_dir() {
+        read(&folder.join("lang"), "txt", "lang/", &mut files)?;
+    }
+    files.sort();
+    adv_script::parse(&files).map_err(|faults| faults.iter().map(|f| f.to_string()).collect::<Vec<_>>().join("\n").into())
+}
+
 /// The whole cartridge as a `.crt` file.
 pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
     let mut art = Art::new(assets);
@@ -71,9 +94,15 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
     if story.actors.len() > 8 {
         return Err("more than 8 people".into());
     }
+    // The letters of the translations come after those of the files, so that the letters of the files keep their numbers.
+    let mut codes = packed.codes.0.clone();
+    let plans = language::plan(story, &packed, &mut codes)?;
+    if plans.len() > 3 {
+        return Err("more than four languages on a C64".into());
+    }
 
     // The home bank: the tables that the player looks at all the time, and at its end where those are.
-    let words = words::make(story, &packed, &mut banks, &mut told)?;
+    let words = words::make(story, &packed, &codes, &mut banks, &mut told)?;
     let people = people::make(story, &packed.names, &mut art, &mut banks, &mut told, assets)?;
     let rooms = rooms::make(story, &packed.names, &mut art, &mut banks, &mut told)?;
     let sounds = sounds::make(&packed.names, assets, &mut banks, &mut told)?;
@@ -83,12 +112,34 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
         heads.w(cart::WINDOW + home.len() as u16);
         home.extend(table);
     }
-    if home.len() > cart::HALF - 64 {
-        return Err(format!("too many texts, people and rooms for a C64: their tables take {} bytes, {} are the most", home.len(), cart::HALF - 64).into());
+    // The language of the files first, then the others: where each one's index lies, and its code.
+    let mut langs = vec![(story.source_language().to_owned(), cart::WINDOW)];
+    for (code, index) in language::place(&plans, &words.places, &mut banks, &mut told)? {
+        if code.len() != 2 {
+            return Err(format!("the language `{code}` needs a code of two letters on a C64").into());
+        }
+        langs.push((code, cart::WINDOW + home.len() as u16));
+        home.extend(index);
+    }
+    if home.len() > cart::HALF - cart::HEADS {
+        return Err(format!("too many texts, people and rooms for a C64: their tables take {} bytes, {} are the most", home.len(), cart::HALF - cart::HEADS).into());
     }
     told.sizes.push(("tables".into(), home.len()));
-    home.resize(cart::HALF - 64, 0xff);
+    home.resize(cart::HALF - cart::HEADS, 0xff);
     heads.all(&words.stamp).all(&words.title);
+    if heads.0.len() > 64 {
+        return Err("the title of the story is too long for a C64".into());
+    }
+    heads.0.resize(64, 0);
+    heads.b(langs.len() as u8).0.resize(66, 0);
+    for (_, at) in &langs {
+        heads.w(*at);
+    }
+    heads.0.resize(74, 0);
+    for (code, _) in &langs {
+        heads.all(code.as_bytes());
+    }
+    heads.0.resize(cart::HEADS, 0);
     home.extend(&heads.0);
     banks.tables(&home);
     told.sizes.push(("banks used".into(), banks.used()));
