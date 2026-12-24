@@ -245,10 +245,11 @@ jobs:
           set -euo pipefail
           check="$RUNNER_TEMP/check"
           cd "$RUNNER_TEMP/user/AdventureBevy-linux"
-          printf 'shot linux-game\n' > "$check/game.txt"
+          # As story/first/shots.txt does: the game shows nothing for the first seconds (a black frame without the wait).
+          printf 'wait 4\nshot linux-game\n' > "$check/game.txt"
           timeout 300 ./start-game.sh --shots "$check/game.txt" --out "$check/game"
           test "$(stat -c %s "$check/game/linux-game.png")" -gt 20000
-          printf 'shot linux-built-game\n' > "$check/built.txt"
+          printf 'wait 4\nshot linux-built-game\n' > "$check/built.txt"
           set +e
           (cd "$check/editor/build/first-linux" && timeout 300 "./The Lamp at Gannet Point" --shots "$check/built.txt" --out "$check/built") > "$check/built.log" 2>&1
           code=$?
