@@ -12,7 +12,8 @@ under **Build**. No compiler is needed on the user's machine. Plan and status: [
 | Folder | `GANNET.EXE` (the player, made on GitHub, downloaded by the editor), `GANNET.DAT` (the packed story, pictures, words, sounds), `GANNET.SAV` (written by the game when saving) |
 | Machine | a **486 or better** (the target is a fast 486; the tests run DOSBox at cputype=486, and a 386 is not enough) with 4 MB and VGA; a DPMI host (see below); mouse driver (INT 33h) if there is one; Sound Blaster optional |
 | Picture | VGA Mode X, 320 x 240, 256 colours, square dots. Room: rows 0 to 179 (the Amiga's room size). Panel: rows 180 to 239 |
-| Controls | mouse and keys as on the PC (to be checked against the PC's controls when task 9 is done) |
+| Controls | mouse (INT 33h): left click a verb in the panel and then a thing in the room or the satchel (no verb: the default action on the thing); a click on empty room walks there; right click looks at a thing or clears a verb; a click ends a line being said. Keys: 1 to 4 choose a verb; Enter or space ends a line; Esc skips a locked scene, else clears a verb, else quits. F5 saves the game to GAME.SAV, F9 loads it (live play). No hover: the panel's sentence is the line being said, else the chosen verb |
+| Panel | rows 180 to 239: the sentence on the top line, the verbs in a column (the chosen one lit), the satchel in twelve cells by name. Not yet: icons, the arrows of a longer satchel, the held item, the sentence of a thing under the pointer |
 | Saves | the same bytes as the Amiga's saved game, one file |
 
 ## Packer (no compiler needed)
