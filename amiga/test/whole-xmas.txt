@@ -12,14 +12,14 @@ picture 04-square-aksel-speaks 20
 picture 05-square-the-box-is-empty 20
 @ choose Hvad nu?
 picture 06-square-talk-with-choices 20
-@ look snow_lantern
-picture 03-square-snow-lantern 20
 @ choose Farvel.
 picture 07-square-bare-tree 20
 @ expect ida in bakery and lund in bakery
 picture 08-bakery-lund-first-time 20
 @ choose Er der nyt fra bedstemor?
 picture 09-bakery-the-oven-is-out 20
+@ look snow_lantern
+picture 03-square-snow-lantern 20
 @ take snow_lantern
 picture 09b-square-the-candle 20
 @ use oven with candle
