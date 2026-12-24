@@ -12,7 +12,7 @@ actor aksel "Aksel Hald" {
   color "bcd6f2"
   default talk
   on talk { talk aksel }
-  on look { ida: "Grå frakke, flad kasket og et klembræt. Han ser ud, som om han selv har skrevet reglerne." }
+  on look { ida: "Brun frakke, flad kasket og et klembræt. Han ser ud, som om han selv har skrevet reglerne." }
   on take { ida: "Man tager ikke en vagt. Og han har nøglen." }
   on use { ida: "Han er ikke et værktøj. Han er hjælpsom, men han er ikke et værktøj." }
   on use with bun {
