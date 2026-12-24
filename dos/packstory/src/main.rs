@@ -8,6 +8,10 @@
 //! `ami_pack::orders` from the same steps, which the DOS player plays through the rules (dos/player).
 
 mod clicks;
+mod langs;
+#[allow(dead_code)]
+#[path = "../../shared/langs.rs"]
+mod langs_format;
 mod live;
 #[path = "../../shared/live_core.rs"]
 mod live_core;
@@ -20,6 +24,8 @@ use std::{error::Error, path::Path};
 const SEED: u64 = 1;
 /// The most bytes of LETTERS.BIN the player can load (its LETTERS_CAP in dos/player/src/lib.rs).
 const LETTERS_CAP: usize = 0x8000;
+/// The most bytes of LANGS.BIN the player can load (its LANGS_CAP in dos/player/src/lib.rs).
+const LANGS_CAP: usize = 0x30000;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().collect();
@@ -42,6 +48,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     std::fs::create_dir_all(out)?;
     std::fs::write(out.join("STORY.BIN"), &packed.story)?;
     std::fs::write(out.join("WORDS.BIN"), &packed.words)?;
+    // The languages of a story in more than one: the flags, and the words of each language after the first (LANGS.BIN). A story in
+    // one language has none; a file left from an earlier pack of this folder is removed.
+    let codes = story.languages();
+    if codes.len() > 1 {
+        let mut tables = vec![vec![]];
+        tables.extend(packed.translated.iter().map(|(_, bytes)| bytes.clone()));
+        let file = langs::write(&codes, &tables)?;
+        if file.len() > LANGS_CAP {
+            return Err(format!("the languages are {} bytes, the player has {LANGS_CAP} for them", file.len()).into());
+        }
+        std::fs::write(out.join("LANGS.BIN"), &file)?;
+        println!("languages {}: LANGS.BIN {} bytes", codes.join(" "), file.len());
+    } else {
+        let _ = std::fs::remove_file(out.join("LANGS.BIN"));
+    }
     // The live screen's data: the rooms, grounds and figures as the Amiga's pictures have them (see live.rs).
     let (parts, _) = ami_pack::make(&story, assets)?;
     println!("{}", live::write(&parts, packed.names.rooms.len(), packed.names.actors.len(), out)?);

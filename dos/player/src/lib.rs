@@ -12,10 +12,14 @@
 //! The offsets are the ones play.asm has too.
 #![no_std]
 
+#[path = "../../shared/langs.rs"]
+mod langs;
 #[path = "../../shared/live_core.rs"]
 mod live_core;
+mod page;
 mod panel;
 
+use ami_contract::letters::Letters;
 use ami_contract::scene::{Input, Scene, Thing};
 use ami_contract::story::{Story, Words};
 use ami_rules::{Game, LOOK};
@@ -56,6 +60,12 @@ const FIG_SLOTS: usize = 8;
 const LETTERS: usize = 0x1A0000;
 const LETTERS_CAP: usize = 0x8000;
 const PANEL_BUF: usize = 0x1B0000;
+/// LANGS.BIN (dos/shared/langs.rs; packed by dos/packstory with its LANGS_CAP): the flags and names of a story in more than one
+/// language, and the words of each language after the first. Past the panel's dots, below the Cache.
+const LANGS: usize = 0x1B8000;
+const LANGS_CAP: usize = 0x30000;
+const _: () = assert!(LANGS >= PANEL_BUF + panel::BYTES);
+const _: () = assert!(LANGS + LANGS_CAP <= CACHE);
 
 const REQ_LOAD: u32 = 1;
 const REQ_PRESENT: u32 = 2;
@@ -75,6 +85,7 @@ const UNKNOWN: u32 = 0xFFFF_FFFE;
 const W_ROOM: u32 = 1;
 const W_GROUND: u32 = 2;
 const W_LETTERS: u32 = 3;
+const W_LANGS: u32 = 5;
 /// The game saved in live play (`GAME.SAV`), read back by F9.
 const W_SAVE: u32 = 4;
 const SAVE_NAME: &[u8] = b"GAME.SAV";
@@ -177,6 +188,15 @@ pub struct Cache {
     pub fig_len: [u32; FIG_SLOTS],
     /// The verb chosen for the next click, plus one (0: none), as the Amiga's `verb` (choose_verb).
     pub verb: u32,
+    /// LANGS.BIN's length: UNKNOWN until asked for, 0 when the story is in one language.
+    pub langs_len: u32,
+    /// 1 once the game has begun (in the language picked, see `lang`).
+    pub started: u32,
+    /// The language the lines are read in: its place in the story's languages (0: the language of the files).
+    pub lang: u32,
+    /// The language the light is on at the page of flags, and 1 once the page is drawn.
+    pub pick: u32,
+    pub page: u32,
 }
 
 /// For the loader: `rules_panic` is 0x50 once a panic has happened, and `rules_line` is the line it was on. Both start nonzero so
@@ -940,6 +960,61 @@ unsafe fn finish(g: &Game<'static>, c: &Cache, mail: &mut Mail, live: &mut Live,
     live.req = REQ_DONE;
 }
 
+/// The words the lines are read in: those of the language picked (LANGS.BIN), else WORDS.BIN.
+///
+/// # Safety
+/// The block holds WORDS.BIN at the mailbox's offsets, and LANGS when `langs_len` says so.
+unsafe fn words_of(mail: &Mail, c: &Cache) -> Words<'static> {
+    if c.lang > 0 {
+        if let Some(words) = unsafe { langs_of(c) }.and_then(|l| l.words(c.lang as usize)) {
+            return Words(words);
+        }
+    }
+    Words(unsafe { bytes(mail.words as usize, mail.words_len as usize) })
+}
+
+/// The languages of the story, read from LANGS.BIN; None when the story is in one language (or the file is not one).
+///
+/// # Safety
+/// LANGS holds the file when `langs_len` is its length.
+unsafe fn langs_of(c: &Cache) -> Option<langs::Langs<'static>> {
+    if c.langs_len == 0 || c.langs_len == UNKNOWN {
+        return None;
+    }
+    langs::parse(unsafe { bytes(LANGS, c.langs_len as usize) })
+}
+
+/// The page of flags, composed into FRAME for the loader to show. The page is not a step of the orders, so its record (SCENE) is
+/// empty. Its letters are read only when they are there (`letters_len` is 0 for a missing file).
+///
+/// # Safety
+/// The window, frame and scene are the block's.
+unsafe fn draw_page(c: &Cache, file: &langs::Langs<'_>) {
+    let window = unsafe { bytes_mut(WINDOW, WIN_W * WIN_H) };
+    let n = if c.letters_len == UNKNOWN { 0 } else { c.letters_len as usize };
+    let letters = Letters(unsafe { bytes(LETTERS, n) });
+    let mut palette = [0u8; 768];
+    page::draw(file, c.pick as usize, &letters, window, &mut palette);
+    let frame = unsafe { bytes_mut(FRAME, FRAME_BYTES) };
+    planar(window, &palette, frame);
+    frame[..768].copy_from_slice(&palette);
+    unsafe { core::ptr::write_bytes(SCENE as *mut u8, 0, REC) };
+}
+
+/// The page's answer to the event the loader wrote, if there is one.
+///
+/// # Safety
+/// The loader writes EVENT (three dwords) before it sets `Live::ev`.
+unsafe fn page_event(c: &Cache, live: &mut Live, count: usize) -> page::Event {
+    if live.ev == 0 {
+        return page::Event::Idle;
+    }
+    live.ev = 0;
+    let at = EVENT as *const u32;
+    let (kind, a, b) = unsafe { (core::ptr::read_volatile(at), core::ptr::read_volatile(at.add(1)), core::ptr::read_volatile(at.add(2))) };
+    page::event(kind, a, b, c.pick as usize, count)
+}
+
 /// Called by the loader through `rules_far`, again and again (see the top of this file). Each call does one step of the protocol.
 ///
 /// # Safety
@@ -952,7 +1027,7 @@ pub unsafe extern "C" fn player_run() {
         let c = &mut *(CACHE as *mut Cache);
         let g = GAME as *mut Game<'static>;
         if c.magic != MAGIC {
-            // The first call: the game begins, and its first save is written.
+            // The first call: the cache is set up. The game begins once its language is known (below).
             core::ptr::write_bytes(c as *mut Cache as *mut u8, 0, core::mem::size_of::<Cache>());
             c.room = -1;
             c.ground_room = -1;
@@ -960,25 +1035,12 @@ pub unsafe extern "C" fn player_run() {
             c.room_len = UNKNOWN;
             c.ground_len = UNKNOWN;
             c.letters_len = UNKNOWN;
+            c.langs_len = UNKNOWN;
             for k in 0..FIG_SLOTS {
                 c.fig_id[k] = -1;
                 c.fig_len[k] = UNKNOWN;
             }
             core::ptr::write(g, Game::empty());
-            let story = Story(bytes(mail.story as usize, mail.story_len as usize));
-            let words = Words(bytes(mail.words as usize, mail.words_len as usize));
-            let seed = mail.seed_lo as u64 | (mail.seed_hi as u64) << 32;
-            (*g).begin(story, words, seed);
-            mail.save_len = (*g).save(bytes_mut(SAVE, SAVE_CAP)) as u32;
-            if mail.save_len == 0 {
-                mail.status = 5;
-                live.req = REQ_DONE;
-                return;
-            }
-            // Live play (no orders): the first screen is composed now; the loader waits for events after it.
-            if mail.orders_len == 0 {
-                c.pending = 1;
-            }
             c.magic = MAGIC;
         }
         // A file the loader has read for an earlier request.
@@ -988,10 +1050,11 @@ pub unsafe extern "C" fn player_run() {
                 W_ROOM => c.room_len = len,
                 W_GROUND => c.ground_len = len,
                 W_LETTERS => c.letters_len = len,
+                W_LANGS => c.langs_len = len,
                 W_SAVE => {
                     c.load_len = len;
                     let story = Story(bytes(mail.story as usize, mail.story_len as usize));
-                    let words = Words(bytes(mail.words as usize, mail.words_len as usize));
+                    let words = words_of(mail, c);
                     if len > 0 && (*g).load(story, words, bytes(SAVE, len as usize)) {
                         c.verb = 0;
                         c.loads += 1;
@@ -1004,8 +1067,62 @@ pub unsafe extern "C" fn player_run() {
         }
         let orders = bytes(mail.orders as usize, mail.orders_len as usize);
         let story = Story(bytes(mail.story as usize, mail.story_len as usize));
-        let words_now = Words(bytes(mail.words as usize, mail.words_len as usize));
         let verbs = story.verbs();
+        // The languages are asked for first; a missing LANGS.BIN is a story in one language.
+        if c.langs_len == UNKNOWN {
+            let mut name = [0u8; 16];
+            name[..9].copy_from_slice(b"LANGS.BIN");
+            request(live, c, W_LANGS, name, LANGS, LANGS_CAP);
+            return;
+        }
+        if c.started == 0 {
+            // Live play of a story in more than one language: the page of flags, until a language is picked. The orders have
+            // their language in the walkthrough, so they do not show the page.
+            if let Some(file) = langs_of(c).filter(|f| f.count > 1 && mail.orders_len == 0) {
+                if c.letters_len == UNKNOWN {
+                    let mut name = [0u8; 16];
+                    name[..11].copy_from_slice(b"LETTERS.BIN");
+                    request(live, c, W_LETTERS, name, LETTERS, LETTERS_CAP);
+                    return;
+                }
+                if c.page == 0 {
+                    c.page = 1;
+                    draw_page(c, &file);
+                    live.req = REQ_PRESENT;
+                    return;
+                }
+                match page_event(c, live, file.count) {
+                    page::Event::Pick(nr) => c.lang = nr as u32,
+                    page::Event::Move(nr) => {
+                        c.pick = nr as u32;
+                        draw_page(c, &file);
+                        live.req = REQ_PRESENT;
+                        return;
+                    }
+                    page::Event::Idle => {
+                        live.req = REQ_WAIT;
+                        return;
+                    }
+                }
+            }
+            // The game begins in the language picked (or the language of the files).
+            let seed = mail.seed_lo as u64 | (mail.seed_hi as u64) << 32;
+            let words = words_of(mail, c);
+            (*g).begin(story, words, seed);
+            mail.save_len = (*g).save(bytes_mut(SAVE, SAVE_CAP)) as u32;
+            if mail.save_len == 0 {
+                mail.status = 5;
+                live.req = REQ_DONE;
+                return;
+            }
+            // Live play (no orders): the first screen is composed now; the loader waits for events after it.
+            if mail.orders_len == 0 {
+                c.pending = 1;
+            }
+            c.started = 1;
+        }
+        let words_now = words_of(mail, c);
+        let flow_orders = mail.orders_len != 0;
         let status = loop {
             if c.pending != 0 {
                 match compose_step(&*g, c, live, &story, &words_now) {
@@ -1018,7 +1135,7 @@ pub unsafe extern "C" fn player_run() {
                     Err(s) => break s,
                 }
             }
-            let flow = if mail.orders_len == 0 { live_flow(&mut *g, c, live, verbs) } else { next_input(&mut *g, orders, c, mail, verbs) };
+            let flow = if !flow_orders { live_flow(&mut *g, c, live, verbs) } else { next_input(&mut *g, orders, c, mail, verbs) };
             match flow {
                 Flow::Stepped => c.pending = 1,
                 Flow::Finished(s) => break s,

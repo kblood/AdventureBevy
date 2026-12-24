@@ -24,7 +24,7 @@ pub const LINE: u8 = 33;
 pub const PALE: u8 = 35;
 pub const WARM: u8 = 36;
 /// The colours of the indices NIGHT..=WARM (34 is DIM, not drawn yet), as the Amiga's panel has them, 8 bits a gun.
-const RGB: [[u8; 3]; 5] = [[0x14, 0x12, 0x2a], [0x4a, 0x44, 0x70], [0xa0, 0x98, 0xb0], [0xe8, 0xe0, 0xd0], [0xff, 0xc8, 0x60]];
+pub const RGB: [[u8; 3]; 5] = [[0x14, 0x12, 0x2a], [0x4a, 0x44, 0x70], [0xa0, 0x98, 0xb0], [0xe8, 0xe0, 0xd0], [0xff, 0xc8, 0x60]];
 
 /// What a click on the panel is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,19 +86,19 @@ pub fn draw(scene: &Scene, story: &Story, words: &Words, verbs: u8, chosen: Opti
         (None, Some(v)) => (words.text(story.verb(v).0), WARM),
         (None, None) => (&[][..], WARM),
     };
-    text(buf, &letters, Face::Big, 4, 0, WIN_W as i32 - 4, sentence, ink);
+    text(buf, HIGH as i32, &letters, Face::Big, 4, 0, WIN_W as i32 - 4, sentence, ink);
     for n in 0..(verbs as usize).min(VERBS) {
         let r = verb_box(n);
         let on = chosen == Some(n as u8);
         fill(buf, r, if on { WARM } else { LINE });
         let line = Face::Small.line() as i32;
-        text(buf, &letters, Face::Small, r.x + 3, r.y + (r.h - line) / 2, r.x + r.w - 2, words.text(story.verb(n as u8).0), if on { NIGHT } else { PALE });
+        text(buf, HIGH as i32, &letters, Face::Small, r.x + 3, r.y + (r.h - line) / 2, r.x + r.w - 2, words.text(story.verb(n as u8).0), if on { NIGHT } else { PALE });
     }
     for k in 0..CELLS {
         let r = cell_box(k);
         fill(buf, r, LINE);
         if let Some(&nr) = scene.items.all().get(k) {
-            text(buf, &letters, Face::Small, r.x + 3, r.y, r.x + r.w - 2, words.text(story.item(nr).0), PALE);
+            text(buf, HIGH as i32, &letters, Face::Small, r.x + 3, r.y, r.x + r.w - 2, words.text(story.item(nr).0), PALE);
         }
     }
     // The palette: the panel's colours at NIGHT.., the rest black (the room's 0..31 are copied by `planar`, before this).
@@ -125,7 +125,8 @@ fn fill(buf: &mut [u8], r: Rect, ink: u8) {
 
 /// The text, its top line at `y` (the letters' top, below their ABOVE rows), from `x`, stopping before `right`. A letter is drawn
 /// only whole: the text is cut at the first that does not fit.
-fn text(buf: &mut [u8], letters: &Letters, face: Face, x: i32, y: i32, right: i32, bytes: &[u8], ink: u8) {
+/// The text on a buffer of `height` rows (WIN_W dots a row): the panel's `HIGH` rows, or the page's window.
+pub fn text(buf: &mut [u8], height: i32, letters: &Letters, face: Face, x: i32, y: i32, right: i32, bytes: &[u8], ink: u8) {
     let mut x = x;
     for &c in bytes {
         let (w, rows) = letters.letter(face, c);
@@ -134,7 +135,7 @@ fn text(buf: &mut [u8], letters: &Letters, face: Face, x: i32, y: i32, right: i3
         }
         for r in 0..ROWS {
             let py = y - ABOVE as i32 + r as i32;
-            if !(0..HIGH as i32).contains(&py) {
+            if !(0..height).contains(&py) {
                 continue;
             }
             for col in 0..w.min(8) {

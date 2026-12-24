@@ -216,6 +216,11 @@ jobs:
           test "$(stat -c %s ../../dos-run/PLAYER.BIN)" -le 122880
       - name: Pack the story, its words, the first save the host expects, and the walkthrough's orders
         run: cd dos/packstory && cargo run --release -q -- ../../story/first ../../assets ../../dos-run ../../story/first/walkthrough.txt
+      - name: Pack story/xmas too (two languages, LANGS.BIN), and check that only it has LANGS.BIN
+        run: |
+          cd dos/packstory && cargo run --release -q -- ../../story/xmas ../../assets ../../dos-xmas
+          test -s ../../dos-xmas/LANGS.BIN
+          test ! -e ../../dos-run/LANGS.BIN
       - name: Install NASM, DOSBox, the virtual screen with its screenshots, and xdotool (the live input)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox xvfb imagemagick xdotool
       - name: Assemble the loader
