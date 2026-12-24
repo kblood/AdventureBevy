@@ -48,9 +48,10 @@
         push dword [%2 + 4*k]           ; the arguments, the first at the lowest address, as the stubs expect
 %assign k k-1
 %endrep
-        mov ax, [sel_blk]
+        mov ax, [sel_blk]               ; DS, SS and ES share the block: rep movs/stos in the rules write through ES
         mov ds, ax
-        call far [es:%1]
+        mov es, ax
+        call far [cs:%1]                ; the far pointer is in the player's image, read through CS
         mov ax, [cs:sel_data]
         mov ds, ax
         mov es, ax
