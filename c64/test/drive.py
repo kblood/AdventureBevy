@@ -332,6 +332,8 @@ class Player:
             if thing >> 8 != 1 and not any(4 < x - self.left < 316 for x, _ in dots):
                 self.nearer(dots[0][0])
                 continue
+            # The verb is taken only while the hero stands: the orders have no calm after a click, so it may still be walking.
+            self.wait(lambda: not self.s.busy(), 3000, "the hero to stand before a verb")
             if verb and not item and self.byte("verb") != verb - 1:
                 self.press(1, 20, 172 + (verb - 1) * 8)
                 if self.byte("verb") != verb - 1:
