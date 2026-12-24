@@ -16,3 +16,8 @@ press "? Help"
 play plays-at-once
 press "Games"
 shot new-05-recent
+# The same new game for the Commodore 64 and the Amiga. A refusal ends the tour: the panel says why (the reason is in the log too).
+build c64
+shot new-06-built-c64
+build amiga
+shot new-07-built-amiga

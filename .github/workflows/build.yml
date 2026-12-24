@@ -53,6 +53,29 @@ jobs:
   web-player:
     concurrency: { group: "build-web-player-${{ github.run_id }}", cancel-in-progress: true }
     uses: ./.github/workflows/web-player.yml
+  # The programs of the two systems, one build each. The editor's Windows and Linux folders take them (beside the editor: windows-player,
+  # linux-player); the Windows release and the Linux package carry them. Per run, so that a push of another lane cannot cancel them.
+  player-linux:
+    concurrency: { group: "build-player-linux-${{ github.run_id }}", cancel-in-progress: true }
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libudev-dev libx11-dev libxkbcommon-dev
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: linux-package }
+      - run: cargo build --release --locked --message-format=short
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-player, path: target/release/AdventureBevy }
+  player-windows:
+    concurrency: { group: "build-player-windows-${{ github.run_id }}", cancel-in-progress: false }
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: windows-release }
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-player, path: target/release/AdventureBevy.exe }
   # Every error of the Bevy half as fast as possible.
   check:
     concurrency: { group: "build-check-${{ github.ref }}", cancel-in-progress: true }
@@ -91,17 +114,18 @@ jobs:
       - name: The editor
         if: always()
         run: |
-          chmod +x amiga-tools/ami-pack && mkdir -p test-results
+          chmod +x amiga-tools/ami-pack c64-tools/c64-pack && mkdir -p test-results
           timeout 300 ./target/release/AdventureBevy --edit story/first --shots story/first/edit.txt --out test-results
           # What the Build panel wrote: the PC folder, and the Amiga disks: one or more (first.adf, or first-1.adf, first-2.adf ...), each 880 KB (1760 sectors of 512 bytes, see amiga/contract/src/disk.rs).
           test -f "test-results/build/first-linux/The Lamp at Gannet Point" && test -f test-results/build/first-linux/built-by-the-editor.txt
           ls test-results/build/first*.adf
           for d in test-results/build/first*.adf; do test "$(stat -c %s "$d")" = 901120; done
-          timeout 200 ./target/release/AdventureBevy --edit --shots crates/adv-editor/tours/new.txt --out test-results/new
+          # The new game also built for the Commodore 64 and the Amiga (the tour stops, and says why, if one refuses it).
+          timeout 300 ./target/release/AdventureBevy --edit --shots crates/adv-editor/tours/new.txt --out test-results/new
+          ls -l test-results/new/build
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/people.txt --out test-results
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/logic.txt --out test-results
           python3 crates/adv-editor/tours/wav.py test-results/raw
-          chmod +x c64-tools/c64-pack
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/sounds.txt --out test-results/sounds
           # The cartridge for the Commodore 64: its header (the CRT format starts with this text) and banks of its own.
           ls test-results/sounds/build/first*.adf
@@ -135,21 +159,25 @@ jobs:
         with: { name: pictures, path: test-results, if-no-files-found: ignore }
   windows:
     concurrency: { group: "build-windows-${{ github.ref }}", cancel-in-progress: false }
-    needs: [amiga-tools, web-player]
+    needs: [amiga-tools, web-player, player-windows, player-linux]
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/try/editor'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: windows-release }
-      - run: cargo build --release --locked
+        with: { shared-key: windows-tools, workspaces: "amiga\nc64" }
       - shell: bash
         run: |
           (cd amiga && cargo build --release --locked -p ami-pack)
           (cd c64 && cargo build --release --locked -p c64-pack)
-          mkdir dist && cp target/release/AdventureBevy.exe dist/ && cp -r assets story LICENSE-* README.md docs/CREDITS.md docs/EDITOR.md dist/
+          mkdir dist && cp -r assets story LICENSE-* README.md docs/CREDITS.md docs/EDITOR.md dist/
           printf '@start "" "%%~dp0AdventureBevy.exe" --edit\r\n' > dist/Editor.cmd
           mkdir dist/c64-tools && cp c64/target/release/c64-pack.exe dist/c64-tools/
+      # The program for Windows (built by player-windows) and the one for Linux, which the editor's Linux folder takes.
+      - uses: actions/download-artifact@v4
+        with: { name: windows-player, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: linux-player, path: dist/linux-player }
       - uses: actions/download-artifact@v4
         with: { name: amiga-tools-linux, path: dist/amiga-tools }
       - shell: bash
@@ -167,7 +195,13 @@ jobs:
           status=0
           # 400 s was too close: one passing run needed 5 min 15 s for this tour alone.
           (cd dist && timeout 600 ./AdventureBevy.exe --edit story/first --shots story/first/edit.txt --out ../test-results) || { echo "edit tour: exit $?"; status=1; }
-          (cd dist && timeout 200 ./AdventureBevy.exe --edit --shots ../crates/adv-editor/tours/new.txt --out ../test-results) || { echo "new tour: exit $?"; status=1; }
+          (cd dist && timeout 300 ./AdventureBevy.exe --edit --shots ../crates/adv-editor/tours/new.txt --out ../test-results) || { echo "new tour: exit $?"; status=1; }
+          # The folders for both systems, from the players beside the editor: a Windows program (MZ) and a Linux one (ELF).
+          # The mark to run on Linux cannot be set on Windows: that is what the panel says, and the Linux package checks it.
+          (cd dist && timeout 200 ./AdventureBevy.exe --edit story/first --shots ../crates/adv-editor/tours/systems.txt --out ../test-results/systems) || { echo "systems tour: exit $?"; status=1; }
+          test "$(head -c 2 "test-results/systems/build/first-windows/The Lamp at Gannet Point.exe" 2>/dev/null)" = MZ || { echo "no Windows program"; status=1; }
+          test "$(head -c 4 "test-results/systems/build/first-linux/The Lamp at Gannet Point" 2>/dev/null)" = $'\x7fELF' || { echo "no Linux program"; status=1; }
+          test -f test-results/systems/build/first-linux/built-by-the-editor.txt || { echo "the Linux folder is incomplete"; status=1; }
           # What the Build panel wrote on Windows: the folder with the program, and the Amiga disks (one or more, 880 KB each).
           test -f "test-results/build/first-windows/The Lamp at Gannet Point.exe" && test -f test-results/build/first-windows/built-by-the-editor.txt || { echo "the Windows folder is incomplete"; status=1; }
           ls test-results/build/first*.adf 2>/dev/null || { echo "no Amiga disk was written"; status=1; }
@@ -183,15 +217,17 @@ jobs:
   # software-rendered, without a screen: the editor opens story/first and builds a PC folder, the game starts, and the built game starts.
   # No concurrency group: with one, a newer push's job replaces a queued one, and this package would never be made.
   linux-package:
-    needs: [amiga-tools, web-player]
+    needs: [amiga-tools, web-player, player-linux, player-windows]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libudev-dev libx11-dev libxkbcommon-dev mesa-vulkan-drivers
-      - uses: Swatinem/rust-cache@v2
-        with: { shared-key: linux-package }
-      - run: cargo build --release --locked --message-format=short
       - run: mkdir -p pkg/AdventureBevy-linux
+      # The program for Linux (AdventureBevy) and the one for Windows, beside it: the editor builds both folders from them.
+      - uses: actions/download-artifact@v4
+        with: { name: linux-player, path: pkg/AdventureBevy-linux }
+      - uses: actions/download-artifact@v4
+        with: { name: windows-player, path: pkg/AdventureBevy-linux/windows-player }
       - uses: actions/download-artifact@v4
         with: { name: amiga-tools-linux, path: pkg/AdventureBevy-linux/amiga-tools }
       - uses: actions/download-artifact@v4
@@ -203,7 +239,7 @@ jobs:
         run: |
           set -euo pipefail
           p=pkg/AdventureBevy-linux
-          cp target/release/AdventureBevy packaging/linux/start-game.sh packaging/linux/start-editor.sh packaging/linux/LAESMIG.md $p/
+          cp packaging/linux/start-game.sh packaging/linux/start-editor.sh packaging/linux/LAESMIG.md $p/
           cp LICENSE-MIT LICENSE-APACHE docs/CREDITS.md $p/
           mkdir -p $p/story $p/art/rooms/raw $p/tours
           cp -r story/first $p/story/
@@ -227,18 +263,25 @@ jobs:
           test "$(printf '%s\n' GLIBC_2.35 "$newest" | sort -V | tail -1)" = GLIBC_2.35
           ldd AdventureBevy | tee ldd.txt
           ! grep -q "not found" ldd.txt
-      - name: The editor opens story/first, and builds a PC folder from it
+      - name: The editor opens story/first, and builds the Linux and the Windows folders from it
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/user/AdventureBevy-linux"
           check="$RUNNER_TEMP/check"; rm -rf "$check" && mkdir -p "$check"
-          printf 'room shed\nshot linux-editor-shed\nbuild pc\nshot linux-editor-built\n' > "$check/editor.txt"
+          printf 'room shed\nshot linux-editor-shed\nbuild linux\nbuild windows\nshot linux-editor-built\n' > "$check/editor.txt"
           timeout 400 ./start-editor.sh --shots "$check/editor.txt" --out "$check/editor"
           test "$(stat -c %s "$check/editor/linux-editor-shed.png")" -gt 20000
           test "$(stat -c %s "$check/editor/linux-editor-built.png")" -gt 20000
+          # The Linux folder: a Linux program (ELF) that may run (the editor set the mark on Linux), and the licences.
           test -f "$check/editor/build/first-linux/The Lamp at Gannet Point"
+          test "$(head -c 4 "$check/editor/build/first-linux/The Lamp at Gannet Point")" = $'\x7fELF'
+          test -x "$check/editor/build/first-linux/The Lamp at Gannet Point"
           test -f "$check/editor/build/first-linux/built-by-the-editor.txt"
+          # The Windows folder, built on Linux from the program for Windows that the package carries: a Windows program (MZ).
+          test -f "$check/editor/build/first-windows/The Lamp at Gannet Point.exe"
+          test "$(head -c 2 "$check/editor/build/first-windows/The Lamp at Gannet Point.exe")" = MZ
+          test -f "$check/editor/build/first-windows/built-by-the-editor.txt"
           test -f my-game/story/first/walkthrough.txt
       - name: The game starts, and the game built by the editor starts
         shell: bash

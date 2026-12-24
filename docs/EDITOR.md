@@ -100,14 +100,25 @@ Makes a game to give away, as the story is now, into the folder named there.
 
 | Target | |
 |---|---|
-| Windows | a folder with the program, the story and its pictures. Give away the whole folder with its licence files. (On Linux: the same for Linux.) |
+| Windows | a folder with the program, the story and its pictures. Built on any system: the program for Windows comes beside the editor, in the folder `windows-player` (CI builds it; the Linux package carries it). Give away the whole folder with its licence files |
+| Linux | the same for Linux, from the folder `linux-player` (or the editor's own program on Linux). Built on any system. **Built on Windows, the program is not marked to run: on Linux, run `chmod +x` on it once, in its folder, before you start it.** The panel says so too |
 | Amiga | disk files (ADF, 880 KB each; one or more, as the story needs) for the A500 with 1 MB and the A1200. Flat rooms only. Needs the folder `amiga-tools` beside the program; it is in the Windows build. The A500 has 32 colours a room, and all must fit on 880 KB: the panel says what is wrong. A story that fits one disk gets one. When it needs more, the panel says that changing disks while the game runs is not yet proven: the split test of the Amiga lane still fails |
-| Commodore 64 | a cartridge (CRT for an EasyFlash). Flat rooms only, 16 colours. Needs the folder `c64-tools`, which is in the Windows build too. The panel says which things hide each other there |
+| Commodore 64 | a cartridge (CRT for an EasyFlash). Flat rooms only, 16 colours. Needs the folder `c64-tools`, which is in the Windows build too. The panel says which things hide each other there. It refuses the same story things as the Amiga, see below |
 | Web | a folder for any web server, also under a sub-address. Needs the folder `web-player` beside the program (CI builds it into the Windows build). Open the address in a browser with WebGL 2; serve it compressed, the player is large |
 | DOS | not ready: the DOS packer does not yet write a story, and the editor does not fetch the DOS player. The panel says so, and nothing is written |
 | Amiga hard disk (HDF) | not ready: the hard disk image still fails its emulator test in CI, so the panel says so and nothing is written |
 
-Each build's files are checked by CI (the `pictures` and `windows` jobs in `.github/workflows/build.yml`): each Amiga disk must be exactly 880 KB, the cartridge must begin with the text `C64 CARTRIDGE`, and the folders must have their program. Other checks, such as the game playing to its end, are in the same jobs.
+Each build's files are checked by CI (the `pictures`, `windows` and `linux-package` jobs in `.github/workflows/build.yml`): each Amiga disk must be exactly 880 KB, the cartridge must begin with the text `C64 CARTRIDGE`, the Linux program must begin with `ELF` and be marked to run, the Windows program must begin with `MZ`, and the folders must have their program. The Linux package checks both folders from a Linux editor; the Windows build checks the Linux folder from a Windows editor (there the mark to run cannot be checked). Other checks, such as the game playing to its end, are in the same jobs.
+
+**What a story may not have, for the Amiga and the Commodore 64.** The same check runs for both (`amiga/pack/src/story.rs`); the cartridge has its own limits on top. These are refused:
+- the first verb must be `look` and the second `use`; at most 4 verbs;
+- at most 32 items and 64 objects;
+- a room in space (3D): `room X is one in space, the Amiga knows only dots` (checked: `story/space` is refused by both packers; `story/first` is not);
+- at most 4 people besides the hero in one room; at most 16 options in one talk;
+- `+` on texts: `texts can not be put together on the Amiga`;
+- the Commodore 64 also: at most 8 people, the story's rules and the texts, people and rooms must fit its banks, at most 32 changes to a room's picture, and a room may not have too many layers that cover much of it.
+
+Some of these messages are hard to read, and the editor shows them as the packers word them: `the Amiga knows only dots` (it says Amiga for a cartridge too), `... is too far away` (no limit given), `a text of N letters is too long` (no limit given), `more than 8 people` (no count given). Those texts belong to the Amiga and the Commodore 64 lanes.
 
 Your own sounds go along everywhere. The Amiga gets smaller copies: a sound may take 12 seconds there, music 16; what is longer is
 reported and stops the build. The C64's chip plays its own version of each, so they sound different.

@@ -24,7 +24,7 @@ Den første gang laver editoren en kopi af `story/` og `assets/` i mappen `my-ga
 
 I editoren kan du bygge spillet under **Build**. Resultatet ligger i `my-game/build/`:
 
-- **Windows** og **Linux**: en mappe med programmet og historien.
+- **Windows** og **Linux**: en mappe med programmet og historien. Begge kan bygges, uanset hvilket system editoren kører på. Programmet til Windows ligger i mappen `windows-player/`. Bygger du Linux-mappen fra en Windows-maskine, er programmet ikke markeret som kørbart: kør `chmod +x` på det i mappen, før du starter det.
 - **Amiga**: diskfiler (ADF). Værktøjet ligger i mappen `amiga-tools/`. Hvis historien ikke kan være på én disk, bliver den på flere; at skifte disk, mens spillet kører, er endnu ikke bevist.
 - **Commodore 64**: et kassettebillede (CRT). Værktøjet ligger i mappen `c64-tools/`.
 - **Web**: en mappe til en webserver. Spilleren ligger i mappen `web-player/`.
