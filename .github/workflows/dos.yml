@@ -318,6 +318,11 @@ jobs:
           # no window manager: the key goes to the focused window, so DOSBox is focused again right before it
           xdotool windowfocus --sync "$WIN" || true
           sleep 1
+          # F5 saves the game (the loader writes GAME.SAV), F9 reads it back and the saved screen is shown again
+          xdotool key F5
+          sleep 3
+          xdotool key F9
+          sleep 3
           # Esc clears a chosen verb first and quits when none is chosen: the second one is the quit
           xdotool key Escape
           sleep 2
@@ -337,7 +342,11 @@ jobs:
           grep -qx 'copy bad 0' dos-live/RESULT.TXT
           grep -qx 'vga bad 0' dos-live/RESULT.TXT
           test "$(sed -n 's/^steps //p' dos-live/RESULT.TXT)" -ge 1
-          echo "live: $(sed -n 's/^steps //p' dos-live/RESULT.TXT) steps from the mouse and the key"
+          # the save (F5) was written by the loader, and the load (F9) read it back and took it
+          test -s dos-live/GAME.SAV
+          grep -qx 'saved 1' dos-live/RESULT.TXT
+          grep -qx 'loaded 1' dos-live/RESULT.TXT
+          echo "live: $(sed -n 's/^steps //p' dos-live/RESULT.TXT) steps from the mouse and the key, saved and loaded"
       - name: Check the shipped host, licence, credit and launch file, then take the host out of the folder
         # The host and its licence are not in the artifact (docs/work/DOS.md): they are removed after the check.
         run: |

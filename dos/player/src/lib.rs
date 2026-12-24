@@ -62,6 +62,8 @@ const REQ_PRESENT: u32 = 2;
 const REQ_DONE: u32 = 3;
 /// The player has no input to act on: the loader waits for a mouse or keyboard event (EVENT), then calls again.
 const REQ_WAIT: u32 = 4;
+/// The player asks the loader to write a file (its name at NAME, the bytes at LIVE.dest, LIVE.cap long).
+const REQ_WRITE: u32 = 5;
 /// The kinds of a live event (EVENT_KIND): a left click, a right click, a key (its PC scan code in `a`).
 const EV_CLICK: u32 = 1;
 const EV_RCLICK: u32 = 2;
@@ -73,6 +75,12 @@ const UNKNOWN: u32 = 0xFFFF_FFFE;
 const W_ROOM: u32 = 1;
 const W_GROUND: u32 = 2;
 const W_LETTERS: u32 = 3;
+/// The game saved in live play (`GAME.SAV`), read back by F9.
+const W_SAVE: u32 = 4;
+const SAVE_NAME: &[u8] = b"GAME.SAV";
+/// The keys of live play (PC scan codes): F5 saves the game, F9 loads it.
+const KEY_SAVE: u8 = 0x3F;
+const KEY_LOAD: u8 = 0x43;
 const W_FIG: u32 = 16;
 /// Marks a Cache that has begun ('LIVE').
 const MAGIC: u32 = 0x4C49_5645;
@@ -151,6 +159,9 @@ pub struct Cache {
     pub ground_len: u32,
     /// The panel's letters (LETTERS.BIN): their length, UNKNOWN until loaded, 0 when missing.
     pub letters_len: u32,
+    /// Live play: the saves (F5) asked for, and the loads (F9) that worked.
+    pub saves: u32,
+    pub loads: u32,
     pub fig_id: [i32; FIG_SLOTS],
     pub fig_len: [u32; FIG_SLOTS],
     /// The verb chosen for the next click, plus one (0: none), as the Amiga's `verb` (choose_verb).
@@ -327,6 +338,8 @@ enum Flow {
     Finished(u32),
     /// Live play only: nothing to do until the next event.
     Idle,
+    /// Live play only: a request is left for the loader (a file to write or read); the player is called again after it.
+    Asked,
 }
 
 /// What a left click in the room does, as the Amiga's `click` does it with no thing in hand. The room is the dots above the
@@ -471,12 +484,50 @@ unsafe fn live_flow(g: &mut Game<'static>, c: &mut Cache, live: &mut Live, verbs
         EV_KEY => Ev::Key(a as u8),
         _ => return Flow::Idle,
     };
+    match ev {
+        Ev::Key(KEY_SAVE) => return unsafe { save_game(g, c, live) },
+        Ev::Key(KEY_LOAD) => return unsafe { load_game(c, live) },
+        _ => {}
+    }
     match apply(g, c, verbs, ev) {
         Ok(Did::Input) => Flow::Stepped,
         Ok(Did::Quit) => Flow::Finished(0),
         Ok(Did::Nothing) | Err(1) => Flow::Idle,
         Err(s) => Flow::Finished(s),
     }
+}
+
+/// F5 (live play): the game is saved in the block's save area, and the loader writes it as GAME.SAV (REQ_WRITE). The player is
+/// called again after that and waits for the next event.
+///
+/// # Safety
+/// The save area and NAME are the block's; the loader writes GAME.SAV from them when it sees REQ_WRITE.
+unsafe fn save_game(g: &mut Game<'static>, c: &mut Cache, live: &mut Live) -> Flow {
+    let n = g.save(unsafe { bytes_mut(SAVE, SAVE_CAP) });
+    if n == 0 {
+        return Flow::Idle;
+    }
+    let mut name = [0u8; 16];
+    name[..SAVE_NAME.len()].copy_from_slice(SAVE_NAME);
+    for (i, b) in name.iter().enumerate() {
+        unsafe { core::ptr::write_volatile((NAME + i) as *mut u8, *b) };
+    }
+    live.dest = SAVE as u32;
+    live.cap = n as u32;
+    live.req = REQ_WRITE;
+    c.saves += 1;
+    Flow::Asked
+}
+
+/// F9 (live play): GAME.SAV is read into the save area (W_SAVE); the next call loads it, if it is there and is a save of this story.
+///
+/// # Safety
+/// The save area and NAME are the block's.
+unsafe fn load_game(c: &mut Cache, live: &mut Live) -> Flow {
+    let mut name = [0u8; 16];
+    name[..SAVE_NAME.len()].copy_from_slice(SAVE_NAME);
+    unsafe { request(live, c, W_SAVE, name, SAVE, SAVE_CAP) };
+    Flow::Asked
 }
 
 /// Runs the orders from the cursor up to the next input the game accepts. Returns when one has been given, or when the orders
@@ -846,6 +897,8 @@ unsafe fn finish(g: &Game<'static>, c: &Cache, mail: &mut Mail, live: &mut Live,
     out.line("copy bad ", copy_bad as i64);
     out.line("vga bad ", vga_bad as i64);
     out.line("letters ", c.letters_len as i64);
+    out.line("saved ", c.saves as i64);
+    out.line("loaded ", c.loads as i64);
     out.line("room ", scene.room as i64);
     out.line("ended ", scene.ended as i64);
     if mail.line != 0 {
@@ -903,6 +956,15 @@ pub unsafe extern "C" fn player_run() {
                 W_ROOM => c.room_len = len,
                 W_GROUND => c.ground_len = len,
                 W_LETTERS => c.letters_len = len,
+                W_SAVE => {
+                    let story = Story(bytes(mail.story as usize, mail.story_len as usize));
+                    let words = Words(bytes(mail.words as usize, mail.words_len as usize));
+                    if len > 0 && (*g).load(story, words, bytes(SAVE, len as usize)) {
+                        c.verb = 0;
+                        c.loads += 1;
+                        c.pending = 1;
+                    }
+                }
                 w => c.fig_len[(w - W_FIG) as usize] = len,
             }
             c.wait = 0;
@@ -927,6 +989,7 @@ pub unsafe extern "C" fn player_run() {
             match flow {
                 Flow::Stepped => c.pending = 1,
                 Flow::Finished(s) => break s,
+                Flow::Asked => return,
                 Flow::Idle => {
                     live.req = REQ_WAIT;
                     return;

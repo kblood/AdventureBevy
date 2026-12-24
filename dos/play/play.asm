@@ -8,6 +8,7 @@
 ;   1 LOAD     a file: its name at NAME_OFF, read to LIVE_OFF+4 (the most LIVE_OFF+8 bytes); LIVE_OFF+12 gets its length,
 ;              or 0xFFFFFFFF if it is not there
 ;   2 PRESENT  a screen: the frame at FRAME_OFF is shown, and its record (SCENE_OFF) is appended to SCENE.BIN
+;   5 WRITE    a file: its name at NAME_OFF, written from LIVE_OFF+4 (LIVE_OFF+8 bytes); the save of live play (GAME.SAV)
 ;   3 DONE     the orders are over: SAVE.BIN (the first save) and RESULT.TXT (status, steps, checks, room, ended; the line that failed)
 ; The player's code and data have selectors based at the block, so every address in the image is an offset from the block.
 ;
@@ -590,6 +591,8 @@ pm_step:
         je pm_report
         cmp ebx, 4
         je req_wait
+        cmp ebx, 5
+        je req_write
         mov al, 'Z'                     ; a request the loader does not know
         call mark
         mov ax, 0x4C08
@@ -739,6 +742,31 @@ req_load:
         mov [es:LIVE_OFF+12], eax
         mov ax, [sel_data]
         mov es, ax
+        jmp pm_step
+
+; req_write: the player asked to write a file (the save, in live play): its name is copied from the block as req_load copies it; the
+; bytes are the block's, from LIVE_OFF+4 (the most LIVE_OFF+8 of them). A file that cannot be written is a write failure.
+req_write:
+        mov ax, [sel_blk]
+        push ds
+        mov ds, ax
+        mov esi, NAME_OFF
+        mov edi, live_name
+        mov ecx, 16
+        rep movsb
+        pop ds
+        mov ax, [sel_blk]
+        mov es, ax
+        mov eax, [es:LIVE_OFF+4]
+        mov [dmp_off], eax
+        mov eax, [es:LIVE_OFF+8]
+        mov [dmp_len], eax
+        mov ax, [sel_data]
+        mov es, ax
+        mov dword [dmp_name], live_name
+        call write_block
+        cmp byte [cf_flag], 0
+        jne pm_write_fail
         jmp pm_step
 
 ; req_present: the player's screen. The frame is copied from the block to the screen buffer, shown (present), and the record of
