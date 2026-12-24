@@ -204,6 +204,8 @@ jobs:
           cat ../../dos-host/RULES.INC
       - name: Pack the story for the player, and the first save the host expects
         run: cd dos/packstory && cargo run --release -q -- ../../story/first ../../assets ../../dos-run
+      - name: Install NASM and DOSBox
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: Assemble the player
         run: nasm -f bin -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
       - name: Fetch CWSDPMI for this test only
@@ -212,8 +214,6 @@ jobs:
           python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           ls -l dos-run
-      - name: Install DOSBox
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq dosbox
       - name: Run the player in DOSBox, without window or sound
         # CWSDPMI refuses a CPU below a 386 and needs XMS; the batch file has no redirects (they stop DOSBox's batch, docs/work/DOS.md).
         # DOSBox 0.74 does not quit after the batch, so the timeout ends it; the verdict is the files: STAGE.TXT must end with D.
