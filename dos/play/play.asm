@@ -324,11 +324,11 @@ pm32_entry:
         ja .load_fail
 
         ; the save, from the block to the chunk buffer, then to SAVE.BIN
+        mov ecx, [save_len]             ; read it while DS is still the data selector (it is a variable)
         mov ax, [sel_blk]
         mov ds, ax
         mov esi, SAVE_OFF
         mov edi, chunk_buf
-        mov ecx, [save_len]
 .savecopy:                       ; a byte loop, not rep movsb: the save is copied to chunk_buf for SAVE.BIN
         test ecx, ecx
         jz .savecopied
