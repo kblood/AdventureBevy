@@ -18,6 +18,8 @@ use std::{error::Error, path::Path};
 
 /// The chance seed of the first game. The player begins with this seed too (`SEED_LO` in dos/play/play.asm).
 const SEED: u64 = 1;
+/// The most bytes of LETTERS.BIN the player can load (its LETTERS_CAP in dos/player/src/lib.rs).
+const LETTERS_CAP: usize = 0x8000;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().collect();
@@ -43,6 +45,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The live screen's data: the rooms, grounds and figures as the Amiga's pictures have them (see live.rs).
     let (parts, _) = ami_pack::make(&story, assets)?;
     println!("{}", live::write(&parts, packed.names.rooms.len(), packed.names.actors.len(), out)?);
+    // The panel's letters: the Amiga's own blob (ami_pack's panel), which the player reads as LETTERS.BIN (dos/player/src/panel.rs).
+    let letters = parts.iter().find(|p| matches!(p.kind, ami_contract::disk::Kind::Letters)).ok_or("the parts have no letters")?;
+    if letters.bytes.len() > LETTERS_CAP {
+        return Err(format!("the letters are {} bytes, the player has {LETTERS_CAP} for them", letters.bytes.len()).into());
+    }
+    std::fs::write(out.join("LETTERS.BIN"), &letters.bytes)?;
     if let Some(walkthrough) = args.get(4) {
         let steps = std::fs::read_to_string(walkthrough)?;
         let orders = ami_pack::orders::orders(&story, &packed.names, &steps, "")?;

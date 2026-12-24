@@ -14,6 +14,7 @@
 
 #[path = "../../shared/live_core.rs"]
 mod live_core;
+mod panel;
 
 use ami_contract::scene::{Input, Scene, Thing};
 use ami_contract::story::{Story, Words};
@@ -51,6 +52,10 @@ const ROOM_CAP: usize = 0x18000;
 const FIG: usize = 0x9E000;
 const FIG_CAP: usize = 0x20000;
 const FIG_SLOTS: usize = 8;
+/// The panel's letters (LETTERS.BIN, from the Amiga's panel) and the panel's dots (panel.rs), past the figures and before the Cache.
+const LETTERS: usize = 0x1A0000;
+const LETTERS_CAP: usize = 0x8000;
+const PANEL_BUF: usize = 0x1B0000;
 
 const REQ_LOAD: u32 = 1;
 const REQ_PRESENT: u32 = 2;
@@ -67,6 +72,7 @@ const UNKNOWN: u32 = 0xFFFF_FFFE;
 /// What a load is for (`Cache::wait`): the room, the ground, or figure slot k (W_FIG + k).
 const W_ROOM: u32 = 1;
 const W_GROUND: u32 = 2;
+const W_LETTERS: u32 = 3;
 const W_FIG: u32 = 16;
 /// Marks a Cache that has begun ('LIVE').
 const MAGIC: u32 = 0x4C49_5645;
@@ -143,6 +149,8 @@ pub struct Cache {
     pub ground_room: i32,
     pub ground: i32,
     pub ground_len: u32,
+    /// The panel's letters (LETTERS.BIN): their length, UNKNOWN until loaded, 0 when missing.
+    pub letters_len: u32,
     pub fig_id: [i32; FIG_SLOTS],
     pub fig_len: [u32; FIG_SLOTS],
     /// The verb chosen for the next click, plus one (0: none), as the Amiga's `verb` (choose_verb).
@@ -356,6 +364,46 @@ fn pick_verb(c: &mut Cache, scene: &Scene, verbs: u8, n: i64) {
     }
 }
 
+/// A left click on the panel (below the room): a line being said ends; a verb is chosen (or unchosen, as in the room); an item in
+/// the satchel is acted on, with the verb chosen if there is one. Nothing else on the panel does anything.
+fn panel_click(c: &mut Cache, scene: &Scene, verbs: u8, verb: Option<u8>, x: i16, y: i16) -> (Option<Input>, bool) {
+    if !scene.saying.all().is_empty() {
+        return (Some(Input::NextLine), false);
+    }
+    if scene.ended || scene.locked || !scene.choices.all().is_empty() {
+        return (None, false);
+    }
+    match panel::hit(x, y) {
+        panel::Hit::Verb(n) => {
+            pick_verb(c, scene, verbs, n as i64);
+            (None, false)
+        }
+        panel::Hit::Cell(k) => match scene.items.all().get(k as usize) {
+            Some(&nr) => (Some(Input::Act { verb, target: Thing::item(nr), with: None }), true),
+            None => (None, false),
+        },
+        panel::Hit::Nothing => (None, false),
+    }
+}
+
+/// A right click on the panel: clears a verb; a line being said ends; on an item of the satchel it looks at it, unless the scene is
+/// locked.
+fn panel_rclick(scene: &Scene, verb: Option<u8>, x: i16, y: i16) -> (Option<Input>, bool) {
+    if verb.is_some() {
+        return (None, true);
+    }
+    if !scene.saying.all().is_empty() {
+        return (Some(Input::NextLine), false);
+    }
+    match panel::hit(x, y) {
+        panel::Hit::Cell(k) if !scene.locked => match scene.items.all().get(k as usize) {
+            Some(&nr) => (Some(Input::Act { verb: Some(LOOK), target: Thing::item(nr), with: None }), false),
+            None => (None, false),
+        },
+        _ => (None, false),
+    }
+}
+
 /// What an event did: an input was given; nothing was (the game did not act, or there was nothing to do); or the player should
 /// end (Esc with no verb chosen, and no skip, in a live game).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -381,6 +429,8 @@ fn apply(g: &mut Game<'static>, c: &mut Cache, verbs: u8, ev: Ev) -> Result<Did,
     g.scene(&mut scene);
     let verb = if c.verb == 0 { None } else { Some((c.verb - 1) as u8) };
     let (input, clear) = match ev {
+        Ev::Click(x, y) if y >= WIN_H as i16 => panel_click(c, &scene, verbs, verb, x, y),
+        Ev::RClick(x, y) if y >= WIN_H as i16 => panel_rclick(&scene, verb, x, y),
         Ev::Click(x, y) => click(g, &scene, verb, x, y),
         Ev::RClick(x, y) => rclick(g, &scene, verb, x, y),
         Ev::Key(scan) => match scan {
@@ -656,7 +706,7 @@ unsafe fn request(live: &mut Live, c: &mut Cache, wait: u32, name: [u8; 16], des
 ///
 /// # Safety
 /// The block offsets are the loader's, and the story's files are there when asked for.
-unsafe fn compose_step(g: &Game<'static>, c: &mut Cache, live: &mut Live) -> Result<bool, u32> {
+unsafe fn compose_step(g: &Game<'static>, c: &mut Cache, live: &mut Live, story: &Story, words: &Words) -> Result<bool, u32> {
     let mut scene = Scene::new();
     g.scene(&mut scene);
     let mut rec = Rec::new();
@@ -730,6 +780,14 @@ unsafe fn compose_step(g: &Game<'static>, c: &mut Cache, live: &mut Live) -> Res
         }
     }
 
+    // The panel's letters: asked for once (a missing file leaves the panel without its text).
+    if c.letters_len == UNKNOWN {
+        let mut name = [0u8; 16];
+        name[..11].copy_from_slice(b"LETTERS.BIN");
+        unsafe { request(live, c, W_LETTERS, name, LETTERS, LETTERS_CAP) };
+        return Ok(false);
+    }
+
     // All files are here: compose the window, its hash, the record and the Mode X frame.
     let ground = unsafe { bytes(GROUND, c.ground_len as usize) };
     let mut figs: [(u8, &[u8]); FIG_SLOTS] = [(0u8, &[] as &[u8]); FIG_SLOTS];
@@ -747,6 +805,19 @@ unsafe fn compose_step(g: &Game<'static>, c: &mut Cache, live: &mut Live) -> Res
     unsafe {
         rec.write(bytes_mut(SCENE, REC));
         planar(window, room_file.palette(palette), bytes_mut(FRAME, FRAME_BYTES));
+        if c.letters_len > 0 {
+            let chosen = if c.verb == 0 { None } else { Some((c.verb - 1) as u8) };
+            panel::draw(
+                &scene,
+                story,
+                words,
+                story.verbs(),
+                chosen,
+                bytes(LETTERS, c.letters_len as usize),
+                bytes_mut(PANEL_BUF, panel::BYTES),
+                bytes_mut(FRAME, FRAME_BYTES),
+            );
+        }
     }
     Ok(true)
 }
@@ -774,6 +845,7 @@ unsafe fn finish(g: &Game<'static>, c: &Cache, mail: &mut Mail, live: &mut Live,
     let (copy_bad, vga_bad) = unsafe { (core::ptr::read_volatile(diag), core::ptr::read_volatile(diag.add(1))) };
     out.line("copy bad ", copy_bad as i64);
     out.line("vga bad ", vga_bad as i64);
+    out.line("letters ", c.letters_len as i64);
     out.line("room ", scene.room as i64);
     out.line("ended ", scene.ended as i64);
     if mail.line != 0 {
@@ -802,6 +874,7 @@ pub unsafe extern "C" fn player_run() {
             c.ground = -1;
             c.room_len = UNKNOWN;
             c.ground_len = UNKNOWN;
+            c.letters_len = UNKNOWN;
             for k in 0..FIG_SLOTS {
                 c.fig_id[k] = -1;
                 c.fig_len[k] = UNKNOWN;
@@ -829,15 +902,18 @@ pub unsafe extern "C" fn player_run() {
             match c.wait {
                 W_ROOM => c.room_len = len,
                 W_GROUND => c.ground_len = len,
+                W_LETTERS => c.letters_len = len,
                 w => c.fig_len[(w - W_FIG) as usize] = len,
             }
             c.wait = 0;
         }
         let orders = bytes(mail.orders as usize, mail.orders_len as usize);
-        let verbs = Story(bytes(mail.story as usize, mail.story_len as usize)).verbs();
+        let story = Story(bytes(mail.story as usize, mail.story_len as usize));
+        let words_now = Words(bytes(mail.words as usize, mail.words_len as usize));
+        let verbs = story.verbs();
         let status = loop {
             if c.pending != 0 {
-                match compose_step(&*g, c, live) {
+                match compose_step(&*g, c, live, &story, &words_now) {
                     Ok(true) => {
                         c.pending = 0;
                         live.req = REQ_PRESENT;

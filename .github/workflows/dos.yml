@@ -255,6 +255,8 @@ jobs:
           test "$(cat dos-run/STAGE.TXT)" = D
           grep -qx 'status 0' dos-run/RESULT.TXT
           grep -qx 'ended 1' dos-run/RESULT.TXT
+          # The panel's letters were loaded (LETTERS.BIN, shipped beside the game): the panel has its text on every screen.
+          grep -Eqx 'letters [1-9][0-9]*' dos-run/RESULT.TXT
           steps=$(sed -n 's/^steps //p' dos-run/RESULT.TXT)
           # one record of REC (256) bytes for each step: one screen a step
           test "$(stat -c %s dos-run/SCENE.BIN)" = "$((steps * 256))"
