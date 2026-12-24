@@ -1,0 +1,3 @@
+# The DOS player runs on a 486-class CPU (CI runs DOSBox with cputype=386): build the rules without SSE or CMOV.
+[target.i686-unknown-linux-gnu]
+rustflags = ["-C", "target-cpu=i486"]
