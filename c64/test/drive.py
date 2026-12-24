@@ -451,10 +451,6 @@ def main():
     try:
         come_up(vice, at)
         p = Player(vice, at, out)
-        if p.byte("page") == 7:
-            # The first row is the language of the files (the xmas story's Danish); the title page follows it.
-            p.row(208)
-            p.wait(lambda: p.byte("page") == 1, 600, "the title page after the language")
         for nr, line in enumerate(orders.read_text().splitlines(), 1):
             if line and not line.startswith("#"):
                 p.order(line)
