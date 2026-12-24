@@ -89,6 +89,12 @@ start:
         jc nohost
         mov es, ax                      ; the host's data block is in ES for the switch
 .no_data:
+        ; the block for the rules: 256 KB of DOS memory (4000h paragraphs), so its linear address is its segment times 16
+        mov bx, BLK_SIZE >> 4
+        mov ah, 0x48
+        int 0x21
+        jc block_fail
+        mov [blk_seg], ax
         ; the three files, opened in real mode: their handles stay valid for the calls through 0301h
         mov ax, 0x3D00
         mov dx, name_rules
@@ -109,6 +115,13 @@ start:
         mov ax, 1
         call far [entry_off]            ; to protected mode, and back here
         jmp pm16
+
+block_fail:
+        mov dx, msg_block
+        mov ah, 0x09
+        int 0x21
+        mov ax, 0x4C04
+        int 0x21
 
 nohost:
         mov dx, msg_nohost
@@ -167,15 +180,8 @@ pm32_entry:
         call mark
 
         ; the block: BX:CX = its size, BX:CX back = its linear address
-        mov ax, 0x0501
-        mov ebx, BLK_SIZE >> 16
-        mov ecx, BLK_SIZE & 0xFFFF
-        int 0x31
-        jc .alloc_fail
-        movzx eax, bx
-        shl eax, 16
-        movzx ecx, cx
-        or eax, ecx
+        movzx eax, word [blk_seg]
+        shl eax, 4
         mov [blk_lin], eax
         mov al, 'K'                     ; the block is allocated
         call mark
@@ -407,6 +413,7 @@ sel_data:   dw 0
 sel_blk:    dw 0
 sel_rcode:  dw 0
 blk_lin:    dd 0
+blk_seg:    dw 0
 pm_ptr:     dd pm32_entry
             dw 0
 fp_init:    dd rules_init
@@ -432,6 +439,7 @@ save_len:   dd 0
 mark_char:  db '?'
 msg_nohost: db 'No DPMI host: load CWSDPMI first (CWSDPMI.EXE -p)', 13, 10, '$'
 msg_open:   db 'Could not open RULES.BIN, STORY.BIN or WORDS.BIN', 13, 10, '$'
+msg_block:  db 'No 256 KB of DOS memory for the rules: free some memory', 13, 10, '$'
 msg_pm:     db 'DPMI failed in protected mode', 13, 10, '$'
 name_rules: db 'RULES.BIN', 0
 name_story: db 'STORY.BIN', 0
