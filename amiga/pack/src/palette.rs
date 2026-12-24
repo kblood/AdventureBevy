@@ -453,6 +453,11 @@ impl Work<'_> {
     /// Gives one or two numbers to sources that are badly off, again and again, and keeps what is better. The dice always fall
     /// the same way, so the same pictures give the same colours.
     fn shake(&mut self) {
+        // No number is free to change (a game whose pictures all have their colours given): there is nothing to shake, and the dice
+        // below have nothing to choose from (a roll below 0 divided by zero).
+        if self.free.is_empty() || self.numbers.is_empty() {
+            return;
+        }
         let mut dice = 1u64;
         let mut roll = move |below: usize| {
             dice = dice.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(0x1405_7b7e_f767_814f);
@@ -527,4 +532,18 @@ pub fn bytes(machine: Machine, colours: &[Vec<Rgb>]) -> Vec<u8> {
 /// The pointer's colours with their numbers.
 pub fn pointer() -> Vec<(u8, Rgb)> {
     (POINTER..).zip(POINTER_COLOURS).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A game with no number free to choose (its colours all given, or no picture at all) must solve: it used to divide by zero in
+    /// `shake`, which stopped the packer on the editor's new game.
+    #[test]
+    fn solves_without_free_numbers() {
+        let _ = Mixer::new(Machine::A500, 16, 1).solve(&[], &[]);
+        let _ = Mixer::new(Machine::A500, 16, 1).solve(&[], &[3]);
+        let _ = Mixer::new(Machine::Aga, 16, 1).solve(&[], &[]);
+    }
 }

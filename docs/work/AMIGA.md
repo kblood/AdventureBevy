@@ -303,3 +303,16 @@ two floppy drives). Run 51440007658 (head d732a46), core `_Computer/Minimig_2026
   A500 or A1200 has only DF0 and DF1 in the emulator.
 
 - **2026-12-24, two-drive MiSTer run: not done.** The rig was held by another bench run (RustBench, lock D-bench 01:10:18), so nothing was written or loaded on it. Set used: the `two/` folder of run 51469465849 (af4f6e8). The emulator result of that run: `two-a500` and `two-aga` reach the shed picture; `split-*`, `hdf-aga` and `hdf-over` are still red.
+
+## Editor's new-game tour: the packer panic (2026-12-24)
+
+- **Cause.** `amiga/pack/src/palette.rs` `shake` drew its dice with `roll(self.free.len())`. A game with no number free to choose
+  (its pictures all have their colours given) gave `roll(0)`: a division by zero, which stopped `make.py disk` on the editor's new game
+  (`crates/adv-editor/tours/new.txt`).
+- **Fix.** `shake` returns at once when no number is free or there are no sources (nothing to shake). The test
+  `palette::tests::solves_without_free_numbers` solves those cases; without the fix it panics with the same divide by zero, with it
+  it passes (checked locally: `cargo test -p ami-pack solves_without_free`).
+- **Not verified.** Only the palette step is checked. Whether the rest of the packer finishes on the new game is unknown until a
+  `build amiga` runs on it. The new game is made by the editor, so that build is the editor lane's to run.
+- **For the editor lane.** `new.txt` (line 20) still says the Amiga packer stops on this game. It can now take `build amiga` and a
+  shot after the `build c64` line. That file is not the Amiga lane's, so it was not edited here.
