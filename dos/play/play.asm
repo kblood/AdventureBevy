@@ -13,7 +13,8 @@
 ; STAGE.TXT: each step writes its letter there (the last one written is where the program stopped). R 32-bit code, K block
 ; allocated, J selectors set, 1 PLAYER.BIN loaded, 2 STORY.BIN, 3 WORDS.BIN, 4 ORDERS.TXT, 5 mailbox filled, B the player runs,
 ; V the player returned, P the player panicked (PANIC.BIN has the line), X an exception (FAULT.BIN), O stack overflow,
-; S SAVE.BIN written, T RESULT.TXT written, D done (the exit code is the status), W a file could not be written, A block
+; S SAVE.BIN written, T RESULT.TXT written, Q the screens of the steps are shown (show_frames), G a screen could not be shown,
+; D done (the exit code is the status), W a file could not be written, A block
 ; allocation failed, L a file did not load, F 16-bit code failed.
 ;
 ;   build:   nasm -f bin -l PLAY.LST -i dos/lib/ -i <folder with PLAYER.INC> dos/play/play.asm -o PLAY.COM
@@ -43,6 +44,8 @@
         mov [ld_handle], ax
         mov dword [ld_dest], %2
         mov dword [ld_max], %3
+        mov ax, [sel_blk]
+        mov [ld_sel], ax
         call load
         cmp byte [ld_bad], 0
         jne pm_load_fail
@@ -110,6 +113,8 @@ STACK_CANARY equ 0x37FFC                ; under the player's stack's room: an ov
 CANARY       equ 0x5EC7A9
 STACK_TOP    equ 0x3FFF0                ; the player's stack: the top of the block, growing down
 SEED_LO      equ 1                      ; the chance seed; the host writes SAVE0.BIN with the same
+FRAME_BYTES  equ 77568                  ; one screen for the VGA's Mode X at 320 x 240: 768 bytes of palette, 4 planes of 19,200
+FRAME_PARAS  equ FRAME_BYTES / 16       ; the DOS memory for one screen, in paragraphs (the frame is a whole number of them)
 
         %include "PLAYER.INC"           ; rules_far, rules_panic, rules_line, rules_esp: the offsets in PLAYER.BIN
 
@@ -177,6 +182,13 @@ start:
         int 0x21
         jc open_fail
         mov [h_orders], ax
+        ; one screen of DOS memory, for the frames the player shows (show_frames)
+        mov bx, FRAME_PARAS
+        mov ah, 0x48
+        int 0x21
+        jc block_fail
+        mov [conv_seg], ax
+        call modex_on                   ; VGA Mode X, 320 x 240, unchained (the frames are planes)
 
         ; AX = 1: a 32-bit client (CWSDPMI refuses AX = 0 with "16-bit DPMI unsupported.", and its client code stays 16-bit)
         mov ax, 1
@@ -205,8 +217,8 @@ open_fail:
         int 0x21
 
 pm16:
-        mov ax, 0x0000                  ; four descriptors in a row: code, data, block (data), block (code)
-        mov cx, 4
+        mov ax, 0x0000                  ; five descriptors in a row: code, data, block (data), block (code), screen buffer (data)
+        mov cx, 5
         int 0x31
         jc pm_fail
         mov [sel_code], ax
@@ -216,10 +228,13 @@ pm16:
         mov [sel_blk], ax
         add ax, 8
         mov [sel_rcode], ax
+        add ax, 8
+        mov [sel_conv], ax
         SETDESC sel_code, lin_base+2, lin_base, 0xFA, 0xC0 ; code, 32-bit, at the segment's base
         SETDESC sel_data, lin_base+2, lin_base, 0xF2, 0xC0 ; data, 32-bit, at the segment's base
         SETDESC sel_blk, zero, zero, 0xF2, 0xC0            ; the block's data: its base is set in 32-bit code
         SETDESC sel_rcode, zero, zero, 0xFA, 0xC0          ; the player's code: the same base
+        SETDESC sel_conv, zero, zero, 0xF2, 0xC0           ; the screen buffer: its base is set in 32-bit code
         mov ax, [sel_code]
         mov [pm_ptr+4], ax
         o32 jmp far [pm_ptr]            ; into the 32-bit code below
@@ -235,6 +250,106 @@ pm_fail:
 rm_int21:
         int 0x21
         retf
+
+; The real-mode routines of the screen, called through DPMI 0301h (the call structure says the segments). They are here, not in
+; the 32-bit code: the VGA's ports are not open to the protected-mode client.
+
+; rm_int10: the BIOS video call in AX (text mode again at the end)
+rm_int10:
+        int 0x10
+        retf
+
+; rm_frame: one screen. DS = the screen buffer (the palette, then the four planes), ES = A000h. The palette goes to the DAC; each
+; plane goes to its bit of the sequencer's map mask, 19,200 bytes (80 a row, 240 rows) each.
+rm_frame:
+        xor si, si
+        mov dx, 0x3C8
+        xor al, al
+        out dx, al                      ; the DAC: from entry 0
+        inc dx                          ; 3C9h: the colours
+        mov cx, 768
+        rep outsb
+        mov bl, 1                       ; the map mask of plane 0
+.plane:
+        mov dx, 0x3C4
+        mov al, 2                       ; sequencer, map mask
+        mov ah, bl
+        out dx, ax
+        xor di, di
+        mov cx, 19200
+        rep movsb
+        shl bl, 1
+        cmp bl, 0x10
+        jne .plane
+        retf
+
+; rm_pause: about a second, as the BIOS clock ticks (18.2 a second)
+rm_pause:
+        mov ax, 0x0040
+        mov es, ax
+        mov cx, 18
+        mov bx, [es:0x6C]
+.tick:
+        cmp [es:0x6C], bx
+        je .tick
+        mov bx, [es:0x6C]
+        loop .tick
+        retf
+
+; modex_on: VGA Mode X at 320 x 240, unchained (the usual register values of that mode): mode 13h first, then the registers.
+modex_on:
+        mov ax, 0x0013
+        int 0x10
+        mov dx, 0x3C2                   ; the miscellaneous output
+        mov al, 0xE3
+        out dx, al
+        mov dx, 0x3C4                   ; the sequencer: reset, then the registers, then the reset is released
+        mov ax, 0x0100
+        out dx, ax
+        mov ax, 0x0101                  ; clocking: 8 dots
+        out dx, ax
+        mov ax, 0x0F02                  ; map mask: all four planes
+        out dx, ax
+        mov ax, 0x0003
+        out dx, ax
+        mov ax, 0x0604                  ; memory: not chained, so each plane is a bit of the map mask
+        out dx, ax
+        mov ax, 0x0300                  ; the reset released
+        out dx, ax
+        mov dx, 0x3D4                   ; the CRTC: unprotected first, so that 0-7 can be written
+        mov ax, 0x2C11
+        out dx, ax
+%macro CRTC 2
+        mov ax, ((%2) << 8) | (%1)
+        out dx, ax
+%endmacro
+        CRTC 0x00, 0x5F
+        CRTC 0x01, 0x4F
+        CRTC 0x02, 0x50
+        CRTC 0x03, 0x82
+        CRTC 0x04, 0x54
+        CRTC 0x05, 0x80
+        CRTC 0x06, 0x0D
+        CRTC 0x07, 0x3E
+        CRTC 0x08, 0x00
+        CRTC 0x09, 0x41
+        CRTC 0x10, 0xEA
+        CRTC 0x12, 0xDF
+        CRTC 0x13, 0x28                 ; 80 bytes a row in each plane
+        CRTC 0x14, 0x00
+        CRTC 0x15, 0xE7
+        CRTC 0x16, 0x06
+        CRTC 0x17, 0xE3                 ; byte mode
+        mov dx, 0x3C4                   ; the planes are cleared: 64 KB of each, all four at once
+        mov ax, 0x0F02
+        out dx, ax
+        mov ax, 0xA000
+        mov es, ax
+        xor di, di
+        mov cx, 0x8000
+        xor ax, ax
+        rep stosw
+        ret                             ; a near call from the start code
 
 ; ---- 32-bit protected mode from here on ----
 
@@ -266,6 +381,16 @@ pm32_entry:
         shr ecx, 16
         mov edx, [blk_lin]
         mov bx, [sel_rcode]
+        mov ax, 0x0007
+        int 0x31
+        jc pm_alloc_fail
+        ; the screen buffer's selector: its base is the segment's linear address (the same way)
+        movzx eax, word [conv_seg]
+        shl eax, 4
+        mov ecx, eax
+        shr ecx, 16
+        mov edx, eax
+        mov bx, [sel_conv]
         mov ax, 0x0007
         int 0x31
         jc pm_alloc_fail
@@ -350,6 +475,8 @@ pm32_entry:
         mov [result_len], eax
         mov eax, [es:MAIL_OFF+40]
         mov [mail_status], eax
+        mov eax, [es:MAIL_OFF+48]
+        mov [mail_steps], eax
         mov ax, [sel_data]
         mov es, ax
         je pm_panic
@@ -384,6 +511,10 @@ pm32_entry:
         mov al, 'T'
         call mark
 .noresult:
+        mov al, 'Q'                     ; the screens of the walkthrough, one after the other
+        call mark
+        call show_frames
+        call text_mode
         mov al, 'D'
         call mark
         mov al, [mail_status]           ; the exit code: the player's status (0 the game ended)
@@ -430,6 +561,93 @@ pm_write_fail:
         call mark
         mov ax, 0x4C02
         int 0x21
+
+pm_frame_fail:
+        mov al, 'G'                     ; a screen could not be read or shown
+        call mark
+        call text_mode
+        mov ax, 0x4C07
+        int 0x21
+
+; show_frames: the screen after each step of the walkthrough, in turn, F000.BIN for the first step (mail_steps of them).
+show_frames:
+        mov dword [frame_no], 0
+.next:
+        mov eax, [frame_no]
+        cmp eax, [mail_steps]
+        jae .done
+        ; the name: F and the three digits of the number
+        xor edx, edx
+        mov ecx, 100
+        div ecx
+        add al, '0'
+        mov [name_frame+1], al
+        mov eax, edx
+        xor edx, edx
+        mov ecx, 10
+        div ecx
+        add al, '0'
+        mov [name_frame+2], al
+        add dl, '0'
+        mov [name_frame+3], dl
+        mov eax, 0x3D00                 ; open it for reading
+        mov edx, name_frame
+        call dos21
+        cmp byte [cf_flag], 0
+        jne pm_frame_fail
+        mov [h_frame], ax
+        mov [ld_handle], ax
+        mov dword [ld_dest], 0
+        mov dword [ld_max], FRAME_BYTES
+        mov ax, [sel_conv]
+        mov [ld_sel], ax
+        call load
+        cmp byte [ld_bad], 0
+        jne pm_frame_fail
+        cmp dword [ld_len], FRAME_BYTES
+        jne pm_frame_fail
+        movzx ebx, word [h_frame]
+        mov eax, 0x3E00                 ; close it
+        call dos21
+        call present
+        inc dword [frame_no]
+        jmp .next
+.done:
+        ret
+
+; present: the screen buffer to the VGA, then a second's pause (through the real-mode routines rm_frame and rm_pause).
+present:
+        mov ax, [conv_seg]
+        mov [rm_call+36], ax            ; DS: the screen buffer
+        mov word [rm_call+34], 0xA000   ; ES: the VGA
+        mov word [rm_call+42], rm_frame
+        call rm_go
+        mov word [rm_call+42], rm_pause
+        call rm_go
+        mov word [rm_call+42], rm_int21
+        mov ax, [real_cs]               ; DOS calls use the image's segment again
+        mov [rm_call+34], ax
+        mov [rm_call+36], ax
+        ret
+
+; text_mode: the BIOS's text mode 3 again
+text_mode:
+        mov dword [rm_call+28], 0x0003  ; EAX: AX = 3
+        mov word [rm_call+42], rm_int10
+        call rm_go
+        mov word [rm_call+42], rm_int21
+        ret
+
+; rm_go: calls the real-mode routine that rm_call says, with the registers it says (DPMI 0301h)
+rm_go:
+        mov ax, [sel_data]
+        mov es, ax
+        mov edi, rm_call
+        mov ax, 0x0301
+        xor ebx, ebx
+        xor ecx, ecx
+        int 0x31
+        ret
 
 ; set_exc: DPMI 0203h, the exception handler for vector BX at the offset EDX in the code selector
 set_exc:
@@ -562,7 +780,7 @@ load:
         mov eax, [ld_dest]              ; the chunk to the block, at dest + len
         add eax, [ld_len]
         mov edi, eax
-        mov ax, [sel_blk]
+        mov ax, [ld_sel]                ; the block, or the screen buffer (show_frames)
         mov es, ax
         mov esi, chunk_buf
         mov ecx, [ld_chunk]
@@ -675,6 +893,7 @@ h_story:    dw 0
 h_words:    dw 0
 h_orders:   dw 0
 ld_handle:  dw 0
+ld_sel:     dw 0                        ; the selector load writes through: the block, or the screen buffer
 ld_dest:    dd 0
 ld_max:     dd 0
 ld_len:     dd 0
@@ -690,6 +909,12 @@ orders_len: dd 0
 save_len:   dd 0
 result_len: dd 0
 mail_status: dd 0
+mail_steps: dd 0                        ; the steps the player made: one screen each
+frame_no:   dd 0
+conv_seg:   dw 0                        ; the screen buffer (FRAME_BYTES of DOS memory)
+sel_conv:   dw 0
+h_frame:    dw 0
+name_frame: db 'F000.BIN', 0
 saved_esp:  dd 0                        ; the loader's stack, across the player's call
 saved_ss:   dw 0
 fault_esp:  dd 0

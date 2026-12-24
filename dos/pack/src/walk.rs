@@ -31,10 +31,16 @@ pub struct State {
 /// The states in the order the walkthrough reaches them; the first is the room the story begins in. Every room of the story must be
 /// reached, or the walkthrough does not show the whole story.
 pub fn states(story: Story, assets: &Path, walkthrough: &str) -> Res<Vec<State>> {
+    Ok(walk(story, assets, walkthrough)?.0)
+}
+
+/// The states and, one for each step of the walkthrough (each input), the frame the game shows after it (see `frame`).
+pub fn walk(story: Story, assets: &Path, walkthrough: &str) -> Res<(Vec<State>, Vec<Vec<u8>>)> {
     let story = Arc::new(story);
     let mut game = Game::new(story.clone(), 1);
     let mut art = Art::new(assets);
     let mut out = vec![];
+    let mut frames = vec![];
     record(&mut out, &story, &game, &mut art, 0)?;
     for (nr, text) in walkthrough.lines().enumerate() {
         let line = nr + 1;
@@ -64,6 +70,7 @@ pub fn states(story: Story, assets: &Path, walkthrough: &str) -> Res<Vec<State>>
             Step::Skip => Some(Input::SkipScene),
             Step::Settings | Step::Set { .. } => return Err(format!("line {line}: the packer plays no settings").into()),
         };
+        let stepped = input.is_some();
         if let Some(input) = input
             && !game.try_input(input)
         {
@@ -82,13 +89,29 @@ pub fn states(story: Story, assets: &Path, walkthrough: &str) -> Res<Vec<State>>
             return Err(e);
         }
         record(&mut out, &story, &game, &mut art, line)?;
+        if stepped {
+            frames.push(frame(&story, &mut art, &game)?);
+        }
     }
     for name in story.rooms.keys() {
         if !out.iter().any(|s| s.room == name.to_string()) {
             return Err(format!("the walkthrough never reaches room `{name}`").into());
         }
     }
-    Ok(out)
+    Ok((out, frames))
+}
+
+/// The screen after a step, for the DOS player's VGA Mode X (320 x 240, see `crate::frame_planar`): the room, then the panel under it,
+/// with one palette, as the PC draws them.
+fn frame(story: &Story, art: &mut Art, game: &Game) -> Res<Vec<u8>> {
+    let scene = game.scene();
+    let room = story.rooms.get(&scene.room).ok_or_else(|| format!("no room `{}`", scene.room))?;
+    let mut picture = Pic::new(WIDE as i32, ROOM_HIGH as i32);
+    let eye = Eye { x: flat::wanted_x(room, &scene), clock: 0.0, zoom: 1 };
+    flat::draw(&mut picture, story, &scene, art, eye);
+    let panel = crate::panel::draw(story, &scene);
+    let (bin, panel) = pack(&picture, &panel);
+    crate::frame_planar(&bin, &panel)
 }
 
 /// Lets the game run until it stands still, or for `REST` ticks.

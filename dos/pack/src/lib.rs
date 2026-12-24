@@ -128,6 +128,43 @@ pub fn write_states(states: &[State], folder: &Path) -> Res<()> {
     Ok(())
 }
 
+/// A screen for the DOS player's VGA Mode X at 320 x 240: 768 bytes of palette (6-bit DAC values), then four planes of 19,200 bytes
+/// each. Plane `q` holds the dots `4 * b + q` of each row (80 bytes a row), as the VGA's unchained Mode X reads them.
+pub const FRAME_BYTES: usize = 768 + 4 * 80 * 240;
+
+/// The screen of the room and its panel (`bin` is the packed room with its palette, `panel` the packed panel), as `FRAME_BYTES` of
+/// Mode X planes.
+pub fn frame_planar(bin: &[u8], panel: &[u8]) -> Res<Vec<u8>> {
+    if bin.len() != BIN_SIZE || panel.len() != PANEL_BYTES {
+        return Err(format!("a frame is a room of {BIN_SIZE} and a panel of {PANEL_BYTES} bytes, this is {} and {}", bin.len(), panel.len()).into());
+    }
+    let (palette, room) = bin.split_at(768);
+    let mut chunky = Vec::with_capacity(WIDE * (ROOM_HIGH + PANEL_HIGH));
+    chunky.extend_from_slice(room);
+    chunky.extend_from_slice(panel);
+    let mut out = palette.to_vec();
+    out.resize(FRAME_BYTES, 0);
+    for y in 0..(ROOM_HIGH + PANEL_HIGH) {
+        for x in 0..WIDE {
+            let plane = x & 3;
+            out[768 + plane * 80 * 240 + y * 80 + x / 4] = chunky[y * WIDE + x];
+        }
+    }
+    Ok(out)
+}
+
+/// The frames of a walkthrough, one file each: `F000.BIN`, `F001.BIN`, ... in the out folder (see `frame_planar`).
+pub fn write_frames(frames: &[Vec<u8>], folder: &Path) -> Res<()> {
+    if frames.len() > 1000 {
+        return Err(format!("{} frames, 1000 at most", frames.len()).into());
+    }
+    std::fs::create_dir_all(folder)?;
+    for (n, frame) in frames.iter().enumerate() {
+        std::fs::write(folder.join(format!("F{n:03}.BIN")), frame)?;
+    }
+    Ok(())
+}
+
 /// The room of the walk as the DOS player keeps it: the palette (768 bytes), then the four planes of the room, each a byte every fourth
 /// dot, row by row: plane `q` holds the dots `4 * b + q` of each row, `ROOM_W / 4` bytes a row.
 pub fn planar(bin: &[u8]) -> Res<Vec<u8>> {

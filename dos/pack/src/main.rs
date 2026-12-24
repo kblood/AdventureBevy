@@ -15,6 +15,7 @@ fn usage() -> ExitCode {
     eprintln!("usage: dos-pack room <story folder> <assets folder> <out.bin> [--preview <out.png>]");
     eprintln!("       dos-pack rooms <story folder> <assets folder> <walkthrough.txt> <out folder> [--sheet <out.png>]");
     eprintln!("       dos-pack walk <story folder> <assets folder> <out folder> [<room> <x> <y>]");
+    eprintln!("       dos-pack frames <story folder> <assets folder> <walkthrough.txt> <out folder>");
     eprintln!("       dos-pack survey <story folder> <walkthrough.txt> [--budget <states>]");
     ExitCode::from(2)
 }
@@ -55,6 +56,15 @@ fn pack_rooms(story_dir: &str, assets_dir: &str, walkthrough: &str, out: &str, p
         sheet(&states, Path::new(path))?;
     }
     Ok(format!("{} room states written to {out}", states.len()))
+}
+
+/// The screen after each step of the walkthrough (F000.BIN, ...), for the DOS player to show in turn.
+fn pack_frames(story_dir: &str, assets_dir: &str, walkthrough: &str, out: &str) -> Res<String> {
+    let story = read_story(Path::new(story_dir))?;
+    let text = std::fs::read_to_string(walkthrough)?;
+    let (_, frames) = walk::walk(story, Path::new(assets_dir), &text)?;
+    dos_pack::write_frames(&frames, Path::new(out))?;
+    Ok(format!("{} frames of {} bytes written to {out}", frames.len(), dos_pack::FRAME_BYTES))
 }
 
 fn pack_walk(story_dir: &str, assets_dir: &str, out: &str, place: Option<(&str, &str, &str)>) -> Res<String> {
@@ -106,6 +116,10 @@ fn main() -> ExitCode {
             [story, assets, walkthrough, out] => Some(pack_rooms(story, assets, walkthrough, out, png)),
             _ => None,
         }),
+        "frames" => match rest {
+            [story, assets, walkthrough, out] => Some(pack_frames(story, assets, walkthrough, out)),
+            _ => None,
+        },
         "survey" => option(rest, "--budget").and_then(|(a, budget)| match a.as_slice() {
             [story, walkthrough] => Some(survey_story(story, walkthrough, budget)),
             _ => None,
