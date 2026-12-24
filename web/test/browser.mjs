@@ -133,6 +133,8 @@ async function phone(address, label) {
   // Its own browser context: no save or setting of the other sessions can answer for it.
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
+  // A page that is not in front is not focused, and the game ignores its input while the window is unfocused.
+  await page.bringToFront();
   const landscape = { width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   const portrait = { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   await page.setViewport(landscape);
@@ -222,6 +224,7 @@ async function phone(address, label) {
     await tap(160, 150);
     await sleep(2_000);
   }
+  console.log(`${label}: the page has focus: ${await page.evaluate(() => document.hasFocus())}`);
   // Rows of the page, from the top: Look, Picture, Sound, Names, Save game, Load game, Help, Back.
   const row = (nr) => 52 + nr * 15;
   // A control with the mouse, which the game has always had: the settings button, then Back.
