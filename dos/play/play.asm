@@ -50,7 +50,7 @@ STORY_OFF equ 0x20000                   ; the packed story: at most 0x10000 byte
 WORDS_OFF equ 0x30000                   ; the packed words: at most 0x10000 bytes
 SEED_LO   equ 1                         ; the chance seed; the host writes SAVE0.BIN with the same
 
-        %include "rules.inc"            ; rules_init, rules_begin, rules_save: the offsets in RULES.BIN
+        %include "RULES.INC"            ; rules_init, rules_begin, rules_save: the offsets in RULES.BIN
 
         bits 16
         org 0x100
