@@ -324,6 +324,8 @@ pm32_entry:
         ja .load_fail
 
         ; the save, from the block to the chunk buffer, then to SAVE.BIN
+        mov al, 'q'                     ; diagnosis: the copy is about to start
+        call mark
         mov ecx, [save_len]             ; read it while DS is still the data selector (it is a variable)
         mov ax, [sel_blk]
         mov ds, ax
@@ -341,6 +343,8 @@ pm32_entry:
 .savecopied:
         mov ax, [sel_data]
         mov ds, ax
+        mov al, 'r'                     ; diagnosis: the copy loop has finished
+        call mark
         mov al, 'C'                     ; the save is in chunk_buf
         call mark
 
