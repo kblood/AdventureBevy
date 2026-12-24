@@ -92,6 +92,9 @@ Everything the keys do is reachable by touch:
   resolution), Sound, Names (the names of things, which the H key shows while held), Save game, Load game, Help and Back.
 - Space and the next line: a tap on the words. The satchel and the verbs are on the top edge.
 
+The browser reports a finger in device pixels (twice the page size on a pixel ratio of 2). The game divides them by the
+window's base scale factor on the web, so a tap lands where the finger is.
+
 F11 (whole screen) is left to the browser. The keys of the page are the same as on a computer.
 
 ## Testing it
@@ -104,7 +107,8 @@ are kept as the artifact `web-screens`.
 A third session plays a phone: 844 x 390 landscape with a device pixel ratio of 2, and real touch input from Chrome. It taps
 Begin and checks that sound runs, turns the phone to portrait and back, skips the opening scene with taps, and then uses the
 settings page by touch: Save game (the saved game is checked in the browser), Sound, Names, Help. It also holds a press for a
-right click and drags a finger. Its screenshots are `phone-*.png` in the same artifact.
+right click and drags a finger. Its screenshots are `phone-*.png` in the same artifact, with `phone-diag.txt`: the game's own lines (focus, lock, clock,
+touches, the finger and the hover), once a second and on each touch.
 
 To run the same test locally: `node web/test/browser.mjs <game folder> <screenshot folder>`, with `CHROME_PATH` set to a
 Chrome or Chromium, after `npm install --no-save puppeteer-core@23.11.1` in `web/test`.
