@@ -39,7 +39,8 @@ pub fn log(folder: Option<&Path>, text: &str) {
 /// Of what is written down with [`log`].
 pub const LOG: &str = "log.txt";
 
-/// Every `.adv` file of a folder as one story, with the things in it that are allowed but probably not meant; or all its faults.
+/// Every `.adv` file of a folder as one story, and its translations in `lang`, with the things in it that are allowed but probably
+/// not meant; or all its faults.
 pub fn story(folder: &Path) -> Result<(Story, Vec<String>), Vec<String>> {
     let trouble = |e: std::io::Error| vec![format!("{}: {e}", folder.display())];
     let mut paths: Vec<PathBuf> = std::fs::read_dir(folder).map_err(trouble)?.filter_map(|e| Some(e.ok()?.path())).collect();
@@ -52,6 +53,18 @@ pub fn story(folder: &Path) -> Result<(Story, Vec<String>), Vec<String>> {
     for path in paths {
         let text = std::fs::read_to_string(&path).map_err(|e| vec![format!("{}: {e}", path.display())])?;
         files.push((path.file_name().unwrap_or_default().to_string_lossy().into_owned(), text));
+    }
+    // The translations are beside them, in `lang`: `lang/<code>.txt`.
+    let mut langs: Vec<PathBuf> = std::fs::read_dir(folder.join("lang"))
+        .into_iter()
+        .flatten()
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(|p| p.extension().is_some_and(|e| e == "txt"))
+        .collect();
+    langs.sort();
+    for path in langs {
+        let text = std::fs::read_to_string(&path).map_err(|e| vec![format!("{}: {e}", path.display())])?;
+        files.push((format!("lang/{}", path.file_name().unwrap_or_default().to_string_lossy()), text));
     }
     story_from(&files)
 }
@@ -78,11 +91,13 @@ pub struct Settings {
     pub whole_screen: bool,
     /// How the hero is drawn in flat rooms; `None`: never chosen.
     pub look: Option<Name>,
+    /// The language the player chose, by its code; `None`: never chosen, so the language of the files is read.
+    pub language: Option<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { sharp: false, sound: true, whole_screen: false, look: None }
+        Settings { sharp: false, sound: true, whole_screen: false, look: None, language: None }
     }
 }
 
@@ -91,7 +106,8 @@ impl Settings {
         let text = folder.and_then(|f| store::read(&f.join("settings.txt"))).unwrap_or_default();
         let has = |word| text.lines().any(|l| l.trim() == word);
         let look = text.lines().find_map(|l| l.trim().strip_prefix("look ")).map(|l| l.trim().to_owned());
-        Settings { sharp: has("sharp"), sound: !has("silent"), whole_screen: has("whole-screen"), look }
+        let language = text.lines().find_map(|l| l.trim().strip_prefix("language ")).map(|l| l.trim().to_owned());
+        Settings { sharp: has("sharp"), sound: !has("silent"), whole_screen: has("whole-screen"), look, language }
     }
 
     /// Takes over what the player has changed, and only that: words given at the start hold for one time.
@@ -105,12 +121,14 @@ impl Settings {
         one(&mut self.sound, &before.sound, &now.sound);
         one(&mut self.whole_screen, &before.whole_screen, &now.whole_screen);
         one(&mut self.look, &before.look, &now.look);
+        one(&mut self.language, &before.language, &now.language);
     }
 
     pub fn write(&self, folder: &Path) -> std::io::Result<()> {
         let words = [(self.sharp, "sharp"), (!self.sound, "silent"), (self.whole_screen, "whole-screen")];
         let mut text: Vec<String> = words.iter().filter(|w| w.0).map(|w| w.1.to_owned()).collect();
         text.extend(self.look.as_ref().map(|l| format!("look {l}")));
+        text.extend(self.language.as_ref().map(|l| format!("language {l}")));
         store::write(&folder.join("settings.txt"), &text.join("\n"))
     }
 }

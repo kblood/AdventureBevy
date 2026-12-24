@@ -19,6 +19,14 @@ fn sound(name: &str, lists: &[&str]) -> Story {
             files.push((path.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&path).unwrap()));
         }
     }
+    let lang = folder(name).join("lang");
+    if lang.is_dir() {
+        for entry in std::fs::read_dir(&lang).unwrap() {
+            let path = entry.unwrap().path();
+            let file = path.file_name().unwrap().to_string_lossy().into_owned();
+            files.push((format!("lang/{file}"), std::fs::read_to_string(&path).unwrap()));
+        }
+    }
     let story = parse(&files).unwrap_or_else(|f| panic!("{}", f.iter().map(|f| format!("{f}\n")).collect::<String>()));
     assert_eq!(warnings(&story), Vec::<String>::new());
     for file in lists {
@@ -36,6 +44,19 @@ fn the_stories_are_sound() {
     assert!(first.rooms.values().all(|r| r.kind == RoomKind::Flat));
     let space = sound("space", &["shots.txt"]);
     assert!(space.rooms.values().all(|r| r.kind == RoomKind::Space));
+}
+
+/// The Christmas story is written in Danish and comes in English too: each list has its own language, and every line has its English.
+#[test]
+fn the_christmas_story_speaks_two_languages() {
+    let xmas = sound("xmas", &["walkthrough.txt", "shots.txt", "walkthrough.en.txt", "shots.en.txt"]);
+    assert_eq!(xmas.source_language(), "da");
+    assert_eq!(xmas.languages(), vec!["da".to_string(), "en".to_string()]);
+    let english = &xmas.texts["en"];
+    assert_eq!(english["title"], "The Star on Juniper Square");
+    for text in texts(&xmas) {
+        assert!(english.contains_key(&text.key), "no English for {}", text.key);
+    }
 }
 
 /// One of everything the contract knows.

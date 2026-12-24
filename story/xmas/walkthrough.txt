@@ -1,5 +1,6 @@
 # The whole story from the first line to the last. Run by `parse_steps` and checked by `check_steps` in crates/adv-script/tests/story.rs.
 # --- square: Aksel speaks first; the star is gone, the key is in his pocket with his fingers
+set language da
 expect ida in square and aksel in square
 talk aksel
 choose Hvor er stjernen?

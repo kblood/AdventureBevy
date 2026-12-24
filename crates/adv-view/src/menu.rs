@@ -4,17 +4,19 @@
 //! remembered it also needs a field in `open::Settings`.
 
 use crate::{
-    WIDE,
+    WIDE, flags,
     art::{frame, frame_at},
     hud::{DIM, LINE, NIGHT, PALE, WARM, panel},
     letters::{self, Face},
     pixels::{Pic, Rect, ink, mix},
-    play::{Hover, Key, Play, words},
+    play::{Hover, Key, Play},
 };
 use adv_contract::{Facing, Name};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
+    /// The language of the words and of the lines: a row only in a story with more than one.
+    Language,
     /// How the hero is drawn in flat rooms.
     Look,
     /// Large dots or full resolution.
@@ -33,7 +35,7 @@ pub enum Setting {
 
 /// What the page has in this story. A thing without a choice is left out.
 pub fn rows(play: &Play) -> Vec<Setting> {
-    let all = [Setting::Look, Setting::Dots, Setting::Sound, Setting::Names, Setting::Save, Setting::Load, Setting::Help, Setting::Back];
+    let all = [Setting::Language, Setting::Look, Setting::Dots, Setting::Sound, Setting::Names, Setting::Save, Setting::Load, Setting::Help, Setting::Back];
     all.into_iter().filter(|s| acts(*s) || *s == Setting::Back || choices(play, *s).len() > 1).collect()
 }
 
@@ -42,31 +44,42 @@ fn acts(setting: Setting) -> bool {
     matches!(setting, Setting::Save | Setting::Load | Setting::Help)
 }
 
-fn title(setting: Setting) -> &'static str {
-    match setting {
-        Setting::Look => words::LOOK,
-        Setting::Dots => words::DOTS,
-        Setting::Sound => words::SOUND_ROW,
-        Setting::Names => words::NAMES_ROW,
-        Setting::Save => words::SAVE_ROW,
-        Setting::Load => words::LOAD_ROW,
-        Setting::Help => words::HELP_ROW,
-        Setting::Back => words::BACK,
-    }
+fn title(play: &Play, setting: Setting) -> String {
+    let key = match setting {
+        Setting::Language => "language_row",
+        Setting::Look => "look",
+        Setting::Dots => "picture",
+        Setting::Sound => "sound_row",
+        Setting::Names => "names_row",
+        Setting::Save => "save_row",
+        Setting::Load => "load_row",
+        Setting::Help => "help_row",
+        Setting::Back => "back",
+    };
+    play.ui(key)
 }
 
 /// The setting that lists of steps call so.
 pub fn named(word: &str) -> Option<Setting> {
-    [("look", Setting::Look), ("dots", Setting::Dots)].into_iter().find(|(w, _)| *w == word).map(|(_, s)| s)
+    [("language", Setting::Language), ("look", Setting::Look), ("dots", Setting::Dots)].into_iter().find(|(w, _)| *w == word).map(|(_, s)| s)
 }
 
 /// What can be chosen: the word for it, and how the player reads it.
 pub fn choices(play: &Play, setting: Setting) -> Vec<(Name, String)> {
     match setting {
-        Setting::Look => play.art.looks(&play.story, &play.scene.hero).iter().map(|l| (l.clone(), words::look(l))).collect(),
-        Setting::Dots => ["large", "full"].iter().zip(words::SHARP).map(|(w, text)| (w.to_string(), text.to_owned())).collect(),
-        Setting::Sound => ["off", "on"].iter().zip(words::SOUND).map(|(w, text)| (w.to_string(), text.to_owned())).collect(),
-        Setting::Names => ["off", "on"].iter().zip(words::NAMES).map(|(w, text)| (w.to_string(), text.to_owned())).collect(),
+        Setting::Language => play
+            .story
+            .languages()
+            .into_iter()
+            .map(|code| {
+                let name = adv_script::language_name(&code);
+                (code, name)
+            })
+            .collect(),
+        Setting::Look => play.art.looks(&play.story, &play.scene.hero).iter().map(|l| (l.clone(), play.look_name(l))).collect(),
+        Setting::Dots => vec![("large".to_owned(), play.ui("dots_large")), ("full".to_owned(), play.ui("dots_full"))],
+        Setting::Sound => vec![("off".to_owned(), play.ui("sound_off")), ("on".to_owned(), play.ui("sound_on"))],
+        Setting::Names => vec![("off".to_owned(), play.ui("names_off")), ("on".to_owned(), play.ui("names_on"))],
         Setting::Save | Setting::Load | Setting::Help | Setting::Back => Vec::new(),
     }
 }
@@ -74,6 +87,7 @@ pub fn choices(play: &Play, setting: Setting) -> Vec<(Name, String)> {
 /// The word that is chosen now.
 pub fn now(play: &Play, setting: Setting) -> Name {
     match setting {
+        Setting::Language => play.game.language().to_owned(),
         Setting::Look => play.art.look_of(&play.story, &play.scene.hero).cloned().unwrap_or_default(),
         Setting::Dots => if play.sharp { "full" } else { "large" }.to_owned(),
         Setting::Sound => if play.sound { "on" } else { "off" }.to_owned(),
@@ -85,6 +99,9 @@ pub fn now(play: &Play, setting: Setting) -> Name {
 /// Takes effect at once.
 pub fn choose(play: &mut Play, setting: Setting, word: &str) {
     match setting {
+        Setting::Language => {
+            let _ = play.choose_language(word);
+        }
         Setting::Look => play.wear(word),
         Setting::Dots => play.sharp = word == "full",
         Setting::Sound => play.sound = word == "on",
@@ -165,13 +182,15 @@ pub fn under(play: &Play, x: f32, y: f32) -> Hover {
 pub fn draw(play: &mut Play, out: &mut Pic) {
     let r = page(play);
     panel(out, r);
-    letters::write(out, Face::Big, r.x + SAMPLE + 4, r.y + 6, words::SETTINGS, ink(WARM));
+    let heading = play.ui("settings");
+    letters::write(out, Face::Big, r.x + SAMPLE + 4, r.y + 6, &heading, ink(WARM));
     sample(play, out, r.x + SAMPLE / 2, r.y + r.h - 6);
     for (nr, setting) in rows(play).into_iter().enumerate() {
         let r = row(play, nr);
         let near = play.menu == Some(nr);
         out.rect(r, ink(mix(NIGHT, LINE, if near { 0.9 } else { 0.3 })));
-        letters::write(out, Face::Small, r.x + 4, r.y + 4, title(setting), ink(if near { 0xffffff } else { PALE }));
+        let label = title(play, setting);
+        letters::write(out, Face::Small, r.x + 4, r.y + 4, &label, ink(if near { 0xffffff } else { PALE }));
         let word = now(play, setting);
         let Some((_, text)) = choices(play, setting).into_iter().find(|c| c.0 == word) else { continue };
         let (left, right) = (r.x + CHOICE + 4, r.x + r.w - 8);
@@ -180,8 +199,13 @@ pub fn draw(play: &mut Play, out: &mut Pic) {
             letters::write(out, Face::Small, x, r.y + 4, arrow, ink(colour));
         }
         let text = letters::cut(Face::Small, &text, right - left - 10);
-        let x = (left + right + 4 - letters::width(Face::Small, &text)) / 2;
-        letters::write(out, Face::Small, x, r.y + 4, &text, ink(WARM));
+        // A language has its flag in front of its name.
+        let flag = if setting == Setting::Language { 18 + 4 } else { 0 };
+        let start = (left + right + 4 - letters::width(Face::Small, &text) - flag) / 2;
+        if flag > 0 {
+            flags::draw(out, &word, Rect::new(start, r.y + 1, 18, r.h - 2));
+        }
+        letters::write(out, Face::Small, start + flag, r.y + 4, &text, ink(WARM));
     }
 }
 
@@ -266,7 +290,8 @@ mod tests {
         assert_eq!(play.note, before, "Left does nothing on a row that acts");
         let at = row_of(&play, Setting::Save);
         turn(&mut play, at, 1);
-        assert!(play.note.as_ref().is_some_and(|n| n.0.starts_with(words::NOT_SAVED)), "Save is Save: here there is no folder");
+        let not_saved = play.ui("not_saved");
+        assert!(play.note.as_ref().is_some_and(|n| n.0.starts_with(&not_saved)), "Save is Save: here there is no folder");
 
         let at = row_of(&play, Setting::Help);
         turn(&mut play, at, 1);

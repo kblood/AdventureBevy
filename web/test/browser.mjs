@@ -4,7 +4,8 @@
 // a right click, a drag), sound that must run after the Begin tap, and every action that a phone reaches only through the page of
 // settings. It writes screenshots: they are looked at, not only counted.
 //
-// Usage: node browser.mjs <game folder> <screenshot folder>
+// Usage: node browser.mjs <game folder> <screenshot folder> [digit]
+// The digit, for a story in several languages, chooses its language on the page of flags that it starts on (1: the first).
 // Chrome: CHROME_PATH, or /usr/bin/google-chrome. Needs puppeteer-core (installed by CI, not committed).
 
 import http from 'node:http';
@@ -14,6 +15,7 @@ import puppeteer from 'puppeteer-core';
 
 const game = resolve(process.argv[2] ?? 'web-game');
 const shots = resolve(process.argv[3] ?? 'web-screens');
+const language = process.argv[4] ?? null;
 const chrome = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const MOUNT = '/games/adventure/';
 const TYPES = {
@@ -29,6 +31,11 @@ const TYPES = {
   '.glb': 'model/gltf-binary',
 };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// A story in several languages starts on the page of flags, where a digit chooses its language, as on the keyboard.
+async function chooseLanguage(page) {
+  if (language) await page.keyboard.press(`Digit${language}`);
+}
 
 // Serves the folder under MOUNT and under /, so that the page is tested at a sub-path and at the root.
 const server = http.createServer(async (req, res) => {
@@ -100,7 +107,9 @@ async function dotOnPage(page, x, y) {
 async function play(address, label) {
   const problems = [];
   const diags = [];
-  const page = await browser.newPage();
+  // Its own browser context: no language or setting of the other sessions can answer for it.
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
   await page.setViewport({ width: 1280, height: 720 });
   watch(page, problems, diags);
 
@@ -109,6 +118,7 @@ async function play(address, label) {
   await page.screenshot({ path: join(shots, `${label}-1-begin.png`) });
 
   await page.click('#start');
+  await chooseLanguage(page);
   await sleep(20_000); // Software drawing is slow; the first room comes after a few seconds.
   const canvas = await page.$eval('#adventure', (c) => ({ w: c.width, h: c.height, hidden: document.getElementById('begin').hidden }));
   if (!canvas.hidden) problems.push('the Begin page is still shown after the click');
@@ -207,6 +217,7 @@ async function phone(address, label) {
   if (sound.length === 0) problems.push('no sound was made after Begin');
   else if (sound.some((state) => state !== 'running')) problems.push(`sound is not running after Begin: [${sound.join(', ')}]`);
 
+  await chooseLanguage(page);
   await sleep(18_000); // The first room, and the opening scene, are drawn slowly in software.
   const size = await page.$eval('#adventure', (c) => {
     const r = c.getBoundingClientRect();

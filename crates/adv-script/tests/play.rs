@@ -20,6 +20,23 @@ fn story() -> Arc<Story> {
     FIRST.clone()
 }
 
+/// The Christmas story: its `.adv` files and its translations.
+static XMAS: LazyLock<Arc<Story>> = LazyLock::new(|| {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../story/xmas");
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(&folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "adv") {
+            files.push((path.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&path).unwrap()));
+        }
+    }
+    for entry in std::fs::read_dir(folder.join("lang")).unwrap() {
+        let path = entry.unwrap().path();
+        files.push((format!("lang/{}", path.file_name().unwrap().to_string_lossy()), std::fs::read_to_string(&path).unwrap()));
+    }
+    Arc::new(parse(&files).unwrap_or_else(|f| panic!("{f:#?}")))
+});
+
 fn rest(game: &mut Game) -> Vec<Event> {
     let mut events = game.events();
     for _ in 0..4000 {
@@ -75,12 +92,27 @@ fn run(game: &mut Game, file: &str, mut after: impl FnMut(&Game)) {
                 after(game);
                 continue;
             }
+            Step::Set { what, to } if what == "language" => {
+                game.set_language(Some(&to));
+                continue;
+            }
             Step::Shot(_) | Step::Settings | Step::Set { .. } => continue,
         };
         rest(game);
         assert!(game.try_input(input.clone()), "{file}:{line}: {input:?} cannot be done now\n{:#?}", game.scene());
     }
     rest(game);
+}
+
+/// The Christmas story plays to the end in Danish and in English, and the English list chooses by its English words.
+#[test]
+fn the_christmas_story_plays_in_both_languages() {
+    for (file, language) in [("walkthrough.txt", "da"), ("walkthrough.en.txt", "en"), ("shots.en.txt", "en")] {
+        let mut game = Game::new(XMAS.clone(), 1);
+        run(&mut game, &format!("xmas/{file}"), |_| {});
+        assert!(game.scene().ended, "{file} does not reach the end: {:#?}", game.scene());
+        assert_eq!(game.language(), language, "{file}");
+    }
 }
 
 #[test]

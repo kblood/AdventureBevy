@@ -166,7 +166,7 @@ pub fn run(options: Options) -> u8 {
                 art.lay_folder_over(over);
             }
             art.wear(settings.look.clone());
-            let mut play = Play::new(Arc::new(story), art, own.clone(), seed);
+            let mut play = Play::with_language(Arc::new(story), art, own.clone(), seed, settings.language.as_deref());
             (play.sharp, play.sound, play.warned) = (settings.sharp, settings.sound, warnings);
             app.insert_resource(Sitting(play));
             app.insert_resource(Kept { folder: own, widen: settings.whole_screen, settings, file: kept });
@@ -504,7 +504,9 @@ fn keep(mut kept: ResMut<Kept>, sitting: Res<Sitting>, window: Option<Single<&Wi
     let Some(window) = window.filter(|_| !kept.widen) else { return };
     let play = &sitting.0;
     let whole_screen = window.mode != WindowMode::Windowed;
-    let now = Settings { sharp: play.sharp, sound: play.sound, whole_screen, look: play.art.look.clone() };
+    // The language is the one chosen in this sitting, or else the one that was remembered.
+    let language = play.chosen.clone().or_else(|| kept.settings.language.clone());
+    let now = Settings { sharp: play.sharp, sound: play.sound, whole_screen, look: play.art.look.clone(), language };
     if now == kept.settings {
         return;
     }

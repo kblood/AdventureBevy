@@ -676,7 +676,7 @@ impl Game {
         let heard = self.heard(th, who);
         let id = self.id();
         self.s.speech.retain(|p| p.who != who);
-        let length = self.long(&line.text);
+        let length = self.long(line);
         self.s.speech.push(Speech { id, by: th.id, who: who.into(), line: line.clone(), time: 0.0, length, heard });
         if heard && self.skip.is_none() {
             self.s.events.push(Event::Said(Saying { who: who.into(), line: line.clone(), time: 0.0 }));
@@ -893,7 +893,7 @@ impl Game {
                 let any = s.speech.iter().any(|p| main.contains(&p.by));
                 let meant = |p: &Speech| if any { main.contains(&p.by) } else { p.heard };
                 // Where the next part of each of them begins, if there is one.
-                let next = |p: &Speech| self.parts_of(&p.line.text).iter().map(|part| part.0).find(|from| *from > p.time);
+                let next = |p: &Speech| self.parts_of(&p.line).iter().map(|part| part.0).find(|from| *from > p.time);
                 let jumps: Vec<(u64, Option<f32>)> = s.speech.iter().filter(|p| meant(p)).map(|p| (p.id, next(p))).collect();
                 for (id, to) in &jumps {
                     match to {

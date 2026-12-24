@@ -225,7 +225,7 @@ fn options(args: &[String], own: Option<PathBuf>) -> Result<Start, Vec<String>> 
     let film = Film::read(&story, &shots.display().to_string(), &text)?;
     let out = std::path::absolute(&out).unwrap_or(out);
     std::fs::create_dir_all(&out).map_err(|e| vec![format!("{}: {e}", out.display())])?;
-    let settings = Settings { sharp, sound: false, whole_screen: false, look };
+    let settings = Settings { sharp, sound: false, whole_screen: false, look, ..Default::default() };
     let kept = settings.clone();
     let (story, shots) = (Ok(story), Some((film, out)));
     Ok(Start::Play(Box::new(Options { story, warnings: Vec::new(), assets, over, memory: Default::default(), own: None, settings, kept, size, seed: 1, shots })))

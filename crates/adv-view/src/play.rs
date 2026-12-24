@@ -4,6 +4,7 @@
 use crate::{
     HIGH, WIDE,
     art::{Art, sheet_clips},
+    flags,
     flat::{self, Eye},
     hud, lens, letters, menu,
     pixels::{Pic, Rect},
@@ -11,60 +12,8 @@ use crate::{
 };
 use adv_contract::{Event, Input, Name, Room, RoomKind, Scene, Spot, Story, Verb};
 use adv_core::Game;
+use adv_script::{actor_key, item_key, joiner_key, object_key, verb_key};
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
-
-/// Words of the program itself. Everything else comes from the story.
-pub mod words {
-    pub const GO_TO: &str = "Go to";
-    pub const SAVED: &str = "Saved.";
-    pub const LOADED: &str = "Loaded.";
-    pub const NOT_NOW: &str = "Nothing can be loaded here.";
-    /// Before the reason.
-    pub const NOT_SAVED: &str = "Not saved:";
-    pub const NO_FOLDER: &str = "there is no folder for it.";
-    pub const OVER: &str = "the story is over.";
-    /// Of a story that is still being written.
-    pub const WARNINGS: [&str; 2] = ["warning", "warnings"];
-    pub const GO_ON: &str = "Click to play all the same";
-    pub const THE_END: &str = "The End";
-    pub const AGAIN: &str = "Click to begin again";
-    pub const SKIP: &str = "Esc skips the scene";
-    pub const SHARP: [&str; 2] = ["Large dots", "Full resolution"];
-    pub const SOUND: [&str; 2] = ["Sound off", "Sound on"];
-    pub const SETTINGS: &str = "Settings";
-    pub const LOOK: &str = "Look";
-    pub const DOTS: &str = "Picture";
-    pub const BACK: &str = "Back to the game";
-    pub const SOUND_ROW: &str = "Sound";
-    pub const NAMES: [&str; 2] = ["Names off", "Names on"];
-    pub const NAMES_ROW: &str = "Names";
-    pub const SAVE_ROW: &str = "Save game";
-    pub const LOAD_ROW: &str = "Load game";
-    pub const HELP_ROW: &str = "Help";
-    /// Readable names of looks; others are called by their folder.
-    const LOOKS: [(&str, &str); 3] = [("painted", "Painted"), ("code", "Drawn by code"), ("forge", "Built in 3D")];
-    pub fn look(folder: &str) -> String {
-        if let Some((_, text)) = LOOKS.iter().find(|l| l.0 == folder) {
-            return (*text).to_owned();
-        }
-        let text = folder.replace(['_', '-'], " ");
-        let mut letters = text.chars();
-        letters.next().map_or(String::new(), |c| c.to_uppercase().chain(letters).collect())
-    }
-    pub const HELP: [(&str, &str); 11] = [
-        ("Left click", "go, or do the likely thing"),
-        ("Right click", "look, or put away"),
-        ("Top edge", "verbs and satchel"),
-        ("1 2 3 4", "verbs"),
-        ("Space", "next line"),
-        ("Esc", "skip a scene, or settings"),
-        ("H", "show what can be clicked"),
-        ("F5  F9", "save, load"),
-        ("F3", "large dots or full resolution"),
-        ("F11", "whole screen"),
-        ("M", "sound on or off"),
-    ];
-}
 
 /// What the mouse is on.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -87,6 +36,8 @@ pub enum Hover {
     Page(i32),
     /// The strip itself: takes the click and does nothing.
     Panel,
+    /// A flag of the page of flags, by its place among the languages of the story.
+    Flag(usize),
 }
 
 /// Everything a player can press besides the two mouse buttons.
@@ -169,6 +120,12 @@ pub struct Play {
     pub refused: bool,
     /// Faults of the story met while it ran.
     pub faults: Vec<String>,
+    /// The page of flags is up: the game waits until a language is chosen.
+    pub picking: bool,
+    /// The flag that the keys would choose on the page of flags.
+    pub picked: usize,
+    /// The language the player chose in this sitting, for the settings to keep.
+    pub chosen: Option<String>,
     seed: u64,
     ended_at: Option<f32>,
 }
@@ -180,7 +137,15 @@ const HASTE: f32 = 1.5;
 
 impl Play {
     pub fn new(story: Arc<Story>, art: Art, folder: Option<PathBuf>, seed: u64) -> Play {
+        Play::with_language(story, art, folder, seed, None)
+    }
+
+    /// A sitting that begins in the language `remembered` names, when the story still has it. A story with more than one language
+    /// and no such choice shows the page of flags first, and the game waits for one.
+    pub fn with_language(story: Arc<Story>, art: Art, folder: Option<PathBuf>, seed: u64, remembered: Option<&str>) -> Play {
         let game = Game::new(story.clone(), seed);
+        let known = story.languages();
+        let remembered = remembered.filter(|c| known.iter().any(|k| k == *c));
         let mut play = Play {
             scene: Scene::default(),
             story,
@@ -218,7 +183,13 @@ impl Play {
             faults: Vec::new(),
             seed,
             ended_at: None,
+            picking: known.len() > 1 && remembered.is_none(),
+            picked: 0,
+            chosen: None,
         };
+        if let Some(code) = remembered {
+            play.game.set_language(Some(code));
+        }
         play.begin();
         play
     }
@@ -315,7 +286,7 @@ impl Play {
     /// Time goes on; call once a frame.
     pub fn tick(&mut self, seconds: f32) {
         let before = self.scene.room.clone();
-        self.game.tick(if self.menu.is_some() || self.help || !self.warned.is_empty() { 0.0 } else { seconds });
+        self.game.tick(if self.menu.is_some() || self.help || !self.warned.is_empty() || self.picking { 0.0 } else { seconds });
         self.scene = self.game.scene();
         self.news = self.game.events();
         for fault in self.game.faults() {
@@ -402,10 +373,88 @@ impl Play {
 
     // ---------- names ----------
 
+    /// A word of the program, in the language that is read.
+    pub fn ui(&self, key: &str) -> String {
+        adv_script::word(&self.story, self.game.language(), key)
+    }
+
+    /// The name of a look as the player reads it; others are called by their folder.
+    pub fn look_name(&self, folder: &str) -> String {
+        let key = match folder {
+            "painted" => "look_painted",
+            "code" => "look_code",
+            "forge" => "look_forge",
+            _ => {
+                let text = folder.replace(['_', '-'], " ");
+                let mut letters = text.chars();
+                return letters.next().map_or(String::new(), |c| c.to_uppercase().chain(letters).collect());
+            }
+        };
+        self.ui(key)
+    }
+
+    /// The rows of the page of help: what the key is, and what it does.
+    pub fn help_rows(&self) -> Vec<(String, String)> {
+        let keys = ["help_left", "help_right", "help_top", "help_digits", "help_space", "help_esc", "help_h", "help_saving", "help_f3", "help_f11", "help_m"];
+        keys.iter().map(|k| (self.ui(k), self.ui(&format!("{k}_text")))).collect()
+    }
+
     pub fn label(&self, name: &str) -> String {
-        let object = self.room().and_then(|r| r.objects.get(name)).map(|o| &o.label);
-        let label = object.or(self.story.actors.get(name).map(|a| &a.label)).or(self.story.items.get(name).map(|i| &i.label));
-        label.filter(|l| !l.is_empty()).cloned().unwrap_or_else(|| name.replace('_', " "))
+        let object = self.room().and_then(|r| r.objects.get(name)).map(|o| (object_key(name), &o.label));
+        let actor = self.story.actors.get(name).map(|a| (actor_key(name), &a.label));
+        let item = self.story.items.get(name).map(|i| (item_key(name), &i.label));
+        let Some((key, label)) = object.or(actor).or(item).filter(|(_, l)| !l.is_empty()) else { return name.replace('_', " ") };
+        self.game.text_of(&key, label)
+    }
+
+    /// The verb as the player reads it.
+    pub fn verb_text(&self, verb: &Verb) -> String {
+        self.game.text_of(&verb_key(&verb.id), &verb.label)
+    }
+
+    /// The word between the two things of a verb that takes two, as the player reads it.
+    fn joiner_text(&self, verb: &Verb) -> Option<String> {
+        verb.joiner.as_ref().map(|j| self.game.text_of(&joiner_key(&verb.id), j))
+    }
+
+    /// Reads the story in the language with this code from now on. Only the languages of the story are known; the language of
+    /// the files is the one that is read when nothing is chosen. Saved games do not keep a language.
+    pub fn choose_language(&mut self, code: &str) -> Result<(), String> {
+        if !self.story.languages().iter().any(|l| l == code) {
+            return Err(format!("there is no language `{code}`"));
+        }
+        self.game.set_language(Some(code));
+        self.scene = self.game.scene();
+        self.picking = false;
+        self.chosen = Some(code.to_owned());
+        Ok(())
+    }
+
+    /// Chooses the language with this place among those of the story.
+    fn pick(&mut self, nr: usize) {
+        if let Some(code) = self.story.languages().get(nr).cloned() {
+            let _ = self.choose_language(&code);
+        }
+    }
+
+    /// A keys on the page of flags: left and right choose a flag, Space or Enter chooses it, a number chooses by its place, and
+    /// Escape keeps the language of the files.
+    fn key_picking(&mut self, key: Key) {
+        let count = self.story.languages().len().max(1);
+        match key {
+            Key::Left => self.picked = (self.picked + count - 1) % count,
+            Key::Right => self.picked = (self.picked + 1) % count,
+            Key::Space | Key::Enter => self.pick(self.picked),
+            Key::Digit(nr) if nr >= 1 => self.pick(nr - 1),
+            Key::Escape => self.pick(0),
+            _ => {}
+        }
+    }
+
+    /// A game that begins now, read in the language that is shown: the language is not part of a saved game.
+    fn replace_game(&mut self, mut game: Game) {
+        game.set_language(Some(self.game.language()));
+        self.game = game;
     }
 
     pub fn verb_named(&self, id: &str) -> Option<&Verb> {
@@ -444,14 +493,14 @@ impl Play {
         let label = thing.map(|n| self.label(n)).unwrap_or_default();
         let words = if let Some(hand) = &self.hand {
             let verb = self.joining();
-            let (word, joiner) = (verb.map_or("", |v| &v.label), verb.and_then(|v| v.joiner.as_deref()).unwrap_or("+"));
+            let (word, joiner) = (verb.map_or(String::new(), |v| self.verb_text(v)), verb.and_then(|v| self.joiner_text(v)).unwrap_or_else(|| "+".to_owned()));
             if thing == Some(hand) { format!("{word} {label}") } else { format!("{word} {} {joiner} {label}", self.label(hand)) }
         } else if let Some(verb) = self.verb.as_deref().and_then(|v| self.verb_named(v)) {
-            format!("{} {label}", verb.label)
+            format!("{} {label}", self.verb_text(verb))
         } else {
             let name = thing?;
             let verb = if matches!(self.hover, Hover::Item(_)) { self.joining().or(self.looking()) } else { self.likely(name) };
-            format!("{} {label}", verb.map_or(words::GO_TO, |v| &v.label))
+            format!("{} {label}", verb.map_or_else(|| self.ui("go_to"), |v| self.verb_text(v)))
         };
         Some(words.trim().to_owned())
     }
@@ -531,6 +580,12 @@ impl Play {
             self.warned.clear();
             return;
         }
+        if self.picking {
+            if let Hover::Flag(nr) = self.hover {
+                self.pick(nr);
+            }
+            return;
+        }
         if self.help {
             self.help = false;
             return;
@@ -546,7 +601,8 @@ impl Play {
         if let Some(seconds) = self.over() {
             if seconds > 1.5 {
                 self.seed = self.seed.wrapping_add(1);
-                self.game = Game::new(self.story.clone(), self.seed);
+                let game = Game::new(self.story.clone(), self.seed);
+                self.replace_game(game);
                 self.begin();
             }
             return;
@@ -605,7 +661,8 @@ impl Play {
         }
         if self.scene.locked {
             if self.game.skippable() {
-                self.say(words::SKIP);
+                let skip = self.ui("skip");
+                self.say(&skip);
             }
             return;
         }
@@ -684,6 +741,10 @@ impl Play {
             }
             return;
         }
+        if self.picking {
+            self.key_picking(key);
+            return;
+        }
         // The page of help is in front of everything.
         if self.help {
             match key {
@@ -732,19 +793,30 @@ impl Play {
             Key::Satchel => self.pinned = !self.pinned && !self.scene.locked,
             Key::Sharp => {
                 self.sharp = !self.sharp;
-                self.say(words::SHARP[usize::from(self.sharp)]);
+                let text = self.ui(if self.sharp { "dots_full" } else { "dots_large" });
+                self.say(&text);
             }
             Key::Sound => {
                 self.sound = !self.sound;
-                self.say(words::SOUND[usize::from(self.sound)]);
+                let text = self.ui(if self.sound { "sound_on" } else { "sound_off" });
+                self.say(&text);
             }
             Key::Up | Key::Down | Key::Left | Key::Right | Key::Enter => {}
             Key::Save => match self.save() {
-                Ok(()) => self.say(words::SAVED),
-                Err(e) => self.trouble(format!("{} {e}", words::NOT_SAVED)),
+                Ok(()) => {
+                    let text = self.ui("saved");
+                    self.say(&text);
+                }
+                Err(e) => {
+                    let head = self.ui("not_saved");
+                    self.trouble(format!("{head} {e}"));
+                }
             },
             Key::Load => match self.load() {
-                Ok(()) => self.say(words::LOADED),
+                Ok(()) => {
+                    let text = self.ui("loaded");
+                    self.say(&text);
+                }
                 Err(e) => self.trouble(e),
             },
         }
@@ -768,9 +840,10 @@ impl Play {
     pub fn save(&mut self) -> Result<(), String> {
         // There is only one: it must not become one that nobody can go on from.
         if self.scene.ended {
-            return Err(words::OVER.into());
+            return Err(self.ui("over"));
         }
-        let file = self.file().ok_or(words::NO_FOLDER)?;
+        let none = self.ui("no_folder");
+        let file = self.file().ok_or(none)?;
         // `store` writes beside the old one first: a crash in the middle must not eat it.
         store::write(&file, &self.game.save()).map_err(|e| {
             self.art.warnings.push(format!("{}: {e}", file.display()));
@@ -779,14 +852,16 @@ impl Play {
     }
 
     pub fn load(&mut self) -> Result<(), String> {
-        let file = self.file().ok_or(words::NOT_NOW)?;
-        let text = store::read(&file).ok_or_else(|| words::NOT_NOW.to_owned())?;
+        let not_now = self.ui("not_now");
+        let file = self.file().ok_or_else(|| not_now.clone())?;
+        let text = store::read(&file).ok_or_else(|| not_now.clone())?;
         self.take_up(&text)
     }
 
     /// Goes on from the text of a saved game.
     pub fn take_up(&mut self, text: &str) -> Result<(), String> {
-        self.game = Game::load(self.story.clone(), text)?;
+        let game = Game::load(self.story.clone(), text)?;
+        self.replace_game(game);
         self.begin();
         Ok(())
     }
@@ -800,7 +875,11 @@ impl Play {
 
     /// Everything over the room: fade, words, verbs, satchel, pointer. See-through where there is nothing.
     pub fn draw_glass(&mut self, out: &mut Pic) {
-        hud::draw(self, out);
+        if self.picking {
+            flags::page(self, out);
+        } else {
+            hud::draw(self, out);
+        }
     }
 
     /// Both, one over the other, without Bevy; a room in space becomes a sketch of boxes.
@@ -911,6 +990,42 @@ mod tests {
             let (feet, head) = play.person_at(id).unwrap();
             assert!(feet.1 <= top && head.1 > 0.0, "{id}: {feet:?} {head:?}, the lines begin at {top}");
         }
+    }
+
+    /// The Christmas story waits for its language at the start, unless one is remembered; then its words are read in that
+    /// language, and the settings keep the choice from one play to the next.
+    #[test]
+    fn the_language_is_chosen_at_the_start_and_remembered() {
+        let (story, _) = open::story(&open::find(Path::new("story/xmas")).unwrap()).unwrap();
+        let story = Arc::new(story);
+        let art = || Art::new(open::find(Path::new("assets")).unwrap());
+        let look = story.verbs.iter().find(|v| v.id == "look").unwrap().clone();
+
+        let mut play = Play::new(story.clone(), art(), None, 1);
+        assert!(play.picking, "the flags wait at the start");
+        assert_eq!(play.story.languages(), vec!["da".to_string(), "en".to_string()]);
+        play.choose_language("en").unwrap();
+        assert!(!play.picking);
+        assert_eq!(play.game.language(), "en");
+        assert_eq!(play.verb_text(&look), "Look at");
+        assert_eq!(play.ui("choose_language"), "Choose your language");
+        assert_eq!(play.label("ida"), "Ida Brandt");
+        assert_eq!(play.chosen.as_deref(), Some("en"));
+        play.choose_language("da").unwrap();
+        assert_eq!(play.verb_text(&look), "Se på", "the language of the files");
+        assert!(play.choose_language("sv").is_err());
+
+        let play = Play::with_language(story.clone(), art(), None, 1, Some("en"));
+        assert!(!play.picking, "a remembered language is not asked for again");
+        assert_eq!(play.verb_text(&look), "Look at");
+
+        let folder = std::env::temp_dir().join(format!("adv-language-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let settings = open::Settings { language: Some("en".into()), ..open::Settings::default() };
+        settings.write(&folder).unwrap();
+        let read = open::Settings::read(Some(&folder));
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(read.language.as_deref(), Some("en"));
     }
 
     /// Somebody clicks through the talk with the mouse on the lower edge, where the lines will appear.

@@ -128,6 +128,8 @@ fn story() -> Story {
     let has = |i: &str| Expr::Has(i.into());
     Story {
         title: "Test".into(),
+        language: "en".into(),
+        texts: Default::default(),
         hero: "nell".into(),
         start: vec![
             Stmt::Put { who: "tom".into(), room: "yard".into(), at: at(220.0, 160.0), facing: Facing::Left },

@@ -73,6 +73,8 @@ pub struct Game {
     parts: Option<fn(&str) -> Vec<String>>,
     /// The cutscene that is being skipped.
     skip: Option<u64>,
+    /// The language the lines are shown in, when it is not the language of the files. Not saved: a saved game goes on in any.
+    lang: Option<Name>,
 }
 
 impl Game {
@@ -92,7 +94,7 @@ impl Game {
     }
 
     fn made(story: Arc<Story>, s: State) -> Game {
-        Game { story, s, faults: vec![], sizes: BTreeMap::new(), clips: BTreeMap::new(), parts: None, skip: None }
+        Game { story, s, faults: vec![], sizes: BTreeMap::new(), clips: BTreeMap::new(), parts: None, skip: None, lang: None }
     }
 
     /// Time goes on. More than a minute at once counts as a minute.
@@ -143,18 +145,49 @@ impl Game {
     pub fn set_parts(&mut self, parts: fn(&str) -> Vec<String>) {
         self.parts = Some(parts);
         // The story has begun by now, and somebody may be speaking.
-        let long: Vec<f32> = self.s.speech.iter().map(|p| self.long(&p.line.text)).collect();
+        self.measure();
+    }
+
+    /// The language the player reads the lines in, by its code: the language of the files, or one of the translations
+    /// (`Story::texts`). Any other code is the language of the files. What is being said is measured again in it. Saved
+    /// games keep the texts of the files, so this can change at any time, also in the middle of a game.
+    pub fn set_language(&mut self, code: Option<&str>) {
+        self.lang = code.filter(|c| *c != self.story.source_language() && self.story.texts.contains_key(*c)).map(str::to_owned);
+        self.measure();
+    }
+
+    /// The language the player reads: the language of the files, or the one set by `set_language`.
+    pub fn language(&self) -> &str {
+        self.lang.as_deref().unwrap_or(self.story.source_language())
+    }
+
+    /// A text of the story that is not a line, such as a name or a verb, in the language that is shown. `key` is what the
+    /// translation has it by; `source` is the text in the files.
+    pub fn text_of(&self, key: &str, source: &str) -> String {
+        let given = self.lang.as_ref().and_then(|code| self.story.texts.get(code)).and_then(|table| table.get(key));
+        given.cloned().unwrap_or_else(|| source.to_owned())
+    }
+
+    /// The line as it is read now: its text in the language that is shown. The key stays.
+    pub fn shown(&self, line: &Line) -> Line {
+        Line { key: line.key.clone(), text: self.text_of(&line.key, &line.text) }
+    }
+
+    /// Lengths of what is being said, measured in the language that is shown.
+    fn measure(&mut self) {
+        let long: Vec<f32> = self.s.speech.iter().map(|p| self.long(&p.line)).collect();
         self.s.speech.iter_mut().zip(long).for_each(|(p, long)| p.length = long);
     }
 
     /// Seconds that a line takes with all its parts.
-    fn long(&self, text: &str) -> f32 {
-        self.parts_of(text).iter().map(|p| line_seconds(&p.1)).sum()
+    fn long(&self, line: &Line) -> f32 {
+        self.parts_of(line).iter().map(|p| line_seconds(&p.1)).sum()
     }
 
-    /// The parts of a line, and when each of them begins.
-    fn parts_of(&self, text: &str) -> Vec<(f32, String)> {
-        let list = self.parts.map(|f| f(text)).filter(|l| !l.is_empty()).unwrap_or_else(|| vec![text.to_owned()]);
+    /// The parts of a line in the language that is shown, and when each of them begins.
+    fn parts_of(&self, line: &Line) -> Vec<(f32, String)> {
+        let text = self.shown(line).text;
+        let list = self.parts.map(|f| f(&text)).filter(|l| !l.is_empty()).unwrap_or_else(|| vec![text]);
         let begin = |at: &mut f32, part: String| {
             let from = *at;
             *at += line_seconds(&part);
@@ -165,8 +198,8 @@ impl Game {
 
     /// The part of a line that is shown now.
     fn part_now(&self, p: &Speech) -> Line {
-        let now = self.parts_of(&p.line.text).into_iter().rfind(|part| part.0 <= p.time);
-        Line { key: p.line.key.clone(), text: now.map_or_else(|| p.line.text.clone(), |part| part.1) }
+        let now = self.parts_of(&p.line).into_iter().rfind(|part| part.0 <= p.time);
+        Line { key: p.line.key.clone(), text: now.map_or_else(|| self.shown(&p.line).text, |part| part.1) }
     }
 
     /// Whether a condition of the story holds now.
@@ -208,7 +241,7 @@ impl Game {
                 .collect(),
             locked: s.ended || (choice.is_none() && self.locked()),
             choices: choice
-                .map_or(vec![], |(list, talk)| list.iter().filter_map(|&i| talk.options.get(i)).map(|o| o.line.clone()).collect()),
+                .map_or(vec![], |(list, talk)| list.iter().filter_map(|&i| talk.options.get(i)).map(|o| self.shown(&o.line)).collect()),
             look: s.look,
             fade: s.fade.now,
             ended: s.ended,

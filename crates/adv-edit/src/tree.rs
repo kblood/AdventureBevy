@@ -277,6 +277,10 @@ impl Reader {
                     self.step();
                     part.args.extend(self.a_name());
                 }
+                if self.word() == Some("language") {
+                    self.step();
+                    part.args.extend(self.a_name());
+                }
             }
             "verb" => {
                 part.args.extend(self.a_name());

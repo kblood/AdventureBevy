@@ -2,13 +2,14 @@
 //! functions for drawing and for clicks.
 
 use crate::{
-    HIGH, WIDE,
+    HIGH, WIDE, flags,
     letters::{self, Face},
     menu,
     pixels::{Pic, Rect, ink, mix, thin},
-    play::{Hover, Play, words},
+    play::{Hover, Play},
 };
 use adv_contract::Facing;
+use adv_script::title_key;
 
 /// Height of the strip at the top, and the most items on one page of it.
 pub const STRIP: i32 = 26;
@@ -99,7 +100,7 @@ const WAY_UP: [&str; 11] = [
 /// Buttons of the verbs, with their place in the story's list.
 fn verb_boxes(play: &Play) -> Vec<(usize, Rect)> {
     let top = strip_top(play);
-    let wide: Vec<i32> = play.story.verbs.iter().map(|v| letters::width(Face::Small, &v.label) + 8).collect();
+    let wide: Vec<i32> = play.story.verbs.iter().map(|v| letters::width(Face::Small, &play.verb_text(v)) + 8).collect();
     let all: i32 = wide.iter().map(|w| w + 2).sum();
     let two = all > VERBS && wide.len() > 1;
     let (mut x, mut y, mut before) = (3, if two { 2 } else { 6 }, 0);
@@ -181,6 +182,9 @@ pub fn under(play: &Play) -> Hover {
     if !play.warned.is_empty() {
         return Hover::Nothing;
     }
+    if play.picking {
+        return flags::under(play, x, y);
+    }
     if play.menu.is_some() {
         return menu::under(play, x, y);
     }
@@ -247,8 +251,10 @@ pub fn draw(play: &mut Play, out: &mut Pic) {
     out.fill([0; 4]);
     if !play.warned.is_empty() {
         let count = play.warned.len();
-        faults(out, &format!("{count} {}", words::WARNINGS[usize::from(count > 1)]), &play.warned);
-        letters::write(out, Face::Small, 8, HIGH - 10, words::GO_ON, ink(DIM));
+        let word = play.ui(if count > 1 { "warnings" } else { "warning" });
+        let go_on = play.ui("go_on");
+        faults(out, &format!("{count} {word}"), &play.warned);
+        letters::write(out, Face::Small, 8, HIGH - 10, &go_on, ink(DIM));
         pointer(play, out);
         return;
     }
@@ -293,7 +299,7 @@ pub fn draw(play: &mut Play, out: &mut Pic) {
     }
     note(play, out);
     if play.help {
-        help(out);
+        help(play, out);
     }
     pointer(play, out);
 }
@@ -326,6 +332,7 @@ fn strip(play: &mut Play, out: &mut Pic) {
     out.rect(Rect::new(0, top + STRIP - 1, WIDE, 1), ink(LINE));
     for (nr, r) in verb_boxes(play) {
         let verb = &play.story.verbs[nr];
+        let label = play.verb_text(verb);
         let chosen = play.verb.as_ref() == Some(&verb.id);
         let near = play.hover == Hover::Verb(verb.id.clone());
         out.rect(r, if chosen { ink(WARM) } else { ink(mix(NIGHT, LINE, if near { 0.9 } else { 0.4 })) });
@@ -336,7 +343,7 @@ fn strip(play: &mut Play, out: &mut Pic) {
         } else {
             PALE
         };
-        letters::write(out, Face::Small, r.x + 4, r.y + (r.h - 6) / 2, &verb.label, ink(colour));
+        letters::write(out, Face::Small, r.x + 4, r.y + (r.h - 6) / 2, &label, ink(colour));
     }
     let cells = cells(play);
     let items: Vec<_> = play.scene.items.iter().skip(play.page * cells).take(cells).cloned().collect();
@@ -559,7 +566,7 @@ fn pointer(play: &mut Play, out: &mut Pic) {
         && match play.hover {
             Hover::Thing(_) | Hover::Item(_) | Hover::Verb(_) | Hover::Choice(_) => true,
             Hover::Satchel | Hover::Page(_) | Hover::Settings | Hover::Set(..) => true,
-            Hover::Nothing | Hover::Floor(_) | Hover::Panel => false,
+            Hover::Nothing | Hover::Floor(_) | Hover::Panel | Hover::Flag(_) => false,
         };
     let inks = [('o', ink(EDGE)), ('w', ink(if on { WARM } else { PALE }))];
     let mut below = 13;
@@ -619,22 +626,25 @@ fn the_end(play: &Play, out: &mut Pic) {
         return;
     }
     let shade = |c: u32| ink(mix(0x05050c, c, rise));
-    let w = letters::width(Face::Big, words::THE_END) * 3;
-    letters::huge(out, Face::Big, (WIDE - w) / 2, 62, words::THE_END, 3, shade(WARM), shade(EDGE));
-    let title = &play.story.title;
-    letters::write(out, Face::Big, (WIDE - letters::width(Face::Big, title)) / 2, 98, title, shade(PALE));
+    let end = play.ui("the_end");
+    let w = letters::width(Face::Big, &end) * 3;
+    letters::huge(out, Face::Big, (WIDE - w) / 2, 62, &end, 3, shade(WARM), shade(EDGE));
+    let title = play.game.text_of(&title_key(), &play.story.title);
+    letters::write(out, Face::Big, (WIDE - letters::width(Face::Big, &title)) / 2, 98, &title, shade(PALE));
     if seconds > 1.5 {
-        let x = (WIDE - letters::width(Face::Small, words::AGAIN)) / 2;
-        letters::write(out, Face::Small, x, 150, words::AGAIN, ink(DIM));
+        let again = play.ui("again");
+        let x = (WIDE - letters::width(Face::Small, &again)) / 2;
+        letters::write(out, Face::Small, x, 150, &again, ink(DIM));
     }
 }
 
-fn help(out: &mut Pic) {
+fn help(play: &Play, out: &mut Pic) {
     let line = 11;
-    let h = words::HELP.len() as i32 * line + 12;
+    let rows = play.help_rows();
+    let h = rows.len() as i32 * line + 12;
     let r = Rect::new(54, (HIGH - h) / 2, 212, h);
     panel(out, r);
-    for (nr, (key, what)) in words::HELP.iter().enumerate() {
+    for (nr, (key, what)) in rows.iter().enumerate() {
         let y = r.y + 7 + nr as i32 * line;
         letters::write(out, Face::Small, r.x + 8, y, key, ink(WARM));
         letters::write(out, Face::Small, r.x + 64, y, what, ink(PALE));

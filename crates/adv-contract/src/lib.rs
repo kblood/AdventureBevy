@@ -36,6 +36,11 @@ pub enum Facing {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Story {
     pub title: String,
+    /// The language the `.adv` files are written in: `en` when the story does not say (docs/SCRIPT.md, Languages).
+    pub language: Name,
+    /// The other languages: by code, then by key (see `Line::key` and the keys of labels in docs/SCRIPT.md). A text that has
+    /// no translation is shown in the language of the files.
+    pub texts: BTreeMap<Name, BTreeMap<String, String>>,
     /// The actor the player leads at the start.
     pub hero: Name,
     /// Runs once when a new game begins; it must bring the hero to a room.
@@ -49,6 +54,21 @@ pub struct Story {
     pub scripts: BTreeMap<Name, Block>,
     /// Answers when a thing has none for a verb. Key: the verb. Each block is used in turn.
     pub fallback: BTreeMap<Name, Vec<Block>>,
+}
+
+impl Story {
+    /// The language of the `.adv` files: `en` when the story does not name one.
+    pub fn source_language(&self) -> &str {
+        if self.language.is_empty() { "en" } else { &self.language }
+    }
+
+    /// Every language the story can be played in: the language of its files first, then the others by code. One for a story
+    /// without translations, which then shows no flags.
+    pub fn languages(&self) -> Vec<Name> {
+        let mut all = vec![self.source_language().to_owned()];
+        all.extend(self.texts.keys().filter(|code| code.as_str() != self.source_language()).cloned());
+        all
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -90,6 +90,10 @@ impl Film {
                 }
             }
             Step::Settings => open_page(play)?,
+            Step::Set { what, to } if what == "language" => {
+                play.choose_language(to)?;
+                play.tick(0.0);
+            }
             Step::Set { what, to } => set(play, what, to)?,
             Step::Expect(when) => {
                 rest(play)?;

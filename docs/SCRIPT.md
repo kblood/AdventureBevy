@@ -231,6 +231,41 @@ begins another one. Give every talk an option that is always there and ends it.
 
 `not` binds before `and`, `and` before `or`. A condition must be yes or no: write `n > 0`, not `n`.
 
+## Languages
+
+A story is written in one language, that of its `.adv` files. The story line names it, `story "Title" hero ida language da`;
+without `language` it is `en`. Each other language is a file beside them, `lang/<code>.txt`, one a language:
+
+    story/xmas/lang/en.txt
+
+Every line is a key, then its text in quotes; `#` begins a comment. One entry to a line:
+
+    # Stjernen på Enebærtorvet, in English
+    title "The Star on Juniper Square"
+    verb.look "Look at"
+    actor.ida "Ida Brandt"
+
+The keys are those of the lines and options in "Keys and saved games" (`quay.bell.use.2`, `talk.barnaby_first.3.1`), and
+`title`, `verb.<id>`, `verb.<id>.joiner`, `actor.<id>`, `item.<id>` and `object.<id>` for the names. The words of the program
+(such as "Go to") are in `crates/adv-script/src/words.rs`; a translation gives its own as `ui.<key>`, `ui.go_to "Gehe zu"`.
+In a text `\"`, `\n` and `\\` stand for a quote, a new line and a backslash. A key that is given twice, an empty text or a key that is
+not of a text is a fault.
+
+A line without its translation is said in the language of the files. The warnings name the lines that have no translation,
+the keys that no line has any more, and the program's words that the translation does not give. Keys are counted from the
+place of a line, so a line added before others moves their keys: the translation of the moved line then stands on the
+wrong line, and no warning shows it. Check the translation when the lines before it change.
+
+A story in one language shows no flags. A story with a translation starts on a page with two flags, Denmark and the UK, drawn
+by the program: the mouse or a tap chooses one, and so do Left and Right with Enter or Space, a digit, or Escape for the
+language of the files. The choice is kept in `settings.txt` (`language en`) and the page is not shown again while it is kept.
+In the settings there is a Language row, when there is more than one language. A saved game keeps no language: it reads in
+the language that is chosen when it is loaded.
+
+`walkthrough.txt` and `shots.txt` can list their steps in a language: `set language en` (or the code of the files) chooses
+it, and the `choose` steps after it are written in that language. `story/xmas` has `walkthrough.en.txt` and `shots.en.txt`
+beside the Danish lists, with the same steps.
+
 ## Keys and saved games
 
 Every spoken line and every option has a key made of its place and its number there: `quay.bell.use.2` is the second line of

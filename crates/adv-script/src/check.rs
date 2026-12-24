@@ -281,6 +281,8 @@ pub fn warnings(story: &Story) -> Vec<String> {
             out.push(format!("verb `{}`: has no `fallback`", verb.id));
         }
     }
+    // Missing translations: the game shows the text of the files then, so they are said here, not faults.
+    out.extend(crate::lang::warnings(story));
     out
 }
 

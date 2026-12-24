@@ -5,7 +5,7 @@
 //! The folder, under `out`:
 //! - `index.html`, `loader.js`: the page (`web/`, embedded in this program)
 //! - `player.js`, `player_bg.wasm`: the player (from the CI artifact)
-//! - `story/*.adv`: the story
+//! - `story/*.adv`: the story, and `story/lang/*.txt`: its translations
 //! - `assets/**`: pictures, sounds, sheets and lights; the `.glb` models are in there too, and the player fetches them itself
 //! - `manifest.json`: what the loader fetches, by name and address, with sizes
 //! - `LICENSE-MIT`, `LICENSE-APACHE`, `CREDITS.md`
@@ -26,6 +26,11 @@ const LICENCES: [(&str, &str); 3] = [
 ];
 /// The files of the player that CI builds; the page loads them by these names.
 pub const PLAYER_FILES: [&str; 2] = ["player.js", "player_bg.wasm"];
+
+/// The files of the story that the page gets: the `.adv` files, and the translations `lang/<code>.txt` (docs/SCRIPT.md, Languages).
+fn is_story_file(rel: &str) -> bool {
+    (!rel.contains('/') && rel.ends_with(".adv")) || rel.strip_prefix("lang/").is_some_and(|f| f.ends_with(".txt") && !f.contains('/'))
+}
 
 /// What was written: how many files, and how many bytes they have.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -51,8 +56,7 @@ pub fn write(story: &Path, assets: &Path, player: &Path, out: &Path, title: &str
     let mut sum = Summary::default();
     let mut entries = Vec::new();
 
-    let advs: Vec<(String, PathBuf)> =
-        files_under(story)?.into_iter().filter(|(rel, _)| !rel.contains('/') && rel.ends_with(".adv")).collect();
+    let advs: Vec<(String, PathBuf)> = files_under(story)?.into_iter().filter(|(rel, _)| is_story_file(rel)).collect();
     if advs.is_empty() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("{}: no .adv file in this story", story.display())));
     }

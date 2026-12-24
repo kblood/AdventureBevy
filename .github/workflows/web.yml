@@ -60,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: web-screens, path: web-screens, if-no-files-found: ignore }
-      - run: node web/test/browser.mjs web-game-xmas web-screens-xmas
+      - run: node web/test/browser.mjs web-game-xmas web-screens-xmas 1
         env: { CHROME_PATH: /usr/bin/google-chrome }
       - uses: actions/upload-artifact@v4
         if: always()

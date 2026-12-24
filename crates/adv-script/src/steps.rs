@@ -99,8 +99,15 @@ pub fn check_steps(story: &Story, file: &str, steps: &[(usize, Step)]) -> Vec<Fa
                 texts
             }
             Step::Choose(words) => {
-                let known = story.talks.values().flat_map(|t| &t.options).any(|c| c.line.text.starts_with(words.as_str()));
+                // In the language of the files, or in one of the translations: a list of steps may be played in either.
+                let begins = |text: &str| text.starts_with(words.as_str());
+                let known = story.talks.values().flat_map(|t| &t.options).any(|c| {
+                    begins(&c.line.text) || story.texts.values().any(|t| t.get(&c.line.key).is_some_and(|text| begins(text)))
+                });
                 if known { Vec::new() } else { vec![format!("no talk has an option that begins with \"{words}\"")] }
+            }
+            Step::Set { what, to } if what == "language" => {
+                if story.languages().contains(to) { Vec::new() } else { vec![format!("the story has no language `{to}`")] }
             }
             _ => Vec::new(),
         };

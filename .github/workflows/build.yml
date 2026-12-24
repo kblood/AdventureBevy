@@ -104,6 +104,8 @@ jobs:
       - run: timeout 200 ./target/release/AdventureBevy --look forge --shots story/first/looks.txt --out test-results
       # The Christmas story (story/xmas): the game starts on it and plays its pictures, into test-results/xmas.
       - run: timeout 400 ./target/release/AdventureBevy --story story/xmas --shots story/xmas/shots.txt --out test-results/xmas
+      # The same story in English: its own list (`set language en` first), its own pictures.
+      - run: timeout 400 ./target/release/AdventureBevy --story story/xmas --shots story/xmas/shots.en.txt --out test-results/xmas-en
       # The other half of the engine: a room in space.
       - run: timeout 200 ./target/release/AdventureBevy --story story/space --shots story/space/shots.txt --out test-results
       - uses: actions/download-artifact@v4

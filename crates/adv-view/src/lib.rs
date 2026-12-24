@@ -8,6 +8,7 @@
 
 pub mod art;
 pub mod film;
+pub mod flags;
 pub mod flat;
 pub mod heard;
 pub mod hud;

@@ -1,4 +1,5 @@
 # Pictures over all three rooms. Run like walkthrough.txt; `shot` pictures the moment it stands at.
+set language da
 wait 5
 shot 01-square-opening
 wait 2

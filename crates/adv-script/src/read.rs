@@ -475,6 +475,14 @@ impl Reader<'_> {
                 self.build.story.title = self.text("the title")?;
                 self.need_word("hero")?;
                 self.build.story.hero = self.uses(&[Kind::Actor], "the name of the hero")?;
+                if self.word("language") {
+                    let line = self.line();
+                    let code = self.name("the language of the files, such as `da`")?;
+                    if crate::lang::code_of(&format!("lang/{code}.txt")).is_none() {
+                        self.fault_at(line, format!("`{code}` is no language code: two or three letters, such as `en`"));
+                    }
+                    self.build.story.language = code;
+                }
             }
             "start" => {
                 if std::mem::replace(&mut self.build.has_start, true) {

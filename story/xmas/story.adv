@@ -1,5 +1,5 @@
 # Stjernen på Enebærtorvet. Frame of the story: verbs, memory, beginning, shared scripts, fallbacks.
-story "Stjernen på Enebærtorvet" hero ida
+story "Stjernen på Enebærtorvet" hero ida language da
 
 verb look "Se på"
 verb use "Brug" joiner "med"

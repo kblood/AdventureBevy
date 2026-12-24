@@ -1,0 +1,79 @@
+# Pictures over all three rooms. Run like walkthrough.txt; `shot` pictures the moment it stands at.
+set language en
+wait 5
+shot 01-square-opening
+wait 2
+shot 02-square-the-promise
+expect ida in square
+look snow_lantern
+wait 1.5
+shot 03-square-snow-lantern
+talk aksel
+wait 3
+shot 04-square-aksel-speaks
+choose Where's the star?
+wait 1.5
+next
+shot 05-square-the-box-is-empty
+choose What now?
+expect ida in square
+shot 06-square-talk-with-choices
+choose Goodbye.
+look tree
+wait 1.5
+shot 07-square-bare-tree
+click bakery_door
+expect ida in bakery
+wait 3
+shot 08-bakery-lund-first-time
+talk lund
+choose Can I have a warm bun?
+wait 2
+next
+shot 09-bakery-the-oven-is-out
+choose Goodbye.
+click square_door
+look snow_lantern
+take snow_lantern
+wait 2
+shot 09b-square-the-candle
+click bakery_door
+use oven with candle
+wait 3
+shot 10-bakery-oven-lit
+click square_door
+use aksel with bun
+wait 3
+shot 11-square-the-key
+click tower_door
+expect ida in belfry
+wait 3
+shot 12-belfry-arrival
+look nest
+wait 2
+shot 13-belfry-jackdaw-and-star
+click stairs
+click bakery_door
+talk lund
+choose Have you got anything that sparkles?
+wait 3
+shot 14-bakery-the-cutter
+choose Goodbye.
+click square_door
+click tower_door
+use nest with cutter
+wait 2.5
+shot 15-belfry-swapped-collar
+click stairs
+use snow_lantern with candle
+use tree with star
+wait 3
+shot 16-square-star-on-tree
+use switch
+wait 2
+shot 17-square-lit-tree
+wait 12
+shot 18-square-gran-blinks
+wait 6
+shot 19-the-end
+expect state tree is lit and state window is lit
