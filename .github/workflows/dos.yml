@@ -225,7 +225,7 @@ jobs:
           curl -sfL -o dos-host/host.zip "$DPMI_URL"
           python3 -I -c "import zipfile; z = zipfile.ZipFile('dos-host/host.zip'); names = {n.lower(): n for n in z.namelist()}; open('dos-host/CWSDPMI.EXE', 'wb').write(z.read(names['bin/cwsdpmi.exe'])); open('dos-host/CWSDPMI.DOC', 'wb').write(z.read(names['bin/cwsdpmi.doc']))"
           sha256sum dos-host/CWSDPMI.EXE dos-host/CWSDPMI.DOC
-      - name: Ship the game folder (dos-pack ship): the host unchanged, its licence text, the credit and RUN.BAT
+      - name: Ship the game folder with dos-pack ship (the host unchanged, its licence text, the credit and RUN.BAT)
         run: cd dos && cargo run --locked -q -p dos-pack -- ship ../dos-run ../dos-host/CWSDPMI.EXE ../dos-host/CWSDPMI.DOC && cat ../dos-run/RUN.BAT && cat ../dos-run/CREDITS.TXT
       - name: Run the player on the walkthrough in DOSBox, and shoot the virtual screen
         # CWSDPMI refuses a CPU below a 386 and needs XMS; the batch file has no redirects (they stop DOSBox's batch, docs/work/DOS.md).
