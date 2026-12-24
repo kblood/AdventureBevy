@@ -298,6 +298,13 @@ impl<'a> Game<'a> {
         !self.s.ended && self.choosing().is_none() && (acting() || self.body(self.s.hero).is_some_and(|b| b.walk.is_some()))
     }
 
+    /// Diagnostics, read-only (no behaviour): the counts that `save` checks, in order: held items, choices, actors speaking,
+    /// and the deepest thread. The DOS player prints them when a save fails.
+    pub fn save_counts(&self) -> [u32; 4] {
+        let deep = self.s.threads.iter().map(|t| u32::from(t.deep)).max().unwrap_or(0);
+        [u32::from(self.s.held), u32::from(self.s.choices), u32::from(self.s.speaking), deep]
+    }
+
     /// Writes the game down and tells how many bytes it took, up to [`SAVED`]. 0: `to` is too short.
     pub fn save(&mut self, to: &mut [u8]) -> usize {
         let mut tape = Tape::to(to);
