@@ -1,4 +1,4 @@
-# The DOS player runs on a 386 (CI runs DOSBox with cputype=386): build the rules for i386, so no SSE, CMOV or BSWAP
-# (BSWAP is a 486 instruction; the rules use it for the big-endian save tape).
+# The DOS target is 486-class (docs/work/DOS.md). No SSE or CMOV: the CI DOSBox is cputype=386, which lacks both.
+# BSWAP is allowed (486): the rules' save tape uses it, so a 386 build does not help (LLVM still emits bswap for i386).
 [target.i686-unknown-linux-gnu]
-rustflags = ["-C", "target-cpu=i386"]
+rustflags = ["-C", "target-cpu=i486"]
