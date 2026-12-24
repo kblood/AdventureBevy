@@ -16,7 +16,7 @@
 //! import some/picture.png ...  # as if dropped on the window, all at once
 //! accept                       # what is asked for right now
 //! play folder                  # writes the files for "Play from here", and how to start them
-//! build pc                     # or amiga, c64; waits until it is done
+//! build pc                     # or windows, linux, amiga, c64, web; waits until it is done
 //! shot name
 //! ```
 
@@ -217,7 +217,11 @@ impl Tour {
                 editor.page = Page::Build;
                 editor.build.out = self.out.join("build").display().to_string();
                 let target = match target {
-                    "pc" => Target::Pc,
+                    // The folder for the system the tour runs on; "windows" and "linux" for either.
+                    "pc" if cfg!(windows) => Target::Windows,
+                    "pc" => Target::Linux,
+                    "windows" => Target::Windows,
+                    "linux" => Target::Linux,
                     "c64" => Target::C64,
                     "amiga" => Target::Amiga,
                     "web" => Target::Web,

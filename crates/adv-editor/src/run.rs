@@ -234,8 +234,10 @@ impl Editor {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
-    /// The kind of PC the editor runs on.
-    Pc,
+    /// A folder for Windows: the program, the story and its pictures. Built on any system, from the player beside the editor.
+    Windows,
+    /// A folder for Linux, the same. Built on any system; on Windows the program is not marked to run (see the panel).
+    Linux,
     Amiga,
     Dos,
     C64,
@@ -244,6 +246,15 @@ pub enum Target {
     /// A hard disk image for the Amiga (HDF). Shown, not built: see [`HDF_NOT_READY`].
     Hdf,
 }
+
+/// Why the Windows folder is not in the panel as a button: CI builds the player, and the editor carries it beside itself.
+pub const WINDOWS_NOT_READY: &str = "The program for Windows did not come with this copy of the editor: the folder windows-player beside it is missing (CI builds it).";
+
+/// Why the Linux folder is not in the panel as a button, on a system other than Linux.
+pub const LINUX_NOT_READY: &str = "The program for Linux did not come with this copy of the editor: the folder linux-player beside it is missing (CI builds it).";
+
+/// What the panel says about the mark that makes a Linux program run; a copy from Windows cannot make it.
+pub const CHMOD: &str = "Built on Windows, the program cannot be marked to run on Linux. On Linux, first run chmod +x on the program in the folder.";
 
 /// Why the DOS build is not in the panel as a button.
 pub const DOS_NOT_READY: &str = "Not ready: the packer's story command (dos-pack story) is planned, not built, and the editor does not yet fetch the player GANNET.EXE. See docs/DOS.md.";
@@ -294,9 +305,15 @@ pub struct Job {
     pub program: PathBuf,
 }
 
-const PC: &str = if cfg!(windows) { "windows" } else { "linux" };
 const EXE: &str = if cfg!(windows) { ".exe" } else { "" };
 const LIST: &str = "built-by-the-editor.txt";
+
+/// The game's program for Windows or for Linux: the player that CI built, in the folder windows-player or linux-player
+/// beside the editor; else this program, when it runs on that system.
+pub fn player(windows: bool) -> Option<PathBuf> {
+    let (folder, file) = if windows { ("windows-player", "AdventureBevy.exe") } else { ("linux-player", "AdventureBevy") };
+    open::find(&Path::new(folder).join(file)).or_else(|| (cfg!(windows) == windows).then(|| std::env::current_exe().ok()).flatten())
+}
 
 /// The programs that make a disk for the Amiga, if they came with the editor.
 pub fn amiga_tools() -> Option<PathBuf> {
@@ -344,7 +361,8 @@ impl Job {
     /// Where the result will lie.
     pub fn place(&self) -> PathBuf {
         match self.target {
-            Target::Pc => self.out.join(format!("{}-{PC}", self.name)),
+            Target::Windows => self.out.join(format!("{}-windows", self.name)),
+            Target::Linux => self.out.join(format!("{}-linux", self.name)),
             Target::C64 => self.out.join(format!("{}.crt", self.name)),
             Target::Web => self.out.join(format!("{}-web", self.name)),
             Target::Hdf => self.out.join(format!("{}.hdf", self.name)),
@@ -354,7 +372,7 @@ impl Job {
 
     pub fn run(&self) -> Done {
         let done = match self.target {
-            Target::Pc => self.pc(),
+            Target::Windows | Target::Linux => self.folder(),
             Target::Amiga => self.amiga(),
             Target::C64 => self.c64(),
             Target::Web => self.web(),
@@ -382,16 +400,26 @@ impl Job {
         self.over.iter().filter(|o| !o.1.is_empty()).try_for_each(|(name, bytes)| put(assets.join(name), bytes))
     }
 
-    /// A folder that runs by itself.
-    fn pc(&self) -> Res<Done> {
+    /// A folder that runs by itself: the program for its system, the story, the pictures and the licences.
+    fn folder(&self) -> Res<Done> {
+        let windows = self.target == Target::Windows;
         let place = self.place();
         clear(&place)?;
         let mut said = Vec::new();
         let mut list = Vec::new();
         self.stage(&place.join("story").join(&self.name), &place.join("assets"), &mut list)?;
-        let program = place.join(format!("{}{EXE}", self.title));
-        // Copied, not written: on Linux a program must keep its right to run.
+        let program = place.join(format!("{}{}", self.title, if windows { ".exe" } else { "" }));
+        // Copied, not written. A copy keeps the right to run on Linux; one from Windows does not, so it is set here.
         std::fs::copy(&self.program, &program).map_err(|e| at(&program, e))?;
+        if !windows {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).map_err(|e| at(&program, e))?;
+            }
+            #[cfg(not(unix))]
+            said.push(warning(CHMOD));
+        }
         list.push(program.clone());
         for name in ["LICENSE-MIT", "LICENSE-APACHE", "CREDITS.md"] {
             let found = open::find(Path::new(name)).or_else(|| open::find(&Path::new("docs").join(name)));
@@ -407,8 +435,8 @@ impl Job {
             list.iter().filter_map(|p| Some(p.strip_prefix(&place).ok()?.to_string_lossy().replace('\\', "/"))).collect();
         write(&place.join(LIST), (names.join("\n") + "\n").as_bytes())?;
         let size: u64 = list.iter().filter_map(|p| Some(std::fs::metadata(p).ok()?.len())).sum();
-        let about =
-            format!("{} files, {:.0} MB. Start \"{}{EXE}\"; give away the whole folder.", names.len(), size as f64 / 1e6, self.title);
+        let start = if windows { format!("\"{}.exe\"", self.title) } else { format!("\"./{}\"", self.title) };
+        let about = format!("{} files, {:.0} MB. Start {start} in the folder; give away the whole folder.", names.len(), size as f64 / 1e6);
         Ok(Done { said, made: Some(place), about })
     }
 
@@ -583,9 +611,19 @@ impl Editor {
         if self.build.running.is_some() || self.project.has_faults() {
             return;
         }
-        let program = match std::env::current_exe() {
+        let program = match target {
+            Target::Windows => player(true).ok_or_else(|| WINDOWS_NOT_READY.to_string()),
+            Target::Linux => player(false).ok_or_else(|| LINUX_NOT_READY.to_string()),
+            _ => std::env::current_exe().map_err(|e| e.to_string()),
+        };
+        let program = match program {
             Ok(p) => p,
-            Err(e) => return self.say(e.to_string()),
+            Err(e) => {
+                // Kept as the result for this target, so that the panel and a tour say why.
+                self.build.done.retain(|d| d.0 != target);
+                self.build.done.push((target, self.project.version, Done { said: vec![fault(e)], ..Done::default() }));
+                return self.say("It could not be built");
+            }
         };
         let job = Job::new(&self.project, target, Path::new(self.build.out.trim()), &program);
         let (give, take) = channel();
@@ -636,7 +674,8 @@ impl Editor {
                 let text = format!("Nobody has made these sounds, so nothing is heard: {}. The page Sounds takes a file for each.", silent.join(", "));
                 ui.colored_label(WARNING, text);
             }
-            let pc = if cfg!(windows) { ("Windows", "Windows 10 and 11, 64 bit: a folder with the program, the story and its pictures.") } else { ("Linux", "A folder with the program, the story and its pictures. For Windows, build with the editor on Windows.") };
+            let windows = if player(true).is_some() { Ok(()) } else { Err(WINDOWS_NOT_READY) };
+            let linux = if player(false).is_some() { Ok(()) } else { Err(LINUX_NOT_READY) };
             let amiga = if amiga_tools().is_some() {
                 Ok(())
             } else {
@@ -653,7 +692,8 @@ impl Editor {
                 Err("The browser player did not come with this copy: the folder web-player is missing beside the editor.")
             };
             let list = [
-                (Target::Pc, pc.0, pc.1, Ok(())),
+                (Target::Windows, "Windows", "Windows 10 and 11, 64 bit: a folder with the program, the story and its pictures. Built on any system: the program for Windows comes with the editor.", windows),
+                (Target::Linux, "Linux", "A folder with the program, the story and its pictures, for Linux. Built on any system. Built on Windows, the program is not marked to run: on Linux, run chmod +x on it first.", linux),
                 (Target::Amiga, "Amiga", "Disks (ADF, 880 KB each), one or more, for the A500 with 1 MB and the A1200. Only flat rooms of one or more screens; 32 colours a room on the A500. Sounds of yours may take 12 seconds, music 16.", amiga),
                 (Target::Dos, "DOS", "For old PCs.", Err(DOS_NOT_READY)),
                 (Target::Hdf, "Amiga hard disk (HDF)", "The same story on a hard disk image, for a story that does not fit one floppy.", Err(HDF_NOT_READY)),

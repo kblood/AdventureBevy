@@ -227,7 +227,8 @@ fn a_folder_for_the_pc_holds_a_game_that_can_be_finished() {
     let mut s = Still::new(1280, 800);
     go(&mut e, &mut s, "room shed\nselect object rope\nkey shift+right\n");
     let out = copy.0.join("out");
-    let job = adv_editor::run::Job::new(&e.project, adv_editor::run::Target::Pc, &out, &copy.0.join("assets/icons/oil.png"));
+    let system = if cfg!(windows) { adv_editor::run::Target::Windows } else { adv_editor::run::Target::Linux };
+    let job = adv_editor::run::Job::new(&e.project, system, &out, &copy.0.join("assets/icons/oil.png"));
     let done = job.run();
     let place = done.made.unwrap_or_else(|| panic!("{:?}", done.said));
     assert!(done.said.is_empty(), "{:?}", done.said);
