@@ -17,7 +17,7 @@ mod live_core;
 
 use ami_contract::scene::{Input, Scene, Thing};
 use ami_contract::story::{Story, Words};
-use ami_rules::Game;
+use ami_rules::{Game, LOOK};
 use live_core::{Act, FRAME_BYTES, REC, Rec, Room, WIN_H, WIN_W, compose, hash, planar};
 
 // The block, as offsets from its base. play.asm has the same numbers.
@@ -129,6 +129,8 @@ pub struct Cache {
     pub ground_len: u32,
     pub fig_id: [i32; FIG_SLOTS],
     pub fig_len: [u32; FIG_SLOTS],
+    /// The verb chosen for the next click, plus one (0: none), as the Amiga's `verb` (choose_verb).
+    pub verb: u32,
 }
 
 /// For the loader: `rules_panic` is 0x50 once a panic has happened, and `rules_line` is the line it was on. Both start nonzero so
@@ -301,9 +303,37 @@ enum Flow {
     Finished(u32),
 }
 
+/// What a left click in the room does, as the Amiga's `click` does it with no thing in hand. The room is the dots above the
+/// panel. A spoken line ends on any click; nothing happens while a choice is up or the scene is locked. On a thing, the verb
+/// (or the likely one, None) acts; on the floor the hero goes there. The bool: the verb is cleared, as after an act or a walk.
+fn click(g: &Game<'static>, scene: &Scene, verb: Option<u8>, x: i16, y: i16) -> (Option<Input>, bool) {
+    if !scene.saying.all().is_empty() {
+        return (Some(Input::NextLine), false);
+    }
+    if y >= WIN_H as i16 || scene.ended || scene.locked || !scene.choices.all().is_empty() {
+        return (None, false);
+    }
+    let thing = g.hit(x, y);
+    if thing == Thing::NONE { (Some(Input::Go(x, y)), true) } else { (Some(Input::Act { verb, target: thing, with: None }), true) }
+}
+
+/// What a right click does, as the Amiga's right click does it: it clears a verb; on a thing it looks at it (LOOK), unless the
+/// scene is locked or there is no thing, when it ends a spoken line. The bool: the verb is cleared.
+fn rclick(g: &Game<'static>, scene: &Scene, verb: Option<u8>, x: i16, y: i16) -> (Option<Input>, bool) {
+    if verb.is_some() {
+        return (None, true);
+    }
+    let thing = g.hit(x, y);
+    if scene.locked || thing == Thing::NONE || y >= WIN_H as i16 {
+        let next = (!scene.saying.all().is_empty()).then_some(Input::NextLine);
+        return (next, false);
+    }
+    (Some(Input::Act { verb: Some(LOOK), target: thing, with: None }), false)
+}
+
 /// Runs the orders from the cursor up to the next input the game accepts. Returns when one has been given, or when the orders
-/// end or fail (their status).
-fn next_input(g: &mut Game<'static>, text: &[u8], c: &mut Cache, mail: &mut Mail) -> Flow {
+/// end or fail (their status). `verbs` is the number of verbs the story has.
+fn next_input(g: &mut Game<'static>, text: &[u8], c: &mut Cache, mail: &mut Mail, verbs: u8) -> Flow {
     let mut scene = Scene::new();
     loop {
         let from = c.cursor as usize;
@@ -386,6 +416,36 @@ fn next_input(g: &mut Game<'static>, text: &[u8], c: &mut Cache, mail: &mut Mail
                 (Some(x), Some(y)) => {
                     c.steps += 1;
                     if g.input(Input::Go(x as i16, y as i16)) { Ok(true) } else { Err(1) }
+                }
+                _ => Err(4),
+            },
+            b"verb" => match w.int() {
+                Some(n) => {
+                    // The Amiga's choose_verb: a verb the story has, while the scene is not locked; the same verb again clears it.
+                    g.scene(&mut scene);
+                    if !scene.locked && n >= 0 && n < verbs as i64 {
+                        c.verb = if c.verb == n as u32 + 1 { 0 } else { n as u32 + 1 };
+                    }
+                    Ok(false)
+                }
+                None => Err(4),
+            },
+            b"click" | b"rclick" => match (w.int(), w.int()) {
+                (Some(x), Some(y)) => {
+                    g.scene(&mut scene);
+                    let verb = if c.verb == 0 { None } else { Some((c.verb - 1) as u8) };
+                    let (x, y) = (x as i16, y as i16);
+                    let (input, clear) = if word == b"rclick" { rclick(g, &scene, verb, x, y) } else { click(g, &scene, verb, x, y) };
+                    if clear {
+                        c.verb = 0;
+                    }
+                    match input {
+                        None => Ok(false),
+                        Some(input) => {
+                            c.steps += 1;
+                            if g.input(input) { Ok(true) } else { Err(1) }
+                        }
+                    }
                 }
                 _ => Err(4),
             },
@@ -676,6 +736,7 @@ pub unsafe extern "C" fn player_run() {
             c.wait = 0;
         }
         let orders = bytes(mail.orders as usize, mail.orders_len as usize);
+        let verbs = Story(bytes(mail.story as usize, mail.story_len as usize)).verbs();
         let status = loop {
             if c.pending != 0 {
                 match compose_step(&*g, c, live) {
@@ -688,7 +749,7 @@ pub unsafe extern "C" fn player_run() {
                     Err(s) => break s,
                 }
             }
-            match next_input(&mut *g, orders, c, mail) {
+            match next_input(&mut *g, orders, c, mail, verbs) {
                 Flow::Stepped => c.pending = 1,
                 Flow::Finished(s) => break s,
             }

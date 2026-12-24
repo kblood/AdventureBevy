@@ -266,6 +266,24 @@ jobs:
           echo "first save equal: $(stat -c %s dos-run/SAVE.BIN) bytes"
       - name: Check each screen's record against the host's composition of the same files
         run: cd dos/packstory && cargo run --release -q -- check ../../dos-run
+      - name: Play the same steps as the mouse gives them (CLICKS.TXT) in a copy of the folder, in DOSBox
+        # The room clicks of the walkthrough, as INT 33h gives them: `verb`, `click` and `rclick` orders (docs/work/DOS.md, task
+        # 10d). The copy has the shipped files and the clicks in place of the orders; it must end as the walkthrough did.
+        run: |
+          rm -rf dos-click && mkdir dos-click && cp -r dos-run/. dos-click/
+          cp dos-run/CLICKS.TXT dos-click/ORDERS.TXT
+          rm -f dos-click/SAVE.BIN dos-click/RESULT.TXT dos-click/STAGE.TXT dos-click/SCENE.BIN dos-click/CLICKS.TXT
+          export SDL_AUDIODRIVER=dummy
+          timeout 180 dosbox -conf dos-host/dosbox.conf -c "mount c $GITHUB_WORKSPACE/dos-click" -c "c:" -c "RUN.BAT" || true
+          echo "--- clicks RESULT.TXT"; cat dos-click/RESULT.TXT || true
+          echo "--- walkthrough RESULT.TXT"; cat dos-run/RESULT.TXT
+          test "$(cat dos-click/STAGE.TXT)" = D
+          grep -qx 'status 0' dos-click/RESULT.TXT
+          grep -qx 'ended 1' dos-click/RESULT.TXT
+          test "$(sed -n 's/^steps //p' dos-click/RESULT.TXT)" = "$(sed -n 's/^steps //p' dos-run/RESULT.TXT)"
+          test "$(sed -n 's/^checks //p' dos-click/RESULT.TXT)" = "$(sed -n 's/^checks //p' dos-run/RESULT.TXT)"
+          cmp dos-click/SAVE.BIN dos-run/SAVE.BIN
+          echo "clicks: $(sed -n 's/^steps //p' dos-click/RESULT.TXT) steps, $(sed -n 's/^checks //p' dos-click/RESULT.TXT) checks, the save equal"
       - name: Check the shipped host, licence, credit and launch file, then take the host out of the folder
         # The host and its licence are not in the artifact (docs/work/DOS.md): they are removed after the check.
         run: |

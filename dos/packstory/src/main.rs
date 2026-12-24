@@ -7,6 +7,7 @@
 //! With the walkthrough (`story/first/walkthrough.txt`), it also writes ORDERS.TXT: the orders the Amiga's test reads, made by
 //! `ami_pack::orders` from the same steps, which the DOS player plays through the rules (dos/player).
 
+mod clicks;
 mod live;
 #[path = "../../shared/live_core.rs"]
 mod live_core;
@@ -46,7 +47,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         let steps = std::fs::read_to_string(walkthrough)?;
         let orders = ami_pack::orders::orders(&story, &packed.names, &steps, "")?;
         std::fs::write(out.join("ORDERS.TXT"), &orders)?;
-        println!("orders {} bytes", orders.len());
+        // The same steps as the mouse gives them (room clicks, the verb first): the player's second run (dos.yml, play job).
+        let clicks = clicks::clicks(&orders);
+        std::fs::write(out.join("CLICKS.TXT"), &clicks)?;
+        println!("orders {} bytes, clicks {} bytes", orders.len(), clicks.len());
     }
     // Diagnosis: the game's own bytes after `begin`. Only comparable with the player's when both are 32-bit (the i686 run):
     // a 64-bit build has 64-bit pointers and a different layout. Written before the save check, so it survives a failed save.
