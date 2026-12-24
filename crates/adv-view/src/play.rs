@@ -35,6 +35,12 @@ pub mod words {
     pub const LOOK: &str = "Look";
     pub const DOTS: &str = "Picture";
     pub const BACK: &str = "Back to the game";
+    pub const SOUND_ROW: &str = "Sound";
+    pub const NAMES: [&str; 2] = ["Names off", "Names on"];
+    pub const NAMES_ROW: &str = "Names";
+    pub const SAVE_ROW: &str = "Save game";
+    pub const LOAD_ROW: &str = "Load game";
+    pub const HELP_ROW: &str = "Help";
     /// Readable names of looks; others are called by their folder.
     const LOOKS: [(&str, &str); 3] = [("painted", "Painted"), ("code", "Drawn by code"), ("forge", "Built in 3D")];
     pub fn look(folder: &str) -> String {
@@ -657,6 +663,18 @@ impl Play {
             (self.hand, self.verb, self.pinned, self.help) = (None, None, false, false);
             self.menu = Some(0);
         }
+    }
+
+    /// A tap by touch. A phone has no Esc, so a tap on a scene that can be skipped skips it; otherwise a tap is a click.
+    pub fn tap(&mut self) {
+        let quiet = self.menu.is_none() && self.warned.is_empty() && !self.help;
+        if quiet && self.scene.locked && !self.scene.ended && self.scene.saying.is_empty() && self.scene.choices.is_empty() {
+            if self.game.skippable() {
+                self.give(Input::SkipScene);
+            }
+            return;
+        }
+        self.left();
     }
 
     pub fn key(&mut self, key: Key) {

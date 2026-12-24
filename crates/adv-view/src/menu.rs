@@ -19,20 +19,38 @@ pub enum Setting {
     Look,
     /// Large dots or full resolution.
     Dots,
+    /// Sound off or on.
+    Sound,
+    /// Names of things, shown while they are held: on or off.
+    Names,
+    /// An action, as the key of the same name does it: a row to touch where a phone has no keys.
+    Save,
+    Load,
+    Help,
     /// No setting: closes the page.
     Back,
 }
 
 /// What the page has in this story. A thing without a choice is left out.
 pub fn rows(play: &Play) -> Vec<Setting> {
-    let all = [Setting::Look, Setting::Dots, Setting::Back];
-    all.into_iter().filter(|s| *s == Setting::Back || choices(play, *s).len() > 1).collect()
+    let all = [Setting::Look, Setting::Dots, Setting::Sound, Setting::Names, Setting::Save, Setting::Load, Setting::Help, Setting::Back];
+    all.into_iter().filter(|s| acts(*s) || *s == Setting::Back || choices(play, *s).len() > 1).collect()
+}
+
+/// A row that does something when chosen, and has no word to choose.
+fn acts(setting: Setting) -> bool {
+    matches!(setting, Setting::Save | Setting::Load | Setting::Help)
 }
 
 fn title(setting: Setting) -> &'static str {
     match setting {
         Setting::Look => words::LOOK,
         Setting::Dots => words::DOTS,
+        Setting::Sound => words::SOUND_ROW,
+        Setting::Names => words::NAMES_ROW,
+        Setting::Save => words::SAVE_ROW,
+        Setting::Load => words::LOAD_ROW,
+        Setting::Help => words::HELP_ROW,
         Setting::Back => words::BACK,
     }
 }
@@ -47,7 +65,9 @@ pub fn choices(play: &Play, setting: Setting) -> Vec<(Name, String)> {
     match setting {
         Setting::Look => play.art.looks(&play.story, &play.scene.hero).iter().map(|l| (l.clone(), words::look(l))).collect(),
         Setting::Dots => ["large", "full"].iter().zip(words::SHARP).map(|(w, text)| (w.to_string(), text.to_owned())).collect(),
-        Setting::Back => Vec::new(),
+        Setting::Sound => ["off", "on"].iter().zip(words::SOUND).map(|(w, text)| (w.to_string(), text.to_owned())).collect(),
+        Setting::Names => ["off", "on"].iter().zip(words::NAMES).map(|(w, text)| (w.to_string(), text.to_owned())).collect(),
+        Setting::Save | Setting::Load | Setting::Help | Setting::Back => Vec::new(),
     }
 }
 
@@ -56,7 +76,9 @@ pub fn now(play: &Play, setting: Setting) -> Name {
     match setting {
         Setting::Look => play.art.look_of(&play.story, &play.scene.hero).cloned().unwrap_or_default(),
         Setting::Dots => if play.sharp { "full" } else { "large" }.to_owned(),
-        Setting::Back => Name::new(),
+        Setting::Sound => if play.sound { "on" } else { "off" }.to_owned(),
+        Setting::Names => if play.names { "on" } else { "off" }.to_owned(),
+        Setting::Save | Setting::Load | Setting::Help | Setting::Back => Name::new(),
     }
 }
 
@@ -65,13 +87,25 @@ pub fn choose(play: &mut Play, setting: Setting, word: &str) {
     match setting {
         Setting::Look => play.wear(word),
         Setting::Dots => play.sharp = word == "full",
+        Setting::Sound => play.sound = word == "on",
+        Setting::Names => play.names = word == "on",
+        Setting::Save | Setting::Load | Setting::Help => {}
         Setting::Back => play.menu = None,
     }
 }
 
-/// The next or the last choice of a row, round and round.
+/// The next or the last choice of a row, round and round. A row that acts does its act instead.
 pub fn turn(play: &mut Play, row: usize, by: i32) {
     let Some(setting) = rows(play).get(row).copied() else { return };
+    match setting {
+        Setting::Save => play.key(Key::Save),
+        Setting::Load => play.key(Key::Load),
+        Setting::Help => play.key(Key::Help),
+        _ => turn_choice(play, setting, by),
+    }
+}
+
+fn turn_choice(play: &mut Play, setting: Setting, by: i32) {
     let list = choices(play, setting);
     let at = list.iter().position(|c| c.0 == now(play, setting)).unwrap_or(0) as i32;
     let word = list.get((at + by).rem_euclid(list.len().max(1) as i32) as usize).map(|c| c.0.clone()).unwrap_or_default();
@@ -87,6 +121,7 @@ pub fn key(play: &mut Play, row: usize, key: Key) -> bool {
         Key::Up => play.menu = Some((row + count - 1) % count),
         Key::Down => play.menu = Some((row + 1) % count),
         Key::Left | Key::Right if list.get(row) == Some(&Setting::Back) => {}
+        Key::Left if list.get(row).is_some_and(|s| acts(*s)) => {}
         Key::Left => turn(play, row, -1),
         Key::Right | Key::Enter | Key::Space => turn(play, row, 1),
         Key::Digit(_) | Key::Satchel | Key::Names(true) => {}
@@ -203,5 +238,38 @@ mod tests {
         let kept = open::Settings::read(Some(&folder));
         std::fs::remove_dir_all(&folder).unwrap();
         assert_eq!((kept.look.as_deref(), &kept), (Some("forge"), &settings));
+    }
+
+    /// A phone has no keys: what the keys do is a row to touch, and a key-only row (Left) does nothing.
+    #[test]
+    fn a_row_does_what_its_key_does() {
+        let (story, _) = open::story(&open::find(Path::new("story/first")).unwrap()).unwrap();
+        let art = Art::new(open::find(Path::new("assets")).unwrap());
+        let mut play = Play::new(Arc::new(story), art, None, 1);
+        play.key(Key::Escape);
+        play.tick(0.0);
+        play.key(Key::Escape);
+        let row_of = |play: &Play, s: Setting| rows(play).iter().position(|r| *r == s).unwrap();
+        assert_eq!(rows(&play).last(), Some(&Setting::Back), "Back is always the last row");
+
+        let sound = play.sound;
+        let at = row_of(&play, Setting::Sound);
+        turn(&mut play, at, 1);
+        assert_eq!(play.sound, !sound);
+        let at = row_of(&play, Setting::Names);
+        turn(&mut play, at, 1);
+        assert!(play.names);
+
+        let before = play.note.clone();
+        let at = row_of(&play, Setting::Save);
+        key(&mut play, at, Key::Left);
+        assert_eq!(play.note, before, "Left does nothing on a row that acts");
+        let at = row_of(&play, Setting::Save);
+        turn(&mut play, at, 1);
+        assert!(play.note.as_ref().is_some_and(|n| n.0.starts_with(words::NOT_SAVED)), "Save is Save: here there is no folder");
+
+        let at = row_of(&play, Setting::Help);
+        turn(&mut play, at, 1);
+        assert!(play.help && play.menu.is_none(), "Help opens the page of help and closes the settings");
     }
 }

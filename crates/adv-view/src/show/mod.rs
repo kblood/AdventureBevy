@@ -15,6 +15,7 @@ use crate::{
     open::{self, Settings},
     pixels::Pic,
     play::{Key, Play},
+    touch,
 };
 use adv_contract::Story;
 use bevy::{
@@ -24,7 +25,7 @@ use bevy::{
     camera::{RenderTarget, visibility::RenderLayers},
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
     image::ImageSampler,
-    input::keyboard::Key as Cap,
+    input::{keyboard::Key as Cap, touch::Touches},
     prelude::*,
     render::{
         RenderPlugin,
@@ -340,7 +341,18 @@ fn paint(
     }
 }
 
-/// What a person does with mouse and keys, then time goes on.
+/// Bevy's touches of this frame, in the order the touch rules expect: a finger goes down, moves, and then lifts or is cancelled.
+fn finger_events(touches: &Touches) -> Vec<touch::Event> {
+    let spot = |v: Vec2| (v.x, v.y);
+    let mut events = Vec::new();
+    events.extend(touches.iter_just_pressed().map(|t| touch::Event::Down(t.id(), spot(t.position()))));
+    events.extend(touches.iter().filter(|t| t.position() != t.previous_position()).map(|t| touch::Event::Move(t.id(), spot(t.position()))));
+    events.extend(touches.iter_just_released().map(|t| touch::Event::Up(t.id(), spot(t.position()))));
+    events.extend(touches.iter_just_canceled().map(|t| touch::Event::Cancel(t.id())));
+    events
+}
+
+/// What a person does with mouse, finger and keys, then time goes on.
 fn hands(
     time: Res<Time>,
     mut sitting: ResMut<Sitting>,
@@ -350,20 +362,37 @@ fn hands(
     caps: Res<ButtonInput<Cap>>,
     buttons: Res<ButtonInput<MouseButton>>,
     window: Option<Single<&mut Window, With<PrimaryWindow>>>,
+    touches: Option<Res<Touches>>,
+    mut finger: Local<touch::Touch>,
+    mut names_held: Local<bool>,
 ) {
     let play = &mut sitting.0;
     let Some(mut window) = window else { return };
+    // Every event is read, also while away: a finger that lifted then must not stay down.
+    let events = touches.as_deref().map(finger_events).unwrap_or_default();
+    // Real time, not the capped step of the story: a hold of half a second must be half a second on a slow screen too.
+    let step = finger.step(&events, time.delta_secs());
     play.away = !window.focused;
     if play.away {
         // The story waits too.
         return play.tick(0.0);
     }
-    play.point(window.cursor_position().filter(|_| screen.fit.0 > 0.0).map(|p| flat::dot(screen.fit, (p.x, p.y))));
+    let dot = |p: (f32, f32)| (screen.fit.0 > 0.0).then(|| flat::dot(screen.fit, p));
+    // A finger on the glass is the pointer while it is there; without one the mouse is the pointer, as before.
+    match step.point {
+        Some(at) => play.point(dot(at)),
+        None => play.point(window.cursor_position().and_then(|p| dot((p.x, p.y)))),
+    }
     if buttons.just_pressed(MouseButton::Left) {
         play.left();
     }
     if buttons.just_pressed(MouseButton::Right) {
         play.right();
+    }
+    match step.click {
+        Some(touch::Click::Left(_)) => play.tap(),
+        Some(touch::Click::Right(_)) => play.right(),
+        None => {}
     }
     // Letters go by what is printed on the key, unless it is none of ours, as on a Greek keyboard.
     let letter = |c: &Cap| match c {
@@ -406,8 +435,10 @@ fn hands(
         };
         play.key(done);
     }
+    // Only a change of the key counts: the page of settings may have the names on or off by a touch.
     let names = keys.pressed(KeyCode::KeyH);
-    if names != play.names {
+    if names != *names_held {
+        *names_held = names;
         play.key(Key::Names(names));
     }
     // The story waits for the models of a room.

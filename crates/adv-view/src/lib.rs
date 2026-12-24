@@ -22,6 +22,7 @@ pub mod play;
 pub mod show;
 pub mod store;
 pub mod tone;
+pub mod touch;
 
 /// Size of the picture in dots.
 pub const WIDE: i32 = 320;
