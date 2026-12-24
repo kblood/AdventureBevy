@@ -176,12 +176,13 @@ Test: `crates/adv-editor/tests/rebuild.rs`. Each test starts from the new game (
 - **Green (2026-12-24):** run `51588824897` on head `f37c223`: all ten jobs success, including `pictures`, `windows` and `linux-package` (the Linux and Windows folder checks). The Amiga panic above is the only open item from this round.
 - Run `51579911222` also showed `windows` cancelled (by a later push), the same tour.
 
-**DOS hook (task 20; proposal, for the DOS lane to confirm, not implemented).** The editor's `Target::Dos` stays `DOS_NOT_READY` until the DOS lane confirms this contract in `docs/DOS.md`:
-1. `dos-pack story <story folder> --assets <assets folder> --out <folder> --report <folder>/report.json` is built (`docs/DOS.md` line 23 says planned). The editor reads `ok`, `faults`, `warnings` from the report (line 44 already says so).
-2. The packer comes beside the editor in `dos-tools/` (built by CI, as `c64-tools` is).
-3. The player `GANNET.EXE` comes beside the editor in `dos-player/`, built by CI, as `windows-player` is. **Difference to settle:** `docs/DOS.md` line 12 says "downloaded by the editor". The editor lane proposes shipped beside it, so that a build needs no network, as Web and C64 do. The DOS lane to say which.
-4. The editor runs step 1, copies `GANNET.EXE` into the folder, writes `built-by-the-editor.txt`, and lists the report's faults and warnings in the panel. Nothing else is written.
-The DOS lane owns `dos/` and `docs/DOS.md`; the editor lane will write `run.rs` only, once the contract is confirmed here.
+**DOS hook (task 20): agreed by the DOS lane, 2026-12-24; built, pending its first green CI run.** The editor's `Target::Dos` builds the folder `<name>-dos`:
+1. The packer is `packstory <story folder> <assets folder> <out folder>` (`dos/packstory`, built on each system by `.github/workflows/dos-tools.yml`). It writes the story, the pictures and the rest of the folder. The proposed `dos-pack story` with a JSON report is dropped: a failed run exits 1 and its error text is the fault the panel shows. No warnings from it yet.
+2. The packer and the shipping step come beside the editor in `dos-tools/` (`packstory`, `dos-pack`), built by `dos-tools.yml` on Linux and Windows.
+3. The player comes beside the editor in `dos-player/`: `PLAY.COM`, `PLAYER.BIN`, `CWSDPMI.EXE`, `CWSDPMI.DOC`, built by `dos-tools.yml` on Linux. **Settled:** shipped beside the editor, not downloaded, so a build needs no network (`docs/DOS.md` now says so).
+4. The editor runs step 1, copies `PLAY.COM` and `PLAYER.BIN` in, runs `dos-pack ship <folder> CWSDPMI.EXE CWSDPMI.DOC` (the host, its licence, CREDITS.TXT and RUN.BAT), removes the packer's diagnostic files `GAME.BIN` and `SAVE0.BIN`, writes `built-by-the-editor.txt`, and says in the panel that saving in play is not working yet. Nothing else is written.
+
+Without `dos-tools` or `dos-player` beside it, the DOS button stays off with `DOS_NOT_READY`. Code: `run.rs` (`dos`, `dos_tools`, `dos_player`, `run_tool`, the panel entry, the folder name), `tour.rs` (`build dos`), `tours/systems.txt` (`build dos`, checked in the Windows job and the Linux package). The DOS lane made this editor edit at the orchestrator's request: the editor lane should review it.
 
 ## Traps
 

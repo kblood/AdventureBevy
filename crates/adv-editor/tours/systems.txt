@@ -1,5 +1,6 @@
-# The folders for Windows and for Linux, whichever system the editor runs on: each from the player beside the editor.
-# With --out test-results/systems the folders lie at test-results/systems/build/first-windows and first-linux.
+# The folders for Windows, for Linux and for DOS: each from the programs beside the editor (the player, the packer).
+# With --out test-results/systems the folders lie at test-results/systems/build/first-windows, first-linux and first-dos.
 build windows
 build linux
+build dos
 shot systems-built

@@ -53,6 +53,9 @@ jobs:
   web-player:
     concurrency: { group: "build-web-player-${{ github.run_id }}", cancel-in-progress: true }
     uses: ./.github/workflows/web-player.yml
+  # The DOS folder's programs: the player with its DPMI host, and the packer (dos-tools.yml). The editor's DOS target takes them.
+  dos:
+    uses: ./.github/workflows/dos-tools.yml
   # The programs of the two systems, one build each. The editor's Windows and Linux folders take them (beside the editor: windows-player,
   # linux-player); the Windows release and the Linux package carry them. Per run, so that a push of another lane cannot cancel them.
   player-linux:
@@ -159,7 +162,7 @@ jobs:
         with: { name: pictures, path: test-results, if-no-files-found: ignore }
   windows:
     concurrency: { group: "build-windows-${{ github.ref }}", cancel-in-progress: false }
-    needs: [amiga-tools, web-player, player-windows, player-linux]
+    needs: [amiga-tools, web-player, dos, player-windows, player-linux]
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/try/editor'
     runs-on: windows-latest
     steps:
@@ -184,6 +187,10 @@ jobs:
         run: rm dist/amiga-tools/ami-pack && cp amiga/target/release/ami-pack.exe dist/amiga-tools/
       - uses: actions/download-artifact@v4
         with: { name: web-player, path: dist/web-player }
+      - uses: actions/download-artifact@v4
+        with: { name: dos-tools-windows, path: dist/dos-tools }
+      - uses: actions/download-artifact@v4
+        with: { name: dos-player, path: dist/dos-player }
       - uses: actions/upload-artifact@v4
         with: { name: AdventureBevy-windows, path: dist }
       # The same steps with the programs for Windows, on the processor (there is no graphics card).
@@ -202,6 +209,8 @@ jobs:
           test "$(head -c 2 "test-results/systems/build/first-windows/The Lamp at Gannet Point.exe" 2>/dev/null)" = MZ || { echo "no Windows program"; status=1; }
           test "$(head -c 4 "test-results/systems/build/first-linux/The Lamp at Gannet Point" 2>/dev/null)" = $'\x7fELF' || { echo "no Linux program"; status=1; }
           test -f test-results/systems/build/first-linux/built-by-the-editor.txt || { echo "the Linux folder is incomplete"; status=1; }
+          # The DOS folder, from the packer and the player beside the editor: the story, the player, the host and RUN.BAT that starts them.
+          for f in RUN.BAT PLAY.COM PLAYER.BIN CWSDPMI.EXE STORY.BIN WORDS.BIN LETTERS.BIN built-by-the-editor.txt; do test -s "test-results/systems/build/first-dos/$f" || { echo "the DOS folder has no $f"; status=1; }; done
           # What the Build panel wrote on Windows: the folder with the program, and the Amiga disks (one or more, 880 KB each).
           test -f "test-results/build/first-windows/The Lamp at Gannet Point.exe" && test -f test-results/build/first-windows/built-by-the-editor.txt || { echo "the Windows folder is incomplete"; status=1; }
           ls test-results/build/first*.adf 2>/dev/null || { echo "no Amiga disk was written"; status=1; }
@@ -217,7 +226,7 @@ jobs:
   # software-rendered, without a screen: the editor opens story/first and builds a PC folder, the game starts, and the built game starts.
   # No concurrency group: with one, a newer push's job replaces a queued one, and this package would never be made.
   linux-package:
-    needs: [amiga-tools, web-player, player-linux, player-windows]
+    needs: [amiga-tools, web-player, dos, player-linux, player-windows]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -234,6 +243,10 @@ jobs:
         with: { name: c64-tools-linux, path: pkg/AdventureBevy-linux/c64-tools }
       - uses: actions/download-artifact@v4
         with: { name: web-player, path: pkg/AdventureBevy-linux/web-player }
+      - uses: actions/download-artifact@v4
+        with: { name: dos-tools-linux, path: pkg/AdventureBevy-linux/dos-tools }
+      - uses: actions/download-artifact@v4
+        with: { name: dos-player, path: pkg/AdventureBevy-linux/dos-player }
       - name: Pack the folder
         shell: bash
         run: |
@@ -247,7 +260,7 @@ jobs:
           cp art/rooms/raw/quay.png $p/art/rooms/raw/
           # The tours, but not sounds.txt: it needs sound files that wav.py makes in CI.
           for f in crates/adv-editor/tours/*.txt; do case "$f" in *sounds.txt) ;; *) cp "$f" $p/tours/ ;; esac; done
-          chmod +x $p/AdventureBevy $p/start-game.sh $p/start-editor.sh $p/amiga-tools/ami-pack $p/c64-tools/c64-pack
+          chmod +x $p/AdventureBevy $p/start-game.sh $p/start-editor.sh $p/amiga-tools/ami-pack $p/c64-tools/c64-pack $p/dos-tools/packstory $p/dos-tools/dos-pack
           tar -czf AdventureBevy-linux.tar.gz -C pkg AdventureBevy-linux
           ls -l AdventureBevy-linux.tar.gz
       # The check: the archive as a user gets it, unpacked into an empty folder.
@@ -269,7 +282,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/user/AdventureBevy-linux"
           check="$RUNNER_TEMP/check"; rm -rf "$check" && mkdir -p "$check"
-          printf 'room shed\nshot linux-editor-shed\nbuild linux\nbuild windows\nshot linux-editor-built\n' > "$check/editor.txt"
+          printf 'room shed\nshot linux-editor-shed\nbuild linux\nbuild windows\nbuild dos\nshot linux-editor-built\n' > "$check/editor.txt"
           timeout 400 ./start-editor.sh --shots "$check/editor.txt" --out "$check/editor"
           test "$(stat -c %s "$check/editor/linux-editor-shed.png")" -gt 20000
           test "$(stat -c %s "$check/editor/linux-editor-built.png")" -gt 20000
@@ -282,6 +295,11 @@ jobs:
           test -f "$check/editor/build/first-windows/The Lamp at Gannet Point.exe"
           test "$(head -c 2 "$check/editor/build/first-windows/The Lamp at Gannet Point.exe")" = MZ
           test -f "$check/editor/build/first-windows/built-by-the-editor.txt"
+          # The DOS folder, built on Linux by the packer and the player that the package carries: RUN.BAT starts the host, then the game.
+          for f in RUN.BAT PLAY.COM PLAYER.BIN CWSDPMI.EXE CWSDPMI.DOC STORY.BIN WORDS.BIN LETTERS.BIN built-by-the-editor.txt; do
+            test -s "$check/editor/build/first-dos/$f"
+          done
+          grep -q 'CWSDPMI.EXE -p -s-' "$check/editor/build/first-dos/RUN.BAT"
           test -f my-game/story/first/walkthrough.txt
       - name: The game starts, and the game built by the editor starts
         shell: bash

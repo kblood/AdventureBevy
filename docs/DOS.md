@@ -3,13 +3,13 @@
 The DOS build: a VGA picture of 320 x 240 with 256 colours and square dots, mouse and keys, the same story as the PC. The editor builds it
 under **Build**. No compiler is needed on the user's machine. Plan and status: [work/DOS.md](work/DOS.md).
 
-**Status:** not built yet. This page states what will be true; each line is marked when a CI run checks it.
+**Status:** Build > DOS builds the folder: the editor carries its programs (`dos-tools`, `dos-player`, built by `.github/workflows/dos-tools.yml`) and the CI checks it in `build.yml`; the first run is pending. This page states what will be true; each line is marked when a CI run checks it.
 
 ## What the user gets
 
 | | |
 |---|---|
-| Folder | `GANNET.EXE` (the player, made on GitHub, downloaded by the editor), `GANNET.DAT` (the packed story, pictures, words, sounds), `GANNET.SAV` (written by the game when saving) |
+| Folder | `RUN.BAT` (starts the host, then the game), `CWSDPMI.EXE` and `CWSDPMI.DOC` (the DPMI host and its licence), `CREDITS.TXT`, `PLAY.COM` (the loader), `PLAYER.BIN` (the game), the packed story `STORY.BIN`, `WORDS.BIN`, the pictures `RM*.BIN`, `GR*.BIN`, `FG*.BIN`, `LETTERS.BIN`, and `GAME.SAV` (written by the game when saving: not working yet) |
 | Machine | a **486 or better** (the target is a fast 486; the tests run DOSBox at cputype=486, and a 386 is not enough) with 4 MB and VGA; a DPMI host (see below); mouse driver (INT 33h) if there is one; Sound Blaster optional |
 | Picture | VGA Mode X, 320 x 240, 256 colours, square dots. Room: rows 0 to 179 (the Amiga's room size). Panel: rows 180 to 239 |
 | Controls | mouse (INT 33h): left click a verb in the panel and then a thing in the room or the satchel (no verb: the default action on the thing); a click on empty room walks there; right click looks at a thing or clears a verb; a click ends a line being said. Keys: 1 to 4 choose a verb; Enter or space ends a line; Esc skips a locked scene, else clears a verb, else quits. F5 saves the game to GAME.SAV, F9 loads it (live play). No hover: the panel's sentence is the line being said, else the chosen verb |
@@ -21,28 +21,15 @@ under **Build**. No compiler is needed on the user's machine. Plan and status: [
 Command line, written in Rust, shipped with the editor:
 
 ```
-dos-pack story <story folder> --assets <assets folder> --out <folder> [--report report.json]   (planned)
+packstory <story folder> <assets folder> <out folder> [<walkthrough>]   (built: the editor's Build > DOS runs it; the walkthrough adds ORDERS.TXT and CLICKS.TXT for CI)
+dos-pack ship <folder> <host> <licence>                                 (built: the host unchanged, its licence, CREDITS.TXT and RUN.BAT)
 dos-pack room <story folder> <assets folder> <out.bin> [--preview <out.png>]                  (built: task 3; also writes PANEL.BIN next to out.bin: task 6)
 dos-pack rooms <story folder> <assets folder> <walkthrough.txt> <out folder> [--sheet <out.png>]  (built: task 5; also writes P###.BIN per state: task 6)
 dos-pack walk <story folder> <assets folder> <out folder> [<room> <x> <y>]                 (built: task 9, the floor and walk-behind: task 9b; writes SPRITE.BIN (the hero's cells), AREA.BIN (walk area, start and room width, seven words), FLOOR.BIN (the floor's dots, corners, see table), LAYERS.BIN (layers in front of the hero: baseline and dots), all in the room's 480-dot width (the camera follows the hero over it); ROOM.BIN (the walk's room: palette, then four planes) and PANEL.BIN as before; the optional room puts the hero at x, y in that room; WALK.COM plays it with the mouse and keys, or with ORDERS.TXT, and writes TRACE.BIN)
 ```
 
-- Exit code **0**: written. **1**: the story does not fit; nothing written. **2**: wrong use of the command.
-- `--report` writes JSON. Shape (proposed, not built yet):
-
-```json
-{
-  "machine": "dos",
-  "ok": false,
-  "faults": [
-    { "code": "too_many_actors", "message": "8 actors at most", "limit": 8, "found": 9, "where": "story/first/people.adv" }
-  ],
-  "warnings": [],
-  "sizes": { "story": 6968, "pictures": 0 }
-}
-```
-
-The editor reads `ok`, `faults` and `warnings`; codes are fixed strings, texts are for people.
+- Exit code **0**: written. **1**: the story does not fit or cannot be packed; the error text is on the error output, and the editor shows it as the fault. **2**: wrong use of `dos-pack` (`packstory` exits 1 on a usage error too).
+- No JSON report: the proposed report (`--report`) was dropped. The editor reads the exit code and the error text only.
 
 ## Player
 
