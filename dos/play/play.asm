@@ -265,6 +265,16 @@ pm32_entry:
         add esp, 4
         mov al, '4'                     ; diagnosis: rules_init returned
         call mark
+        ; diagnosis: after rules_init, the game area (GAMEINIT.BIN) and the image (RULESINIT.BIN)
+        mov dword [dmp_name], name_gameinit
+        mov dword [dmp_off], GAME_OFF
+        mov dword [dmp_len], GAME_SIZE
+        call dump_block
+        mov dword [dmp_name], name_rulesinit
+        mov dword [dmp_off], 0
+        mov eax, [rules_len]
+        mov [dmp_len], eax
+        call dump_block
 
         mov bx, 0x00                    ; the exceptions the rules could raise are recorded (FAULT.BIN), not fatal
         mov edx, exc_00
@@ -752,6 +762,8 @@ name_gamedump: db 'GAMEDUMP.BIN', 0
 name_storychk: db 'STORYCHK.BIN', 0
 name_wordschk: db 'WORDSCHK.BIN', 0
 name_ruleschk: db 'RULESCHK.BIN', 0
+name_gameinit: db 'GAMEINIT.BIN', 0
+name_rulesinit: db 'RULESINIT.BIN', 0
 name_args:  db 'ARGS.BIN', 0
 args_buf:   dd GAME_OFF, STORY_OFF, 0, WORDS_OFF, 0, SEED_LO, 0   ; rules_begin's arguments: story_len and words_len are filled in
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
