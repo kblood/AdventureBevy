@@ -343,8 +343,13 @@ class Player:
                     self.run(30)
                 if self.byte("verb") != verb - 1:
                     raise Fault("the verb was not taken")
-            if item and self.byte("held_item") != item - 1:
-                self.cell(item - 1)
+            if item:
+                # As for the verb: a click on the satchel can be dropped (order 92 of the xmas test), so it is tried again.
+                for _ in range(3):
+                    if self.byte("held_item") == item - 1:
+                        break
+                    self.cell(item - 1)
+                    self.run(30)
                 if self.byte("held_item") != item - 1:
                     raise Fault("the thing did not come into the hand")
             if thing >> 8 == 1:
