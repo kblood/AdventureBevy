@@ -334,8 +334,13 @@ class Player:
                 continue
             # The verb is taken only while the hero stands: the orders have no calm after a click, so it may still be walking.
             self.wait(lambda: not self.s.busy(), 3000, "the hero to stand before a verb")
-            if verb and not item and self.byte("verb") != verb - 1:
-                self.press(1, 20, 172 + (verb - 1) * 8)
+            if verb and not item:
+                # A click on the verb can be dropped (order 51 of the xmas test): it is tried again, a few frames apart.
+                for _ in range(3):
+                    if self.byte("verb") == verb - 1:
+                        break
+                    self.press(1, 20, 172 + (verb - 1) * 8)
+                    self.run(30)
                 if self.byte("verb") != verb - 1:
                     raise Fault("the verb was not taken")
             if item and self.byte("held_item") != item - 1:
