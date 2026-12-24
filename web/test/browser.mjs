@@ -130,13 +130,20 @@ async function play(address, label) {
 // A phone, held sideways, with a finger. Every check here is a touch, not a key: a phone has none.
 async function phone(address, label) {
   const problems = [];
-  const page = await browser.newPage();
+  // Its own browser context: no save or setting of the other sessions can answer for it.
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
   const landscape = { width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   const portrait = { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   await page.setViewport(landscape);
   watch(page, problems);
-  // Every AudioContext the page makes, so that the state of sound can be read after the Begin tap.
+  // Every AudioContext the page makes, so that the state of sound can be read after the Begin tap; and how many touches and
+  // pointer presses the page itself receives, so that a silent game can be told from a page that gets no touch at all.
   await page.evaluateOnNewDocument(() => {
+    window.__seen = { touchstart: 0, pointerdown: 0 };
+    for (const type of ['touchstart', 'pointerdown']) {
+      document.addEventListener(type, () => (window.__seen[type] += 1), true);
+    }
     window.__audio = [];
     const Native = window.AudioContext ?? window.webkitAudioContext;
     if (!Native) return;
@@ -214,16 +221,27 @@ async function phone(address, label) {
     await tap(160, 90);
     await sleep(1_500);
   }
-  // The settings, by the button at the top right of the picture: the rows of the page are touched below.
+  // Rows of the page, from the top: Look, Picture, Sound, Names, Save game, Load game, Help, Back.
+  const row = (nr) => 52 + nr * 15;
+  // A control with the mouse, which the game has always had: the settings button, then Back.
+  const wheel = await dotOnPage(page, 309, 20);
+  await page.mouse.click(wheel.x, wheel.y);
+  await sleep(1_500);
+  await page.screenshot({ path: join(shots, `${label}-4a-control-mouse.png`) });
+  const back = await dotOnPage(page, 182, row(7));
+  await page.mouse.click(back.x, back.y);
+  await sleep(1_500);
+  // The settings, by the same button, now by a finger.
   await tap(309, 20);
   await sleep(1_500);
   await page.screenshot({ path: join(shots, `${label}-4-settings.png`) });
-  // Rows of the page, from the top: Look, Picture, Sound, Names, Save game, Load game, Help, Back.
-  const row = (nr) => 52 + nr * 15;
+  const seen = await page.evaluate(() => window.__seen);
+  console.log(`${label}: the page received touchstart ${seen.touchstart}, pointerdown ${seen.pointerdown}`);
+  if (seen.touchstart === 0) problems.push('the page received no touch at all: the test cannot tell what the game did');
   await tap(182, row(4)); // Save game
   await sleep(2_000);
   const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('adventure-bevy:saves/')));
-  if (kept.length === 0) problems.push('Save game on the page did not keep a game');
+  if (kept.length === 0) problems.push('Save game by a finger did not keep a game (the settings page did not answer the touch)');
   await page.screenshot({ path: join(shots, `${label}-5-saved.png`) });
   await tap(182, row(2)); // Sound: off, then on again below
   await sleep(1_000);
@@ -246,7 +264,7 @@ async function phone(address, label) {
   await sleep(2_000);
   await page.screenshot({ path: join(shots, `${label}-9-drag.png`) });
 
-  await page.close();
+  await context.close();
   return problems;
 }
 
