@@ -342,8 +342,9 @@ fn paint(
 }
 
 /// Bevy's touches of this frame, in the order the touch rules expect: a finger goes down, moves, and then lifts or is cancelled.
-fn finger_events(touches: &Touches) -> Vec<touch::Event> {
-    let spot = |v: Vec2| (v.x, v.y);
+/// `page` is how many of the pointer's own dots make one dot of the page (see `hands`).
+fn finger_events(touches: &Touches, page: f32) -> Vec<touch::Event> {
+    let spot = |v: Vec2| (v.x / page, v.y / page);
     let mut events = Vec::new();
     events.extend(touches.iter_just_pressed().map(|t| touch::Event::Down(t.id(), spot(t.position()))));
     events.extend(touches.iter().filter(|t| t.position() != t.previous_position()).map(|t| touch::Event::Move(t.id(), spot(t.position()))));
@@ -369,8 +370,11 @@ fn hands(
 ) {
     let play = &mut sitting.0;
     let Some(mut window) = window else { return };
+    // On the web the pointer comes in device pixels (the page's size times the device pixel ratio), while the window is the
+    // page's size: one dot of the page is `base_scale_factor` of those. Native windows already agree with their size.
+    let page = if cfg!(target_arch = "wasm32") { window.resolution.base_scale_factor() } else { 1.0 };
     // Every event is read, also while away: a finger that lifted then must not stay down.
-    let events = touches.as_deref().map(finger_events).unwrap_or_default();
+    let events = touches.as_deref().map(|t| finger_events(t, page)).unwrap_or_default();
     // Real time, not the capped step of the story: a hold of half a second must be half a second on a slow screen too.
     let step = finger.step(&events, time.delta_secs());
     play.away = !window.focused;
@@ -379,7 +383,7 @@ fn hands(
     if now >= *diag_at + 1.0 || !events.is_empty() {
         *diag_at = now;
         bevy::log::info!(
-            "diag: t={now:.1} focused={} away={} locked={} ended={} saying={} skippable={} warned={} menu={} help={} clock={:.2} touches={} win={}x{} fit={} touch={:?} mouse={:?} hover={:?}",
+            "diag: t={now:.1} focused={} away={} locked={} ended={} saying={} skippable={} warned={} menu={} help={} clock={:.2} touches={} win={}x{} fit={} touch={:?} page={} mouse={:?} hover={:?}",
             window.focused,
             play.away,
             play.scene.locked,
@@ -395,6 +399,7 @@ fn hands(
             window.height(),
             screen.fit.0,
             step.point,
+            page,
             play.mouse,
             play.hover,
         );
@@ -407,7 +412,7 @@ fn hands(
     // A finger on the glass is the pointer while it is there; without one the mouse is the pointer, as before.
     match step.point {
         Some(at) => play.point(dot(at)),
-        None => play.point(window.cursor_position().and_then(|p| dot((p.x, p.y)))),
+        None => play.point(window.cursor_position().and_then(|p| dot((p.x / page, p.y / page)))),
     }
     if buttons.just_pressed(MouseButton::Left) {
         play.left();
