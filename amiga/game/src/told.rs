@@ -41,7 +41,9 @@ pub const FAULT: usize = 112;
 pub const START: usize = 113;
 /// What the last look at a disk saw: `ami_machine::parts::seen`, copied by the game's wait for a disk.
 pub const SEEN: usize = 114;
-const END: usize = SEEN + ami_machine::parts::SEEN_LEN;
+/// The language the lines are read in, by its place in the story's languages: 0 is the language of the files.
+pub const LANGUAGE: usize = SEEN + ami_machine::parts::SEEN_LEN;
+const END: usize = LANGUAGE + 1;
 
 pub const SPEAKING: u16 = 1;
 pub const LOCKED: u16 = 2;

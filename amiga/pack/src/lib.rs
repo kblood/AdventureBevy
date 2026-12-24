@@ -42,13 +42,23 @@ pub struct Made {
     pub only: Option<Machine>,
 }
 
-/// The files of a folder as one story.
+/// The files of a folder as one story: the `.adv` files, and the translations in `lang/<code>.txt` (named `lang/<code>.txt` too).
 pub fn read_story(folder: &Path) -> Res<Story> {
     let mut files = vec![];
     for f in std::fs::read_dir(folder)? {
         let path = f?.path();
         if path.extension().is_some_and(|e| e == "adv") {
             files.push((path.file_name().unwrap_or_default().to_string_lossy().into_owned(), std::fs::read_to_string(&path)?));
+        }
+    }
+    let lang = folder.join("lang");
+    if lang.is_dir() {
+        for f in std::fs::read_dir(&lang)? {
+            let path = f?.path();
+            if path.extension().is_some_and(|e| e == "txt") {
+                let name = format!("lang/{}", path.file_name().unwrap_or_default().to_string_lossy());
+                files.push((name, std::fs::read_to_string(&path)?));
+            }
         }
     }
     files.sort();
@@ -115,8 +125,12 @@ pub fn make(story: &Story, assets: &Path) -> Res<(Vec<Made>, Vec<pictures::Shown
     let names = &words.names;
     let cast = cast(story);
     let mut parts = words.parts().to_vec();
+    // Each other language has its words on the disk too: the program picks the one that was chosen.
+    parts.extend(words.translations());
     parts.extend([panel::letters(&words.codes.0)?]);
-    parts.extend(BOTH.map(|m| panel::panel(story, &mut art, m)));
+    for machine in BOTH {
+        parts.push(panel::panel(story, &mut art, machine)?);
+    }
     let (own, made, hero) = pictures::hero(story, names, &mut art)?;
     parts.extend(made);
     // What stays in memory from the beginning lies together, and each room with its people.

@@ -3,10 +3,12 @@
 //! | bytes | |
 //! |---|---|
 //! | 0, 1 | number of icons, number of pointers |
-//! | 2..4 | 0 |
+//! | 2 | number of languages when there is more than one, else 0 |
+//! | 3 | 0 |
 //! | then | 32 colours of `Machine::colour_bytes` |
 //! | pointers | 68 bytes each: the dot that points (x, y), 0, 0, then 16 rows of two words for sprite 0 |
-//! | icons | by number of the item: 20 rows of 5 planes of 2 words; dots 20 to 31 are empty |
+//! | icons | by number of the item: 20 rows of 5 planes of 2 words; then one flag for each language |
+//! | then | when there are languages: each name as a length byte and its letters, in the order of the flags |
 
 use crate::{Machine, WIDE};
 
@@ -16,6 +18,9 @@ pub const LINE: u8 = 2;
 pub const DIM: u8 = 3;
 pub const PALE: u8 = 4;
 pub const WARM: u8 = 5;
+
+/// The most languages a story can be played in: one flag row each, under the heading.
+pub const LANGUAGES: usize = 4;
 
 pub const ICON: usize = 20;
 pub const ICON_BYTES: usize = ICON * 5 * 4;
@@ -98,9 +103,13 @@ impl<'a> Pictures<'a> {
     pub fn new(bytes: &'a [u8], machine: Machine) -> Pictures<'a> {
         Pictures { bytes, colours: 32 * machine.colour_bytes() }
     }
-    /// How many items have one.
+    /// How many icons: one for each item, then one for each language's flag.
     pub fn icons(&self) -> usize {
         self.bytes[0] as usize
+    }
+    /// How many languages the story has, when it has more than one: then each has a flag and a name.
+    pub fn languages(&self) -> usize {
+        self.bytes[2] as usize
     }
     pub fn palette(&self) -> &'a [u8] {
         &self.bytes[4..4 + self.colours]
@@ -109,6 +118,21 @@ impl<'a> Pictures<'a> {
         &self.bytes[4 + self.colours + nr * POINTER_BYTES..][..POINTER_BYTES]
     }
     pub fn icon(&self, item: usize) -> &'a [u8] {
-        &self.bytes[4 + self.colours + self.bytes[1] as usize * POINTER_BYTES + item * ICON_BYTES..][..ICON_BYTES]
+        &self.bytes[self.icons_at() + item * ICON_BYTES..][..ICON_BYTES]
+    }
+    /// The flag of the language nr, in the order of the story's languages.
+    pub fn flag(&self, nr: usize) -> &'a [u8] {
+        self.icon(self.icons() - self.languages() + nr)
+    }
+    /// The name of the language nr, as the PC has it (`language_name`).
+    pub fn language(&self, nr: usize) -> &'a [u8] {
+        let mut at = self.icons_at() + self.icons() * ICON_BYTES;
+        for _ in 0..nr {
+            at += 1 + self.bytes[at] as usize;
+        }
+        &self.bytes[at + 1..][..self.bytes[at] as usize]
+    }
+    fn icons_at(&self) -> usize {
+        4 + self.colours + self.bytes[1] as usize * POINTER_BYTES
     }
 }

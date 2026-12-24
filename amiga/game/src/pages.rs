@@ -13,7 +13,12 @@ pub enum Page {
     /// What the machine has and how fast it is.
     Numbers,
     End,
+    /// The flags of the languages, before the game begins: the player picks the language of the lines.
+    Language,
 }
+
+/// The rows of the languages: the first language is `LANGUAGE`, the next `LANGUAGE + 1`, and so on, up to four.
+pub const LANGUAGE: u8 = 180;
 
 /// What a row does, counted from the end: choices count from 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +36,7 @@ pub enum Do {
     Nothing = 255,
 }
 
+pub const CHOOSE: &[u8] = b"Choose a language.";
 pub const LOADING: &[u8] = b"One moment. The disk is being read.";
 /// "Insert disk N into the drive.", with the number of the disk between the two parts.
 pub const INSERT: &[u8] = b"Insert disk ";
@@ -95,5 +101,7 @@ pub fn page(page: Page, saved: bool, sound: bool, mut row: impl FnMut(&'static [
             row(b"Begin again", Do::Begin);
             row(b"About this game", Do::About);
         }
+        // Its rows are the languages of the story: see `Play::languages`.
+        Page::Language => {}
     }
 }

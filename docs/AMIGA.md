@@ -299,6 +299,7 @@ In this order: what is needed from the beginning, the sounds, each room with its
 - **Sounds and tunes:** each machine has its own, the `aga` better ones (`heard` in `pack/src/lib.rs`), 163 KB. Bell, lamp and trapdoor are the same.
 - **Room:** 863 KB of 869. A longer story needs a second disk, or the `aga` gives up some of its sounds again (the three tunes are 84 KB); those of the `a500` are good for both.
 - **Saved games:** one for both, for the rules and the story are the same.
+- **Languages:** every language of the story has its words in a part of its own (`Words`, id = its number from 1; the source language is id 0). The panel has one flag per language at the start (Denmark, United Kingdom; `adv_view::flags`), and the game asks which to play before it begins. `story/xmas` has both languages on one floppy: 621 KB of 869 on disk 1 (`make.py disk --story story/xmas`, `gannet.adf` 901,120 bytes). The words of the Danish source are 7,044 bytes, the English 7,070. A story with one language has no flags and no question.
 
 How the `aga` puts the two parts together:
 - **Figures and small pictures** stay two. The blitter takes planes 0 to 4 from the one and 5 to 7 from the other (`Stamp`), so this costs neither time nor memory. The mask comes from the first five: what is there never
@@ -312,8 +313,9 @@ The code in `amiga/contract/src` reads all of these and is the truth where the t
 rows of a byte, left dot highest; row 2 is the top of a capital. One dot between letters. Codes 32 to 126 are ASCII; others of
 the story follow from 127 on.
 
-**Panel** (`panel.rs`). 0, 1 number of icons and of pointers; 2..4 0; 32 colours; pointers of 68 bytes: the dot that points x, y, 0, 0, 16 rows of two words for
-sprite 0; icons of 400 bytes in the order of the items: 20 rows of 5 planes of 2 words. A colour is a word 0x0RGB (`a500`) or a long 0x00RRGGBB (`aga`).
+**Panel** (`panel.rs`). 0 number of icons (items, then one flag per language); 1 number of pointers; 2 number of languages (0 for one language); 3 0; 32 colours; pointers of 68 bytes: the dot that points x, y, 0, 0, 16 rows of two words for
+sprite 0; icons of 400 bytes in the order of the items, then the flags: 20 rows of 5 planes of 2 words. A colour is a word 0x0RGB (`a500`) or a long 0x00RRGGBB (`aga`).
+After the icons, the names of the languages: a length byte and the ASCII name, for each language in its order (`Dansk`, `English`).
 
 **Ground.** 180 rows, in each the planes 0 to 4 one after another, in the finer part 5 to 7. A plane of a row has width / 8 bytes in both. That is the screen of the `a500`; on that of the `aga` a row is rounded up
 to 8 bytes. 480 wide: 60 and 64.
@@ -546,7 +548,7 @@ of the emulator's own disk and hard disk; they do not show a real drive.
 
 ## Tests
 `.github/workflows/amiga.yml`, for every push that touches the Amiga, the story or the pictures:
-- `rules`: tests of `contract`, `pack`, `rules`, `sound` on the PC, and `make.py check`.
+- `rules`: tests of `contract`, `pack`, `rules`, `sound` on the PC, and `make.py check`. `pack/tests/languages.rs` plays both walkthroughs of `story/xmas` on the PC, each with its own orders (`test/whole-xmas.txt` with `lang 0`, `test/whole-xmas-en.txt` with `lang 1`).
 - `disks`: makes the disk (artifact `amiga-disks`) and starts the same file on both machines (artifact `amiga-pictures`). The emulator is the core of vAmiga (MPL-2.0) without a
   window and without sound, driven by `amiga/test/look.cpp`; the ROM is AROS (its own free licence). Both are fetched there and never shipped. The same orders
   give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys, takes the disk out, protects it and keeps pictures;

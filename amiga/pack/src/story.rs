@@ -2,11 +2,13 @@
 
 use crate::{Kind, Made, Res, floor};
 use adv_contract::{Block, Expr, Facing, Name, Op as Two, Place, RoomKind, Stmt, Story, Value};
+use adv_script::{actor_key, item_key, joiner_key, object_key, title_key, verb_key};
 use adv_view::{
     art::{Art, sheet_clips},
     letters::{self, Face},
 };
 use ami_contract::{
+    panel,
     scene::{ACTORS, CHOICES, ITEMS, OBJECTS, Thing},
     story::{self, CLIPS, EXIT, Ex, HIDDEN, NEW_ROW, NEXT_PART, NO, NONE, ONCE, Op, SILENT},
 };
@@ -217,15 +219,32 @@ impl Bytes {
 
 pub struct Packed {
     pub story: Vec<u8>,
+    /// The words in the language of the files.
     pub words: Vec<u8>,
     pub names: Names,
     pub codes: Codes,
+    /// The words of each other language of the story, by code, in the order of `Story::languages` (from the second one).
+    pub translated: Vec<(String, Vec<u8>)>,
 }
 
 impl Packed {
     pub fn parts(&self) -> [Made; 2] {
         let one = |kind, name: &str, bytes: &Vec<u8>| Made { kind, id: 0, sub: 0, name: name.into(), bytes: bytes.clone(), only: None };
         [one(Kind::Story, "story", &self.story), one(Kind::Words, "words", &self.words)]
+    }
+
+    /// The words of the other languages, one part each. The id is the place of the language in `Story::languages`, from 1; the
+    /// same story text has the same number in all of them.
+    pub fn translations(&self) -> Vec<Made> {
+        let part = |(i, (code, bytes)): (usize, &(String, Vec<u8>))| Made {
+            kind: Kind::Words,
+            id: i as u8 + 1,
+            sub: 0,
+            name: format!("words {code}"),
+            bytes: bytes.clone(),
+            only: None,
+        };
+        self.translated.iter().enumerate().map(part).collect()
     }
 }
 
@@ -234,23 +253,58 @@ struct Packer<'a> {
     names: Names,
     out: Vec<u8>,
     codes: Codes,
-    texts: Vec<Vec<u8>>,
+    /// Each text of the words, once in the language of the files and once in each other language of the story: a text is found
+    /// by its number in all of them.
+    texts: Vec<Vec<Vec<u8>>>,
+    /// The translations of the other languages, in the order of `Story::languages`; a text without one is the source text.
+    others: Vec<BTreeMap<String, String>>,
     /// Blocks, expressions and lists that are written already: the same bytes need not lie there twice.
     seen: HashMap<Vec<u8>, u16>,
 }
 
-pub fn pack(story: &Story, told: &BTreeMap<Name, Told>) -> Res<Packed> {
-    check(story)?;
-    let mut p =
-        Packer { story, names: Names::new(story), out: vec![0; story::HEAD], codes: Codes::default(), texts: vec![], seen: HashMap::new() };
-    p.whole(told)?;
-    let mut words = Bytes::default().w(u16::try_from(p.texts.len())?).w(0);
+/// One table of words: how many, then where each begins, then the letters of all of them.
+fn table(texts: &[&[u8]]) -> Res<Vec<u8>> {
+    let mut words = Bytes::default().w(u16::try_from(texts.len())?).w(0);
     let mut at = 0usize;
-    for t in p.texts.iter().chain([&vec![]]) {
+    for t in texts.iter().copied().chain([&[][..]]) {
         words = words.w(u16::try_from(at).map_err(|_| "more than 64 KB of words")?);
         at += t.len();
     }
-    Ok(Packed { story: p.out, words: words.all(p.texts.concat()).0, names: p.names, codes: p.codes })
+    Ok(words.all(texts.concat()).0)
+}
+
+pub fn pack(story: &Story, told: &BTreeMap<Name, Told>) -> Res<Packed> {
+    check(story)?;
+    let codes = story.languages();
+    let others: Vec<BTreeMap<String, String>> = codes.iter().skip(1).map(|c| story.texts.get(c).cloned().unwrap_or_default()).collect();
+    let mut p = Packer {
+        story,
+        names: Names::new(story),
+        out: vec![0; story::HEAD],
+        codes: Codes::default(),
+        texts: vec![],
+        others,
+        seen: HashMap::new(),
+    };
+    p.whole(told)?;
+    let words = table(&column(&p.texts, 0))?;
+    let mut translated = vec![];
+    for (lang, code) in codes.iter().enumerate().skip(1) {
+        translated.push((code.clone(), table(&column(&p.texts, lang))?));
+    }
+    Ok(Packed { story: p.out, words, names: p.names, codes: p.codes, translated })
+}
+
+/// The words of one language, in the order of the texts.
+fn column(texts: &[Vec<Vec<u8>>], lang: usize) -> Vec<&[u8]> {
+    texts.iter().map(|t| t[lang].as_slice()).collect()
+}
+
+/// A spoken text as the PC breaks it: parts, and rows within each part, joined by form feeds.
+fn broken(text: &str) -> String {
+    let rows = |p: &String| letters::balanced(Face::Big, p, SPOKEN).join("\n");
+    let parts: Vec<String> = letters::parts(text).iter().map(rows).collect();
+    parts.join("\u{c}")
 }
 
 /// What has no place on the Amiga.
@@ -260,6 +314,7 @@ fn check(story: &Story) -> Res<()> {
     no(story.verbs.get(1).is_none_or(|v| v.id != "use"), "the second verb must be `use`: things are put together with it".into())?;
     no(story.verbs.len() > 4, "the panel has place for four verbs".into())?;
     no(story.items.len() > ITEMS, format!("more than {ITEMS} items"))?;
+    no(story.languages().len() > panel::LANGUAGES, format!("more than {} languages: the panel has rows for their flags", panel::LANGUAGES))?;
     no(story.rooms.values().map(|r| r.objects.len()).sum::<usize>() > OBJECTS, format!("more than {OBJECTS} objects"))?;
     for (name, r) in &story.rooms {
         no(r.kind != RoomKind::Flat, format!("room {name} is one in space, the Amiga knows only dots"))?;
@@ -273,20 +328,37 @@ fn check(story: &Story) -> Res<()> {
 }
 
 impl Packer<'_> {
-    fn text(&mut self, text: &str) -> Res<u16> {
-        let bytes = text.chars().map(|c| self.codes.code(c)).collect::<Res<Vec<u8>>>()?;
-        let at = self.texts.iter().position(|t| *t == bytes).unwrap_or_else(|| {
-            self.texts.push(bytes);
+    /// A text the player reads, by its key (as on the PC): the number of the entry that holds it in every language.
+    fn text(&mut self, key: &str, source: &str) -> Res<u16> {
+        self.put(key, source, false)
+    }
+
+    /// Words that somebody speaks: broken into parts and rows as on the PC.
+    fn line(&mut self, key: &str, source: &str) -> Res<u16> {
+        self.put(key, source, true)
+    }
+
+    fn put(&mut self, key: &str, source: &str, spoken: bool) -> Res<u16> {
+        let entries = self.variants(key, source, spoken)?;
+        let at = self.texts.iter().position(|t| *t == entries).unwrap_or_else(|| {
+            self.texts.push(entries);
             self.texts.len() - 1
         });
         Ok(u16::try_from(at)?)
     }
 
-    /// Words that somebody speaks: broken into parts and rows as on the PC.
-    fn line(&mut self, text: &str) -> Res<u16> {
-        let rows = |p: &String| letters::balanced(Face::Big, p, SPOKEN).join("\n");
-        let broken: Vec<String> = letters::parts(text).iter().map(rows).collect();
-        self.text(&broken.join("\u{c}"))
+    /// The text in the language of the files, then in each other language; a language without it has the source text.
+    fn variants(&mut self, key: &str, source: &str, spoken: bool) -> Res<Vec<Vec<u8>>> {
+        let mut texts = vec![source.to_owned()];
+        for other in &self.others {
+            texts.push(other.get(key).map_or(source, String::as_str).to_owned());
+        }
+        let mut out = vec![];
+        for text in texts {
+            let text = if spoken { broken(&text) } else { text };
+            out.push(text.chars().map(|c| self.codes.code(c)).collect::<Res<Vec<u8>>>()?);
+        }
+        Ok(out)
     }
 
     /// Writes bytes behind all others, or finds the same ones, and tells where they are.
@@ -333,7 +405,7 @@ impl Packer<'_> {
         let n = self.names.clone();
         let actor = |who: &Name| Names::nr(&n.actors, who);
         Ok(match s {
-            Stmt::Say { who, line } => one(Op::Say).b(actor(who)?).w(self.line(&line.text)?),
+            Stmt::Say { who, line } => one(Op::Say).b(actor(who)?).w(self.line(&line.key, &line.text)?),
             Stmt::Walk { who, to: Place::Spot(s), wait } => one(Op::Walk).b(actor(who)?).b(*wait as u8).i(s.x)?.i(s.y)?,
             Stmt::Walk { who, to: Place::Near(to), wait } => one(Op::WalkNear).b(actor(who)?).b(*wait as u8).w(n.thing(to)?.0),
             Stmt::Face { who, to } => one(Op::Face).b(actor(who)?).b(facing(*to)),
@@ -485,7 +557,7 @@ impl Packer<'_> {
         for count in kinds.map(|l| l.len()).into_iter().chain([memories, options, n.clips.len()]) {
             head = head.b(u8::try_from(count).ok().filter(|c| *c != NO).ok_or("more than 254 of a kind")?);
         }
-        head = head.w(self.block(&story.start)?).w(self.text(&story.title)?);
+        head = head.w(self.block(&story.start)?).w(self.text(&title_key(), &story.title)?);
 
         let mut starts = vec![];
         let mut begin = |t: (usize, usize)| {
@@ -496,8 +568,8 @@ impl Packer<'_> {
         for (i, v) in story.verbs.iter().enumerate() {
             let last = story.fallback.get(&v.id).map_or(&[][..], |b| b);
             let last = self.memory(n.memories.len() + i, last)?;
-            let joiner = v.joiner.as_ref().map_or(Ok(NONE), |j| self.text(j))?;
-            let row = Bytes::default().w(self.text(&v.label)?).w(joiner).w(self.place(last)?);
+            let joiner = v.joiner.as_ref().map_or(Ok(NONE), |j| self.text(&joiner_key(&v.id), j))?;
+            let row = Bytes::default().w(self.text(&verb_key(&v.id), &v.label)?).w(joiner).w(self.place(last)?);
             self.fill(verbs, i, row)?;
         }
         let vars = begin(table());
@@ -507,6 +579,7 @@ impl Packer<'_> {
         }
         let actors = begin(table());
         for (i, (name, a)) in story.actors.iter().enumerate() {
+            let key = actor_key(name);
             let told = told.get(name).ok_or_else(|| format!("nothing is known of the pictures of {name}"))?;
             let long = |clip: &Name| {
                 let own = told.clips.get(clip).copied().filter(|s| *s > 0.0);
@@ -515,7 +588,7 @@ impl Packer<'_> {
             let clips = n.clips.iter().fold(Bytes::default(), |b, c| b.w(long(c)));
             let speed = if a.speed > 0.0 { a.speed } else { 60.0 };
             let row = Bytes::default()
-                .w(self.text(&a.label)?)
+                .w(self.text(&key, &a.label)?)
                 .w((speed.min(255.0) * 256.0).round() as u16)
                 .all((if a.color == 0 { 0xe8e0d0 } else { a.color }).to_be_bytes().to_vec())
                 .b(self.verb(&a.default_verb)?)
@@ -527,8 +600,8 @@ impl Packer<'_> {
             self.fill(actors, i, row)?;
         }
         let items = begin(table());
-        for (i, item) in story.items.values().enumerate() {
-            let row = Bytes::default().w(self.text(&item.label)?).w(self.answers(&item.answers)?);
+        for (i, (id, item)) in story.items.iter().enumerate() {
+            let row = Bytes::default().w(self.text(&item_key(id), &item.label)?).w(self.answers(&item.answers)?);
             self.fill(items, i, row)?;
         }
         let rooms = begin(table());
@@ -540,7 +613,7 @@ impl Packer<'_> {
             }
             let floor = floor::pack(&r.walk, &r.holes).map_err(|e| format!("room {name}: {e}"))?;
             let row = Bytes::default()
-                .w(self.text(&r.label)?)
+                .w(self.text("", &r.label)?)
                 .i(if r.width > 0.0 { r.width } else { 320.0 })?
                 .w(self.perhaps(&r.enter)?)
                 .w(self.perhaps(&r.leave)?)
@@ -552,9 +625,9 @@ impl Packer<'_> {
             self.fill(rooms, i, row)?;
         }
         let objects = begin(table());
-        for (i, o) in story.rooms.values().flat_map(|r| r.objects.values()).enumerate() {
+        for (i, (id, o)) in story.rooms.values().flat_map(|r| r.objects.iter()).enumerate() {
             let flags = if o.hidden { HIDDEN } else { 0 } | if o.exit.is_some() { EXIT } else { 0 };
-            let mut row = Bytes::default().w(self.text(&o.label)?);
+            let mut row = Bytes::default().w(self.text(&object_key(id), &o.label)?);
             for v in [o.area.x, o.area.y, o.area.w, o.area.h, o.stand.x, o.stand.y] {
                 row = row.i(v)?;
             }
@@ -579,7 +652,7 @@ impl Packer<'_> {
                     None => 0,
                 };
                 let flags = if o.once { ONCE } else { 0 } | if o.silent { SILENT } else { 0 };
-                list = list.w(self.line(&o.line.text)?).w(when).w(self.block(&o.body)?).b(flags).b(0);
+                list = list.w(self.line(&o.line.key, &o.line.text)?).w(when).w(self.block(&o.body)?).b(flags).b(0);
             }
             let row = Bytes::default().w(self.perhaps(&t.open)?).b(first).b(t.options.len() as u8).w(self.place(list.0)?);
             first += t.options.len() as u8;

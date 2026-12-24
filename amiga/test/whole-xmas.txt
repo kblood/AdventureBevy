@@ -4,7 +4,11 @@
 # Where a step text repeats (`choose Farvel.` three times), only the first occurrence is named here.
 # The title page first, and Begin pressed, as in amiga/test/whole.txt.
 run 900
+page 8 3000
+@ set language da
+row 180
 page 1 3000
+lang 0
 run 60
 point 60 226
 run 10

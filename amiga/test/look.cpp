@@ -26,6 +26,8 @@
 //   act 2 4 6 150 103 ...   verb + 1 or 0, thing, item + 1 or 0, dots of the room where the thing may be: clicks all of them
 //   choose 0 7              the first of seven things to say
 //   row 200                 click on the row that does this (pages.rs, `Do`)
+//   lang 1                  the language that was picked on the page of languages must be this one: 0 is the language of the files,
+//                           1 the next of the story's languages (told.rs, LANGUAGE); a fault otherwise
 //   go 100 160              click on the floor, after some others if it is not in sight
 //   is 1 3 4                room, and what is in the satchel; anything else is a fault
 //   numbers                 what the game has measured
@@ -92,7 +94,7 @@ static int picture(VAmiga &v, const std::filesystem::path &file) {
 // The running game, as game/src/told.rs shows it, and a player who has only a mouse and a few keys.
 struct Player {
     enum { PICTURES = 8, ROOM, CAMERA, MOUSE, FLAGS = 13, OVER, PAGE, ITEMS, CHOICES = 49, ROWS, VERB = 56, HELD, PEOPLE, WALKED = 76,
-           DRAWN = 84, LOADED = 92, MEMORY = 100, PARTS = 108, WRONG = 110, STACK, FAULT, START, SEEN = 114, SEEN_LEN = 12 };
+           DRAWN = 84, LOADED = 92, MEMORY = 100, PARTS = 108, WRONG = 110, STACK, FAULT, START, SEEN = 114, SEEN_LEN = 12, LANGUAGE = 126 };
     enum { SPEAKING = 1, LOCKED = 2, BUSY = 4, DARK = 8, ENDED = 16, LINES = 32 };
     static constexpr int PANEL = 184;
 
@@ -480,6 +482,8 @@ static int work(char **a) {
             } else if (what == "choose") player.choose(x, y);
             else if (what == "row") {
                 if (!player.row(x)) throw std::runtime_error("no such row");
+            } else if (what == "lang") {
+                if (int got = player.word(Player::LANGUAGE); got != x) throw std::runtime_error("the language is " + std::to_string(got) + ", not " + std::to_string(x));
             } else if (what == "go") {
                 int sx = x - player.place(Player::CAMERA);
                 for (int i = 0; i < 5 && (sx < 2 || sx > 317); i++) {

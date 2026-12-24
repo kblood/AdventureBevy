@@ -7,8 +7,9 @@ use crate::{
 use adv_contract::Story;
 use adv_view::{
     art::Art,
+    flags,
     letters::{self, Face},
-    pixels::{Pic, ink},
+    pixels::{Pic, Rect, ink},
 };
 use ami_contract::{
     Machine,
@@ -16,6 +17,9 @@ use ami_contract::{
     letters::{ABOVE, FIRST, ROWS},
     panel::{DIM, ICON, LINE, NIGHT, PALE, POINTER_ROWS, WARM},
 };
+
+/// Where a flag sits in its icon: the middle, a little above the foot, as on the PC's pages.
+const FLAG: Rect = Rect::new(2, 5, 16, 10);
 
 /// ASCII, then those of the story that are not in it, see `story::Codes`.
 pub fn letters(more: &[char]) -> Res<Made> {
@@ -81,7 +85,7 @@ const POINTERS: [((u8, u8), [&str; POINTER_ROWS]); 2] = [
     ),
 ];
 
-pub fn panel(story: &Story, art: &mut Art, machine: Machine) -> Made {
+pub fn panel(story: &Story, art: &mut Art, machine: Machine) -> Res<Made> {
     let fixed = [
         (NIGHT, [0x14, 0x12, 0x2a]),
         (LINE, [0x4a, 0x44, 0x70]),
@@ -90,19 +94,29 @@ pub fn panel(story: &Story, art: &mut Art, machine: Machine) -> Made {
         (WARM, [0xff, 0xc8, 0x60]),
     ];
     let mut mixer = Mixer::new(machine, 32, 1);
-    let icon = |item: &String| {
-        let pic = art.icon(story, item);
+    let mut picture = |pic: &Pic| {
         let group = mixer.group(1.0, false);
         mixer.picture(group, ICON, ICON, |x, y| {
             let d = pic.at(x as i32, y as i32);
             (d[3] >= 128).then(|| (vec![Some([d[0], d[1], d[2]])], 1.0))
         })
     };
-    let icons: Vec<Dots> = story.items.keys().map(icon).collect();
+    // One icon for each item, then one flag for each language when the story has more than one.
+    let codes = story.languages();
+    let flags = codes.len() > 1;
+    let mut icons: Vec<Dots> = story.items.keys().map(|item| picture(&art.icon(story, item))).collect();
+    if flags {
+        for code in &codes {
+            let mut pic = Pic::new(ICON as i32, ICON as i32);
+            flags::draw(&mut pic, code, FLAG);
+            icons.push(picture(&pic));
+        }
+    }
     let fixed: Vec<_> = fixed.into_iter().chain(pointer()).collect();
     let free: Vec<u8> = (1..32).filter(|n| fixed.iter().all(|f| f.0 != *n)).collect();
     let colours = mixer.solve(&fixed, &free);
-    let mut bytes = vec![icons.len() as u8, POINTERS.len() as u8, 0, 0];
+    let languages = if flags { codes.len() } else { 0 };
+    let mut bytes = vec![icons.len() as u8, POINTERS.len() as u8, languages as u8, 0];
     bytes.extend(colours.bytes());
     for ((x, y), rows) in POINTERS {
         bytes.extend([x, y, 0, 0]);
@@ -124,5 +138,14 @@ pub fn panel(story: &Story, art: &mut Art, machine: Machine) -> Made {
             }
         }
     }
-    Made { kind: Kind::Panel, id: 0, sub: 0, name: "panel".into(), bytes, only: Some(machine) }
+    // The names of the languages, after the icons: each a length and its letters.
+    for code in codes.iter().take(languages) {
+        let name = adv_script::language_name(code);
+        if !name.is_ascii() || name.len() > 255 {
+            return Err(format!("language {code}: the name `{name}` is not short ASCII").into());
+        }
+        bytes.push(name.len() as u8);
+        bytes.extend(name.bytes());
+    }
+    Ok(Made { kind: Kind::Panel, id: 0, sub: 0, name: "panel".into(), bytes, only: Some(machine) })
 }

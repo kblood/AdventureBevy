@@ -102,6 +102,8 @@ jobs:
       # played in the emulator yet: look.py knows the first story's pictures only.
       - run: mkdir -p dist/xmas && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --story story/xmas --out dist/xmas
       - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas.txt --story ../story/xmas --assets ../assets --out ../dist/xmas/whole.orders
+      # The English walkthrough of the same story (story/xmas/walkthrough.en.txt), with the English orders (amiga/test/whole-xmas-en.txt).
+      - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas-en.txt --steps ../story/xmas/walkthrough.en.txt --story ../story/xmas --assets ../assets --out ../dist/xmas/en.orders
       - uses: actions/upload-artifact@v4
         with: { name: amiga-disks, path: dist }
       - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole.txt --out ../dist/whole.orders

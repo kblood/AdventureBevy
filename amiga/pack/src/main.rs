@@ -3,7 +3,7 @@
 //!     ami-pack disk --a500 game.elf --aga game.elf --boot boot.o --out gannet.adf
 //!     ami-pack numbers --machine a500        what everything takes, for docs/AMIGA.md
 //!     ami-pack look --out x                  the pictures as each machine shows them, as PNG
-//!     ami-pack orders --more test/whole.txt --out x    the walkthrough for `test/look.cpp`
+//!     ami-pack orders --more test/whole.txt --out x    the walkthrough for `test/look.cpp` (`--steps FILE`: another walkthrough)
 //!     ami-pack disk ... --report disks.json --disks auto --place rooms.txt
 //!     ami-pack disk ... --out gannet.adf --hdf game.hdf    the same disk as a hard disk image (one disk only; D6)
 //!
@@ -32,6 +32,8 @@ struct Args {
     hdf: Option<PathBuf>,
     /// `auto`, or the number of disks.
     disks: Option<String>,
+    /// The walkthrough for `orders`: by default `walkthrough.txt` of the story, `walkthrough.en.txt` for the English one.
+    steps: Option<PathBuf>,
 }
 
 fn args() -> Res<Args> {
@@ -50,6 +52,7 @@ fn args() -> Res<Args> {
         place: None,
         hdf: None,
         disks: None,
+        steps: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
@@ -72,6 +75,7 @@ fn args() -> Res<Args> {
             "--place" => a.place = Some(v.into()),
             "--hdf" => a.hdf = Some(v.into()),
             "--disks" => a.disks = Some(v),
+            "--steps" => a.steps = Some(v.into()),
             _ => return Err(format!("{k} {v}: what is that?").into()),
         }
     }
@@ -228,7 +232,7 @@ fn main() -> Res<()> {
         "orders" => {
             let (Some(more), Some(out)) = (&a.more, &a.out) else { return Err("--more and --out are needed".into()) };
             let (story, packed) = ami_pack::packed(&a.story, &a.assets)?;
-            let steps = std::fs::read_to_string(a.story.join("walkthrough.txt"))?;
+            let steps = std::fs::read_to_string(a.steps.clone().unwrap_or_else(|| a.story.join("walkthrough.txt")))?;
             std::fs::write(out, orders::orders(&story, &packed.names, &steps, &std::fs::read_to_string(more)?)?)?;
             Ok(())
         }

@@ -29,6 +29,9 @@ pub enum Board<'a> {
     /// Lines to say or the menu, at most six rows; a row with `false` can not be chosen. A row that begins with a space belongs to
     /// the one above it, see [`crate::text::fit`].
     Rows { rows: &'a [(&'a [u8], bool)], more: [bool; 2] },
+    /// The languages of the story: `heading` in the first row, then one row for each of the first `count` languages with its
+    /// flag and its name, as `Pictures::language` has them.
+    Languages { heading: &'a [u8], count: usize },
     /// There is only something to watch.
     Quiet,
 }
@@ -56,6 +59,7 @@ impl Screen {
         let kind = match board {
             Board::Play { .. } => 1,
             Board::Rows { .. } => 2,
+            Board::Languages { .. } => 3,
             Board::Quiet if self.seen.kind == 1 => 1,
             Board::Quiet => 0,
         };
@@ -117,6 +121,24 @@ impl Screen {
                     }
                 }
             }
+            Board::Languages { heading, count } => {
+                for nr in 0..=count.min(ROWS - 1) {
+                    let lit = nr > 0 && over == Place::Row(nr as u8);
+                    let words: &[u8] = if nr == 0 { heading } else { self.pictures.language(nr - 1) };
+                    if self.other(FIRST + nr, sum(words) ^ (lit as u32) << 29, end) {
+                        let b = panel::row(nr);
+                        self.fill(b, if lit { NIGHT } else { 0 });
+                        if nr == 0 {
+                            self.text(Face::Big, b.x as usize + 2, b.y as usize + 2, words, DIM);
+                        } else {
+                            // The flag is 16 by 10 dots in its icon, at (2, 5): so the icon begins 5 dots above the row.
+                            let flag = self.pictures.flag(nr - 1);
+                            self.icon(flag, b.x + 2, b.y - 5);
+                            self.text(Face::Big, b.x as usize + 24, b.y as usize + 2, words, if lit { WARM } else { PALE });
+                        }
+                    }
+                }
+            }
             Board::Quiet => {}
         }
         blit::give();
@@ -162,13 +184,18 @@ impl Screen {
         }
         let Some(item) = item else { return };
         let icon = self.pictures.icon(item as usize);
+        self.icon(icon, b.x + (b.w - ICON as i16) / 2, b.y + (b.h - ICON as i16) / 2);
+    }
+
+    /// An icon of the panel (`ICON` by `ICON` dots, see `Pictures::icon`) drawn with its top left at (x, y) of the panel.
+    fn icon(&mut self, icon: &[u8], x: i16, y: i16) {
         blit::wait();
         // SAFETY: an icon and its mask fit into the small memory, and the blitter does not read it any more.
         unsafe { self.small.copy_from_nonoverlapping(icon.as_ptr(), ICON_BYTES) }
         let dots = address(self.small);
         let stamp = Stamp { dots, finer: [0; MORE], mask: dots + ICON_BYTES as u32, words: 2, rows: ICON };
         blit::mask(&stamp);
-        blit::draw(&self.panel, &stamp, b.x + (b.w - ICON as i16) / 2, b.y + (b.h - ICON as i16) / 2);
+        blit::draw(&self.panel, &stamp, x, y);
     }
 }
 

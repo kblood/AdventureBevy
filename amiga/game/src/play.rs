@@ -97,6 +97,8 @@ struct Play<'a> {
     ended: u32,
     seed: u32,
     pointer: (usize, bool),
+    /// The language that the player picked on the page of languages, by its place in the story's languages.
+    pick: Option<u8>,
 }
 
 const FIGURE: [Kind; 2] = [Kind::Figure, Kind::FinerFigure];
@@ -172,6 +174,7 @@ pub fn run(m: &mut Machine, store: &mut Store, screen: &mut Screen) -> Result<In
         ended: 0,
         seed: 0,
         pointer: (WAIT, false),
+        pick: None,
     };
     play.start()?;
     loop {
@@ -252,12 +255,36 @@ impl Play<'_> {
             if p.store.has(Kind::Figure, hero, ANY) { p.store.both(p.m, FIGURE, hero, ANY).map(|_| ()) } else { Ok(()) }
         };
         self.ask(hero)?;
+        // Before the rules begin: they time the lines by the words of the language that is read.
+        if self.screen.pictures.languages() > 1 {
+            self.choose()?;
+        }
         self.game.begin(self.story, self.words, 0);
         self.news()?;
         self.store.pause(self.m);
         self.saved = matches!(self.saves.load(&mut self.m.disk), Ok(Some(_)));
         self.open(Some(Page::Start));
         told::set(told::START, time::ticks() as u16);
+        Ok(())
+    }
+
+    /// The page of languages: the player picks the language the lines are read in, and its words are loaded. Until then nothing
+    /// else happens.
+    fn choose(&mut self) -> Result<(), Trouble> {
+        self.open(Some(Page::Language));
+        let nr = loop {
+            while let Some(press) = input::press() {
+                self.press(press);
+            }
+            if let Some(nr) = self.pick.take() {
+                break nr;
+            }
+            self.show()?;
+            self.store.idle(self.m);
+        };
+        self.words = Words(self.ask(|p| p.store.need(p.m, Kind::Words, nr, 0))?);
+        told::set(told::LANGUAGE, nr as u16);
+        self.open(None);
         Ok(())
     }
 
@@ -479,6 +506,10 @@ impl Play<'_> {
         if self.note.1 == LATER {
             self.note.1 = time::ticks() + NOTE;
         }
+        if self.page == Some(Page::Language) {
+            let count = self.screen.pictures.languages();
+            return self.screen.board(&Board::Languages { heading: pages::CHOOSE, count }, over);
+        }
         if self.lines() {
             if noted {
                 return self.screen.board(&Board::Rows { rows: &[(self.note.0.bytes(), false)], more: [false; 2] }, over);
@@ -640,8 +671,19 @@ impl Play<'_> {
         let Some(page) = page else { return };
         let letters = &self.screen.letters;
         pages::page(page, self.saved, self.sound, |text, what| self.rows.add(letters, text, what as u8));
+        if page == Page::Language {
+            self.languages();
+        }
         if page == Page::Numbers {
             self.numbers();
+        }
+    }
+    /// The heading, then one row for each language, as the flags show them: row 1 is the language of the files.
+    fn languages(&mut self) {
+        let letters = &self.screen.letters;
+        self.rows.add(letters, pages::CHOOSE, Do::Nothing as u8);
+        for nr in 0..self.screen.pictures.languages() {
+            self.rows.add(letters, self.screen.pictures.language(nr), pages::LANGUAGE + nr as u8);
         }
     }
     /// Back to where the page was opened.
@@ -694,7 +736,27 @@ impl Play<'_> {
         }
     }
 
+    /// On the page of languages only a flag, a digit (1 to 4) or Esc (the language of the files) picks; all else waits.
+    fn press_language(&mut self, press: Press) {
+        const DIGIT_1: u8 = 0x01;
+        let pick = match press {
+            Press::Left(x, y) => match self.under(x, y).0 {
+                Place::Row(nr) => self.rows.what(nr as usize).wrapping_sub(pages::LANGUAGE),
+                _ => return,
+            },
+            Press::Key(0x45) => 0,
+            Press::Key(key @ DIGIT_1..=0x09) => key - DIGIT_1,
+            _ => return,
+        };
+        if (pick as usize) < self.screen.pictures.languages() {
+            self.pick = Some(pick);
+        }
+    }
+
     fn press(&mut self, press: Press) {
+        if self.page == Some(Page::Language) {
+            return self.press_language(press);
+        }
         if self.noted() && self.lines() {
             // The rows lie behind the message.
             self.note.1 = 0;
