@@ -8,7 +8,7 @@
 ; and the registers for each call are set in the call structure rm_call, which is in this image.
 ;
 ; STAGE.TXT: each step writes its letter there (the last one written is where the program stopped). R 32-bit code, A block
-; allocation failed, L a file did not load, B begin, S save written, D done, W SAVE.BIN could not be written, P the rules panicked (PANIC.BIN has the line), F 16-bit code failed.
+; allocation failed, L a file did not load, B begin, S save written, D done, W SAVE.BIN could not be written, P the rules panicked (PANIC.BIN has the line), X an exception in the rules (FAULT.BIN), F 16-bit code failed.
 ;
 ;   build:   nasm -f bin -i dos/lib/ -i <folder with RULES.INC> dos/play/play.asm -o PLAY.COM
 ;   run:     CWSDPMI.EXE -p -s-, then PLAY.COM, in a folder with RULES.BIN, STORY.BIN and WORDS.BIN
@@ -259,6 +259,22 @@ pm32_entry:
         mov al, '4'                     ; diagnosis: rules_init returned
         call mark
 
+        mov bx, 0x00                    ; the exceptions the rules could raise are recorded (FAULT.BIN), not fatal
+        mov edx, exc_00
+        call set_exc
+        mov bx, 0x06
+        mov edx, exc_06
+        call set_exc
+        mov bx, 0x0C
+        mov edx, exc_0c
+        call set_exc
+        mov bx, 0x0D
+        mov edx, exc_0d
+        call set_exc
+        mov bx, 0x0E
+        mov edx, exc_0e
+        call set_exc
+        mov [fault_esp], esp
         push dword 0                    ; rules_begin(game, story, story_len, words, words_len, seed): the seed last pushed
         push dword SEED_LO              ; is the lowest word, so it is the seed's low half
         push dword [words_len]
@@ -357,6 +373,64 @@ pm32_entry:
         mov al, 'W'
         call mark
         mov ax, 0x4C02
+        int 0x21
+
+; set_exc: DPMI 0203h, the exception handler for vector BX at the offset EDX in the code selector
+set_exc:
+        movzx ecx, word [sel_code]
+        mov ax, 0x0203
+        int 0x31
+        ret
+
+; Each stub pushes its vector and jumps to fault_common. The host's frame, from the top: error code, EIP, CS, EFLAGS, ESP, SS.
+exc_00: push dword 0x00
+        jmp fault_common
+exc_06: push dword 0x06
+        jmp fault_common
+exc_0c: push dword 0x0C
+        jmp fault_common
+exc_0d: push dword 0x0D
+        jmp fault_common
+exc_0e: push dword 0x0E
+        jmp fault_common
+
+; Records the fault in the variables below, then returns to recover on the player's own stack.
+fault_common:
+        mov ax, [cs:sel_data]           ; the interrupted DS may be the block's: the variables are in sel_data
+        mov ds, ax
+        mov eax, [esp]
+        mov [fault_vec], eax
+        mov eax, [esp+4]
+        mov [fault_err], eax
+        mov eax, [esp+8]
+        mov [fault_eip], eax
+        mov eax, [esp+12]
+        mov [fault_cs], eax
+        mov dword [esp+8], recover
+        movzx eax, word [cs:sel_code]
+        mov [esp+12], eax
+        add esp, 8
+        retf
+
+recover:
+        mov ax, [cs:sel_data]
+        mov ds, ax
+        mov es, ax
+        mov esp, [fault_esp]
+        mov al, 'X'                     ; an exception in the rules: FAULT.BIN has the vector, error code, EIP and CS
+        call mark
+        mov eax, 0x3C00                 ; create FAULT.BIN
+        xor ecx, ecx
+        mov edx, name_fault
+        call dos21
+        movzx ebx, ax
+        mov eax, 0x4000                 ; write the four dwords
+        mov ecx, 16
+        mov edx, fault_vec
+        call dos21
+        mov eax, 0x3E00
+        call dos21
+        mov ax, 0x4C06
         int 0x21
 
 ; dos21: one DOS call in real mode, through DPMI 0301h. In: EAX, EBX, ECX, EDX as the call needs them. Out: EAX = the real-mode
@@ -489,6 +563,12 @@ name_words: db 'WORDS.BIN', 0
 name_save:  db 'SAVE.BIN', 0
 name_panic: db 'PANIC.BIN', 0
 panic_line: dd 0
+name_fault: db 'FAULT.BIN', 0
+fault_esp: dd 0
+fault_vec: dd 0
+fault_err: dd 0
+fault_eip: dd 0
+fault_cs:  dd 0
 name_stage: db 'STAGE.TXT', 0
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
 rm_call:    times 50 db 0
