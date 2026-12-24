@@ -177,6 +177,8 @@ pm32_entry:
         movzx ecx, cx
         or eax, ecx
         mov [blk_lin], eax
+        mov al, 'K'                     ; the block is allocated
+        call mark
         ; the base of the block's selectors: CX = high word, DX = low word of the linear address (0007h)
         mov ecx, eax
         shr ecx, 16
@@ -192,6 +194,8 @@ pm32_entry:
         mov ax, 0x0007
         int 0x31
         jc .alloc_fail
+        mov al, 'J'                     ; the selectors have the block's base
+        call mark
 
         ; the three files into the block
         mov ax, [h_rules]
@@ -203,6 +207,8 @@ pm32_entry:
         jne .load_fail
         mov eax, [ld_len]
         mov [rules_len], eax
+        mov al, '1'                     ; the rules are in the block
+        call mark
 
         mov ax, [h_story]
         mov [ld_handle], ax
@@ -213,6 +219,8 @@ pm32_entry:
         jne .load_fail
         mov eax, [ld_len]
         mov [story_len], eax
+        mov al, '2'
+        call mark
 
         mov ax, [h_words]
         mov [ld_handle], ax
