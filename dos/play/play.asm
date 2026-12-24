@@ -110,6 +110,7 @@ start:
         mov dx, name_words
         int 0x21
         jc open_fail
+        mov [h_words], ax
 
         ; AX = 1: a 32-bit client (CWSDPMI refuses AX = 0 with "16-bit DPMI unsupported.", and its client code stays 16-bit)
         mov ax, 1
