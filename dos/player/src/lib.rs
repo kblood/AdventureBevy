@@ -1,28 +1,76 @@
-//! The DOS player's game (32-bit x86, `no_std`, no C runtime): the Amiga's rules (`amiga/rules`) run on the orders of a walkthrough.
+//! The DOS player's game (32-bit x86, `no_std`, no C runtime): the Amiga's rules (`amiga/rules`) run on the orders of a walkthrough,
+//! and each step's screen is composed here, from the Amiga's room data (`dos/shared/live_core.rs`).
 //!
-//! The loader (`dos/play/play.asm`) puts this flat image at the base of a 256 KB block, with the packed story, its words and the
-//! orders (`ORDERS.TXT`, the text the Amiga's test reads, written by `dos-packstory`) at the offsets below, and fills the mailbox.
-//! It then far-calls `rules_far`, which calls `player_run`. The image is linked at 0, so every address in it is an offset from the
-//! block's base, and the loader's numbers are the same as these. `player_run` writes `RESULT.TXT`'s text into the result buffer and
-//! the first save into the save buffer; the loader writes both files.
+//! The loader (`dos/play/play.asm`) puts this flat image at the base of a 2 MB block, with the packed story, its words and the
+//! orders at the offsets below, and fills the mailbox. It far-calls `rules_far` (which calls `player_run`) again and again. Each
+//! call runs the orders up to the next input, and then does one of three things, which the loader reads from `Live::req`:
+//! - REQ_LOAD: asks for a file. The name (8.3, NUL-terminated) is at `NAME`, the most bytes `cap` go to `dest`. The loader writes
+//!   the bytes read, or 0xFFFFFFFF if the file is missing, into `got`, and calls again.
+//! - REQ_PRESENT: the step's screen is in `FRAME` (a Mode X frame) and its record in `SCENE`. The loader shows the screen, and
+//!   appends the record to SCENE.BIN.
+//! - REQ_DONE: the orders are over; `RESULT` has the text and `Mail` the status and counts. The loader writes the files.
+//! The offsets are the ones play.asm has too.
 #![no_std]
+
+#[path = "../../shared/live_core.rs"]
+mod live_core;
 
 use ami_contract::scene::{Input, Scene, Thing};
 use ami_contract::story::{Story, Words};
 use ami_rules::Game;
+use live_core::{Act, FRAME_BYTES, REC, Rec, Room, WIN_H, WIN_W, compose, hash, planar};
 
-// The block, as offsets from its base. play.asm has the same numbers (GAME_OFF and the others there).
+// The block, as offsets from its base. play.asm has the same numbers.
 const GAME: usize = 0x1E000;
 const SAVE: usize = 0x1F000;
 const SAVE_CAP: usize = 0x1000;
 const MAIL: usize = 0x20000;
 const RESULT: usize = 0x20100;
 const RESULT_CAP: usize = 0x0E00;
+/// The live protocol (`Live`) and the file name it asks for.
+const LIVE: usize = 0x20040;
+const NAME: usize = 0x200B0;
+/// The record of the step (REC bytes).
+const SCENE: usize = 0x20F00;
+/// The Cache (the player's state between its calls).
+const CACHE: usize = 0x1F0000;
+/// The window of the step (320 x 180 chunky dots), and its Mode X frame.
+const WINDOW: usize = 0x40000;
+const FRAME: usize = 0x50000;
+/// The ground of the room (one at a time), the room's file, and the figures of the room (a slot for each actor, up to FIG_SLOTS).
+const GROUND: usize = 0x70000;
+const GROUND_CAP: usize = 0x16000;
+const ROOM: usize = 0x86000;
+const ROOM_CAP: usize = 0x18000;
+const FIG: usize = 0x9E000;
+const FIG_CAP: usize = 0x20000;
+const FIG_SLOTS: usize = 8;
 
-// The game must fit its slot in the block (between GAME and SAVE).
+const REQ_LOAD: u32 = 1;
+const REQ_PRESENT: u32 = 2;
+const REQ_DONE: u32 = 3;
+/// The loader's answer for a missing file, and the length of a file not yet loaded.
+const MISSING: u32 = 0xFFFF_FFFF;
+const UNKNOWN: u32 = 0xFFFF_FFFE;
+/// What a load is for (`Cache::wait`): the room, the ground, or figure slot k (W_FIG + k).
+const W_ROOM: u32 = 1;
+const W_GROUND: u32 = 2;
+const W_FIG: u32 = 16;
+/// Marks a Cache that has begun ('LIVE').
+const MAGIC: u32 = 0x4C49_5645;
+
+// The game must fit its slot in the block (between GAME and SAVE), and the regions must not overlap.
 const _: () = assert!(core::mem::size_of::<Game<'static>>() <= SAVE - GAME);
+const _: () = assert!(core::mem::size_of::<Cache>() <= 0x1_0000);
+const _: () = assert!(CACHE >= FIG + FIG_SLOTS * FIG_CAP);
+const _: () = assert!(FIG + FIG_SLOTS * FIG_CAP <= 0x20_0000);
+const _: () = assert!(WINDOW + WIN_W * WIN_H <= FRAME);
+const _: () = assert!(FRAME + FRAME_BYTES <= GROUND);
+const _: () = assert!(GROUND + GROUND_CAP <= ROOM);
+const _: () = assert!(ROOM + ROOM_CAP <= FIG);
+const _: () = assert!(SCENE + REC <= 0x21000);
 
-/// The loader's mailbox: 14 dwords at `MAIL`. The loader writes the first eight and the seed; `player_run` writes the rest.
+/// The loader's mailbox: 14 dwords at `MAIL`. The loader writes the first eight and the seed; the player writes the rest.
 #[repr(C)]
 pub struct Mail {
     pub story: u32,
@@ -38,7 +86,8 @@ pub struct Mail {
     /// Bytes of the result text.
     pub result_len: u32,
     /// 0 the orders ran to the end and the game ended; 1 a step was refused; 2 a check failed; 3 the orders ran out before
-    /// the game ended; 4 an order was not understood; 5 the first save did not fit.
+    /// the game ended; 4 an order was not understood; 5 the first save did not fit; 6 a file the screen needs is missing or
+    /// does not fit.
     pub status: u32,
     /// The line of the orders that failed (1-based), or 0.
     pub line: u32,
@@ -46,6 +95,40 @@ pub struct Mail {
     pub steps: u32,
     /// Checks made.
     pub checks: u32,
+}
+
+/// The loader's file requests and the screens (at `LIVE`): what the player asks for, where, and what it got.
+#[repr(C)]
+pub struct Live {
+    pub req: u32,
+    pub dest: u32,
+    pub cap: u32,
+    pub got: u32,
+}
+
+/// The player's state between its calls, in the block (at `CACHE`). Lengths are UNKNOWN until loaded; 0 is a missing file.
+#[repr(C)]
+pub struct Cache {
+    pub magic: u32,
+    /// Where the next line of the orders begins.
+    pub cursor: u32,
+    /// The line of the orders last read (1-based).
+    pub line: u32,
+    pub steps: u32,
+    pub checks: u32,
+    /// The room a check failed in.
+    pub fail_room: u32,
+    /// 1 when an input was given and its screen is still to be composed.
+    pub pending: u32,
+    /// What the file asked for is for (W_ROOM, W_GROUND, W_FIG + k), or 0.
+    pub wait: u32,
+    pub room: i32,
+    pub room_len: u32,
+    pub ground_room: i32,
+    pub ground: i32,
+    pub ground_len: u32,
+    pub fig_id: [i32; FIG_SLOTS],
+    pub fig_len: [u32; FIG_SLOTS],
 }
 
 /// For the loader: `rules_panic` is 0x50 once a panic has happened, and `rules_line` is the line it was on. Both start nonzero so
@@ -212,32 +295,52 @@ impl<'a> Words2<'a> {
     }
 }
 
-/// The game, run on the orders. Returns the status (see `Mail::status`); the failing line and the counts go into `mail` and `out`.
-fn run_orders(g: &mut Game<'static>, text: &[u8], out: &mut Out, mail: &mut Mail) -> u32 {
+/// Where the orders stopped: an input was given (the step's screen is due), or the orders are over with a status.
+enum Flow {
+    Stepped,
+    Finished(u32),
+}
+
+/// Runs the orders from the cursor up to the next input the game accepts. Returns when one has been given, or when the orders
+/// end or fail (their status).
+fn next_input(g: &mut Game<'static>, text: &[u8], c: &mut Cache, mail: &mut Mail) -> Flow {
     let mut scene = Scene::new();
-    let mut line_no: u32 = 0;
-    let mut steps: u32 = 0;
-    let mut checks: u32 = 0;
-    for raw in text.split(|&b| b == b'\n') {
-        line_no += 1;
-        let line = trim(raw);
+    loop {
+        let from = c.cursor as usize;
+        if from >= text.len() {
+            // The orders are over: the game settles, then it must have ended.
+            let mut left = 60_000;
+            while g.busy() && left > 0 {
+                tick(g);
+                left -= 1;
+            }
+            g.scene(&mut scene);
+            return Flow::Finished(if scene.ended { 0 } else { 3 });
+        }
+        let to = match text[from..].iter().position(|&b| b == b'\n') {
+            Some(p) => from + p,
+            None => text.len(),
+        };
+        c.cursor = (to + 1) as u32;
+        c.line += 1;
+        let line = trim(&text[from..to]);
         if line.is_empty() || line[0] == b'#' {
             continue;
         }
         let mut w = Words2 { rest: line };
         let Some(word) = w.next() else { continue };
-        let status = match word {
+        let outcome: Result<bool, u32> = match word {
             b"calm" => {
                 let mut left = w.int().unwrap_or(0);
                 while g.busy() && left > 0 {
                     tick(g);
                     left -= 1;
                 }
-                None
+                Ok(false)
             }
             b"is" => {
                 // `is <room> <item> ...`: the room and the satchel, in order, as the Amiga's test checks them.
-                checks += 1;
+                c.checks += 1;
                 g.scene(&mut scene);
                 let items = scene.items.all();
                 let mut same = w.int() == Some(scene.room as i64);
@@ -254,43 +357,48 @@ fn run_orders(g: &mut Game<'static>, text: &[u8], out: &mut Out, mail: &mut Mail
                     same = false;
                 }
                 if same {
-                    None
+                    Ok(false)
                 } else {
-                    out.line("check failed in room ", scene.room as i64);
-                    Some(2)
+                    c.fail_room = scene.room as u32;
+                    Err(2)
                 }
             }
-            b"act" => {
-                let (verb, target, with) = (w.int(), w.int(), w.int());
-                let (Some(verb), Some(target), Some(with)) = (verb, target, with) else { return parse_fail(line_no, steps, checks, mail) };
-                steps += 1;
-                let input = Input::Act {
-                    verb: if verb == 0 { None } else { Some((verb - 1) as u8) },
-                    target: Thing(target as u16),
-                    with: if with == 0 { None } else { Some(Thing::item((with - 1) as u8)) },
-                };
-                if g.input(input) { None } else { Some(1) }
-            }
-            b"choose" => {
-                let (Some(at), Some(_all)) = (w.int(), w.int()) else { return parse_fail(line_no, steps, checks, mail) };
-                steps += 1;
-                if g.input(Input::Choose(at as u8)) { None } else { Some(1) }
-            }
-            b"go" => {
-                let (Some(x), Some(y)) = (w.int(), w.int()) else { return parse_fail(line_no, steps, checks, mail) };
-                steps += 1;
-                if g.input(Input::Go(x as i16, y as i16)) { None } else { Some(1) }
-            }
+            b"act" => match (w.int(), w.int(), w.int()) {
+                (Some(verb), Some(target), Some(with)) => {
+                    c.steps += 1;
+                    let input = Input::Act {
+                        verb: if verb == 0 { None } else { Some((verb - 1) as u8) },
+                        target: Thing(target as u16),
+                        with: if with == 0 { None } else { Some(Thing::item((with - 1) as u8)) },
+                    };
+                    if g.input(input) { Ok(true) } else { Err(1) }
+                }
+                _ => Err(4),
+            },
+            b"choose" => match (w.int(), w.int()) {
+                (Some(at), Some(_all)) => {
+                    c.steps += 1;
+                    if g.input(Input::Choose(at as u8)) { Ok(true) } else { Err(1) }
+                }
+                _ => Err(4),
+            },
+            b"go" => match (w.int(), w.int()) {
+                (Some(x), Some(y)) => {
+                    c.steps += 1;
+                    if g.input(Input::Go(x as i16, y as i16)) { Ok(true) } else { Err(1) }
+                }
+                _ => Err(4),
+            },
             b"key" => match w.int() {
                 Some(40) => {
-                    steps += 1;
-                    if g.input(Input::NextLine) { None } else { Some(1) }
+                    c.steps += 1;
+                    if g.input(Input::NextLine) { Ok(true) } else { Err(1) }
                 }
                 Some(45) => {
-                    steps += 1;
-                    if g.input(Input::SkipScene) { None } else { Some(1) }
+                    c.steps += 1;
+                    if g.input(Input::SkipScene) { Ok(true) } else { Err(1) }
                 }
-                _ => return parse_fail(line_no, steps, checks, mail),
+                _ => Err(4),
             },
             b"run" => {
                 let mut left = w.int().unwrap_or(0);
@@ -298,36 +406,20 @@ fn run_orders(g: &mut Game<'static>, text: &[u8], out: &mut Out, mail: &mut Mail
                     tick(g);
                     left -= 1;
                 }
-                None
+                Ok(false)
             }
-            b"picture" => None,
-            _ => return parse_fail(line_no, steps, checks, mail),
+            b"picture" => Ok(false),
+            _ => Err(4),
         };
-        if let Some(status) = status {
-            mail.line = line_no;
-            mail.steps = steps;
-            mail.checks = checks;
-            return status;
+        match outcome {
+            Ok(true) => return Flow::Stepped,
+            Ok(false) => continue,
+            Err(s) => {
+                mail.line = c.line;
+                return Flow::Finished(s);
+            }
         }
     }
-    // The orders are over: the game settles, then it must have ended.
-    let mut left = 60_000;
-    while g.busy() && left > 0 {
-        tick(g);
-        left -= 1;
-    }
-    g.scene(&mut scene);
-    mail.steps = steps;
-    mail.checks = checks;
-    if scene.ended { 0 } else { 3 }
-}
-
-/// An order that is not understood: the line is recorded, and the orders stop there.
-fn parse_fail(line_no: u32, steps: u32, checks: u32, mail: &mut Mail) -> u32 {
-    mail.line = line_no;
-    mail.steps = steps;
-    mail.checks = checks;
-    4
 }
 
 /// One tick of the game; its events are taken here, as the loader's loop would.
@@ -355,7 +447,189 @@ fn trim(mut s: &[u8]) -> &[u8] {
     s
 }
 
-/// Runs the walkthrough's orders on the packed story. Called by the loader through `rules_far`, with the mailbox filled.
+/// The bytes at a block offset.
+///
+/// # Safety
+/// The block holds `n` bytes at `at`, and they stay put while the slice is used.
+unsafe fn bytes<'a>(at: usize, n: usize) -> &'a [u8] {
+    unsafe { core::slice::from_raw_parts(at as *const u8, n) }
+}
+
+/// The bytes at a block offset, to write.
+///
+/// # Safety
+/// As `bytes`, and nothing else uses them while the slice is used.
+unsafe fn bytes_mut<'a>(at: usize, n: usize) -> &'a mut [u8] {
+    unsafe { core::slice::from_raw_parts_mut(at as *mut u8, n) }
+}
+
+/// Two decimal digits of a number below 100.
+fn two(v: usize) -> Result<[u8; 2], u32> {
+    if v < 100 { Ok([b'0' + (v / 10) as u8, b'0' + (v % 10) as u8]) } else { Err(6) }
+}
+
+/// The 8.3 name of a live file: `RMnn.BIN` (kind "RM"), `GRnn_gg.BIN` ("GR") or `FGnn_aa.BIN` ("FG"), NUL-terminated.
+fn name_of(kind: [u8; 2], room: usize, sub: Option<usize>) -> Result<[u8; 16], u32> {
+    let mut n = [0u8; 16];
+    n[0] = kind[0];
+    n[1] = kind[1];
+    let r = two(room)?;
+    n[2] = r[0];
+    n[3] = r[1];
+    let mut at = 4;
+    if let Some(s) = sub {
+        let t = two(s)?;
+        n[4] = b'_';
+        n[5] = t[0];
+        n[6] = t[1];
+        at = 7;
+    }
+    n[at..at + 4].copy_from_slice(b".BIN");
+    Ok(n)
+}
+
+/// Asks the loader for a file: the name goes to NAME, the destination and the most bytes to the protocol, and `wait` says what
+/// the file is for (see `Cache::wait`).
+///
+/// # Safety
+/// The protocol's block offsets are the loader's.
+unsafe fn request(live: &mut Live, c: &mut Cache, wait: u32, name: [u8; 16], dest: usize, cap: usize) {
+    for (i, b) in name.iter().enumerate() {
+        unsafe { core::ptr::write_volatile((NAME + i) as *mut u8, *b) };
+    }
+    live.dest = dest as u32;
+    live.cap = cap as u32;
+    c.wait = wait;
+    live.req = REQ_LOAD;
+}
+
+/// The step's screen: the room, the ground and the figures it needs are loaded first. A file is asked for when one is missing
+/// (Ok(false): the loader loads it and calls again). Ok(true): FRAME holds the screen and SCENE its record.
+///
+/// # Safety
+/// The block offsets are the loader's, and the story's files are there when asked for.
+unsafe fn compose_step(g: &Game<'static>, c: &mut Cache, live: &mut Live) -> Result<bool, u32> {
+    let mut scene = Scene::new();
+    g.scene(&mut scene);
+    let mut rec = Rec::new();
+    rec.room = scene.room;
+    rec.hero = scene.hero;
+    rec.states = scene.states;
+    let items = scene.items.all();
+    rec.n_items = items.len().min(32);
+    rec.items[..rec.n_items].copy_from_slice(&items[..rec.n_items]);
+    let actors = scene.actors.all();
+    rec.n_actors = actors.len().min(4);
+    for (i, a) in actors[..rec.n_actors].iter().enumerate() {
+        rec.actors[i] = Act { id: a.id, facing: a.facing as u8, clip: a.clip, x: a.x, y: a.y, ticks: a.ticks, stride: a.stride };
+    }
+
+    // The room. A new room forgets its ground and figures.
+    let room = rec.room as i32;
+    if c.room != room {
+        c.room = room;
+        c.room_len = UNKNOWN;
+        c.ground_room = -1;
+        c.ground = -1;
+        c.ground_len = UNKNOWN;
+        for k in 0..FIG_SLOTS {
+            c.fig_id[k] = -1;
+            c.fig_len[k] = UNKNOWN;
+        }
+    }
+    if c.room_len == UNKNOWN {
+        let name = name_of(*b"RM", rec.room as usize, None)?;
+        unsafe { request(live, c, W_ROOM, name, ROOM, ROOM_CAP) };
+        return Ok(false);
+    }
+    if c.room_len == 0 {
+        return Err(6);
+    }
+    let room_file = Room { d: unsafe { bytes(ROOM, c.room_len as usize) } };
+
+    // The ground, of the states now.
+    let (gi, palette) = room_file.ground_of(&rec.states);
+    if c.ground_room != room || c.ground != gi as i32 {
+        c.ground_room = room;
+        c.ground = gi as i32;
+        c.ground_len = UNKNOWN;
+    }
+    if c.ground_len == UNKNOWN {
+        let name = name_of(*b"GR", rec.room as usize, Some(gi))?;
+        unsafe { request(live, c, W_GROUND, name, GROUND, GROUND_CAP) };
+        return Ok(false);
+    }
+    if c.ground_len == 0 {
+        return Err(6);
+    }
+
+    // The figures: one slot for each actor of the room (a missing figure is simply not drawn).
+    for i in 0..rec.n_actors {
+        let id = rec.actors[i].id as i32;
+        let k = match (0..FIG_SLOTS).find(|&k| c.fig_id[k] == id) {
+            Some(k) => k,
+            None => {
+                let free = (0..FIG_SLOTS).find(|&k| c.fig_id[k] == -1).ok_or(6u32)?;
+                c.fig_id[free] = id;
+                c.fig_len[free] = UNKNOWN;
+                free
+            }
+        };
+        if c.fig_len[k] == UNKNOWN {
+            let name = name_of(*b"FG", rec.room as usize, Some(rec.actors[i].id as usize))?;
+            unsafe { request(live, c, W_FIG + k as u32, name, FIG + k * FIG_CAP, FIG_CAP) };
+            return Ok(false);
+        }
+    }
+
+    // All files are here: compose the window, its hash, the record and the Mode X frame.
+    let ground = unsafe { bytes(GROUND, c.ground_len as usize) };
+    let mut figs: [(u8, &[u8]); FIG_SLOTS] = [(0u8, &[] as &[u8]); FIG_SLOTS];
+    let mut n = 0;
+    for k in 0..FIG_SLOTS {
+        if c.fig_id[k] >= 0 && c.fig_len[k] > 0 {
+            figs[n] = (c.fig_id[k] as u8, unsafe { bytes(FIG + k * FIG_CAP, c.fig_len[k] as usize) });
+            n += 1;
+        }
+    }
+    let window = unsafe { bytes_mut(WINDOW, WIN_W * WIN_H) };
+    compose(&room_file, ground, &figs[..n], &rec, window);
+    rec.hash = hash(window);
+    rec.palette = palette;
+    unsafe {
+        rec.write(bytes_mut(SCENE, REC));
+        planar(window, room_file.palette(palette), bytes_mut(FRAME, FRAME_BYTES));
+    }
+    Ok(true)
+}
+
+/// The end of the orders: the status, the counts and the result text go to the mailbox and RESULT.
+///
+/// # Safety
+/// `RESULT` is the block's result area.
+unsafe fn finish(g: &Game<'static>, c: &Cache, mail: &mut Mail, live: &mut Live, status: u32) {
+    mail.status = status;
+    mail.steps = c.steps;
+    mail.checks = c.checks;
+    let mut scene = Scene::new();
+    g.scene(&mut scene);
+    let mut out = Out { at: RESULT as *mut u8, cap: RESULT_CAP, len: 0 };
+    if status == 2 {
+        out.line("check failed in room ", c.fail_room as i64);
+    }
+    out.line("status ", status as i64);
+    out.line("steps ", mail.steps as i64);
+    out.line("checks ", mail.checks as i64);
+    out.line("room ", scene.room as i64);
+    out.line("ended ", scene.ended as i64);
+    if mail.line != 0 {
+        out.line("line ", mail.line as i64);
+    }
+    mail.result_len = out.len.min(RESULT_CAP) as u32;
+    live.req = REQ_DONE;
+}
+
+/// Called by the loader through `rules_far`, again and again (see the top of this file). Each call does one step of the protocol.
 ///
 /// # Safety
 /// The loader has put the story, words and orders in the block at the mailbox's offsets, as bytes that stay put.
@@ -363,32 +637,62 @@ fn trim(mut s: &[u8]) -> &[u8] {
 pub unsafe extern "C" fn player_run() {
     unsafe {
         let mail = &mut *(MAIL as *mut Mail);
+        let live = &mut *(LIVE as *mut Live);
+        let c = &mut *(CACHE as *mut Cache);
         let g = GAME as *mut Game<'static>;
-        core::ptr::write(g, Game::empty());
-        let story = Story(core::slice::from_raw_parts(mail.story as *const u8, mail.story_len as usize));
-        let words = Words(core::slice::from_raw_parts(mail.words as *const u8, mail.words_len as usize));
-        let seed = mail.seed_lo as u64 | (mail.seed_hi as u64) << 32;
-        (*g).begin(story, words, seed);
-        let save = core::slice::from_raw_parts_mut(SAVE as *mut u8, SAVE_CAP);
-        mail.save_len = (*g).save(save) as u32;
-        if mail.save_len == 0 {
-            mail.status = 5;
-            return;
+        if c.magic != MAGIC {
+            // The first call: the game begins, and its first save is written.
+            core::ptr::write_bytes(c as *mut Cache as *mut u8, 0, core::mem::size_of::<Cache>());
+            c.room = -1;
+            c.ground_room = -1;
+            c.ground = -1;
+            c.room_len = UNKNOWN;
+            c.ground_len = UNKNOWN;
+            for k in 0..FIG_SLOTS {
+                c.fig_id[k] = -1;
+                c.fig_len[k] = UNKNOWN;
+            }
+            core::ptr::write(g, Game::empty());
+            let story = Story(bytes(mail.story as usize, mail.story_len as usize));
+            let words = Words(bytes(mail.words as usize, mail.words_len as usize));
+            let seed = mail.seed_lo as u64 | (mail.seed_hi as u64) << 32;
+            (*g).begin(story, words, seed);
+            mail.save_len = (*g).save(bytes_mut(SAVE, SAVE_CAP)) as u32;
+            if mail.save_len == 0 {
+                mail.status = 5;
+                live.req = REQ_DONE;
+                return;
+            }
+            c.magic = MAGIC;
         }
-        let orders = core::slice::from_raw_parts(mail.orders as *const u8, mail.orders_len as usize);
-        let mut out = Out { at: RESULT as *mut u8, cap: RESULT_CAP, len: 0 };
-        let status = run_orders(&mut *g, orders, &mut out, mail);
-        mail.status = status;
-        let mut scene = Scene::new();
-        (*g).scene(&mut scene);
-        out.line("status ", status as i64);
-        out.line("steps ", mail.steps as i64);
-        out.line("checks ", mail.checks as i64);
-        out.line("room ", scene.room as i64);
-        out.line("ended ", scene.ended as i64);
-        if mail.line != 0 {
-            out.line("line ", mail.line as i64);
+        // A file the loader has read for an earlier request.
+        if c.wait != 0 {
+            let len = if live.got == MISSING { 0 } else { live.got };
+            match c.wait {
+                W_ROOM => c.room_len = len,
+                W_GROUND => c.ground_len = len,
+                w => c.fig_len[(w - W_FIG) as usize] = len,
+            }
+            c.wait = 0;
         }
-        mail.result_len = out.len.min(RESULT_CAP) as u32;
+        let orders = bytes(mail.orders as usize, mail.orders_len as usize);
+        let status = loop {
+            if c.pending != 0 {
+                match compose_step(&*g, c, live) {
+                    Ok(true) => {
+                        c.pending = 0;
+                        live.req = REQ_PRESENT;
+                        return;
+                    }
+                    Ok(false) => return,
+                    Err(s) => break s,
+                }
+            }
+            match next_input(&mut *g, orders, c, mail) {
+                Flow::Stepped => c.pending = 1,
+                Flow::Finished(s) => break s,
+            }
+        };
+        finish(&*g, c, mail, live, status);
     }
 }

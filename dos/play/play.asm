@@ -1,10 +1,14 @@
 ; PLAY.COM: the DOS player's loader. It switches to 32-bit protected mode through a DPMI host (CWSDPMI, loaded with
-; `CWSDPMI.EXE -p`; the host is swappable). It allocates 256 KB of DOS memory as the player's block and loads into it:
+; `CWSDPMI.EXE -p`; the host is swappable). It allocates 2 MB of linear memory (DPMI 0501h) as the player's block and loads into it:
 ;   PLAYER.BIN  the game (dos/player: the Amiga's rules plus the orders' runner), linked at address 0 (see PLAYER.INC)
 ;   STORY.BIN, WORDS.BIN  the packed story (dos/packstory, as the Amiga packs it)
 ;   ORDERS.TXT  the walkthrough's orders (dos/packstory, from story/first/walkthrough.txt)
-; The offsets are the ones dos/player/src/lib.rs has. The loader fills the mailbox (MAIL), far-calls the player through
-; rules_far, and then writes SAVE.BIN (the first save) and RESULT.TXT (status, steps, checks, room, ended; the line that failed).
+; The offsets are the ones dos/player/src/lib.rs has. The loader fills the mailbox (MAIL) and far-calls the player through
+; rules_far again and again. Each call, the player leaves a request at LIVE_OFF:
+;   1 LOAD     a file: its name at NAME_OFF, read to LIVE_OFF+4 (the most LIVE_OFF+8 bytes); LIVE_OFF+12 gets its length,
+;              or 0xFFFFFFFF if it is not there
+;   2 PRESENT  a screen: the frame at FRAME_OFF is shown, and its record (SCENE_OFF) is appended to SCENE.BIN
+;   3 DONE     the orders are over: SAVE.BIN (the first save) and RESULT.TXT (status, steps, checks, room, ended; the line that failed)
 ; The player's code and data have selectors based at the block, so every address in the image is an offset from the block.
 ;
 ; The DOS file calls are made in real mode through DPMI 0301h: rm_int21 is one INT 21h and a far return, and the registers for
@@ -12,10 +16,10 @@
 ;
 ; STAGE.TXT: each step writes its letter there (the last one written is where the program stopped). R 32-bit code, K block
 ; allocated, J selectors set, 1 PLAYER.BIN loaded, 2 STORY.BIN, 3 WORDS.BIN, 4 ORDERS.TXT, 5 mailbox filled, B the player runs,
-; V the player returned, P the player panicked (PANIC.BIN has the line), X an exception (FAULT.BIN), O stack overflow,
-; S SAVE.BIN written, T RESULT.TXT written, Q the screens of the steps are shown (show_frames), G a screen could not be shown,
+; V the player is done, P the player panicked (PANIC.BIN has the line), X an exception (FAULT.BIN), O stack overflow,
+; S SAVE.BIN written, T RESULT.TXT written,
 ; D done (the exit code is the status), W a file could not be written, A block
-; allocation failed, L a file did not load, F 16-bit code failed.
+; allocation failed, L a file did not load, F 16-bit code failed, Z a request the loader does not know.
 ;
 ;   build:   nasm -f bin -l PLAY.LST -i dos/lib/ -i <folder with PLAYER.INC> dos/play/play.asm -o PLAY.COM
 ;   run:     CWSDPMI.EXE -p -s-, then PLAY.COM, in a folder with PLAYER.BIN, STORY.BIN, WORDS.BIN and ORDERS.TXT
@@ -94,7 +98,7 @@
 %endmacro
 
 ; Layout of the block, as offsets from its base. dos/player/src/lib.rs has the same numbers.
-BLK_SIZE     equ 0x40000                ; 256 KB
+BLK_SIZE     equ 0x200000               ; 2 MB of linear memory (DPMI 0501h)
 PLAYER_OFF   equ 0x00000                ; the player's image, at most PLAYER_MAX bytes: its code, data and bss
 PLAYER_MAX   equ 0x1E000
 GAME_OFF     equ 0x1E000                ; the game's state (the player's Game): at most 0x1000 bytes
@@ -115,6 +119,11 @@ STACK_TOP    equ 0x3FFF0                ; the player's stack: the top of the blo
 SEED_LO      equ 1                      ; the chance seed; the host writes SAVE0.BIN with the same
 FRAME_BYTES  equ 77568                  ; one screen for the VGA's Mode X at 320 x 240: 768 bytes of palette, 4 planes of 19,200
 FRAME_PARAS  equ FRAME_BYTES / 16       ; the DOS memory for one screen, in paragraphs (the frame is a whole number of them)
+LIVE_OFF     equ 0x20040                ; the request and the answer of a file (dos/player/src/lib.rs, Live): 4 dwords
+NAME_OFF     equ 0x200B0                ; the name of a file to load: 16 bytes, NUL-terminated
+SCENE_OFF    equ 0x20F00                ; the record of a screen (SCENE.BIN gets one a screen): REC bytes
+SCENE_REC    equ 256
+FRAME_OFF    equ 0x50000                ; the frame of the screen (the player composes it): FRAME_BYTES
 
         %include "PLAYER.INC"           ; rules_far, rules_panic, rules_line, rules_esp: the offsets in PLAYER.BIN
 
@@ -155,12 +164,6 @@ start:
         jc nohost
         mov es, ax                      ; the host's data block is in ES for the switch
 .no_data:
-        ; the block for the player: 256 KB of DOS memory, so its linear address is its segment times 16
-        mov bx, BLK_SIZE >> 4
-        mov ah, 0x48
-        int 0x21
-        jc block_fail
-        mov [blk_seg], ax
         ; the four files, opened in real mode: their handles stay valid for the reads through 0301h
         mov ax, 0x3D00
         mov dx, name_player
@@ -182,7 +185,7 @@ start:
         int 0x21
         jc open_fail
         mov [h_orders], ax
-        ; one screen of DOS memory, for the frames the player shows (show_frames)
+        ; one screen of DOS memory, for the frames the player shows (present)
         mov bx, FRAME_PARAS
         mov ah, 0x48
         int 0x21
@@ -361,9 +364,15 @@ pm32_entry:
         mov al, 'R'
         call mark
 
-        ; the block: its linear address is the segment times 16
-        movzx eax, word [blk_seg]
-        shl eax, 4
+        ; the block: 2 MB of linear memory (DPMI 0501h: BX:CX = the size; on return BX:CX = the linear address)
+        mov bx, BLK_SIZE >> 16
+        mov cx, BLK_SIZE & 0xFFFF
+        mov ax, 0x0501
+        int 0x31
+        jc pm_alloc_fail
+        movzx eax, bx
+        shl eax, 16
+        mov ax, cx
         mov [blk_lin], eax
         mov al, 'K'                     ; the block is allocated
         call mark
@@ -396,6 +405,17 @@ pm32_entry:
         jc pm_alloc_fail
         mov al, 'J'                     ; the selectors have the block's base
         call mark
+
+        ; SCENE.BIN: made empty here; each screen's record is appended to it
+        mov eax, 0x3C00
+        xor ecx, ecx
+        mov edx, name_scene
+        call dos21
+        cmp byte [cf_flag], 0
+        jne pm_write_fail
+        movzx ebx, ax
+        mov eax, 0x3E00
+        call dos21
 
         ; the four files into the block
         LOADF h_player, PLAYER_OFF, PLAYER_MAX, player_len, '1'
@@ -459,10 +479,34 @@ pm32_entry:
         mov edx, exc_11
         call set_exc
 
-        mov al, 'B'                     ; the player runs: the orders, then the result
+        mov al, 'B'                     ; the player runs: its orders, screen by screen, then the result
         call mark
-        RCALL fp_player, no_args, 0
-        mov al, 'V'                     ; the player returned
+pm_step:
+        RCALL fp_player, no_args, 0     ; the player runs to its next request
+        mov ax, [sel_blk]
+        mov es, ax
+        cmp dword [es:rules_panic], 0x50
+        mov ax, [sel_data]
+        mov es, ax
+        je pm_panic
+        mov ax, [sel_blk]
+        mov es, ax
+        mov ebx, [es:LIVE_OFF]          ; the request: 1 load a file, 2 show a screen, 3 done
+        mov ax, [sel_data]
+        mov es, ax
+        cmp ebx, 1
+        je req_load
+        cmp ebx, 2
+        je req_present
+        cmp ebx, 3
+        je pm_report
+        mov al, 'Z'                     ; a request the loader does not know
+        call mark
+        mov ax, 0x4C08
+        int 0x21
+
+pm_report:
+        mov al, 'V'                     ; the player is done
         call mark
 
         ; the player's report, from the mailbox; a panic is seen in its flag (rules_panic, 0x50)
@@ -511,9 +555,6 @@ pm32_entry:
         mov al, 'T'
         call mark
 .noresult:
-        mov al, 'Q'                     ; the screens of the walkthrough, one after the other
-        call mark
-        call show_frames
         call text_mode
         mov al, 'D'
         call mark
@@ -562,58 +603,74 @@ pm_write_fail:
         mov ax, 0x4C02
         int 0x21
 
-pm_frame_fail:
-        mov al, 'G'                     ; a screen could not be read or shown
-        call mark
-        call text_mode
-        mov ax, 0x4C07
-        int 0x21
-
-; show_frames: the screen after each step of the walkthrough, in turn, F000.BIN for the first step (mail_steps of them).
-show_frames:
-        mov dword [frame_no], 0
-.next:
-        mov eax, [frame_no]
-        cmp eax, [mail_steps]
-        jae .done
-        ; the name: F and the three digits of the number
-        xor edx, edx
-        mov ecx, 100
-        div ecx
-        add al, '0'
-        mov [name_frame+1], al
-        mov eax, edx
-        xor edx, edx
-        mov ecx, 10
-        div ecx
-        add al, '0'
-        mov [name_frame+2], al
-        add dl, '0'
-        mov [name_frame+3], dl
+; req_load: the player asked for a file. Its name is copied from the block to live_name (DOS reads the image's copy); the bytes go to
+; LIVE_OFF+4 in the block, at most LIVE_OFF+8. The answer is written to LIVE_OFF+12: the length, or 0xFFFFFFFF if the file is not
+; there. A file that does not fit or cannot be read is a load failure.
+req_load:
+        mov ax, [sel_blk]
+        push ds
+        mov ds, ax
+        mov esi, NAME_OFF
+        mov edi, live_name
+        mov ecx, 16
+        rep movsb
+        pop ds
+        mov ax, [sel_blk]
+        mov es, ax
+        mov eax, [es:LIVE_OFF+4]
+        mov [ld_dest], eax
+        mov eax, [es:LIVE_OFF+8]
+        mov [ld_max], eax
+        mov ax, [sel_data]
+        mov es, ax
+        mov ax, [sel_blk]
+        mov [ld_sel], ax
         mov eax, 0x3D00                 ; open it for reading
-        mov edx, name_frame
+        mov edx, live_name
         call dos21
         cmp byte [cf_flag], 0
-        jne pm_frame_fail
-        mov [h_frame], ax
+        jne .missing
         mov [ld_handle], ax
-        mov dword [ld_dest], 0
-        mov dword [ld_max], FRAME_BYTES
-        mov ax, [sel_conv]
-        mov [ld_sel], ax
         call load
         cmp byte [ld_bad], 0
-        jne pm_frame_fail
-        cmp dword [ld_len], FRAME_BYTES
-        jne pm_frame_fail
-        movzx ebx, word [h_frame]
+        jne pm_load_fail
+        movzx ebx, word [ld_handle]
         mov eax, 0x3E00                 ; close it
         call dos21
+        mov eax, [ld_len]
+        jmp .answer
+.missing:
+        mov eax, 0xFFFFFFFF
+.answer:
+        mov [got_val], eax
+        mov ax, [sel_blk]
+        mov es, ax
+        mov eax, [got_val]
+        mov [es:LIVE_OFF+12], eax
+        mov ax, [sel_data]
+        mov es, ax
+        jmp pm_step
+
+; req_present: the player's screen. The frame is copied from the block to the screen buffer, shown (present), and the record of
+; the screen is appended to SCENE.BIN. A failure to write the record is a write failure.
+req_present:
+        mov ax, [sel_conv]
+        mov es, ax
+        mov ax, [sel_blk]
+        push ds
+        mov ds, ax
+        mov esi, FRAME_OFF
+        xor edi, edi
+        mov ecx, FRAME_BYTES
+        rep movsb
+        pop ds
+        mov ax, [sel_data]
+        mov es, ax
         call present
-        inc dword [frame_no]
-        jmp .next
-.done:
-        ret
+        call append_scene
+        cmp byte [cf_flag], 0
+        jne pm_write_fail
+        jmp pm_step
 
 ; present: the screen buffer to the VGA, then a second's pause (through the real-mode routines rm_frame and rm_pause).
 present:
@@ -781,7 +838,7 @@ load:
         mov eax, [ld_dest]              ; the chunk to the block, at dest + len
         add eax, [ld_len]
         mov edi, eax
-        mov ax, [ld_sel]                ; the block, or the screen buffer (show_frames)
+        mov ax, [ld_sel]                ; the block (the player's files)
         mov es, ax
         mov esi, chunk_buf
         mov ecx, [ld_chunk]
@@ -811,6 +868,59 @@ mark:
         call dos21
         mov eax, 0x3E00
         call dos21
+        pop ebx
+        ret
+
+; append_scene: the screen's record (SCENE_REC bytes at SCENE_OFF in the block) goes to the end of SCENE.BIN, through chunk_buf.
+; Out: cf_flag = 1 if the file could not be opened, or the record not written. EBX is kept.
+append_scene:
+        push ebx
+        mov ax, [sel_data]
+        mov es, ax
+        mov ax, [sel_blk]
+        push ds
+        mov ds, ax
+        mov esi, SCENE_OFF
+        mov edi, chunk_buf
+        mov ecx, SCENE_REC
+        rep movsb                       ; block -> chunk_buf: ES is the data, DS the block
+        pop ds
+        mov byte [wb_err], 0
+        mov eax, 0x3D01                 ; open it for writing (it was made empty at the start)
+        mov edx, name_scene
+        call dos21
+        cmp byte [cf_flag], 0
+        jne .failed
+        mov [h_scene], ax
+        movzx ebx, word [h_scene]
+        mov eax, 0x4202                 ; move to its end
+        xor ecx, ecx
+        xor edx, edx
+        call dos21
+        cmp byte [cf_flag], 0
+        jne .bad
+        movzx ebx, word [h_scene]
+        mov eax, 0x4000                 ; write the record
+        mov ecx, SCENE_REC
+        mov edx, chunk_buf
+        call dos21
+        cmp byte [cf_flag], 0
+        jne .bad
+        jmp .close
+.bad:
+        mov byte [wb_err], 1
+.close:
+        movzx ebx, word [h_scene]
+        mov eax, 0x3E00
+        call dos21
+        mov al, [wb_err]
+        mov [cf_flag], al
+        pop ebx
+        ret
+.failed:
+        mov byte [wb_err], 1
+        mov al, [wb_err]
+        mov [cf_flag], al
         pop ebx
         ret
 
@@ -884,7 +994,6 @@ sel_data:   dw 0
 sel_blk:    dw 0
 sel_rcode:  dw 0
 blk_lin:    dd 0
-blk_seg:    dw 0
 pm_ptr:     dd pm32_entry
             dw 0
 fp_player:  dd rules_far
@@ -911,11 +1020,11 @@ save_len:   dd 0
 result_len: dd 0
 mail_status: dd 0
 mail_steps: dd 0                        ; the steps the player made: one screen each
-frame_no:   dd 0
 conv_seg:   dw 0                        ; the screen buffer (FRAME_BYTES of DOS memory)
 sel_conv:   dw 0
-h_frame:    dw 0
-name_frame: db 'F000.BIN', 0
+h_scene:    dw 0
+got_val:    dd 0
+live_name:  times 16 db 0               ; the name of the file the player asked for (copied from NAME_OFF)
 saved_esp:  dd 0                        ; the loader's stack, across the player's call
 saved_ss:   dw 0
 fault_esp:  dd 0
@@ -936,13 +1045,14 @@ fault_f6:   dd 0
 fault_f7:   dd 0
 msg_nohost: db 'No DPMI host: load CWSDPMI first (CWSDPMI.EXE -p)', 13, 10, '$'
 msg_open:   db 'Could not open PLAYER.BIN, STORY.BIN, WORDS.BIN or ORDERS.TXT', 13, 10, '$'
-msg_block:  db 'No 256 KB of DOS memory for the game: free some memory', 13, 10, '$'
+msg_block:  db 'No DOS memory for the screen: free some memory', 13, 10, '$'
 msg_pm:     db 'DPMI failed in protected mode', 13, 10, '$'
 name_player: db 'PLAYER.BIN', 0
 name_story: db 'STORY.BIN', 0
 name_words: db 'WORDS.BIN', 0
 name_orders: db 'ORDERS.TXT', 0
 name_save:  db 'SAVE.BIN', 0
+name_scene: db 'SCENE.BIN', 0
 name_result: db 'RESULT.TXT', 0
 name_panic: db 'PANIC.BIN', 0
 name_fault: db 'FAULT.BIN', 0

@@ -8,6 +8,8 @@
 //! `ami_pack::orders` from the same steps, which the DOS player plays through the rules (dos/player).
 
 mod live;
+#[path = "../../shared/live_core.rs"]
+mod live_core;
 
 use ami_contract::story::{Story, Words};
 use ami_rules::{Game, SAVED};

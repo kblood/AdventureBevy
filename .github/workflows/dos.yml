@@ -75,7 +75,7 @@ jobs:
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           nasm -f bin dos/start/probe.asm -o dos-run/PROBE.COM
           nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
-          printf '[cpu]\ncore=normal\ncputype=486\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          printf '[cpu]\ncore=normal\ncputype=486_slow\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
           # RUN.BAT: the probe before CWSDPMI (-p -s-, as in the test), then the probe after it, each printed on the screen
           printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nSTART.COM\r\nECHO START.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
           cat dos-run/RUN.BAT
@@ -124,7 +124,7 @@ jobs:
       - name: Run it in DOSBox with the host resident, without window or sound
         run: |
           # CWSDPMI refuses a CPU below a 386, and DOSBox's default CPU type is not fixed: set a 386 with XMS
-          printf '[cpu]\ncore=normal\ncputype=486\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          printf '[cpu]\ncore=normal\ncputype=486_slow\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
           # RUN.BAT: CWSDPMI resident (-p; the doc: -s- turns swapping off and must be last), then START.COM on the screen (no redirects:
           # with them the batch did not finish in DOSBox, see docs/work/DOS.md task 7)
           printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nSTART.COM\r\nECHO START.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
@@ -181,11 +181,13 @@ jobs:
         with: { name: dos-rules32, path: rules-out, if-no-files-found: error }
 
   # Task 8 and 10, the player: PLAY.COM loads PLAYER.BIN (the rules and the orders' runner, dos/player, linked at 0), the packed story and
-  # words, and ORDERS.TXT (the walkthrough of story/first, packed by dos-packstory) into 256 KB of DPMI memory. The player plays the
+  # words, and ORDERS.TXT (the walkthrough of story/first, packed by dos-packstory) into 2 MB of DPMI memory. The player plays the
   # walkthrough through the rules in DOSBox (RESULT.TXT: status 0, ended 1), and its first save must equal the host's SAVE0.BIN byte
-  # by byte. Then it shows the screen after each step (F000.BIN, ..., from dos-pack frames) in VGA Mode X, a second each; the CI takes
-  # screenshots of the virtual screen meanwhile (dos-shots). CWSDPMI is fetched here and shipped into the game folder by dos-pack ship
-  # (RUN.BAT, CREDITS.TXT, the licence text); it is not in the repo, and the check step removes the host before the artifact.
+  # by byte. The player composes each screen itself from the Amiga's room files (RMnn.BIN, GRnn_gg.BIN, FGnn_aa.BIN, packed by
+  # dos-packstory); the loader shows it in VGA Mode X, a second each, and appends its record to SCENE.BIN. A check (packstory check)
+  # composes the same records on the host and must find them equal. The CI takes screenshots of the virtual screen meanwhile
+  # (dos-shots). CWSDPMI is fetched here and shipped into the game folder by dos-pack ship (RUN.BAT, CREDITS.TXT, the licence text);
+  # it is not in the repo, and the check step removes the host before the artifact.
   play:
     runs-on: ubuntu-latest
     env:
@@ -193,7 +195,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: play, workspaces: "dos/packstory dos/player dos" }
+        with:
+          shared-key: play
+          workspaces: |
+            dos/packstory
+            dos/player
+            dos
       - name: Add the 32-bit x86 target
         run: rustup target add i686-unknown-linux-gnu
       - name: Build the player (the rules and the orders' runner) as a flat image at address 0
@@ -213,8 +220,6 @@ jobs:
           test "$(stat -c %s ../../dos-run/PLAYER.BIN)" -le 122880
       - name: Pack the story, its words, the first save the host expects, and the walkthrough's orders
         run: cd dos/packstory && cargo run --release -q -- ../../story/first ../../assets ../../dos-run ../../story/first/walkthrough.txt
-      - name: Pack the screen after each step of the walkthrough (F000.BIN, ...)
-        run: cd dos && cargo run --locked -q -p dos-pack -- frames ../story/first ../assets ../story/first/walkthrough.txt ../dos-run
       - name: Install NASM, DOSBox, and the virtual screen with its screenshots
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox xvfb imagemagick
       - name: Assemble the loader
@@ -231,7 +236,7 @@ jobs:
         # CWSDPMI refuses a CPU below a 386 and needs XMS; the batch file has no redirects (they stop DOSBox's batch, docs/work/DOS.md).
         # DOSBox 0.74 does not quit after the batch, so the timeout ends it; the verdict is the files below.
         run: |
-          printf '[cpu]\ncore=normal\ncputype=486\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          printf '[cpu]\ncore=normal\ncputype=486_slow\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
           # RUN.BAT is the shipped launch file (dos-pack ship), so this run plays the game as it would be shipped
           test -s dos-run/RUN.BAT
           rm -f dos-run/SAVE.BIN dos-run/RESULT.TXT dos-run/STAGE.TXT
@@ -251,13 +256,16 @@ jobs:
           grep -qx 'status 0' dos-run/RESULT.TXT
           grep -qx 'ended 1' dos-run/RESULT.TXT
           steps=$(sed -n 's/^steps //p' dos-run/RESULT.TXT)
-          test "$(ls dos-run/F*.BIN | wc -l)" = "$steps"
+          # one record of REC (256) bytes for each step: one screen a step
+          test "$(stat -c %s dos-run/SCENE.BIN)" = "$((steps * 256))"
           echo "screens shown: $steps, screenshots taken: $(ls dos-shots | wc -l)"
       - name: Compare the player's first save with the host's, byte by byte
         run: |
           test -s dos-run/SAVE.BIN
           cmp dos-run/SAVE.BIN dos-run/SAVE0.BIN
           echo "first save equal: $(stat -c %s dos-run/SAVE.BIN) bytes"
+      - name: Check each screen's record against the host's composition of the same files
+        run: cd dos/packstory && cargo run --release -q -- check ../../dos-run
       - name: Check the shipped host, licence, credit and launch file, then take the host out of the folder
         # The host and its licence are not in the artifact (docs/work/DOS.md): they are removed after the check.
         run: |
