@@ -163,12 +163,22 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-multilib
       - name: Run the rules' same-as-PC test as a 32-bit program
         run: cd amiga && cargo test --locked -p ami-rules --target i686-unknown-linux-gnu
-      - name: Link the rules into a 32-bit image, with no C runtime (dos/rules32)
+      - name: Link the rules as a flat image at address 0, with no C runtime (dos/rules32)
+        # Linked at 0 so that every address in the image is an offset from the image's base: the player loads RULES.BIN at a base of
+        # its own and uses that base as the segment base, so the same addresses work wherever it lands. RULES.INC gives the
+        # offsets of the exported routines for the player's assembly.
         run: |
+          mkdir -p rules-out
           cd dos/rules32 && cargo build --release --target i686-unknown-linux-gnu
-          ld -m elf_i386 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
+          ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
           size rules32.elf
-          objdump -f rules32.elf | head -3
+          readelf -lW rules32.elf
+          objcopy -O binary rules32.elf ../../rules-out/RULES.BIN
+          nm rules32.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > ../../rules-out/RULES.INC
+          ls -l ../../rules-out
+          cat ../../rules-out/RULES.INC
+      - uses: actions/upload-artifact@v4
+        with: { name: dos-rules32, path: rules-out, if-no-files-found: error }
 
   # The survey: every state a mouse can reach from the start of story/first with the verbs, objects and choices the game offers. The
   # walkthrough's states must all be among them, or the job fails. Only Rust, no emulator here.
