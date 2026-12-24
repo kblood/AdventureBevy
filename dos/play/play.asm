@@ -254,6 +254,12 @@ pm32_entry:
 
         mov al, '3'                     ; diagnosis: the three files are in the block
         call mark
+        ; diagnosis: the rules image as loaded, before rules_init (RULESCHK.BIN)
+        mov dword [dmp_name], name_ruleschk
+        mov dword [dmp_off], 0
+        mov eax, [rules_len]
+        mov [dmp_len], eax
+        call dump_block
         push dword GAME_OFF             ; rules_init(game)
         RCALL fp_init
         add esp, 4
@@ -313,11 +319,6 @@ pm32_entry:
         mov dword [dmp_name], name_storychk
         mov dword [dmp_off], STORY_OFF
         mov eax, [story_len]
-        mov [dmp_len], eax
-        call dump_block
-        mov dword [dmp_name], name_ruleschk
-        mov dword [dmp_off], 0
-        mov eax, [rules_len]
         mov [dmp_len], eax
         call dump_block
         mov dword [dmp_name], name_wordschk
