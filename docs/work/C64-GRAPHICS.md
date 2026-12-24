@@ -8,6 +8,14 @@ The rooms are converted by `c64-pack` from the PC pictures (320 x 180) to 160 x 
 that the night can be seen at all, and a dot pattern (Bayer dithering, `pack/src/look.rs`) mixes colours. On flat walls and
 snow that reads as noise. People can already be drawn by hand (`assets/actors/<name>/c64`); rooms can not.
 
+## Always compare with full colour
+
+Every round of C64 art is judged beside the full-colour picture, so that it shows what is lost. For each room, state and
+person the packer (or a script) writes one sheet with three columns at the same size: **the PC picture in full colour**, the
+C64 picture as it is today, and the new one. Under it, a list of what can no longer be told apart (a thing that has vanished
+into its background, a light that does not read as lit, a face). Things the player must click are checked one by one against
+the hotspot list. No picture is accepted without its sheet, and the user picks from the sheets.
+
 ## The limits the art must keep
 
 | | |
