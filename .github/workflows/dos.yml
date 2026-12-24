@@ -147,6 +147,19 @@ jobs:
         if: always()
         with: { name: dos-start, path: dos-out, if-no-files-found: ignore }
 
+  # Task 8, option A: the rules the Amiga runs (amiga/rules, no_std) must also build for a 32-bit x86 target, for the DOS player.
+  # Built only here, not run yet. The amiga workspace is used as it is: no change to amiga/.
+  rules32:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: rules32, workspaces: amiga }
+      - name: Add the 32-bit x86 target
+        run: rustup target add i686-unknown-linux-gnu
+      - name: Build ami-rules for 32-bit x86 (no_std, the library only)
+        run: cd amiga && cargo build --locked -p ami-rules --target i686-unknown-linux-gnu --lib
+
   # The survey: every state a mouse can reach from the start of story/first with the verbs, objects and choices the game offers. The
   # walkthrough's states must all be among them, or the job fails. Only Rust, no emulator here.
   survey:
