@@ -98,6 +98,10 @@ jobs:
       - run: mkdir -p dist/split && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --disks 2 --out dist/split
       # The same two disks with the program of the two-drive build (`--two`): the game reads disk 2 from drive 1 (the two-* tries).
       - run: mkdir -p dist/two && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --disks 2 --two --out dist/two
+      # The Christmas story (story/xmas) on its own disk, and its walkthrough orders (amiga/test/whole-xmas.txt). Its pictures are not
+      # played in the emulator yet: look.py knows the first story's pictures only.
+      - run: mkdir -p dist/xmas && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --story story/xmas --out dist/xmas
+      - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas.txt --story ../story/xmas --assets ../assets --out ../dist/xmas/whole.orders
       - uses: actions/upload-artifact@v4
         with: { name: amiga-disks, path: dist }
       - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole.txt --out ../dist/whole.orders

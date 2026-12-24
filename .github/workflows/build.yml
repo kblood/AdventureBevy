@@ -102,6 +102,8 @@ jobs:
       - run: cargo build --release --locked --message-format=short
       - run: mkdir -p test-results && timeout 400 ./target/release/AdventureBevy --shots story/first/shots.txt --out test-results
       - run: timeout 200 ./target/release/AdventureBevy --look forge --shots story/first/looks.txt --out test-results
+      # The Christmas story (story/xmas): the game starts on it and plays its pictures, into test-results/xmas.
+      - run: timeout 400 ./target/release/AdventureBevy --story story/xmas --shots story/xmas/shots.txt --out test-results/xmas
       # The other half of the engine: a room in space.
       - run: timeout 200 ./target/release/AdventureBevy --story story/space --shots story/space/shots.txt --out test-results
       - uses: actions/download-artifact@v4
@@ -202,6 +204,8 @@ jobs:
           status=0
           # 400 s was too close: one passing run needed 5 min 15 s for this tour alone.
           (cd dist && timeout 600 ./AdventureBevy.exe --edit story/first --shots story/first/edit.txt --out ../test-results) || { echo "edit tour: exit $?"; status=1; }
+          # The Christmas story (story/xmas) played on Windows, to its pictures.
+          (cd dist && timeout 400 ./AdventureBevy.exe --story story/xmas --shots story/xmas/shots.txt --out ../test-results/xmas) || { echo "xmas game: exit $?"; status=1; }
           (cd dist && timeout 300 ./AdventureBevy.exe --edit --shots ../crates/adv-editor/tours/new.txt --out ../test-results) || { echo "new tour: exit $?"; status=1; }
           # The folders for both systems, from the players beside the editor: a Windows program (MZ) and a Linux one (ELF).
           # The mark to run on Linux cannot be set on Windows: that is what the panel says, and the Linux package checks it.
@@ -256,6 +260,7 @@ jobs:
           cp LICENSE-MIT LICENSE-APACHE docs/CREDITS.md $p/
           mkdir -p $p/story $p/art/rooms/raw $p/tours
           cp -r story/first $p/story/
+          cp -r story/xmas $p/story/
           cp -r assets $p/
           cp art/rooms/raw/quay.png $p/art/rooms/raw/
           # The tours, but not sounds.txt: it needs sound files that wav.py makes in CI.
@@ -322,6 +327,16 @@ jobs:
           cat "$HOME/.local/share/AdventureBevy/log.txt" || true
           test "$code" = 0
           test "$(stat -c %s "$check/built/linux-built-game.png")" -gt 20000
+      # The Christmas story in the same package: the game starts on story/xmas and shows its pictures.
+      - name: The Christmas story starts in the packaged game
+        shell: bash
+        run: |
+          set -euo pipefail
+          check="$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP/user/AdventureBevy-linux"
+          printf 'wait 4\nshot linux-xmas-game\n' > "$check/xmas.txt"
+          timeout 300 ./start-game.sh --story story/xmas --shots "$check/xmas.txt" --out "$check/xmas"
+          test "$(stat -c %s "$check/xmas/linux-xmas-game.png")" -gt 20000
       - uses: actions/upload-artifact@v4
         with: { name: AdventureBevy-linux, path: AdventureBevy-linux.tar.gz }
       - uses: actions/upload-artifact@v4

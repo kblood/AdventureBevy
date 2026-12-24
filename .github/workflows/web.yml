@@ -35,6 +35,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: web-game, path: web-game }
+      # The Christmas story (story/xmas) as a second folder, next to the first game's; it is played by the test job below.
+      - run: cargo run --manifest-path web/Cargo.toml --release --locked --bin pack -- story/xmas web-game-xmas --player web/dist-player
+      - uses: actions/upload-artifact@v4
+        with: { name: web-game-xmas, path: web-game-xmas }
   # Plays the folder in Chrome, under a sub-path and at the root; the screenshots are the proof.
   test:
     needs: pack
@@ -43,6 +47,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: web-game, path: web-game }
+      - uses: actions/download-artifact@v4
+        with: { name: web-game-xmas, path: web-game-xmas }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Headless Chrome, no sound
@@ -54,3 +60,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: web-screens, path: web-screens, if-no-files-found: ignore }
+      - run: node web/test/browser.mjs web-game-xmas web-screens-xmas
+        env: { CHROME_PATH: /usr/bin/google-chrome }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: web-screens-xmas, path: web-screens-xmas, if-no-files-found: ignore }

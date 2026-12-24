@@ -13,6 +13,7 @@ fn run() -> c64_pack::Res<()> {
     let home = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (mut folder, mut assets, mut out) = (home.join("story/first"), home.join("assets"), PathBuf::from("story.crt"));
     let (mut look, mut orders, mut names) = (None, None, None);
+    let mut more = home.join("c64/test/whole.txt");
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let mut to = || args.next().map(PathBuf::from).ok_or(format!("{a} what?"));
@@ -20,6 +21,7 @@ fn run() -> c64_pack::Res<()> {
             "--story" => folder = to()?,
             "--assets" => assets = to()?,
             "--out" => out = to()?,
+            "--more" => more = to()?,
             "--look" => look = Some(to()?),
             "--names" => names = Some(to()?),
             "--orders" => orders = Some(to()?),
@@ -33,7 +35,7 @@ fn run() -> c64_pack::Res<()> {
     std::fs::write(&out, &crt)?;
     println!("{}: {} bytes", out.display(), crt.len());
     if let Some(to) = orders {
-        let (steps, more) = (std::fs::read_to_string(folder.join("walkthrough.txt"))?, std::fs::read_to_string(home.join("c64/test/whole.txt"))?);
+        let (steps, more) = (std::fs::read_to_string(folder.join("walkthrough.txt"))?, std::fs::read_to_string(&more)?);
         std::fs::write(to, ami_pack::orders::orders(&story, &ami_pack::story::Names::new(&story), &steps, &more)?)?;
     }
     if let Some(to) = names {
