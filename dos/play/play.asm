@@ -332,6 +332,8 @@ pm32_entry:
         rep movsb
         mov ax, [sel_data]
         mov ds, ax
+        mov al, 'C'                     ; the save is in chunk_buf
+        call mark
 
         mov eax, 0x3C00                 ; create SAVE.BIN
         xor ecx, ecx
@@ -340,6 +342,8 @@ pm32_entry:
         cmp byte [cf_flag], 0
         jne .save_fail
         movzx ebx, ax
+        mov al, 'F'                     ; SAVE.BIN is created (the handle is in EBX)
+        call mark
         mov eax, 0x4000                 ; write the save
         mov ecx, [save_len]
         mov edx, chunk_buf
