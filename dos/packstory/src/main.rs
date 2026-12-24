@@ -7,6 +7,8 @@
 //! With the walkthrough (`story/first/walkthrough.txt`), it also writes ORDERS.TXT: the orders the Amiga's test reads, made by
 //! `ami_pack::orders` from the same steps, which the DOS player plays through the rules (dos/player).
 
+mod live;
+
 use ami_contract::story::{Story, Words};
 use ami_rules::{Game, SAVED};
 use std::{error::Error, path::Path};
@@ -16,8 +18,15 @@ const SEED: u64 = 1;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().collect();
+    // Checks the records the DOS player wrote (SCENE.BIN) against the reference composition, in the folder of the run.
+    if args.len() == 3 && args[1] == "check" {
+        println!("live check: {}", live::check(Path::new(&args[2]))?);
+        return Ok(());
+    }
     if args.len() != 4 && args.len() != 5 {
-        return Err("usage: packstory <story folder> <assets folder> <out folder> [walkthrough]".into());
+        return Err(
+            "usage: packstory <story folder> <assets folder> <out folder> [walkthrough]\n       packstory check <run folder>".into()
+        );
     }
     let (story_dir, assets, out) = (Path::new(&args[1]), Path::new(&args[2]), Path::new(&args[3]));
     let (story, packed) = ami_pack::packed(story_dir, assets)?;
@@ -28,6 +37,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     std::fs::create_dir_all(out)?;
     std::fs::write(out.join("STORY.BIN"), &packed.story)?;
     std::fs::write(out.join("WORDS.BIN"), &packed.words)?;
+    // The live screen's data: the rooms, grounds and figures as the Amiga's pictures have them (see live.rs).
+    let (parts, _) = ami_pack::make(&story, assets)?;
+    println!("{}", live::write(&parts, packed.names.rooms.len(), packed.names.actors.len(), out)?);
     if let Some(walkthrough) = args.get(4) {
         let steps = std::fs::read_to_string(walkthrough)?;
         let orders = ami_pack::orders::orders(&story, &packed.names, &steps, "")?;
