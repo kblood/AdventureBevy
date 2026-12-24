@@ -161,8 +161,8 @@ def disk(out, options):
 
 
 def from_here(words):
-    """The files named after --place, --report and --hdf, as they are named from where make.py is called (ami-pack runs in amiga/)."""
-    return [str(Path(w).resolve()) if i and words[i - 1] in ("--place", "--report", "--hdf") else w for i, w in enumerate(words)]
+    """The files named after --place, --report, --hdf and --story, as they are named from where make.py is called (ami-pack runs in amiga/)."""
+    return [str(Path(w).resolve()) if i and words[i - 1] in ("--place", "--report", "--hdf", "--story") else w for i, w in enumerate(words)]
 
 
 def tools(out):
