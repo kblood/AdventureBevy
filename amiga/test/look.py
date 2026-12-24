@@ -85,7 +85,13 @@ def split_orders(whole):
 
 
 def two_orders(whole):
-    return "in1 gannet-2.adf\n" + walk_to_shed(whole) + TWO_TAIL
+    # gannet-2 goes into DF1 once the title page is up, not before the boot: with it in DF1 from the start the loading picture
+    # had 1 colour at 18 s (a500; 6 without it). It is still in DF1 with no swap before the game asks for its parts.
+    walk = walk_to_shed(whole)
+    head, mark, rest = walk.partition("page 1 3000\n")
+    if not mark:
+        sys.exit("the walkthrough has no 'page 1 3000' to put gannet-2 in DF1 after")
+    return head + mark + "in1 gannet-2.adf\n" + rest + TWO_TAIL
 # When this AROS takes the processor from a task and an interrupt wakes another one just then, it can lose one of the two for ever: the
 # game stands still if it is the task of the drive. AROS has mended it on 2026-11-12 (d0b5fa16ab, "mask interrupts while Switch()
 # requeues the outgoing task"); until the emulator brings a newer one we close the same gap, in the copy for the test only.
