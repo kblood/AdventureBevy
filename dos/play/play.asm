@@ -33,17 +33,45 @@
 
 ; Calls a routine of the rules: the rules' data selector is loaded into DS for the call (the rules address their data through
 ; DS), and our own data selector is loaded back after it. ES must be our data selector, the far pointer is [es:fp].
-%macro RCALL 1
+%macro RCALL 3                  ; RCALL far pointer, argument buffer, dwords: the rules' stack is in the block
+        pushfd
+        cli                             ; no interrupt while SS and ESP are the rules' stack
+        mov [saved_esp], esp
+        mov word [saved_ss], ss
+        mov [fault_esp], esp            ; an exception in the call returns to the player's stack (recover)
+        mov word [fault_ss], ss
+        mov ax, [sel_blk]
+        mov ss, ax
+        mov esp, STACK_TOP
+%assign k (%3)-1
+%rep %3
+        push dword [%2 + 4*k]           ; the arguments, the first at the lowest address, as the stubs expect
+%assign k k-1
+%endrep
         mov ax, [sel_blk]
         mov ds, ax
         call far [es:%1]
-        mov bx, [es:sel_data]
-        mov ds, bx
-        mov es, bx
+        mov ax, [cs:sel_data]
+        mov ds, ax
+        mov es, ax
+        mov ax, [cs:saved_ss]
+        mov ss, ax
+        mov esp, [cs:saved_esp]
+        popfd
+        mov ax, [sel_blk]               ; the canary below the rules' stack must be intact
+        mov es, ax
+        cmp dword [es:STACK_CANARY], CANARY
+        mov ax, [sel_data]
+        mov es, ax
+        jne stack_overflow
 %endmacro
 
 ; Layout of the block (offsets from its base, which is the base of the rules' image).
 BLK_SIZE  equ 0x40000                   ; 256 KB
+STACK_TOP equ 0x3FFF0                  ; the rules' stack: the top of the block, growing down
+STACK_CANARY equ 0x37FFC               ; under the stack's room: an overflow writes here first
+CANARY equ 0x5EC7A9
+WORDS_MAX equ 0x7F00                   ; the words end below the canary
 GAME_SIZE equ 0x96C                     ; rules_game_size(): 2412 bytes (the rules' RULES.MAP shows it returns this)
 GAME_OFF  equ 0x10000                  ; the game's state: rules_game_size() bytes, at most 0x2000
 SAVE_OFF  equ 0x12000                   ; the save: at most SAVED = 4096 bytes
@@ -244,6 +272,14 @@ pm32_entry:
         cmp dword [story_len], 0
         je .load_fail
 
+        ; the rules' stack is in the block from STACK_TOP down to STACK_CANARY: the words must end below the canary
+        cmp dword [words_len], WORDS_MAX
+        ja .load_fail
+        mov ax, [sel_blk]
+        mov es, ax
+        mov dword [es:STACK_CANARY], CANARY
+        mov ax, [sel_data]
+        mov es, ax
         ; the far pointers to the rules' routines: the rules' code selector
         mov ax, [sel_rcode]
         mov [fp_init+4], ax
@@ -260,9 +296,8 @@ pm32_entry:
         mov eax, [rules_len]
         mov [dmp_len], eax
         call dump_block
-        push dword GAME_OFF             ; rules_init(game)
-        RCALL fp_init
-        add esp, 4
+        mov dword [init_args], GAME_OFF ; rules_init(game)
+        RCALL fp_init, init_args, 1
         mov al, '4'                     ; diagnosis: rules_init returned
         call mark
         ; diagnosis: after rules_init, the game area (GAMEINIT.BIN) and the image (RULESINIT.BIN)
@@ -303,16 +338,11 @@ pm32_entry:
         mov bx, 0x11
         mov edx, exc_11
         call set_exc
-        mov [fault_esp], esp
-        push dword 0                    ; rules_begin(game, story, story_len, words, words_len, seed): the seed last pushed
-        push dword SEED_LO              ; is the lowest word, so it is the seed's low half
-        push dword [words_len]
-        push dword WORDS_OFF
-        push dword [story_len]
-        push dword STORY_OFF
-        push dword GAME_OFF
-        RCALL fp_begin
-        add esp, 28
+        mov eax, [story_len]            ; rules_begin(game, story, story_len, words, words_len, seed): args_buf, seed low first
+        mov [args_buf+8], eax
+        mov eax, [words_len]
+        mov [args_buf+16], eax
+        RCALL fp_begin, args_buf, 7
         mov ax, [sel_blk]               ; did the rules panic? Their flag is in the block
         mov es, ax
         cmp byte [es:rules_panic], 0x50
@@ -345,11 +375,10 @@ pm32_entry:
         mov dword [wf_len], 28
         call write_file
 
-        push dword 4096                 ; rules_save(game, save, SAVED): the number of bytes written
-        push dword SAVE_OFF
-        push dword GAME_OFF
-        RCALL fp_save
-        add esp, 12
+        mov dword [save_args], GAME_OFF ; rules_save(game, save, SAVED): the number of bytes written
+        mov dword [save_args+4], SAVE_OFF
+        mov dword [save_args+8], 4096
+        RCALL fp_save, save_args, 3
         mov [save_len], eax
         mov al, 'V'                     ; the save call returned; a panic in it is reported as P
         call mark
@@ -515,6 +544,8 @@ recover:
         mov ax, [cs:sel_data]
         mov ds, ax
         mov es, ax
+        mov ax, [cs:fault_ss]
+        mov ss, ax
         mov esp, [fault_esp]
         mov al, 'X'                     ; an exception in the rules: FAULT.BIN has the vector, error code, EIP and CS
         call mark
@@ -555,6 +586,13 @@ dos21:
         pop ebx
         pop es
         ret
+
+; stack_overflow: the rules' stack reached the canary. Stops here: the run is not trusted after this.
+stack_overflow:
+        mov al, 'O'
+        call mark
+        mov ax, 0x4C06
+        int 0x21
 
 ; load: reads the rest of a file into the block. In: ld_handle (the file), ld_dest (the offset in the block), ld_max (most bytes).
 ; Out: ld_len = the bytes read, ld_bad = 1 if the file did not fit or a read failed.
@@ -740,6 +778,11 @@ name_panic: db 'PANIC.BIN', 0
 panic_line: dd 0
 name_fault: db 'FAULT.BIN', 0
 fault_esp: dd 0
+fault_ss:  dw 0
+saved_esp: dd 0                 ; the player's stack, across an RCALL
+saved_ss:  dw 0
+init_args: dd 0
+save_args: dd 0, 0, 0
 fault_vec: dd 0
 fault_err: dd 0
 fault_eip: dd 0
