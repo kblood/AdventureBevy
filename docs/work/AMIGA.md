@@ -301,3 +301,5 @@ two floppy drives). Run 51440007658 (head d732a46), core `_Computer/Minimig_2026
   `look.py` puts gannet-2 into DF1 after `page 1 3000`, still before the walk. CI run 51469465849 (af4f6e8): `two-a500` and `two-aga`
   both pass (shed reached, `is 2 3` ok). The single-disk tries stay green. The other drives (DF2, DF3) are not used: a default
   A500 or A1200 has only DF0 and DF1 in the emulator.
+
+- **2026-12-24, two-drive MiSTer run: not done.** The rig was held by another bench run (RustBench, lock D-bench 01:10:18), so nothing was written or loaded on it. Set used: the `two/` folder of run 51469465849 (af4f6e8). The emulator result of that run: `two-a500` and `two-aga` reach the shed picture; `split-*`, `hdf-aga` and `hdf-over` are still red.
