@@ -75,7 +75,7 @@ jobs:
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           nasm -f bin dos/start/probe.asm -o dos-run/PROBE.COM
           nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
-          printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          printf '[cpu]\ncore=normal\ncputype=486\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
           # RUN.BAT: the probe before CWSDPMI (-p -s-, as in the test), then the probe after it, each printed on the screen
           printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nSTART.COM\r\nECHO START.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
           cat dos-run/RUN.BAT
@@ -124,7 +124,7 @@ jobs:
       - name: Run it in DOSBox with the host resident, without window or sound
         run: |
           # CWSDPMI refuses a CPU below a 386, and DOSBox's default CPU type is not fixed: set a 386 with XMS
-          printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          printf '[cpu]\ncore=normal\ncputype=486\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
           # RUN.BAT: CWSDPMI resident (-p; the doc: -s- turns swapping off and must be last), then START.COM on the screen (no redirects:
           # with them the batch did not finish in DOSBox, see docs/work/DOS.md task 7)
           printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nSTART.COM\r\nECHO START.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
@@ -219,7 +219,7 @@ jobs:
         # CWSDPMI refuses a CPU below a 386 and needs XMS; the batch file has no redirects (they stop DOSBox's batch, docs/work/DOS.md).
         # DOSBox 0.74 does not quit after the batch, so the timeout ends it; the verdict is the files: STAGE.TXT must end with D.
         run: |
-          printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          printf '[cpu]\ncore=normal\ncputype=486\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
           printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nPLAY.COM\r\nECHO PLAY.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
           rm -f dos-run/SAVE.BIN dos-run/STAGE.TXT
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 dosbox -conf dos-host/dosbox.conf \
