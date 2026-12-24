@@ -73,7 +73,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dos-tools
-          cp "dos/target/release/dos-pack${{ matrix.ext }}" "dos/packstory/target/release/packstory${{ matrix.ext }}" dos-tools/
+          # The packer's cargo package is dos-packstory, so its binary is dos-packstory; the editor looks for packstory.
+          cp "dos/target/release/dos-pack${{ matrix.ext }}" "dos/packstory/target/release/dos-packstory${{ matrix.ext }}" dos-tools/
+          mv "dos-tools/dos-packstory${{ matrix.ext }}" "dos-tools/packstory${{ matrix.ext }}"
           ls -l dos-tools
       - uses: actions/upload-artifact@v4
         with: { name: "dos-tools-${{ matrix.system }}", path: dos-tools, if-no-files-found: error }
