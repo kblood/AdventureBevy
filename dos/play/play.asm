@@ -251,9 +251,13 @@ pm32_entry:
         mov ax, [sel_data]
         mov es, ax
 
+        mov al, '3'                     ; diagnosis: the three files are in the block
+        call mark
         push dword GAME_OFF             ; rules_init(game)
         RCALL fp_init
         add esp, 4
+        mov al, '4'                     ; diagnosis: rules_init returned
+        call mark
 
         push dword 0                    ; rules_begin(game, story, story_len, words, words_len, seed): the seed last pushed
         push dword SEED_LO              ; is the lowest word, so it is the seed's low half
