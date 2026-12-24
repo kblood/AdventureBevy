@@ -2,6 +2,8 @@
 
 Status: **plan only, nothing built.** Written 2026-12-24. How the C64 version works today: [C64.md](../C64.md).
 
+It covers **both games**, `story/first` and `story/xmas`: every step is done and compared for both.
+
 ## Why it looks rough now
 
 The rooms are converted by `c64-pack` from the PC pictures (320 x 180) to 160 x 144. Detail is lost, the light is raised so
@@ -97,7 +99,7 @@ Comes only after scrolling works.
 | 1 less noise, fix `--look` | 1 | | looks at the pictures |
 | 2 packer takes C64 rooms, reports cells | 1 | 1 | |
 | 2 bakery test, two models | 2 | packer rule fixed | picks a style |
-| 2 all rooms | 1 to 3 | the pick | |
+| 2 all rooms, both games | 2 to 3 | the pick | |
 | 3 band colours | 1 | 2 | |
 | 4 scroll prototype | 1 | | tries it on the C64 |
 | 4 scroll in the game and editor | 1 to 2 | prototype passes | |
