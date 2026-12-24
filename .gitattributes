@@ -2,3 +2,4 @@
 *.png binary
 *.gif binary
 *.glb binary
+dos/vendor/cwsdpmi/* binary

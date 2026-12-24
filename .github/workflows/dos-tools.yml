@@ -10,7 +10,6 @@ permissions:
 env:
   CARGO_INCREMENTAL: "0"
   CARGO_TERM_COLOR: never
-  DPMI_URL: https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
 jobs:
   player:
     # The player is 32-bit x86 for the DOS machine: built here on Linux, as dos.yml builds it.
@@ -39,8 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dos-host
-          curl -sfL --retry 4 --retry-delay 15 --retry-all-errors -o dos-host/host.zip "$DPMI_URL"
-          python3 -I -c "import zipfile; z = zipfile.ZipFile('dos-host/host.zip'); names = {n.lower(): n for n in z.namelist()}; open('dos-player/CWSDPMI.EXE', 'wb').write(z.read(names['bin/cwsdpmi.exe'])); open('dos-player/CWSDPMI.DOC', 'wb').write(z.read(names['bin/cwsdpmi.doc']))"
+          # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
+          cp dos/vendor/cwsdpmi/CWSDPMI.EXE dos/vendor/cwsdpmi/CWSDPMI.DOC dos-player/
+          (cd dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
           sha256sum dos-player/CWSDPMI.EXE dos-player/CWSDPMI.DOC
       - uses: actions/upload-artifact@v4
         with: { name: dos-player, path: dos-player, if-no-files-found: error }

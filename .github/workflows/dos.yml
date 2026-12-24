@@ -62,7 +62,6 @@ jobs:
   dpmi-diag:
     runs-on: ubuntu-latest
     env:
-      DPMI_URL: https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
     steps:
       - uses: actions/checkout@v4
       - name: Install NASM, DOSBox, a virtual display and ImageMagick
@@ -70,8 +69,9 @@ jobs:
       - name: Fetch the host, build the probe, make the run folder
         run: |
           mkdir -p dos-run dos-host dos-out
-          curl -sfL --retry 4 --retry-delay 15 --retry-all-errors -o dos-host/host.zip "$DPMI_URL"
-          python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
+          # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
+          mkdir -p dos-host/bin && cp dos/vendor/cwsdpmi/CWSDPMI.EXE dos-host/bin/CWSDPMI.EXE
+          (cd dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           nasm -f bin dos/start/probe.asm -o dos-run/PROBE.COM
           nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
@@ -108,7 +108,6 @@ jobs:
   dpmi:
     runs-on: ubuntu-latest
     env:
-      DPMI_URL: https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
     steps:
       - uses: actions/checkout@v4
       - name: Install NASM and DOSBox
@@ -117,8 +116,9 @@ jobs:
         run: |
           mkdir -p dos-run dos-host dos-out
           nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
-          curl -sfL --retry 4 --retry-delay 15 --retry-all-errors -o dos-host/host.zip "$DPMI_URL"
-          python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
+          # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
+          mkdir -p dos-host/bin && cp dos/vendor/cwsdpmi/CWSDPMI.EXE dos-host/bin/CWSDPMI.EXE
+          (cd dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           ls -l dos-run
       - name: Run it in DOSBox with the host resident, without window or sound
@@ -191,7 +191,6 @@ jobs:
   play:
     runs-on: ubuntu-latest
     env:
-      DPMI_URL: https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -227,8 +226,9 @@ jobs:
         run: nasm -f bin -l dos-run/PLAY.LST -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
       - name: Fetch CWSDPMI (the host and its licence text) for the shipping step
         run: |
-          curl -sfL --retry 4 --retry-delay 15 --retry-all-errors -o dos-host/host.zip "$DPMI_URL"
-          python3 -I -c "import zipfile; z = zipfile.ZipFile('dos-host/host.zip'); names = {n.lower(): n for n in z.namelist()}; open('dos-host/CWSDPMI.EXE', 'wb').write(z.read(names['bin/cwsdpmi.exe'])); open('dos-host/CWSDPMI.DOC', 'wb').write(z.read(names['bin/cwsdpmi.doc']))"
+          # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
+          mkdir -p dos-host && cp dos/vendor/cwsdpmi/CWSDPMI.EXE dos/vendor/cwsdpmi/CWSDPMI.DOC dos-host/
+          (cd dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
           sha256sum dos-host/CWSDPMI.EXE dos-host/CWSDPMI.DOC
       - name: Ship the game folder with dos-pack ship (the host unchanged, its licence text, the credit and RUN.BAT)
         run: cd dos && cargo run --locked -q -p dos-pack -- ship ../dos-run ../dos-host/CWSDPMI.EXE ../dos-host/CWSDPMI.DOC && cat ../dos-run/RUN.BAT && cat ../dos-run/CREDITS.TXT
