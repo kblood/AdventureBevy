@@ -329,7 +329,16 @@ pm32_entry:
         mov esi, SAVE_OFF
         mov edi, chunk_buf
         mov ecx, [save_len]
-        rep movsb
+.savecopy:                       ; a byte loop, not rep movsb: the save is copied to chunk_buf for SAVE.BIN
+        test ecx, ecx
+        jz .savecopied
+        mov al, [ds:esi]
+        mov [es:edi], al
+        inc esi
+        inc edi
+        dec ecx
+        jmp .savecopy
+.savecopied:
         mov ax, [sel_data]
         mov ds, ax
         mov al, 'C'                     ; the save is in chunk_buf
