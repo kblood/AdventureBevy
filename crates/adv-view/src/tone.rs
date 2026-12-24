@@ -97,7 +97,8 @@ const BELL: [(f32, f32, f32); 7] =
 pub const PLUCK: [(f32, f32, f32); 4] = [(1.0, 1.0, 2.6), (2.0, 0.35, 4.5), (3.0, 0.14, 7.0), (4.02, 0.08, 10.0)];
 
 /// Everything [`music`] knows.
-pub const TUNES: [(&str, &str); 4] = [
+pub const TUNES: [(&str, &str); 5] = [
+    ("carol", "the ending carol: Højt fra træets grønne top"),
     ("harbour", "a quiet night by the water"),
     ("home", "coming home, warm and slow"),
     ("lamp", "up in the lamp room"),
@@ -226,7 +227,7 @@ pub struct Piece {
     pub sea: f32,
 }
 
-pub const PIECES: [(&str, Piece); 4] = [
+pub const PIECES: [(&str, Piece); 5] = [
     (
         "harbour",
         Piece {
@@ -338,6 +339,89 @@ pub const PIECES: [(&str, Piece); 4] = [
             sea: 0.0,
         },
     ),
+    // The carol "Højt fra træets grønne top" (Emil Horneman, 1848, public domain), once through; the setting is ours.
+    // Where the notes come from: story/xmas/NEEDS.md.
+    (
+        "carol",
+        Piece {
+            beat: 0.7,
+            bar: 2,
+            chords: &[
+                &[43, 59, 62, 67],
+                &[40, 59, 64, 67],
+                &[36, 60, 64, 67],
+                &[43, 59, 62, 67],
+                &[38, 57, 62, 66],
+                &[40, 59, 64, 67],
+                &[38, 57, 62, 66],
+                &[38, 57, 62, 66],
+                &[40, 59, 64, 67],
+                &[43, 59, 62, 67],
+                &[45, 57, 60, 64],
+                &[36, 60, 64, 67],
+                &[45, 57, 60, 64],
+                &[43, 59, 62, 67],
+                &[38, 57, 62, 66],
+                &[43, 59, 62, 67],
+            ],
+            tune: &[
+                (0.0, 0.5, 71),
+                (0.5, 0.5, 74),
+                (1.0, 0.5, 72),
+                (1.5, 0.5, 69),
+                (2.0, 0.5, 71),
+                (2.5, 0.5, 79),
+                (3.0, 1.0, 74),
+                (4.0, 0.5, 76),
+                (4.5, 0.5, 74),
+                (5.0, 0.5, 71),
+                (5.5, 0.5, 67),
+                (6.0, 1.0, 69),
+                (7.0, 1.0, 71),
+                (8.0, 0.5, 69),
+                (8.5, 0.5, 74),
+                (9.0, 0.5, 78),
+                (9.5, 0.5, 69),
+                (10.0, 0.75, 69),
+                (10.75, 0.25, 67),
+                (11.0, 1.0, 66),
+                (12.0, 0.5, 66),
+                (12.5, 0.5, 69),
+                (13.0, 0.5, 74),
+                (13.5, 0.5, 66),
+                (14.0, 1.0, 64),
+                (15.0, 1.0, 62),
+                (16.0, 0.5, 64),
+                (16.5, 0.5, 66),
+                (17.0, 0.5, 67),
+                (17.5, 0.5, 71),
+                (18.0, 0.75, 74),
+                (18.75, 0.25, 72),
+                (19.0, 1.0, 71),
+                (20.0, 0.5, 69),
+                (20.5, 0.5, 71),
+                (21.0, 0.5, 72),
+                (21.5, 0.5, 76),
+                (22.0, 0.75, 79),
+                (22.75, 0.25, 77),
+                (23.0, 1.0, 76),
+                (24.0, 0.5, 74),
+                (24.5, 0.5, 79),
+                (25.0, 0.5, 76),
+                (25.5, 0.5, 72),
+                (26.0, 1.0, 69),
+                (27.0, 1.0, 71),
+                (28.0, 0.5, 72),
+                (28.5, 0.5, 76),
+                (29.0, 0.5, 72),
+                (29.5, 0.5, 69),
+                (30.0, 1.0, 66),
+                (31.0, 1.0, 67),
+            ],
+            bright: 0.6,
+            sea: 0.0,
+        },
+    ),
 ];
 
 /// A piece of music that can be repeated without a seam.
@@ -438,7 +522,7 @@ mod tests {
             assert!(s.iter().all(|v| v.is_finite() && v.abs() <= 0.51), "{name}");
             assert!(s.iter().any(|v| v.abs() > 0.4), "{name} is silent");
         }
-        for name in ["harbour", "lamp", "home"] {
+        for name in ["harbour", "lamp", "home", "square", "carol"] {
             let s = super::music(name).unwrap();
             assert!(s.len() > 5 * super::RATE as usize && s.iter().all(|v| v.is_finite()), "{name}");
         }

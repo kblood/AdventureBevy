@@ -11,7 +11,7 @@ use std::{f64::consts::TAU, path::PathBuf};
 
 const SOUNDS: [&str; 13] =
     ["bell", "cat", "door", "trapdoor", "splash", "fire", "pour", "oars", "winch", "click", "lamp", "wind", "pickup"];
-const PIECES: [&str; 3] = ["harbour", "lamp", "home"];
+const PIECES: [&str; 5] = ["harbour", "lamp", "home", "square", "carol"];
 const RATE: f64 = tone::RATE as f64;
 /// The chip's steps are worked out so many times finer.
 const FINE: usize = 4;

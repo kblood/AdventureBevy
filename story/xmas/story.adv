@@ -30,7 +30,7 @@ script ending {
     play ida take
     sound click
     state tree to lit
-    music home
+    music carol
     wait 1
     aksel: "Nå?"
     ida: "Vent."

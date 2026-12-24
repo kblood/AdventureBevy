@@ -107,9 +107,16 @@ Cutter and star must not look alike. Source: G14 (3 x 2 cells of 40 x 40 at 1x, 
 
 | Name | File the cleaner makes | Status |
 |---|---|---|
-| `square` | `assets/music/square.ogg` (or `.wav`) | **New.** Our tune, 12 s, loops: `music/pieces.txt`. Add it as a `Piece` to `PIECES` in `crates/adv-view/src/tone.rs` (the array grows from 3 to 5), or render it. Until then the square is silent |
-| `carol` | `assets/music/carol.ogg` (or `.wav`) | **New, not finished.** Our arrangement of *Højt fra træets grønne top*, 14.4 s (under the Amiga's 16 s). Harmony and bass only; **the melody line is not written yet**: it has to be transcribed from the public-domain printed score (Emil Horneman's tune), and the text sheet checked. Until then the ending is silent. Fallback: change `music carol` to `music home` in `square.adv` (`object switch`, `on use`) |
-| `home` | built in | the bakery, and the fallback above |
+| `square` | built in | Our tune, 12 s, loops |
+| `carol` | built in | The ending: *Højt fra træets grønne top*, 22.4 s, loops. The melody is old, the setting is ours; sources below |
+| `home` | built in | The bakery |
+
+**The carol.** Melody by Emil Horneman (1809-1870; not his son C.F.E. Horneman, who died in 1906), text by Peter Faber (1810-1877), printed
+in 1848: public domain. The notes were read from the
+[sheet on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:H%C3%B8jt_fra_tr%C3%A6ets_gr%C3%B8nne_top.png) (D major, marked PD-old) and
+compared with a [second edition at cleek.dk](https://cleek.dk/nodebib/jul/Hojt_for_traeets.pdf) (C major, used only for this): all 52 notes and
+their lengths are the same. The 1848 print itself (IMSLP) was not seen. Ours is in G major; chords and bass were written for this game.
+It is made from notes, so the Amiga's 16 s for recorded music do not apply: 39 KB on the A500, 54 KB on the A1200 (64 KB are the most).
 
 `off` (belfry) is the program's silence: no file.
 
