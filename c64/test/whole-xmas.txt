@@ -2,6 +2,12 @@
 # `@ step` is the line of the walkthrough, then the orders that follow it (drive.py). The pictures are those of story/xmas/shots.txt,
 # each placed at the step where its moment stands. Lines before the first `@` come first.
 # Where a step text repeats (`choose Farvel.` three times), only the first occurrence is named here.
+# The title page first: the story waits until Begin is pressed (ui.c runs the rules only with no page open), as in c64/test/whole.txt.
+page 1
+run 60
+row 200
+page 0
+run 90
 run 250
 picture 01-square-opening
 @ expect ida in square and aksel in square
