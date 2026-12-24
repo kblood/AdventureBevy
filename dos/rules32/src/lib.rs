@@ -108,3 +108,13 @@ pub unsafe extern "C" fn rules_busy(g: *const Game<'static>) -> u8 {
 pub unsafe extern "C" fn rules_take_event(g: *mut Game<'static>) -> u8 {
     unsafe { (*g).event().is_some() as u8 }
 }
+
+/// Writes the game as it is into `out` (at most `cap` bytes): the number of bytes written, 0 if it did not fit.
+///
+/// # Safety
+/// As for `rules_busy`; `out` must be valid for `cap` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rules_save(g: *mut Game<'static>, out: *mut u8, cap: usize) -> usize {
+    let to = unsafe { core::slice::from_raw_parts_mut(out, cap) };
+    unsafe { (*g).save(to) }
+}

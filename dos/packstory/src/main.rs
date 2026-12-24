@@ -1,0 +1,34 @@
+//! Runs on the PC: the story for the DOS player. Writes STORY.BIN and WORDS.BIN (the packed story, as the Amiga has it), and
+//! SAVE0.BIN: the game after `begin` with the seed the player uses, as the rules save it. The player's own run must write the
+//! same bytes to SAVE.BIN.
+//!
+//!   usage: packstory <story folder> <assets folder> <out folder>
+
+use ami_contract::story::{Story, Words};
+use ami_rules::{Game, SAVED};
+use std::{error::Error, path::Path};
+
+/// The chance seed of the first game. The player begins with this seed too (`SEED_LO` in dos/play/play.asm).
+const SEED: u64 = 1;
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() != 4 {
+        return Err("usage: packstory <story folder> <assets folder> <out folder>".into());
+    }
+    let (story_dir, assets, out) = (Path::new(&args[1]), Path::new(&args[2]), Path::new(&args[3]));
+    let (_story, packed) = ami_pack::packed(story_dir, assets)?;
+    let mut game = Box::new(Game::empty());
+    game.begin(Story(packed.story.as_slice()), Words(packed.words.as_slice()), SEED);
+    let mut save = vec![0u8; SAVED];
+    let n = game.save(&mut save);
+    if n == 0 {
+        return Err("the first save does not fit in the save buffer".into());
+    }
+    std::fs::create_dir_all(out)?;
+    std::fs::write(out.join("STORY.BIN"), &packed.story)?;
+    std::fs::write(out.join("WORDS.BIN"), &packed.words)?;
+    std::fs::write(out.join("SAVE0.BIN"), &save[..n])?;
+    println!("story {} bytes, words {} bytes, first save {} bytes", packed.story.len(), packed.words.len(), n);
+    Ok(())
+}

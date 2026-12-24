@@ -170,7 +170,7 @@ jobs:
         run: |
           mkdir -p rules-out
           cd dos/rules32 && cargo build --release --target i686-unknown-linux-gnu
-          ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
+          ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event -u rules_save --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
           size rules32.elf
           readelf -lW rules32.elf
           objcopy -O binary rules32.elf ../../rules-out/RULES.BIN
@@ -179,6 +179,60 @@ jobs:
           cat ../../rules-out/RULES.INC
       - uses: actions/upload-artifact@v4
         with: { name: dos-rules32, path: rules-out, if-no-files-found: error }
+
+  # Task 8, the loader: PLAY.COM loads the rules' flat image (RULES.BIN), the packed story and words (dos-packstory) into 256 KB of
+  # DPMI memory, starts the game with seed 1 and writes its first save. The host (dos-packstory) writes SAVE0.BIN for the same story
+  # and seed; the two must be equal byte by byte. CWSDPMI is fetched here for this test only (not in the repo, not in the artifact).
+  play:
+    runs-on: ubuntu-latest
+    env:
+      DPMI_URL: https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: play, workspaces: "dos/packstory" }
+      - name: Add the 32-bit x86 target
+        run: rustup target add i686-unknown-linux-gnu
+      - name: Link the rules as a flat image (as rules32 does), with the symbols for the player
+        run: |
+          mkdir -p dos-run dos-host dos-out
+          cd dos/rules32 && cargo build --release --target i686-unknown-linux-gnu
+          ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event -u rules_save --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
+          readelf -lW rules32.elf | grep LOAD
+          objcopy -O binary rules32.elf ../../dos-run/RULES.BIN
+          nm rules32.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > ../../dos-host/RULES.INC
+          cat ../../dos-host/RULES.INC
+      - name: Pack the story for the player, and the first save the host expects
+        run: cd dos/packstory && cargo run --release -q -- ../../story/first ../../assets ../../dos-run
+      - name: Assemble the player
+        run: nasm -f bin -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
+      - name: Fetch CWSDPMI for this test only
+        run: |
+          curl -sfL -o dos-host/host.zip "$DPMI_URL"
+          python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
+          cp dos-host/bin/CWSDPMI.EXE dos-run/
+          ls -l dos-run
+      - name: Install DOSBox
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq dosbox
+      - name: Run the player in DOSBox, without window or sound
+        # CWSDPMI refuses a CPU below a 386 and needs XMS; the batch file has no redirects (they stop DOSBox's batch, docs/work/DOS.md).
+        # DOSBox 0.74 does not quit after the batch, so the timeout ends it; the verdict is the files: STAGE.TXT must end with D.
+        run: |
+          printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
+          printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nPLAY.COM\r\nECHO PLAY.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
+          rm -f dos-run/SAVE.BIN dos-run/STAGE.TXT
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 dosbox -conf dos-host/dosbox.conf \
+            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "RUN.BAT" || true
+          cat dos-run/STAGE.TXT; echo
+          test "$(cat dos-run/STAGE.TXT)" = D
+      - name: Compare the player's first save with the host's, byte by byte
+        run: |
+          test -s dos-run/SAVE.BIN
+          cmp dos-run/SAVE.BIN dos-run/SAVE0.BIN
+          echo "first save equal: $(stat -c %s dos-run/SAVE.BIN) bytes"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dos-play, path: dos-run, if-no-files-found: ignore }
 
   # The survey: every state a mouse can reach from the start of story/first with the verbs, objects and choices the game offers. The
   # walkthrough's states must all be among them, or the job fails. Only Rust, no emulator here.
