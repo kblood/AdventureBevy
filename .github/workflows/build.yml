@@ -120,7 +120,7 @@ jobs:
           test -f "test-results/build/first-linux/The Lamp at Gannet Point" && test -f test-results/build/first-linux/built-by-the-editor.txt
           ls test-results/build/first*.adf
           for d in test-results/build/first*.adf; do test "$(stat -c %s "$d")" = 901120; done
-          # The new game also built for the Commodore 64 and the Amiga (the tour stops, and says why, if one refuses it).
+          # The new game also built for the Commodore 64 (the tour stops, and says why, if it refuses it). Not the Amiga: see new.txt.
           timeout 300 ./target/release/AdventureBevy --edit --shots crates/adv-editor/tours/new.txt --out test-results/new
           ls -l test-results/new/build
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/people.txt --out test-results
