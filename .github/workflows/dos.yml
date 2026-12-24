@@ -166,7 +166,7 @@ jobs:
       - name: Link the rules into a 32-bit image, with no C runtime (dos/rules32)
         run: |
           cd dos/rules32 && cargo build --release --target i686-unknown-linux-gnu
-          ld -m elf_i386 -e rules_game_size --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
+          ld -m elf_i386 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
           size rules32.elf
           objdump -f rules32.elf | head -3
 
