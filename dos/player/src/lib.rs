@@ -162,6 +162,12 @@ pub struct Cache {
     /// Live play: the saves (F5) asked for, and the loads (F9) that worked.
     pub saves: u32,
     pub loads: u32,
+    /// Diagnostics for live play: the keys the player got, the last key's scan code, the bytes of the last save (0: it failed),
+    /// and the bytes of the file the last F9 read.
+    pub keys: u32,
+    pub last_key: u32,
+    pub save_bytes: u32,
+    pub load_len: u32,
     pub fig_id: [i32; FIG_SLOTS],
     pub fig_len: [u32; FIG_SLOTS],
     /// The verb chosen for the next click, plus one (0: none), as the Amiga's `verb` (choose_verb).
@@ -484,6 +490,10 @@ unsafe fn live_flow(g: &mut Game<'static>, c: &mut Cache, live: &mut Live, verbs
         EV_KEY => Ev::Key(a as u8),
         _ => return Flow::Idle,
     };
+    if let Ev::Key(k) = ev {
+        c.keys += 1;
+        c.last_key = k as u32;
+    }
     match ev {
         Ev::Key(KEY_SAVE) => return unsafe { save_game(g, c, live) },
         Ev::Key(KEY_LOAD) => return unsafe { load_game(c, live) },
@@ -504,6 +514,7 @@ unsafe fn live_flow(g: &mut Game<'static>, c: &mut Cache, live: &mut Live, verbs
 /// The save area and NAME are the block's; the loader writes GAME.SAV from them when it sees REQ_WRITE.
 unsafe fn save_game(g: &mut Game<'static>, c: &mut Cache, live: &mut Live) -> Flow {
     let n = g.save(unsafe { bytes_mut(SAVE, SAVE_CAP) });
+    c.save_bytes = n as u32;
     if n == 0 {
         return Flow::Idle;
     }
@@ -899,6 +910,10 @@ unsafe fn finish(g: &Game<'static>, c: &Cache, mail: &mut Mail, live: &mut Live,
     out.line("letters ", c.letters_len as i64);
     out.line("saved ", c.saves as i64);
     out.line("loaded ", c.loads as i64);
+    out.line("keys ", c.keys as i64);
+    out.line("last key ", c.last_key as i64);
+    out.line("save bytes ", c.save_bytes as i64);
+    out.line("load bytes ", c.load_len as i64);
     out.line("room ", scene.room as i64);
     out.line("ended ", scene.ended as i64);
     if mail.line != 0 {
@@ -957,6 +972,7 @@ pub unsafe extern "C" fn player_run() {
                 W_GROUND => c.ground_len = len,
                 W_LETTERS => c.letters_len = len,
                 W_SAVE => {
+                    c.load_len = len;
                     let story = Story(bytes(mail.story as usize, mail.story_len as usize));
                     let words = Words(bytes(mail.words as usize, mail.words_len as usize));
                     if len > 0 && (*g).load(story, words, bytes(SAVE, len as usize)) {
