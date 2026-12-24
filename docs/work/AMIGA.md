@@ -295,6 +295,9 @@ two floppy drives). Run 51440007658 (head d732a46), core `_Computer/Minimig_2026
   the disk (no read), then reads the drives whose contents are not known (a drive found with another disk is skipped until its
   changes count moves). A part keeps its drive and is selected again before each step.
 - **CI.** `amiga.yml` builds `dist/two` (gannet-1.adf and gannet-2.adf, in the `amiga-disks` artifact). `look.py` has the tries
-  `two-a500` and `two-aga`: gannet-1 in DF0 and gannet-2 in DF1 from the start, the walk to the shed, then `is 2 3`. No swap.
-- **Status:** not yet tested in CI (this entry is written before its run). The other drives (DF2, DF3) are not used: a default
+  `two-a500` and `two-aga`: gannet-1 in DF0 and gannet-2 in DF1 (put in after the title page), the walk to the shed, then `is 2 3`. No swap.
+- **Status:** CI run 51467884865 (c8484d1): `two-aga` passed; `two-a500` failed on its first picture only (01-loading had 1 colour
+  at 18 s, 6 expected). Cause: gannet-2 was put into DF1 before the boot, which changed the loading screen. Fix attempt 1 (af4f6e8):
+  `look.py` puts gannet-2 into DF1 after `page 1 3000`, still before the walk. CI run 51469465849 (af4f6e8): `two-a500` and `two-aga`
+  both pass (shed reached, `is 2 3` ok). The single-disk tries stay green. The other drives (DF2, DF3) are not used: a default
   A500 or A1200 has only DF0 and DF1 in the emulator.
