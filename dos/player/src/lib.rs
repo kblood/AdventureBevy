@@ -30,6 +30,9 @@ const RESULT_CAP: usize = 0x0E00;
 /// The live protocol (`Live`) and the file name it asks for.
 const LIVE: usize = 0x20040;
 const NAME: usize = 0x200B0;
+/// The live event the loader writes for the player (EVENT_KIND, a, b: three dwords), when `Live::ev` is 1.
+const EVENT: usize = 0x200C0;
+const _: () = assert!(NAME + 16 <= EVENT && EVENT + 12 <= RESULT);
 /// The record of the step (REC bytes).
 const SCENE: usize = 0x20F00;
 /// The Cache (the player's state between its calls).
@@ -49,6 +52,12 @@ const FIG_SLOTS: usize = 8;
 const REQ_LOAD: u32 = 1;
 const REQ_PRESENT: u32 = 2;
 const REQ_DONE: u32 = 3;
+/// The player has no input to act on: the loader waits for a mouse or keyboard event (EVENT), then calls again.
+const REQ_WAIT: u32 = 4;
+/// The kinds of a live event (EVENT_KIND): a left click, a right click, a key (its PC scan code in `a`).
+const EV_CLICK: u32 = 1;
+const EV_RCLICK: u32 = 2;
+const EV_KEY: u32 = 3;
 /// The loader's answer for a missing file, and the length of a file not yet loaded.
 const MISSING: u32 = 0xFFFF_FFFF;
 const UNKNOWN: u32 = 0xFFFF_FFFE;
@@ -70,7 +79,7 @@ const _: () = assert!(GROUND + GROUND_CAP <= ROOM);
 const _: () = assert!(ROOM + ROOM_CAP <= FIG);
 const _: () = assert!(SCENE + REC <= 0x21000);
 
-/// The loader's mailbox: 14 dwords at `MAIL`. The loader writes the first eight and the seed; the player writes the rest.
+/// The loader's mailbox: 15 dwords at `MAIL`. The loader writes the first eight, the seed and `mouse`; the player writes the rest.
 #[repr(C)]
 pub struct Mail {
     pub story: u32,
@@ -95,6 +104,8 @@ pub struct Mail {
     pub steps: u32,
     /// Checks made.
     pub checks: u32,
+    /// 1 when the loader found a mouse driver (INT 33h); written by the loader (dword 14, offset 56).
+    pub mouse: u32,
 }
 
 /// The loader's file requests and the screens (at `LIVE`): what the player asks for, where, and what it got.
@@ -104,6 +115,8 @@ pub struct Live {
     pub dest: u32,
     pub cap: u32,
     pub got: u32,
+    /// 1 when an event is in EVENT for the player (live play only; the loader sets it, the player clears it).
+    pub ev: u32,
 }
 
 /// The player's state between its calls, in the block (at `CACHE`). Lengths are UNKNOWN until loaded; 0 is a missing file.
@@ -301,6 +314,8 @@ impl<'a> Words2<'a> {
 enum Flow {
     Stepped,
     Finished(u32),
+    /// Live play only: nothing to do until the next event.
+    Idle,
 }
 
 /// What a left click in the room does, as the Amiga's `click` does it with no thing in hand. The room is the dots above the
@@ -329,6 +344,86 @@ fn rclick(g: &Game<'static>, scene: &Scene, verb: Option<u8>, x: i16, y: i16) ->
         return (next, false);
     }
     (Some(Input::Act { verb: Some(LOOK), target: thing, with: None }), false)
+}
+
+/// The Amiga's choose_verb: a verb the story has, while the scene is not locked; the same verb again clears it.
+fn pick_verb(c: &mut Cache, scene: &Scene, verbs: u8, n: i64) {
+    if !scene.locked && n >= 0 && n < verbs as i64 {
+        c.verb = if c.verb == n as u32 + 1 { 0 } else { n as u32 + 1 };
+    }
+}
+
+/// What an event did: an input was given; nothing was (the game did not act, or there was nothing to do); or the player should
+/// end (Esc with no verb chosen, and no skip, in a live game).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Did {
+    Nothing,
+    Input,
+    Quit,
+}
+
+/// One event for the game: a left click on the room, a right click, or a key by its PC scan code.
+#[derive(Clone, Copy)]
+enum Ev {
+    Click(i16, i16),
+    RClick(i16, i16),
+    Key(u8),
+}
+
+/// Gives one event to the game, as the Amiga's play does it (`press`, `key`). Keys: Enter and space end a spoken line; Esc skips a
+/// locked scene, clears a verb, else quits; 1 to 9 choose a line while choices are up, else choose a verb. Err(1): the game did not
+/// take the input the event gave (in the orders, a failure; in a live game, nothing).
+fn apply(g: &mut Game<'static>, c: &mut Cache, verbs: u8, ev: Ev) -> Result<Did, u32> {
+    let mut scene = Scene::new();
+    g.scene(&mut scene);
+    let verb = if c.verb == 0 { None } else { Some((c.verb - 1) as u8) };
+    let (input, clear) = match ev {
+        Ev::Click(x, y) => click(g, &scene, verb, x, y),
+        Ev::RClick(x, y) => rclick(g, &scene, verb, x, y),
+        Ev::Key(scan) => match scan {
+            0x1C | 0x39 => (Some(Input::NextLine), false),
+            0x01 if scene.locked => (Some(Input::SkipScene), false),
+            0x01 if verb.is_some() => (None, true),
+            0x01 => return Ok(Did::Quit),
+            2..=10 if !scene.choices.all().is_empty() => (Some(Input::Choose(scan - 2)), false),
+            2..=10 => {
+                pick_verb(c, &scene, verbs, scan as i64 - 2);
+                (None, false)
+            }
+            _ => (None, false),
+        },
+    };
+    if clear {
+        c.verb = 0;
+    }
+    let Some(input) = input else { return Ok(Did::Nothing) };
+    c.steps += 1;
+    if g.input(input) { Ok(Did::Input) } else { Err(1) }
+}
+
+/// Live play: the event the loader wrote at EVENT, if there is one. Idle when there is none, or when the game does not take it.
+///
+/// # Safety
+/// The loader writes EVENT (three dwords) before it sets `Live::ev`.
+unsafe fn live_flow(g: &mut Game<'static>, c: &mut Cache, live: &mut Live, verbs: u8) -> Flow {
+    if live.ev == 0 {
+        return Flow::Idle;
+    }
+    live.ev = 0;
+    let at = EVENT as *const u32;
+    let (kind, a, b) = unsafe { (core::ptr::read_volatile(at), core::ptr::read_volatile(at.add(1)), core::ptr::read_volatile(at.add(2))) };
+    let ev = match kind {
+        EV_CLICK => Ev::Click(a as i16, b as i16),
+        EV_RCLICK => Ev::RClick(a as i16, b as i16),
+        EV_KEY => Ev::Key(a as u8),
+        _ => return Flow::Idle,
+    };
+    match apply(g, c, verbs, ev) {
+        Ok(Did::Input) => Flow::Stepped,
+        Ok(Did::Quit) => Flow::Finished(0),
+        Ok(Did::Nothing) | Err(1) => Flow::Idle,
+        Err(s) => Flow::Finished(s),
+    }
 }
 
 /// Runs the orders from the cursor up to the next input the game accepts. Returns when one has been given, or when the orders
@@ -421,30 +516,20 @@ fn next_input(g: &mut Game<'static>, text: &[u8], c: &mut Cache, mail: &mut Mail
             },
             b"verb" => match w.int() {
                 Some(n) => {
-                    // The Amiga's choose_verb: a verb the story has, while the scene is not locked; the same verb again clears it.
                     g.scene(&mut scene);
-                    if !scene.locked && n >= 0 && n < verbs as i64 {
-                        c.verb = if c.verb == n as u32 + 1 { 0 } else { n as u32 + 1 };
-                    }
+                    pick_verb(c, &scene, verbs, n);
                     Ok(false)
                 }
                 None => Err(4),
             },
             b"click" | b"rclick" => match (w.int(), w.int()) {
                 (Some(x), Some(y)) => {
-                    g.scene(&mut scene);
-                    let verb = if c.verb == 0 { None } else { Some((c.verb - 1) as u8) };
                     let (x, y) = (x as i16, y as i16);
-                    let (input, clear) = if word == b"rclick" { rclick(g, &scene, verb, x, y) } else { click(g, &scene, verb, x, y) };
-                    if clear {
-                        c.verb = 0;
-                    }
-                    match input {
-                        None => Ok(false),
-                        Some(input) => {
-                            c.steps += 1;
-                            if g.input(input) { Ok(true) } else { Err(1) }
-                        }
+                    let ev = if word == b"rclick" { Ev::RClick(x, y) } else { Ev::Click(x, y) };
+                    match apply(g, c, verbs, ev) {
+                        Ok(Did::Input) => Ok(true),
+                        Ok(_) => Ok(false),
+                        Err(s) => Err(s),
                     }
                 }
                 _ => Err(4),
@@ -680,6 +765,7 @@ unsafe fn finish(g: &Game<'static>, c: &Cache, mail: &mut Mail, live: &mut Live,
     out.line("status ", status as i64);
     out.line("steps ", mail.steps as i64);
     out.line("checks ", mail.checks as i64);
+    out.line("mouse ", mail.mouse as i64);
     out.line("room ", scene.room as i64);
     out.line("ended ", scene.ended as i64);
     if mail.line != 0 {
@@ -723,6 +809,10 @@ pub unsafe extern "C" fn player_run() {
                 live.req = REQ_DONE;
                 return;
             }
+            // Live play (no orders): the first screen is composed now; the loader waits for events after it.
+            if mail.orders_len == 0 {
+                c.pending = 1;
+            }
             c.magic = MAGIC;
         }
         // A file the loader has read for an earlier request.
@@ -749,9 +839,14 @@ pub unsafe extern "C" fn player_run() {
                     Err(s) => break s,
                 }
             }
-            match next_input(&mut *g, orders, c, mail, verbs) {
+            let flow = if mail.orders_len == 0 { live_flow(&mut *g, c, live, verbs) } else { next_input(&mut *g, orders, c, mail, verbs) };
+            match flow {
                 Flow::Stepped => c.pending = 1,
                 Flow::Finished(s) => break s,
+                Flow::Idle => {
+                    live.req = REQ_WAIT;
+                    return;
+                }
             }
         };
         finish(&*g, c, mail, live, status);

@@ -119,8 +119,9 @@ STACK_TOP    equ 0x3FFF0                ; the player's stack: the top of the blo
 SEED_LO      equ 1                      ; the chance seed; the host writes SAVE0.BIN with the same
 FRAME_BYTES  equ 77568                  ; one screen for the VGA's Mode X at 320 x 240: 768 bytes of palette, 4 planes of 19,200
 FRAME_PARAS  equ FRAME_BYTES / 16       ; the DOS memory for one screen, in paragraphs (the frame is a whole number of them)
-LIVE_OFF     equ 0x20040                ; the request and the answer of a file (dos/player/src/lib.rs, Live): 4 dwords
+LIVE_OFF     equ 0x20040                ; the request and the answer of a file (dos/player/src/lib.rs, Live): 5 dwords (ev at +16)
 NAME_OFF     equ 0x200B0                ; the name of a file to load: 16 bytes, NUL-terminated
+EVENT_OFF    equ 0x200C0                ; a live event for the player (dos/player/src/lib.rs, EVENT): kind, a, b (3 dwords)
 SCENE_OFF    equ 0x20F00                ; the record of a screen (SCENE.BIN gets one a screen): REC bytes
 SCENE_REC    equ 256
 FRAME_OFF    equ 0x50000                ; the frame of the screen (the player composes it): FRAME_BYTES
@@ -183,8 +184,12 @@ start:
         mov ax, 0x3D00
         mov dx, name_orders
         int 0x21
-        jc open_fail
+        jc .no_orders                   ; no ORDERS.TXT: live play, with the mouse and the keys
         mov [h_orders], ax
+        jmp .orders_done
+.no_orders:
+        mov byte [live_mode], 1
+.orders_done:
         ; one screen of DOS memory, for the frames the player shows (present)
         mov bx, FRAME_PARAS
         mov ah, 0x48
@@ -192,6 +197,7 @@ start:
         jc block_fail
         mov [conv_seg], ax
         call modex_on                   ; VGA Mode X, 320 x 240, unchained (the frames are planes)
+        call mouse_on                   ; a mouse driver (INT 33h), with its range the screen's dots
 
         ; AX = 1: a 32-bit client (CWSDPMI refuses AX = 0 with "16-bit DPMI unsupported.", and its client code stays 16-bit)
         mov ax, 1
@@ -286,6 +292,33 @@ rm_frame:
         jne .plane
         retf
 
+; rm_poll: one look at the mouse and the keyboard. DS = the screen buffer, whose first bytes are the record (buttons, x, y, the key
+; word, and 1 when a key was there); ES = the image (its mouse flag). The buttons: bit 0 the left, bit 1 the right; the position in
+; dots (mouse_on set the range).
+rm_poll:
+        mov word [0], 0
+        mov word [2], 0
+        mov word [4], 0
+        mov word [6], 0
+        mov word [8], 0
+        cmp byte [es:mouse_ok], 0
+        je .keys
+        mov ax, 3
+        int 0x33                        ; BX buttons, CX x, DX y
+        mov [0], bx
+        mov [2], cx
+        mov [4], dx
+.keys:
+        mov ah, 1
+        int 0x16
+        jz .none
+        mov ah, 0
+        int 0x16                        ; AX: AH the scan code
+        mov [6], ax
+        mov word [8], 1
+.none:
+        retf
+
 ; rm_pause: about a second, as the BIOS clock ticks (18.2 a second)
 rm_pause:
         mov ax, 0x0040
@@ -298,6 +331,25 @@ rm_pause:
         mov bx, [es:0x6C]
         loop .tick
         retf
+
+; mouse_on: a mouse driver? (INT 33h AX=0 gives AX FFFFh when there is one). Its range is the screen's dots, 0..319 x 0..239.
+mouse_on:
+        mov byte [mouse_ok], 0
+        xor ax, ax
+        int 0x33
+        cmp ax, 0xFFFF
+        jne .none
+        mov byte [mouse_ok], 1
+        mov ax, 7                       ; horizontal range
+        xor cx, cx
+        mov dx, 319
+        int 0x33
+        mov ax, 8                       ; vertical range
+        xor cx, cx
+        mov dx, 239
+        int 0x33
+.none:
+        ret
 
 ; modex_on: VGA Mode X at 320 x 240, unchained (the usual register values of that mode): mode 13h first, then the registers.
 modex_on:
@@ -421,7 +473,10 @@ pm32_entry:
         LOADF h_player, PLAYER_OFF, PLAYER_MAX, player_len, '1'
         LOADF h_story, STORY_OFF, STORY_MAX, story_len, '2'
         LOADF h_words, WORDS_OFF, WORDS_MAX, words_len, '3'
+        cmp byte [live_mode], 0
+        jne no_orders_load              ; live play has no orders
         LOADF h_orders, ORDERS_OFF, ORDERS_MAX, orders_len, '4'
+no_orders_load:
 
         ; the mailbox (dos/player/src/lib.rs, Mail): the story, the words and the orders, the seed; the player writes the rest
         mov ax, [sel_blk]
@@ -438,6 +493,8 @@ pm32_entry:
         mov [es:MAIL_OFF+20], eax
         mov dword [es:MAIL_OFF+24], SEED_LO
         mov dword [es:MAIL_OFF+28], 0
+        movzx eax, byte [mouse_ok]      ; the mouse driver answered (dos/player: Mail.mouse, RESULT's "mouse")
+        mov [es:MAIL_OFF+56], eax
         mov dword [es:MAIL_OFF+32], 0   ; save_len, result_len, status: written by the player
         mov dword [es:MAIL_OFF+36], 0
         mov dword [es:MAIL_OFF+40], 0
@@ -500,6 +557,8 @@ pm_step:
         je req_present
         cmp ebx, 3
         je pm_report
+        cmp ebx, 4
+        je req_wait
         mov al, 'Z'                     ; a request the loader does not know
         call mark
         mov ax, 0x4C08
@@ -670,6 +729,71 @@ req_present:
         call append_scene
         cmp byte [cf_flag], 0
         jne pm_write_fail
+        cmp byte [live_mode], 0
+        je pm_step
+        call wait_event                 ; live play: the screen is up; the player is called again with the next event
+        jmp pm_step
+
+; poll_rm: one look at the devices (rm_poll, in real mode), and its record read back through the screen buffer's selector.
+poll_rm:
+        mov ax, [conv_seg]
+        mov [rm_call+36], ax            ; DS: the screen buffer (the record is its first bytes)
+        mov ax, [real_cs]
+        mov [rm_call+34], ax            ; ES: the image (the mouse flag)
+        mov word [rm_call+42], rm_poll
+        mov dword [rm_call+32], 0x0200  ; FLAGS with IF: the keyboard's interrupt fills the BIOS's key queue
+        call rm_go
+        mov word [rm_call+42], rm_int21
+        mov ax, [real_cs]
+        mov [rm_call+34], ax
+        mov [rm_call+36], ax
+        ret
+
+; wait_event: waits for a mouse click or a key, and writes it at EVENT_OFF for the player: kind 1 a left click (a x, b y), 2 a
+; right click (a x, b y), 3 a key (a its PC scan code). A button counts once per press (btn_prev). Then the live flag is set.
+wait_event:
+.look:
+        call poll_rm
+        mov ax, [sel_conv]
+        mov es, ax
+        movzx ebx, word [es:0]          ; the buttons
+        movzx ecx, word [es:2]          ; x
+        movzx edx, word [es:4]          ; y
+        cmp word [es:8], 0
+        jne .key
+        mov eax, ebx
+        xor eax, [btn_prev]
+        and eax, ebx                    ; the buttons pressed now and not before
+        mov [btn_prev], ebx
+        test eax, 1
+        jnz .left
+        test eax, 2
+        jnz .right
+        jmp .look
+.left:
+        mov eax, 1
+        jmp .write
+.right:
+        mov eax, 2
+        jmp .write
+.key:
+        movzx ecx, byte [es:7]          ; the key word's AH: the scan code
+        mov eax, 3
+        xor edx, edx
+.write:
+        mov bx, [sel_blk]
+        mov es, bx
+        mov [es:EVENT_OFF], eax
+        mov [es:EVENT_OFF+4], ecx
+        mov [es:EVENT_OFF+8], edx
+        mov dword [es:LIVE_OFF+16], 1   ; Live::ev: the player takes the event
+        mov ax, [sel_data]
+        mov es, ax
+        ret
+
+; req_wait: the player has no input to act on (live play): wait for an event, then call it again.
+req_wait:
+        call wait_event
         jmp pm_step
 
 ; present: the screen buffer to the VGA, then a second's pause (through the real-mode routines rm_frame and rm_pause).
@@ -679,9 +803,12 @@ present:
         mov word [rm_call+34], 0xA000   ; ES: the VGA
         mov word [rm_call+42], rm_frame
         call rm_go
+        cmp byte [live_mode], 0
+        jne .live_shown                 ; live play: no pause; the loader waits for the next event
         mov word [rm_call+42], rm_pause
         mov dword [rm_call+32], 0x0200  ; FLAGS with IF: the clock ticks while the pause waits for it
         call rm_go
+.live_shown:
         mov word [rm_call+42], rm_int21
         mov ax, [real_cs]               ; DOS calls use the image's segment again
         mov [rm_call+34], ax
@@ -1010,6 +1137,9 @@ ld_len:     dd 0
 ld_chunk:   dd 0
 ld_bad:     db 0
 cf_flag:    db 0
+mouse_ok:   db 0                        ; 1 when a mouse driver answered INT 33h AX=0
+live_mode:  db 0                        ; 1 when there is no ORDERS.TXT: the mouse and keys drive the player
+btn_prev:   dd 0                        ; the buttons at the last look (a press is an event once)
 wb_err:     db 0
 mark_char:  db '?'
 player_len: dd 0
