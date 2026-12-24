@@ -118,3 +118,51 @@ pub unsafe extern "C" fn rules_save(g: *mut Game<'static>, out: *mut u8, cap: us
     let to = unsafe { core::slice::from_raw_parts_mut(out, cap) };
     unsafe { (*g).save(to) }
 }
+
+// Far entry points for the 32-bit player. The player reaches these with a far call, which pushes CS
+// as well as EIP, but the functions above are plain C-ABI near functions. Each stub re-pushes its
+// arguments into a near frame, calls the function, drops the copies and returns with retf, so the
+// player's arguments and far return frame stay where the player put them. Arguments are copied in
+// reverse order, so the function sees the first argument at the lowest address, as C expects.
+// Keep the argument counts in step with the functions: init/busy/take_event 1, save 3, begin 7
+// (the u64 seed counts as two dwords). The stubs are listed with -u in .github/workflows/dos.yml.
+core::arch::global_asm!(
+    ".globl rules_far_init",
+    "rules_far_init:",
+    "push dword ptr [esp + 8]",
+    "call rules_init",
+    "add esp, 4",
+    "retf",
+    ".globl rules_far_busy",
+    "rules_far_busy:",
+    "push dword ptr [esp + 8]",
+    "call rules_busy",
+    "add esp, 4",
+    "retf",
+    ".globl rules_far_take_event",
+    "rules_far_take_event:",
+    "push dword ptr [esp + 8]",
+    "call rules_take_event",
+    "add esp, 4",
+    "retf",
+    ".globl rules_far_save",
+    "rules_far_save:",
+    "push dword ptr [esp + 16]",
+    "push dword ptr [esp + 16]",
+    "push dword ptr [esp + 16]",
+    "call rules_save",
+    "add esp, 12",
+    "retf",
+    ".globl rules_far_begin",
+    "rules_far_begin:",
+    "push dword ptr [esp + 32]",
+    "push dword ptr [esp + 32]",
+    "push dword ptr [esp + 32]",
+    "push dword ptr [esp + 32]",
+    "push dword ptr [esp + 32]",
+    "push dword ptr [esp + 32]",
+    "push dword ptr [esp + 32]",
+    "call rules_begin",
+    "add esp, 28",
+    "retf",
+);

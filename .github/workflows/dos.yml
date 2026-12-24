@@ -170,7 +170,7 @@ jobs:
         run: |
           mkdir -p rules-out
           cd dos/rules32 && cargo build --release --target i686-unknown-linux-gnu
-          ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event -u rules_save --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
+          ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event -u rules_save -u rules_far_init -u rules_far_begin -u rules_far_save -u rules_far_busy -u rules_far_take_event --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
           size rules32.elf
           readelf -lW rules32.elf
           objcopy -O binary rules32.elf ../../rules-out/RULES.BIN
@@ -197,7 +197,7 @@ jobs:
         run: |
           mkdir -p dos-run dos-host dos-out
           cd dos/rules32 && cargo build --release --target i686-unknown-linux-gnu
-          ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event -u rules_save --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
+          ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event -u rules_save -u rules_far_init -u rules_far_begin -u rules_far_save -u rules_far_busy -u rules_far_take_event --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
           readelf -lW rules32.elf | grep LOAD
           objcopy -O binary rules32.elf ../../dos-run/RULES.BIN
           nm rules32.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > ../../dos-host/RULES.INC

@@ -36,7 +36,7 @@
 %macro RCALL 1
         mov ax, [sel_blk]
         mov ds, ax
-        call far [es:%1]
+        call fword [es:%1]
         mov bx, [es:sel_data]
         mov ds, bx
         mov es, bx
@@ -50,7 +50,7 @@ STORY_OFF equ 0x20000                   ; the packed story: at most 0x10000 byte
 WORDS_OFF equ 0x30000                   ; the packed words: at most 0x10000 bytes
 SEED_LO   equ 1                         ; the chance seed; the host writes SAVE0.BIN with the same
 
-        %include "RULES.INC"            ; rules_init, rules_begin, rules_save: the offsets in RULES.BIN
+        %include "RULES.INC"            ; rules_far_*: far entry stubs, the offsets in RULES.BIN
 
         bits 16
         org 0x100
@@ -429,11 +429,11 @@ blk_lin:    dd 0
 blk_seg:    dw 0
 pm_ptr:     dd pm32_entry
             dw 0
-fp_init:    dd rules_init
+fp_init:    dd rules_far_init
             dw 0
-fp_begin:   dd rules_begin
+fp_begin:   dd rules_far_begin
             dw 0
-fp_save:    dd rules_save
+fp_save:    dd rules_far_save
             dw 0
 h_rules:    dw 0
 h_story:    dw 0
