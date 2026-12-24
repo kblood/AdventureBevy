@@ -8,7 +8,7 @@
 // Chrome: CHROME_PATH, or /usr/bin/google-chrome. Needs puppeteer-core (installed by CI, not committed).
 
 import http from 'node:http';
-import { mkdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import puppeteer from 'puppeteer-core';
 
@@ -66,9 +66,11 @@ const browser = await puppeteer.launch({
 });
 
 // What the page says that is wrong: errors, failed requests, and answers of 400 or more.
-function watch(page, problems) {
+function watch(page, problems, diags = []) {
   page.on('console', (m) => {
     if (m.type() === 'error') problems.push(`console error: ${m.text()}`);
+    // The game's own diagnostics (`diag:` lines: focus, lock, clock, touches), kept beside the screenshots.
+    if (m.text().includes('diag:')) diags.push(m.text());
   });
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
@@ -97,9 +99,10 @@ async function dotOnPage(page, x, y) {
 // Plays the game at one address: waits for Begin, clicks it, lets the first room be drawn, resizes twice, saves with F5.
 async function play(address, label) {
   const problems = [];
+  const diags = [];
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
-  watch(page, problems);
+  watch(page, problems, diags);
 
   await page.goto(address, { waitUntil: 'load' });
   await page.waitForFunction(() => !document.getElementById('start')?.disabled, { timeout: 240_000 });
@@ -123,6 +126,7 @@ async function play(address, label) {
   await sleep(3_000);
   const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('adventure-bevy:')));
   if (!kept.some((k) => k.startsWith('adventure-bevy:saves/'))) problems.push(`no saved game in the browser: [${kept.join(', ')}]`);
+  await writeFile(join(shots, `${label}-diag.txt`), diags.slice(-300).join('\n') + '\n');
   await page.close();
   return problems;
 }
@@ -138,7 +142,8 @@ async function phone(address, label) {
   const landscape = { width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   const portrait = { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
   await page.setViewport(landscape);
-  watch(page, problems);
+  const diags = [];
+  watch(page, problems, diags);
   // Every AudioContext the page makes, so that the state of sound can be read after the Begin tap; and how many touches and
   // pointer presses the page itself receives, so that a silent game can be told from a page that gets no touch at all.
   await page.evaluateOnNewDocument(() => {
@@ -268,6 +273,7 @@ async function phone(address, label) {
   await sleep(2_000);
   await page.screenshot({ path: join(shots, `${label}-9-drag.png`) });
 
+  await writeFile(join(shots, `${label}-diag.txt`), diags.slice(-300).join('\n') + '\n');
   await context.close();
   return problems;
 }

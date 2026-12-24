@@ -365,6 +365,7 @@ fn hands(
     touches: Option<Res<Touches>>,
     mut finger: Local<touch::Touch>,
     mut names_held: Local<bool>,
+    mut diag_at: Local<f32>,
 ) {
     let play = &mut sitting.0;
     let Some(mut window) = window else { return };
@@ -373,6 +374,25 @@ fn hands(
     // Real time, not the capped step of the story: a hold of half a second must be half a second on a slow screen too.
     let step = finger.step(&events, time.delta_secs());
     play.away = !window.focused;
+    // Diagnostics: once a second, and on every touch, what holds the game still (read-only, no behaviour).
+    let now = time.elapsed_secs();
+    if now >= *diag_at + 1.0 || !events.is_empty() {
+        *diag_at = now;
+        bevy::log::info!(
+            "diag: t={now:.1} focused={} away={} locked={} ended={} saying={} skippable={} warned={} menu={} help={} clock={:.2} touches={}",
+            window.focused,
+            play.away,
+            play.scene.locked,
+            play.scene.ended,
+            play.scene.saying.len(),
+            play.game.skippable(),
+            play.warned.len(),
+            play.menu.is_some(),
+            play.help,
+            play.clock,
+            events.len(),
+        );
+    }
     if play.away {
         // The story waits too.
         return play.tick(0.0);
