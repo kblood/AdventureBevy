@@ -185,7 +185,9 @@ pm32_entry:
         mov [blk_lin], eax
         mov al, 'K'                     ; the block is allocated
         call mark
-        ; the base of the block's selectors: CX = high word, DX = low word of the linear address (0007h)
+        ; the base of the block's selectors: CX = high word, DX = low word of the linear address (0007h). The mark above
+        ; changed EAX, so the address is read back from blk_lin.
+        mov eax, [blk_lin]
         mov ecx, eax
         shr ecx, 16
         mov edx, eax
