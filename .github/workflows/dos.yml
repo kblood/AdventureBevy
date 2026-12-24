@@ -70,7 +70,7 @@ jobs:
       - name: Fetch the host, build the probe, make the run folder
         run: |
           mkdir -p dos-run dos-host dos-out
-          curl -sfL -o dos-host/host.zip "$DPMI_URL"
+          curl -sfL --retry 4 --retry-delay 15 --retry-all-errors -o dos-host/host.zip "$DPMI_URL"
           python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           nasm -f bin dos/start/probe.asm -o dos-run/PROBE.COM
@@ -117,7 +117,7 @@ jobs:
         run: |
           mkdir -p dos-run dos-host dos-out
           nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
-          curl -sfL -o dos-host/host.zip "$DPMI_URL"
+          curl -sfL --retry 4 --retry-delay 15 --retry-all-errors -o dos-host/host.zip "$DPMI_URL"
           python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           ls -l dos-run
@@ -227,7 +227,7 @@ jobs:
         run: nasm -f bin -l dos-run/PLAY.LST -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
       - name: Fetch CWSDPMI (the host and its licence text) for the shipping step
         run: |
-          curl -sfL -o dos-host/host.zip "$DPMI_URL"
+          curl -sfL --retry 4 --retry-delay 15 --retry-all-errors -o dos-host/host.zip "$DPMI_URL"
           python3 -I -c "import zipfile; z = zipfile.ZipFile('dos-host/host.zip'); names = {n.lower(): n for n in z.namelist()}; open('dos-host/CWSDPMI.EXE', 'wb').write(z.read(names['bin/cwsdpmi.exe'])); open('dos-host/CWSDPMI.DOC', 'wb').write(z.read(names['bin/cwsdpmi.doc']))"
           sha256sum dos-host/CWSDPMI.EXE dos-host/CWSDPMI.DOC
       - name: Ship the game folder with dos-pack ship (the host unchanged, its licence text, the credit and RUN.BAT)

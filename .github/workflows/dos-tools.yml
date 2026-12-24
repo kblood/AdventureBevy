@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dos-host
-          curl -sfL -o dos-host/host.zip "$DPMI_URL"
+          curl -sfL --retry 4 --retry-delay 15 --retry-all-errors -o dos-host/host.zip "$DPMI_URL"
           python3 -I -c "import zipfile; z = zipfile.ZipFile('dos-host/host.zip'); names = {n.lower(): n for n in z.namelist()}; open('dos-player/CWSDPMI.EXE', 'wb').write(z.read(names['bin/cwsdpmi.exe'])); open('dos-player/CWSDPMI.DOC', 'wb').write(z.read(names['bin/cwsdpmi.doc']))"
           sha256sum dos-player/CWSDPMI.EXE dos-player/CWSDPMI.DOC
       - uses: actions/upload-artifact@v4
