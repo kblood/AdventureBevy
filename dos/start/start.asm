@@ -369,10 +369,14 @@ pm32_entry:
         int 0x31
         jc .fail
         PMARK32 'D'
+        mov ax, 0x0003                  ; back to the 80 x 25 text mode before leaving: DOS prints in it, and the batch goes on
+        int 0x10
         mov ax, 0x4C00
         int 0x21
 .fail:
         PMARK32 'X'
+        mov ax, 0x0003
+        int 0x10
         mov ax, 0x4C02
         int 0x21
 
