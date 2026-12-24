@@ -173,7 +173,8 @@ class Vice:
 def come_up(vice, at):
     """Waits until the player is in memory and shows its first page."""
     since = time.time()
-    while vice.peek(0x314, 2) != struct.pack("<H", at["irq"]) or vice.peek(at["page"], 1) != b"\1" or vice.peek(at["nx_ready"], 1) != b"\0":
+    # A story in several languages opens the language page (7) first; the title page (1) comes after a language is chosen.
+    while vice.peek(0x314, 2) != struct.pack("<H", at["irq"]) or vice.peek(at["page"], 1) not in (b"\1", b"\7") or vice.peek(at["nx_ready"], 1) != b"\0":
         if time.time() - since > 60:
             raise Fault("the player does not come up")
         vice.go()
@@ -450,6 +451,10 @@ def main():
     try:
         come_up(vice, at)
         p = Player(vice, at, out)
+        if p.byte("page") == 7:
+            # The first row is the language of the files (the xmas story's Danish); the title page follows it.
+            p.row(208)
+            p.wait(lambda: p.byte("page") == 1, 600, "the title page after the language")
         for nr, line in enumerate(orders.read_text().splitlines(), 1):
             if line and not line.startswith("#"):
                 p.order(line)
