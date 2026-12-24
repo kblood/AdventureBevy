@@ -22,12 +22,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     game.begin(Story(packed.story.as_slice()), Words(packed.words.as_slice()), SEED);
     let mut save = vec![0u8; SAVED];
     let n = game.save(&mut save);
-    if n == 0 {
-        return Err("the first save does not fit in the save buffer".into());
-    }
     std::fs::create_dir_all(out)?;
     std::fs::write(out.join("STORY.BIN"), &packed.story)?;
     std::fs::write(out.join("WORDS.BIN"), &packed.words)?;
+    // Diagnosis: the game's own bytes after `begin`. Only comparable with the player's when both are 32-bit (the i686 run):
+    // a 64-bit build has 64-bit pointers and a different layout. Written before the save check, so it survives a failed save.
+    // SAFETY: reads the Game's bytes only; the padding bytes are whatever `empty` left, and the comparison ignores them.
+    let raw = unsafe { std::slice::from_raw_parts(&*game as *const Game as *const u8, std::mem::size_of::<Game>()) };
+    std::fs::write(out.join("GAME.BIN"), raw)?;
+    println!("game state {} bytes", raw.len());
+    if n == 0 {
+        return Err("the first save does not fit in the save buffer, or the state does not save (rules_save returned 0)".into());
+    }
     std::fs::write(out.join("SAVE0.BIN"), &save[..n])?;
     println!("story {} bytes, words {} bytes, first save {} bytes", packed.story.len(), packed.words.len(), n);
     Ok(())

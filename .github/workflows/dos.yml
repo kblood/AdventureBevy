@@ -205,6 +205,12 @@ jobs:
           cat ../../dos-host/RULES.INC
       - name: Pack the story for the player, and the first save the host expects
         run: cd dos/packstory && cargo run --release -q -- ../../story/first ../../assets ../../dos-run
+      - name: Install the 32-bit C runtime, for the i686 host run (diagnosis)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-multilib
+      - name: Pack the story with the i686 host too, for the game-state comparison (diagnosis)
+        # 32-bit like the player, so the game state's bytes can be compared (a 64-bit host has other pointers and layout).
+        continue-on-error: true
+        run: cd dos/packstory && cargo run --release -q --target i686-unknown-linux-gnu -- ../../story/first ../../assets ../../dos-run/host32
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: Assemble the player
@@ -227,6 +233,19 @@ jobs:
             -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "RUN.BAT" || true
           cat dos-run/STAGE.TXT; echo
           test "$(cat dos-run/STAGE.TXT)" = D
+      - name: Compare the player's dumps with the hosts' (diagnosis, runs even if the player failed)
+        if: always()
+        run: |
+          cd dos-run
+          echo "--- story bytes in the block vs STORY.BIN (equal, or the first differing bytes)"
+          cmp STORYCHK.BIN STORY.BIN && echo equal || cmp -l STORYCHK.BIN STORY.BIN | head -20 || true
+          echo "--- rules_begin's arguments: game, story, story_len, words, words_len, seed lo, seed hi (u32 each)"
+          od -An -t u4 -w28 ARGS.BIN || true
+          echo "--- game state after begin: player vs i686 host, bytes that differ (offset, octal player, octal host)"
+          ls -l GAMEDUMP.BIN host32/GAME.BIN || true
+          echo "differing bytes: $(cmp -l GAMEDUMP.BIN host32/GAME.BIN 2>/dev/null | wc -l)"
+          cmp -l GAMEDUMP.BIN host32/GAME.BIN 2>/dev/null | head -80 || true
+
       - name: Compare the player's first save with the host's, byte by byte
         run: |
           test -s dos-run/SAVE.BIN

@@ -44,7 +44,8 @@
 
 ; Layout of the block (offsets from its base, which is the base of the rules' image).
 BLK_SIZE  equ 0x40000                   ; 256 KB
-GAME_OFF  equ 0x10000                   ; the game's state: rules_game_size() bytes, at most 0x2000
+GAME_SIZE equ 0x96C                     ; rules_game_size(): 2412 bytes (the rules' RULES.MAP shows it returns this)
+GAME_OFF  equ 0x10000                  ; the game's state: rules_game_size() bytes, at most 0x2000
 SAVE_OFF  equ 0x12000                   ; the save: at most SAVED = 4096 bytes
 STORY_OFF equ 0x20000                   ; the packed story: at most 0x10000 bytes
 WORDS_OFF equ 0x30000                   ; the packed words: at most 0x10000 bytes
@@ -304,6 +305,24 @@ pm32_entry:
         je .begin_panic
         mov al, 'B'
         call mark
+        ; diagnosis: what the rules got and what they made, for the host comparison (GAME.BIN, dos-run32). Not a fix.
+        mov dword [dmp_name], name_gamedump
+        mov dword [dmp_off], GAME_OFF
+        mov dword [dmp_len], GAME_SIZE
+        call dump_block
+        mov dword [dmp_name], name_storychk
+        mov dword [dmp_off], STORY_OFF
+        mov eax, [story_len]
+        mov [dmp_len], eax
+        call dump_block
+        mov eax, [story_len]
+        mov [args_buf+8], eax
+        mov eax, [words_len]
+        mov [args_buf+16], eax
+        mov dword [wf_name], name_args
+        mov dword [wf_buf], args_buf
+        mov dword [wf_len], 28
+        call write_file
 
         push dword 4096                 ; rules_save(game, save, SAVED): the number of bytes written
         push dword SAVE_OFF
@@ -576,6 +595,63 @@ mark:
         pop ebx
         ret
 
+; write_file: writes wf_len bytes from the image at wf_buf to the file wf_name. Diagnosis only; EBX is kept.
+write_file:
+        push ebx
+        mov eax, 0x3C00
+        xor ecx, ecx
+        mov edx, [wf_name]
+        call dos21
+        movzx ebx, ax
+        mov eax, 0x4000
+        mov ecx, [wf_len]
+        mov edx, [wf_buf]
+        call dos21
+        mov eax, 0x3E00
+        call dos21
+        pop ebx
+        ret
+
+; dump_block: writes dmp_len bytes from the block, at dmp_off, to the file dmp_name, through chunk_buf. Diagnosis only.
+dump_block:
+        push ebx
+        mov eax, 0x3C00
+        xor ecx, ecx
+        mov edx, [dmp_name]
+        call dos21
+        movzx ebx, ax
+.dchunk:
+        mov ecx, [dmp_len]
+        test ecx, ecx
+        jz .dclose
+        cmp ecx, 4800
+        jbe .dn
+        mov ecx, 4800
+.dn:
+        mov [dmp_n], ecx
+        mov esi, [dmp_off]              ; every variable is read before DS or ES changes
+        mov edi, chunk_buf
+        mov ax, [cs:sel_data]
+        mov es, ax
+        mov ax, [sel_blk]
+        mov ds, ax
+        rep movsb                       ; block -> chunk_buf: ES is the data, DS the block
+        mov ax, [cs:sel_data]
+        mov ds, ax
+        mov eax, 0x4000
+        mov ecx, [dmp_n]
+        mov edx, chunk_buf
+        call dos21
+        mov eax, [dmp_n]
+        add [dmp_off], eax
+        sub [dmp_len], eax
+        jmp .dchunk
+.dclose:
+        mov eax, 0x3E00
+        call dos21
+        pop ebx
+        ret
+
 ; diag_save: writes diag_buf (8 bytes) to DIAG.BIN. Diagnosis only; EBX (the SAVE.BIN handle) is kept.
 diag_save:
         push ebx
@@ -654,6 +730,17 @@ fault_f7:  dd 0
 name_stage: db 'STAGE.TXT', 0
 name_diag:  db 'DIAG.BIN', 0
 diag_buf:   dd 0, 0
+dmp_name:   dd 0                        ; dump_block and write_file: their arguments
+dmp_off:    dd 0
+dmp_len:    dd 0
+dmp_n:      dd 0
+wf_name:    dd 0
+wf_buf:     dd 0
+wf_len:     dd 0
+name_gamedump: db 'GAMEDUMP.BIN', 0
+name_storychk: db 'STORYCHK.BIN', 0
+name_args:  db 'ARGS.BIN', 0
+args_buf:   dd GAME_OFF, STORY_OFF, 0, WORDS_OFF, 0, SEED_LO, 0   ; rules_begin's arguments: story_len and words_len are filled in
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
 rm_call:    times 50 db 0
 chunk_buf:  times 4800 db 0
