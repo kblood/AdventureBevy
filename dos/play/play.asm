@@ -36,7 +36,7 @@
 %macro RCALL 1
         mov ax, [sel_blk]
         mov ds, ax
-        call fword [es:%1]
+        call far [es:%1]
         mov bx, [es:sel_data]
         mov ds, bx
         mov es, bx
