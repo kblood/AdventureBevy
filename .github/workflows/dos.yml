@@ -184,8 +184,8 @@ jobs:
   # words, and ORDERS.TXT (the walkthrough of story/first, packed by dos-packstory) into 256 KB of DPMI memory. The player plays the
   # walkthrough through the rules in DOSBox (RESULT.TXT: status 0, ended 1), and its first save must equal the host's SAVE0.BIN byte
   # by byte. Then it shows the screen after each step (F000.BIN, ..., from dos-pack frames) in VGA Mode X, a second each; the CI takes
-  # screenshots of the virtual screen meanwhile (dos-shots). CWSDPMI is fetched here for this test only (not in the repo, not in the
-  # artifact).
+  # screenshots of the virtual screen meanwhile (dos-shots). CWSDPMI is fetched here and shipped into the game folder by dos-pack ship
+  # (RUN.BAT, CREDITS.TXT, the licence text); it is not in the repo, and the check step removes the host before the artifact.
   play:
     runs-on: ubuntu-latest
     env:
@@ -220,18 +220,20 @@ jobs:
       - name: Assemble the loader
         # the listing (PLAY.LST) maps each offset to its source line, so a fault's EIP can be checked against a line
         run: nasm -f bin -l dos-run/PLAY.LST -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
-      - name: Fetch CWSDPMI for this test only
+      - name: Fetch CWSDPMI (the host and its licence text) for the shipping step
         run: |
           curl -sfL -o dos-host/host.zip "$DPMI_URL"
-          python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
-          cp dos-host/bin/CWSDPMI.EXE dos-run/
-          ls -l dos-run
+          python3 -I -c "import zipfile; z = zipfile.ZipFile('dos-host/host.zip'); names = {n.lower(): n for n in z.namelist()}; open('dos-host/CWSDPMI.EXE', 'wb').write(z.read(names['bin/cwsdpmi.exe'])); open('dos-host/CWSDPMI.DOC', 'wb').write(z.read(names['bin/cwsdpmi.doc']))"
+          sha256sum dos-host/CWSDPMI.EXE dos-host/CWSDPMI.DOC
+      - name: Ship the game folder (dos-pack ship): the host unchanged, its licence text, the credit and RUN.BAT
+        run: cd dos && cargo run --locked -q -p dos-pack -- ship ../dos-run ../dos-host/CWSDPMI.EXE ../dos-host/CWSDPMI.DOC && cat ../dos-run/RUN.BAT && cat ../dos-run/CREDITS.TXT
       - name: Run the player on the walkthrough in DOSBox, and shoot the virtual screen
         # CWSDPMI refuses a CPU below a 386 and needs XMS; the batch file has no redirects (they stop DOSBox's batch, docs/work/DOS.md).
         # DOSBox 0.74 does not quit after the batch, so the timeout ends it; the verdict is the files below.
         run: |
           printf '[cpu]\ncore=normal\ncputype=486\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
-          printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nPLAY.COM\r\nECHO PLAY.COM RETURNED\r\nTYPE STAGE.TXT\r\nTYPE RESULT.TXT\r\n' > dos-run/RUN.BAT
+          # RUN.BAT is the shipped launch file (dos-pack ship), so this run plays the game as it would be shipped
+          test -s dos-run/RUN.BAT
           rm -f dos-run/SAVE.BIN dos-run/RESULT.TXT dos-run/STAGE.TXT
           mkdir -p dos-shots
           Xvfb :99 -screen 0 1024x768x24 -nolisten tcp &
@@ -256,6 +258,15 @@ jobs:
           test -s dos-run/SAVE.BIN
           cmp dos-run/SAVE.BIN dos-run/SAVE0.BIN
           echo "first save equal: $(stat -c %s dos-run/SAVE.BIN) bytes"
+      - name: Check the shipped host, licence, credit and launch file, then take the host out of the folder
+        # The host and its licence are not in the artifact (docs/work/DOS.md): they are removed after the check.
+        run: |
+          cmp dos-run/CWSDPMI.EXE dos-host/CWSDPMI.EXE
+          cmp dos-run/CWSDPMI.DOC dos-host/CWSDPMI.DOC
+          grep -q 'CWSDPMI.EXE -p -s-' dos-run/RUN.BAT
+          grep -q 'csdpmi7s.zip' dos-run/CREDITS.TXT
+          rm -f dos-run/CWSDPMI.EXE dos-run/CWSDPMI.DOC
+          ls dos-run
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-play, path: "dos-run\ndos-shots", if-no-files-found: ignore }

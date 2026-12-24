@@ -3,6 +3,7 @@
 //!     dos-pack room <story folder> <assets folder> <out.bin> [--preview <out.png>]
 //!     dos-pack rooms <story folder> <assets folder> <walkthrough.txt> <out folder> [--sheet <out.png>]
 //!     dos-pack walk <story folder> <assets folder> <out folder> [<room> <x> <y>]
+//!     dos-pack ship <game folder> <CWSDPMI.EXE> <cwsdpmi.doc>
 //!
 //! `room` writes the room to `<out.bin>` (ROOM.BIN) and the panel to PANEL.BIN in the same folder. `rooms` writes R###.BIN and
 //! P###.BIN (the panel of the same state) into the out folder, and ROOMS.TXT. `walk` writes the hero's cells, the room's floor and
@@ -17,6 +18,7 @@ fn usage() -> ExitCode {
     eprintln!("       dos-pack walk <story folder> <assets folder> <out folder> [<room> <x> <y>]");
     eprintln!("       dos-pack frames <story folder> <assets folder> <walkthrough.txt> <out folder>");
     eprintln!("       dos-pack survey <story folder> <walkthrough.txt> [--budget <states>]");
+    eprintln!("       dos-pack ship <game folder> <CWSDPMI.EXE> <cwsdpmi.doc>");
     ExitCode::from(2)
 }
 
@@ -124,6 +126,12 @@ fn main() -> ExitCode {
             [story, walkthrough] => Some(survey_story(story, walkthrough, budget)),
             _ => None,
         }),
+        "ship" => match rest {
+            [folder, host, licence] => {
+                Some(dos_pack::dpmi::ship(Path::new(folder), Path::new(host), Path::new(licence), dos_pack::dpmi::HOST_NAME, "PLAY.COM"))
+            }
+            _ => None,
+        },
         "walk" => match rest {
             [story, assets, out] => Some(pack_walk(story, assets, out, None)),
             [story, assets, out, room, x, y] => Some(pack_walk(story, assets, out, Some((room.as_str(), x.as_str(), y.as_str())))),

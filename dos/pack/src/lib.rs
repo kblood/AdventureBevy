@@ -4,6 +4,7 @@
 //!
 //! Each room has a palette of its own, 256 colours by median cut (`palette`). The test card uses the 3-3-2 palette (`dac`).
 
+pub mod dpmi;
 pub mod palette;
 pub mod panel;
 pub mod survey;
@@ -136,7 +137,12 @@ pub const FRAME_BYTES: usize = 768 + 4 * 80 * 240;
 /// Mode X planes.
 pub fn frame_planar(bin: &[u8], panel: &[u8]) -> Res<Vec<u8>> {
     if bin.len() != BIN_SIZE || panel.len() != PANEL_BYTES {
-        return Err(format!("a frame is a room of {BIN_SIZE} and a panel of {PANEL_BYTES} bytes, this is {} and {}", bin.len(), panel.len()).into());
+        return Err(format!(
+            "a frame is a room of {BIN_SIZE} and a panel of {PANEL_BYTES} bytes, this is {} and {}",
+            bin.len(),
+            panel.len()
+        )
+        .into());
     }
     let (palette, room) = bin.split_at(768);
     let mut chunky = Vec::with_capacity(WIDE * (ROOM_HIGH + PANEL_HIGH));
