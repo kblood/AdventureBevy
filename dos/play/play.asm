@@ -52,6 +52,7 @@
         mov ds, ax
         mov es, ax
         call far [cs:%1]                ; the far pointer is in the player's image, read through CS
+        mov [cs:ret_eax], eax           ; the rules' return value (rules_save's length): the restore below uses AX
         mov ax, [cs:sel_data]
         mov ds, ax
         mov es, ax
@@ -65,6 +66,7 @@
         mov ax, [sel_data]
         mov es, ax
         jne stack_overflow
+        mov eax, [cs:ret_eax]           ; back in EAX, after the last AX use
 %endmacro
 
 ; Layout of the block (offsets from its base, which is the base of the rules' image).
@@ -781,6 +783,7 @@ name_fault: db 'FAULT.BIN', 0
 fault_esp: dd 0
 fault_ss:  dw 0
 saved_esp: dd 0                 ; the player's stack, across an RCALL
+ret_eax:   dd 0                 ; the rules' EAX, across the restore
 saved_ss:  dw 0
 init_args: dd 0
 save_args: dd 0, 0, 0
