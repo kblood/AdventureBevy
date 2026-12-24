@@ -556,6 +556,7 @@ load:
 
 ; mark: writes the letter in AL to STAGE.TXT (a new file each time, so the last letter is the last step)
 mark:
+        push ebx                        ; the caller may hold a handle in EBX (SAVE.BIN's): it must come back unchanged
         mov [mark_char], al
         mov eax, 0x3C00
         xor ecx, ecx
@@ -568,6 +569,7 @@ mark:
         call dos21
         mov eax, 0x3E00
         call dos21
+        pop ebx
         ret
 
 ; ---- data (real-mode addresses are offsets in this image: DS is the image's segment for the DOS calls) ----
