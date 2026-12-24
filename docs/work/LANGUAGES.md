@@ -35,5 +35,5 @@ an empty entry means "use the source text". The keys themselves are not stored o
   left as they are. `adv-edit` now keeps the `language` word of the story line.
 - Keys move when a line is added before others, and a translation then stands on the wrong line without a warning (see
   SCRIPT.md). The editor should carry translations with their lines.
-- DOS in DOSBox: the page of flags and the language choice are not run in CI yet (the play job runs `story/first` only; it packs `story/xmas` and checks its `LANGS.BIN`). The DOS CI also needs the CWSDPMI host (see docs/work/DOS.md, row 11b).
+- DOS in DOSBox: the page of flags and the language choice are not run in CI yet (the play job's live step runs `story/first`, which has no page, and it is red on the save, see docs/work/DOS.md row 11). The play job does pack `story/xmas` and checks its `LANGS.BIN`, and that step is green.
 - Only the Christmas story has a translation. The first story and `space` have none, and show no flags.
