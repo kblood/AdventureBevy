@@ -314,7 +314,9 @@ jobs:
           while read -r _ x y; do click_dot "$x" "$y"; done < <(grep -m3 '^click ' dos-live/CLICKS.TXT)
           import -window root dos-shots/live-01-clicks.png || true
           xdotool key Escape
-          for i in $(seq 1 60); do test -s dos-live/STAGE.TXT && break; sleep 1; done
+          # STAGE.TXT is written at the loader's start too, so the wait is for its final D (after RESULT.TXT is written)
+          for i in $(seq 1 60); do test "$(cat dos-live/STAGE.TXT 2>/dev/null)" = D && break; sleep 1; done
+          echo "--- live STAGE.TXT: $(cat dos-live/STAGE.TXT 2>/dev/null || true)"
           import -window root dos-shots/live-02-end.png || true
           kill $DB 2>/dev/null || true
           kill $XVFB 2>/dev/null || true

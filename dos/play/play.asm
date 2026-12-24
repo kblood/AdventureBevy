@@ -400,14 +400,7 @@ modex_on:
         out dx, ax
         mov ax, 0x0300                  ; the reset released
         out dx, ax
-        mov dx, 0x3CE                   ; the graphics controller: mode 13h leaves the 256-colour shift on, Mode X needs it off
-        mov ax, 0x0005                  ; mode: write mode 0, read mode 0, no shift register
-        out dx, ax
-        mov ax, 0x0506                  ; miscellaneous: graphics, the window at A0000 (64 KB)
-        out dx, ax
-        mov ax, 0xFF08                  ; bit mask: every bit of a plane byte
-        out dx, ax
-        mov dx, 0x3D4                   ; the CRTC: unprotected first, so that 0-7 can be written
+        mov dx, 0x3D4                  ; the CRTC: unprotected first, so that 0-7 can be written
         mov ax, 0x2C11
         out dx, ax
 %macro CRTC 2
