@@ -379,7 +379,7 @@ fn hands(
     if now >= *diag_at + 1.0 || !events.is_empty() {
         *diag_at = now;
         bevy::log::info!(
-            "diag: t={now:.1} focused={} away={} locked={} ended={} saying={} skippable={} warned={} menu={} help={} clock={:.2} touches={}",
+            "diag: t={now:.1} focused={} away={} locked={} ended={} saying={} skippable={} warned={} menu={} help={} clock={:.2} touches={} win={}x{} fit={} touch={:?} mouse={:?} hover={:?}",
             window.focused,
             play.away,
             play.scene.locked,
@@ -391,6 +391,12 @@ fn hands(
             play.help,
             play.clock,
             events.len(),
+            window.width(),
+            window.height(),
+            screen.fit.0,
+            step.point,
+            play.mouse,
+            play.hover,
         );
     }
     if play.away {
