@@ -129,8 +129,11 @@ jobs:
           # with them the batch did not finish in DOSBox, see docs/work/DOS.md task 7)
           printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nSTART.COM\r\nECHO START.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
           cat dos-run/RUN.BAT
-          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -conf dos-host/dosbox.conf -exit \
-            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "RUN.BAT" -c "exit"
+          # DOSBox 0.74 does not quit after the batch here (the diagnosis run stays open at the prompt too), so the timeout
+          # ends it: the verdict is the files. START.COM must have ended with D (card drawn, dump written), and SHOT.RAW must exist.
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 dosbox -conf dos-host/dosbox.conf \
+            -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "RUN.BAT" || true
+          test "$(cat dos-run/STAGE.TXT)" = D
           test -s dos-run/SHOT.RAW
       - name: Show where START.COM stopped (its stage letters)
         if: always()
