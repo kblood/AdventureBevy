@@ -177,7 +177,8 @@ def come_up(vice, at):
     while vice.peek(0x314, 2) != struct.pack("<H", at["irq"]) or vice.peek(at["page"], 1) not in (b"\1", b"\7") or vice.peek(at["nx_ready"], 1) != b"\0":
         if time.time() - since > 60:
             irq, page, ready = vice.peek(0x314, 2), vice.peek(at["page"], 1), vice.peek(at["nx_ready"], 1)
-            raise Fault(f"the player does not come up: irq vector {irq.hex()} (want {at['irq']:04x}), page {page[0]} (want 1 or 7), nx_ready {ready[0]} (want 0)")
+            hero, room, fresh, ended = vice.peek(at["s"], 4)  # the first bytes of State: hero, room, fresh, ended
+            raise Fault(f"the player does not come up: irq vector {irq.hex()} (want {at['irq']:04x}), page {page[0]} (want 1 or 7), nx_ready {ready[0]} (want 0), room {room}, fresh {fresh}, ended {ended}")
         vice.go()
         time.sleep(0.02)
 
