@@ -24,7 +24,8 @@ jobs:
       - run: cargo test -p adv-editor --locked --no-fail-fast
   # What the editor needs to make disks for the Amiga: GCC's as and ld are only used here, never shipped.
   amiga-tools:
-    concurrency: { group: "build-amiga-tools-${{ github.ref }}", cancel-in-progress: true }
+    # Per run, not per branch: a later push of another lane must not cancel the tools that the Linux package waits for.
+    concurrency: { group: "build-amiga-tools-${{ github.run_id }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     env:
       GCC: https://github.com/BartmanAbyss/vscode-amiga-debug/releases/download/1.8.2/amiga-debug-1.8.2.vsix
@@ -50,7 +51,7 @@ jobs:
         with: { name: c64-tools-linux, path: c64/target/release/c64-pack }
   # The browser player: the editor's Web target and the Windows release take it (the same build as web.yml).
   web-player:
-    concurrency: { group: "build-web-player-${{ github.ref }}", cancel-in-progress: true }
+    concurrency: { group: "build-web-player-${{ github.run_id }}", cancel-in-progress: true }
     uses: ./.github/workflows/web-player.yml
   # Every error of the Bevy half as fast as possible.
   check:
