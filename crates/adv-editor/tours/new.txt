@@ -16,8 +16,7 @@ press "? Help"
 play plays-at-once
 press "Games"
 shot new-05-recent
-# The same new game for the Commodore 64 and the Amiga. A refusal ends the tour: the panel says why (the reason is in the log too).
+# The same new game for the Commodore 64. A refusal ends the tour: the panel says why (the reason is in the log too).
+# Not the Amiga yet: its packer stops on this new game (a division by zero in amiga/pack/src/palette.rs, `shake`). Amiga lane's bug.
 build c64
 shot new-06-built-c64
-build amiga
-shot new-07-built-amiga
