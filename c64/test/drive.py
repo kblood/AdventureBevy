@@ -222,6 +222,18 @@ class Player:
             self.v.go()
             time.sleep(0.004)
 
+    def dump(self):
+        """What keeps the story busy, for a calm that does not come to rest: threads, walks, speech, fades."""
+        s, out = self.s, []
+        for t in range(THREADS):
+            if s.id[t]:
+                f = range(t * FRAMES, t * FRAMES + s.deep[t])
+                out.append(f"thread {t} id {s.id[t]} kind {s.kind[t]} why {s.why[t]} wait {s.wait[t]} holds {s.holds(t)} "
+                           f"frames {[(s.flags[i], s.what[i]) for i in f]}")
+        out.append(f"hero {s.hero} walk {list(s.walk)} clip {list(s.clip)} clip_time {list(s.clip_time)} "
+                   f"clip_length {list(s.clip_length)} speaking {s.speaking} ended {s.ended} choosing {s.choosing()}")
+        return "\n".join(out)
+
     def run(self, ticks):
         begin = self.word("ticks")
         self.wait(lambda: (self.ticks - begin) & 0xFFFF >= ticks, ticks + 3000, f"{ticks} ticks")
@@ -363,7 +375,10 @@ class Player:
             self.wait(lambda: self.byte("page") == n[0] and (n[0] or self.byte("level") == 0), 9000, f"page {n[0]}")
         elif what == "calm":
             begin = self.ticks, self.pictures
-            self.wait(lambda: not self.s.busy(), n[0], "the story to rest")
+            try:
+                self.wait(lambda: not self.s.busy(), n[0], "the story to rest")
+            except Fault as e:
+                raise Fault(f"{e}\n{self.dump()}") from None
             self.wait(lambda: self.byte("level") == 0 and self.byte("choice_count") == (self.s.choices if self.s.choosing() else 0) or self.s.ended, 600, "the light")
             self.walked.append(((self.ticks - begin[0]) & 0xFFFF, (self.pictures - begin[1]) & 0xFFFF))
         elif what == "talking":
