@@ -33,7 +33,7 @@ pub const REC: usize = 256;
 pub const HASH_AT: usize = 176;
 /// The sizes the DOS player has room for (see docs/work/DOS.md).
 pub const ROOM_MAX: usize = 0x18000;
-pub const FIG_MAX: usize = 0x6000;
+pub const FIG_MAX: usize = 0x20000;
 pub const GROUND_MAX: usize = 480;
 const STAND: u8 = 0;
 const WALK: u8 = 1;
