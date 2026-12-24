@@ -208,7 +208,8 @@ jobs:
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: Assemble the player
-        run: nasm -f bin -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
+        # the listing (PLAY.LST) maps each offset to its source line, so a fault's EIP can be checked against a line
+        run: nasm -f bin -l dos-run/PLAY.LST -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
       - name: Fetch CWSDPMI for this test only
         run: |
           curl -sfL -o dos-host/host.zip "$DPMI_URL"

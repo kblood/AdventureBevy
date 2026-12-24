@@ -341,7 +341,7 @@ pm32_entry:
         dec ecx
         jmp .savecopy
 .savecopied:
-        mov ax, [sel_data]
+        mov ax, [cs:sel_data]           ; DS is still the block here: read the selector through CS, not DS
         mov ds, ax
         mov al, 'r'                     ; diagnosis: the copy loop has finished
         call mark
