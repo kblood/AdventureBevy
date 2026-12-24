@@ -1,0 +1,43 @@
+{
+  "layers": [
+    {
+      "file": "bakery.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "oven-cold.png",
+      "at": [
+        56,
+        68
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "oven",
+      "state": "cold",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "oven-lit.png",
+      "at": [
+        56,
+        68
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "oven",
+      "state": "lit",
+      "frames": 1,
+      "fps": 0.0
+    }
+  ]
+}

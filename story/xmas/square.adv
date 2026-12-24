@@ -6,7 +6,7 @@ room square "Enebærtorvet" flat {
   enter { music square }
 
   object tree "juletræ" {
-    area 128,24,64,126  stand 160,153 back  state bare  default use
+    area 126,22,68,128  stand 160,153 back  state bare  default use
     on look {
       if state tree is bare {
         ida: "Et stort træ med lamper, der hænger og venter. Der mangler en stjerne."
@@ -50,7 +50,7 @@ room square "Enebærtorvet" flat {
   }
 
   object snow_lantern "snelygte" {
-    area 70,132,18,16  stand 92,153 back  state lit  default look
+    area 89,122,18,16  stand 92,153 back  state lit  default look
     on look {
       if state snow_lantern is lit {
         ida: "Nitten snebolde og ét lys, som stadig brænder. Den er til bedstemor, så hun har noget at se på imens."
@@ -80,7 +80,7 @@ room square "Enebærtorvet" flat {
   }
 
   object window "vindue" {
-    area 28,30,16,18  stand 38,153 back  state dark  default look
+    area 32,59,16,20  stand 38,153 back  state dark  default look
     on look {
       if state window is lit {
         ida: "Bedstemor. Hun ser træet nu, og hun blinker."

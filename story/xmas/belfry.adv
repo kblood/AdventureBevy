@@ -8,7 +8,7 @@ room belfry "Klokketårnet" flat {
   }
 
   object nest "allikens rede" {
-    area 196,72,56,40  stand 220,153 back  state star  default look
+    area 208,78,68,42  stand 220,153 back  state star  default look
     on look {
       if state nest is star {
         set nest_seen to yes

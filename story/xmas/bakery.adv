@@ -12,7 +12,7 @@ room bakery "Lunds bageri" flat {
   }
 
   object oven "ovn" {
-    area 24,70,64,80  stand 60,153 back  state cold  default use
+    area 56,68,84,88  stand 97,153 back  state cold  default use
     on look {
       if state oven is cold {
         ida: "Mund på ovnen er mørk. Den er gået ud, og det er ikke en fornærmelse."
@@ -42,7 +42,7 @@ room bakery "Lunds bageri" flat {
   }
 
   object cutters "kageudstikkere" {
-    area 190,60,40,30  stand 210,153 back  state full  default look
+    area 206,67,56,33  stand 210,153 back  state full  default look
     on look {
       if state cutters is full {
         ida: "Kageudstikkere på en tavle, i rækker: hjerter, mænd og stjerner."
@@ -56,7 +56,7 @@ room bakery "Lunds bageri" flat {
   }
 
   exit square_door "til torvet" {
-    area 280,92,32,58  stand 292,153 back  to square 48,158 front
+    area 270,68,44,82  stand 292,153 back  to square 48,158 front
     on look { ida: "Døren ud til torvet. Der ligger sne på trinnet, hård og blå." }
     on take { ida: "Man kan ikke tage en dør. Man kan kun lukke den." }
   }

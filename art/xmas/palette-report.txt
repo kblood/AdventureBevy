@@ -1,0 +1,17 @@
+Palette: 16 room colours and 10 hero colours (26 in all). Remap error per source (RGB distance):
+  G02: mean  20.7  95th  50.3  dots over 40: 21.9%
+  G03: mean  29.1  95th  46.9  dots over 40: 16.1%
+  G04: mean  22.9  95th  43.0  dots over 40:  6.9%
+  G05: mean  22.2  95th  49.9  dots over 40: 22.3%
+  G06: mean  24.4  95th  51.5  dots over 40: 23.6%
+  G07: mean  29.6  95th  46.8  dots over 40: 17.0%
+  G09: mean  22.4  95th  42.7  dots over 40:  6.6%
+  people: 0 fleck parts dropped (each of 6 dots or fewer)
+  Ida: 37 cells, lowest dot rows [61] (feet at 61)
+  aksel: 3 cells, lowest dot rows [61] (feet at 61)
+  lund: 3 cells, lowest dot rows [61] (feet at 61)
+  icon candle: 121 dots, 10 colours
+  icon bun: 166 dots, 9 colours
+  icon key: 117 dots, 6 colours
+  icon cutter: 169 dots, 9 colours
+  icon star: 166 dots, 9 colours

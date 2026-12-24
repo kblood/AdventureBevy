@@ -1,0 +1,43 @@
+{
+  "layers": [
+    {
+      "file": "belfry.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "nest-star.png",
+      "at": [
+        208,
+        78
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "nest",
+      "state": "star",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "nest-swapped.png",
+      "at": [
+        208,
+        78
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "nest",
+      "state": "swapped",
+      "frames": 1,
+      "fps": 0.0
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "layers": [
+    {
+      "file": "square.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "tree-bare.png",
+      "at": [
+        126,
+        22
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "tree",
+      "state": "bare",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "tree-star.png",
+      "at": [
+        126,
+        22
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "tree",
+      "state": "star",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "tree-lit.png",
+      "at": [
+        126,
+        22
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "tree",
+      "state": "lit",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "snow-lantern-lit.png",
+      "at": [
+        89,
+        122
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "snow_lantern",
+      "state": "lit",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "snow-lantern-empty.png",
+      "at": [
+        89,
+        122
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "snow_lantern",
+      "state": "empty",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "window-dark.png",
+      "at": [
+        32,
+        59
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "window",
+      "state": "dark",
+      "frames": 1,
+      "fps": 0.0
+    },
+    {
+      "file": "window-lit.png",
+      "at": [
+        32,
+        59
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "window",
+      "state": "lit",
+      "frames": 1,
+      "fps": 0.0
+    }
+  ]
+}
