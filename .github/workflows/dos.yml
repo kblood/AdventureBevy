@@ -313,6 +313,12 @@ jobs:
           xdotool windowfocus --sync "$WIN" || true
           while read -r _ x y; do click_dot "$x" "$y"; done < <(grep -m3 '^click ' dos-live/CLICKS.TXT)
           import -window root dos-shots/live-01-clicks.png || true
+          # no window manager: the key goes to the focused window, so DOSBox is focused again right before it
+          xdotool windowfocus --sync "$WIN" || true
+          sleep 1
+          # Esc clears a chosen verb first and quits when none is chosen: the second one is the quit
+          xdotool key Escape
+          sleep 2
           xdotool key Escape
           # STAGE.TXT is written at the loader's start too, so the wait is for its final D (after RESULT.TXT is written)
           for i in $(seq 1 60); do test "$(cat dos-live/STAGE.TXT 2>/dev/null)" = D && break; sleep 1; done
