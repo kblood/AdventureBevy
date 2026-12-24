@@ -132,8 +132,11 @@ pub fn place(plans: &[Plan], source: &[Place], banks: &mut Banks, told: &mut Tol
             let place = match put.get(text) {
                 Some(place) => *place,
                 None => {
-                    size += text.len();
-                    let place = banks.put(text)?;
+                    // As the texts of the files: each one ends with 0, where the player stops reading (`fetch` in low.c).
+                    let mut block = text.clone();
+                    block.push(0);
+                    size += block.len();
+                    let place = banks.put(&block)?;
                     put.insert(text.clone(), place);
                     place
                 }
