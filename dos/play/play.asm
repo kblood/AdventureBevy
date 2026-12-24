@@ -763,7 +763,7 @@ name_storychk: db 'STORYCHK.BIN', 0
 name_wordschk: db 'WORDSCHK.BIN', 0
 name_ruleschk: db 'RULESCHK.BIN', 0
 name_gameinit: db 'GAMEINIT.BIN', 0
-name_rulesinit: db 'RULESINIT.BIN', 0
+name_rulesinit: db 'RULEINIT.BIN', 0
 name_args:  db 'ARGS.BIN', 0
 args_buf:   dd GAME_OFF, STORY_OFF, 0, WORDS_OFF, 0, SEED_LO, 0   ; rules_begin's arguments: story_len and words_len are filled in
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
