@@ -295,11 +295,14 @@ jobs:
           XVFB=$!
           sleep 2
           export DISPLAY=:98 SDL_AUDIODRIVER=dummy
-          timeout 150 dosbox -conf dos-host/dosbox.conf -c "mount c $GITHUB_WORKSPACE/dos-live" -c "c:" -c "RUN.BAT" &
+          timeout 150 dosbox -conf dos-host/dosbox.conf -c "mount c $GITHUB_WORKSPACE/dos-live" -c "c:" -c "RUN.BAT" > dos-shots/dosbox-live.log 2>&1 &
           DB=$!
           WIN=$(timeout 60 xdotool search --sync --name DOSBox | head -1)
+          echo "window: $WIN $(xdotool getwindowname "$WIN")"
           sleep 12
+          import -window root dos-shots/live-00-first.png || true
           eval "$(xdotool getwindowgeometry --shell "$WIN")"
+          echo "window at $X,$Y size $WIDTH x $HEIGHT"
           # a dot of the 320 x 240 screen is a part of the window (DOSBox scales the screen to it)
           click_dot() {
             px=$(( X + ($1 * WIDTH + WIDTH / 2) / 320 ))
@@ -309,10 +312,14 @@ jobs:
           }
           xdotool windowfocus --sync "$WIN" || true
           while read -r _ x y; do click_dot "$x" "$y"; done < <(grep -m3 '^click ' dos-live/CLICKS.TXT)
+          import -window root dos-shots/live-01-clicks.png || true
           xdotool key Escape
           for i in $(seq 1 60); do test -s dos-live/STAGE.TXT && break; sleep 1; done
+          import -window root dos-shots/live-02-end.png || true
           kill $DB 2>/dev/null || true
           kill $XVFB 2>/dev/null || true
+          echo "--- live folder"; ls -la dos-live
+          echo "--- DOSBox log"; cat dos-shots/dosbox-live.log || true
           echo "--- live RESULT.TXT"; cat dos-live/RESULT.TXT || true
           test "$(cat dos-live/STAGE.TXT)" = D
           grep -qx 'status 0' dos-live/RESULT.TXT
