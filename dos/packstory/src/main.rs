@@ -2,7 +2,10 @@
 //! SAVE0.BIN: the game after `begin` with the seed the player uses, as the rules save it. The player's own run must write the
 //! same bytes to SAVE.BIN.
 //!
-//!   usage: packstory <story folder> <assets folder> <out folder>
+//!   usage: packstory <story folder> <assets folder> <out folder> [walkthrough]
+//!
+//! With the walkthrough (`story/first/walkthrough.txt`), it also writes ORDERS.TXT: the orders the Amiga's test reads, made by
+//! `ami_pack::orders` from the same steps, which the DOS player plays through the rules (dos/player).
 
 use ami_contract::story::{Story, Words};
 use ami_rules::{Game, SAVED};
@@ -13,11 +16,11 @@ const SEED: u64 = 1;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() != 4 {
-        return Err("usage: packstory <story folder> <assets folder> <out folder>".into());
+    if args.len() != 4 && args.len() != 5 {
+        return Err("usage: packstory <story folder> <assets folder> <out folder> [walkthrough]".into());
     }
     let (story_dir, assets, out) = (Path::new(&args[1]), Path::new(&args[2]), Path::new(&args[3]));
-    let (_story, packed) = ami_pack::packed(story_dir, assets)?;
+    let (story, packed) = ami_pack::packed(story_dir, assets)?;
     let mut game = Box::new(Game::empty());
     game.begin(Story(packed.story.as_slice()), Words(packed.words.as_slice()), SEED);
     let mut save = vec![0u8; SAVED];
@@ -25,6 +28,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     std::fs::create_dir_all(out)?;
     std::fs::write(out.join("STORY.BIN"), &packed.story)?;
     std::fs::write(out.join("WORDS.BIN"), &packed.words)?;
+    if let Some(walkthrough) = args.get(4) {
+        let steps = std::fs::read_to_string(walkthrough)?;
+        let orders = ami_pack::orders::orders(&story, &packed.names, &steps, "")?;
+        std::fs::write(out.join("ORDERS.TXT"), &orders)?;
+        println!("orders {} bytes", orders.len());
+    }
     // Diagnosis: the game's own bytes after `begin`. Only comparable with the player's when both are 32-bit (the i686 run):
     // a 64-bit build has 64-bit pointers and a different layout. Written before the save check, so it survives a failed save.
     // SAFETY: reads the Game's bytes only; the padding bytes are whatever `empty` left, and the comparison ignores them.

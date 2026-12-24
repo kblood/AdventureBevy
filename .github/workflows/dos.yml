@@ -180,9 +180,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: dos-rules32, path: rules-out, if-no-files-found: error }
 
-  # Task 8, the loader: PLAY.COM loads the rules' flat image (RULES.BIN), the packed story and words (dos-packstory) into 256 KB of
-  # DPMI memory, starts the game with seed 1 and writes its first save. The host (dos-packstory) writes SAVE0.BIN for the same story
-  # and seed; the two must be equal byte by byte. CWSDPMI is fetched here for this test only (not in the repo, not in the artifact).
+  # Task 8 and 10, the player: PLAY.COM loads PLAYER.BIN (the rules and the orders' runner, dos/player, linked at 0), the packed
+  # story and words, and ORDERS.TXT (the walkthrough of story/first, packed by dos-packstory) into 256 KB of DPMI memory. The player
+  # plays the walkthrough through the rules in DOSBox and must end the game (RESULT.TXT: status 0, ended 1). Its first save must
+  # equal the host's SAVE0.BIN byte by byte. CWSDPMI is fetched here for this test only (not in the repo, not in the artifact).
   play:
     runs-on: ubuntu-latest
     env:
@@ -190,37 +191,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: play, workspaces: "dos/packstory" }
+        with: { shared-key: play, workspaces: "dos/packstory dos/player" }
       - name: Add the 32-bit x86 target
         run: rustup target add i686-unknown-linux-gnu
-      - name: Link the rules as a flat image (as rules32 does), with the symbols for the player
+      - name: Build the player (the rules and the orders' runner) as a flat image at address 0
+        # Linked at 0 so that every address in the image is an offset from the block's base, which is the base of the player's
+        # selectors. PLAYER.INC gives the symbols the loader calls (rules_far) and reads (rules_panic, rules_line).
         run: |
           mkdir -p dos-run dos-host dos-out
-          cd dos/rules32 && cargo build --release --target i686-unknown-linux-gnu
-          ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event -u rules_save -u rules_unwind -u rules_panic -u rules_line -u rules_esp -u rules_far_init -u rules_far_begin -u rules_far_save -u rules_far_busy -u rules_far_take_event --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
-          readelf -lW rules32.elf | grep LOAD
-          objcopy -O binary rules32.elf ../../dos-run/RULES.BIN
-          nm -n rules32.elf > ../../dos-run/RULES.MAP
-          nm rules32.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > ../../dos-host/RULES.INC
-          cat ../../dos-host/RULES.INC
-      - name: Pack the story for the player, and the first save the host expects
-        run: cd dos/packstory && cargo run --release -q -- ../../story/first ../../assets ../../dos-run
-      - name: Install the 32-bit C runtime, for the i686 host run (diagnosis)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-multilib
-      - name: Pack the story with the i686 host too, for the game-state comparison (diagnosis)
-        # 32-bit like the player, so the game state's bytes can be compared (a 64-bit host has other pointers and layout).
-        continue-on-error: true
-        run: cd dos/packstory && cargo run --release -q --target i686-unknown-linux-gnu -- ../../story/first ../../assets ../../dos-run/host32
-      - name: Run the rules32 library as a plain 32-bit program, the same build the player links (diagnosis)
-        # If this save is 296 bytes, the rules32 build is fine and the fault is in the player's set-up; if 0, the build is at fault.
-        continue-on-error: true
-        run: |
-          gcc -m32 -O1 -o dos-run/rules-check dos/rules32/check/rules_check.c dos/rules32/target/i686-unknown-linux-gnu/release/libdos_rules32.a -Wl,--allow-multiple-definition
-          mkdir -p dos-run/check
-          dos-run/rules-check dos-run/STORY.BIN dos-run/WORDS.BIN dos-run/check
+          cd dos/player && cargo build --release --target i686-unknown-linux-gnu
+          ld -m elf_i386 -Ttext=0 -e rules_far -u rules_far -u rules_unwind -u rules_panic -u rules_line -u rules_esp -u player_run --gc-sections -o player.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_player.a
+          readelf -lW player.elf | grep LOAD
+          # bss is zero-filled in the image: a binary without it would leave the block's zero variables as garbage
+          objcopy -O binary --set-section-flags .bss=alloc,load,contents player.elf ../../dos-run/PLAYER.BIN
+          nm -n player.elf > ../../dos-run/PLAYER.MAP
+          nm player.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > ../../dos-host/PLAYER.INC
+          cat ../../dos-host/PLAYER.INC
+          ls -l ../../dos-run/PLAYER.BIN
+          test "$(stat -c %s ../../dos-run/PLAYER.BIN)" -le 122880
+      - name: Pack the story, its words, the first save the host expects, and the walkthrough's orders
+        run: cd dos/packstory && cargo run --release -q -- ../../story/first ../../assets ../../dos-run ../../story/first/walkthrough.txt
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
-      - name: Assemble the player
+      - name: Assemble the loader
         # the listing (PLAY.LST) maps each offset to its source line, so a fault's EIP can be checked against a line
         run: nasm -f bin -l dos-run/PLAY.LST -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
       - name: Fetch CWSDPMI for this test only
@@ -229,36 +222,20 @@ jobs:
           python3 -I -c "import zipfile; zipfile.ZipFile('dos-host/host.zip').extract('bin/CWSDPMI.EXE', 'dos-host')"
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           ls -l dos-run
-      - name: Run the player in DOSBox, without window or sound
+      - name: Run the player on the walkthrough in DOSBox, without window or sound
         # CWSDPMI refuses a CPU below a 386 and needs XMS; the batch file has no redirects (they stop DOSBox's batch, docs/work/DOS.md).
-        # DOSBox 0.74 does not quit after the batch, so the timeout ends it; the verdict is the files: STAGE.TXT must end with D.
+        # DOSBox 0.74 does not quit after the batch, so the timeout ends it; the verdict is the files below.
         run: |
           printf '[cpu]\ncore=normal\ncputype=486\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
-          printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nPLAY.COM\r\nECHO PLAY.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
-          rm -f dos-run/SAVE.BIN dos-run/STAGE.TXT
+          printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nPLAY.COM\r\nECHO PLAY.COM RETURNED\r\nTYPE STAGE.TXT\r\nTYPE RESULT.TXT\r\n' > dos-run/RUN.BAT
+          rm -f dos-run/SAVE.BIN dos-run/RESULT.TXT dos-run/STAGE.TXT
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 dosbox -conf dos-host/dosbox.conf \
             -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "RUN.BAT" || true
-          cat dos-run/STAGE.TXT; echo
+          echo "--- STAGE.TXT"; cat dos-run/STAGE.TXT; echo
+          echo "--- RESULT.TXT"; cat dos-run/RESULT.TXT || true
           test "$(cat dos-run/STAGE.TXT)" = D
-      - name: Compare the player's dumps with the hosts' (diagnosis, runs even if the player failed)
-        if: always()
-        run: |
-          cd dos-run
-          echo "--- story bytes in the block vs STORY.BIN (equal, or the first differing bytes)"
-          cmp STORYCHK.BIN STORY.BIN && echo equal || cmp -l STORYCHK.BIN STORY.BIN | head -20 || true
-          echo "--- the rules image in the block vs RULES.BIN"
-          cmp RULESCHK.BIN RULES.BIN && echo equal || cmp -l RULESCHK.BIN RULES.BIN | head -20 || true
-          echo "--- words bytes in the block vs WORDS.BIN"
-          cmp WORDSCHK.BIN WORDS.BIN && echo equal || cmp -l WORDSCHK.BIN WORDS.BIN | head -20 || true
-          echo "--- rules_begin's arguments: game, story, story_len, words, words_len, seed lo, seed hi (u32 each)"
-          od -An -t u4 -w28 ARGS.BIN || true
-          echo "--- game state after begin: player vs i686 host, bytes that differ (offset, octal player, octal host)"
-          ls -l GAMEDUMP.BIN host32/GAME.BIN check/GAME.BIN || true
-          echo "--- game state: player vs the rules32 build run as a plain program: differing bytes $(cmp -l GAMEDUMP.BIN check/GAME.BIN 2>/dev/null | wc -l)"
-          cmp -l GAMEDUMP.BIN check/GAME.BIN 2>/dev/null | head -80 || true
-          echo "differing bytes: $(cmp -l GAMEDUMP.BIN host32/GAME.BIN 2>/dev/null | wc -l)"
-          cmp -l GAMEDUMP.BIN host32/GAME.BIN 2>/dev/null | head -80 || true
-
+          grep -qx 'status 0' dos-run/RESULT.TXT
+          grep -qx 'ended 1' dos-run/RESULT.TXT
       - name: Compare the player's first save with the host's, byte by byte
         run: |
           test -s dos-run/SAVE.BIN

@@ -1,17 +1,23 @@
-; PLAY.COM: the DOS player's loader (task 8). It switches to 32-bit protected mode through a DPMI host (CWSDPMI, loaded with
-; `CWSDPMI.EXE -p`; the host is swappable). It allocates 256 KB of DPMI memory and loads into it: RULES.BIN (the Amiga's rules,
-; linked at address 0, see dos/rules32), STORY.BIN and WORDS.BIN (the packed story, from dos-packstory). The rules run in that
-; memory: their code has a selector based there and their data too, so every address in the image is an offset from its base.
-; PLAY starts the game (rules_begin with seed 1, the same as the host's SAVE0.BIN) and writes its first save to SAVE.BIN.
+; PLAY.COM: the DOS player's loader. It switches to 32-bit protected mode through a DPMI host (CWSDPMI, loaded with
+; `CWSDPMI.EXE -p`; the host is swappable). It allocates 256 KB of DOS memory as the player's block and loads into it:
+;   PLAYER.BIN  the game (dos/player: the Amiga's rules plus the orders' runner), linked at address 0 (see PLAYER.INC)
+;   STORY.BIN, WORDS.BIN  the packed story (dos/packstory, as the Amiga packs it)
+;   ORDERS.TXT  the walkthrough's orders (dos/packstory, from story/first/walkthrough.txt)
+; The offsets are the ones dos/player/src/lib.rs has. The loader fills the mailbox (MAIL), far-calls the player through
+; rules_far, and then writes SAVE.BIN (the first save) and RESULT.TXT (status, steps, checks, room, ended; the line that failed).
+; The player's code and data have selectors based at the block, so every address in the image is an offset from the block.
 ;
-; The DOS file calls are made in real mode through DPMI 0301h: the real-mode routine rm_int21 is one INT 21h and a far return,
-; and the registers for each call are set in the call structure rm_call, which is in this image.
+; The DOS file calls are made in real mode through DPMI 0301h: rm_int21 is one INT 21h and a far return, and the registers for
+; each call are set in the call structure rm_call, which is in this image.
 ;
-; STAGE.TXT: each step writes its letter there (the last one written is where the program stopped). R 32-bit code, A block
-; allocation failed, L a file did not load, B begin, S save written, D done, W SAVE.BIN could not be written, P the rules panicked (PANIC.BIN has the line), X an exception in the rules (FAULT.BIN), F 16-bit code failed.
+; STAGE.TXT: each step writes its letter there (the last one written is where the program stopped). R 32-bit code, K block
+; allocated, J selectors set, 1 PLAYER.BIN loaded, 2 STORY.BIN, 3 WORDS.BIN, 4 ORDERS.TXT, 5 mailbox filled, B the player runs,
+; V the player returned, P the player panicked (PANIC.BIN has the line), X an exception (FAULT.BIN), O stack overflow,
+; S SAVE.BIN written, T RESULT.TXT written, D done (the exit code is the status), W a file could not be written, A block
+; allocation failed, L a file did not load, F 16-bit code failed.
 ;
-;   build:   nasm -f bin -i dos/lib/ -i <folder with RULES.INC> dos/play/play.asm -o PLAY.COM
-;   run:     CWSDPMI.EXE -p -s-, then PLAY.COM, in a folder with RULES.BIN, STORY.BIN and WORDS.BIN
+;   build:   nasm -f bin -l PLAY.LST -i dos/lib/ -i <folder with PLAYER.INC> dos/play/play.asm -o PLAY.COM
+;   run:     CWSDPMI.EXE -p -s-, then PLAY.COM, in a folder with PLAYER.BIN, STORY.BIN, WORDS.BIN and ORDERS.TXT
 
 %macro SETDESC 5
         mov bx, [%1]
@@ -31,28 +37,44 @@
         int 0x31
 %endmacro
 
-; Calls a routine of the rules: the rules' data selector is loaded into DS for the call (the rules address their data through
-; DS), and our own data selector is loaded back after it. ES must be our data selector, the far pointer is [es:fp].
-%macro RCALL 3                  ; RCALL far pointer, argument buffer, dwords: the rules' stack is in the block
+; Loads a file into the block: the handle, the offset in the block, the most bytes, the length variable, the stage letter.
+%macro LOADF 5
+        mov ax, [%1]
+        mov [ld_handle], ax
+        mov dword [ld_dest], %2
+        mov dword [ld_max], %3
+        call load
+        cmp byte [ld_bad], 0
+        jne pm_load_fail
+        cmp dword [ld_len], 0
+        je pm_load_fail
+        mov eax, [ld_len]
+        mov [%4], eax
+        mov al, %5
+        call mark
+%endmacro
+
+; Calls the player through a far pointer: the player's stack is in the block, its data selector is DS and SS, and ES too.
+; ES must be our data selector on entry and is on exit; the far pointer is [cs:%1]. Arguments: none for the player (count 0).
+%macro RCALL 3                  ; RCALL far pointer, argument buffer, dwords: the player's stack is in the block
         pushfd
-        cli                             ; no interrupt while SS and ESP are the rules' stack
+        cli                             ; no interrupt while SS and ESP are the player's stack
         mov [saved_esp], esp
         mov word [saved_ss], ss
-        mov [fault_esp], esp            ; an exception in the call returns to the player's stack (recover)
+        mov [fault_esp], esp            ; an exception in the call returns to the loader's stack (recover)
         mov word [fault_ss], ss
         mov ax, [sel_blk]
         mov ss, ax
         mov esp, STACK_TOP
 %assign k (%3)-1
 %rep %3
-        push dword [%2 + 4*k]           ; the arguments, the first at the lowest address, as the stubs expect
+        push dword [%2 + 4*k]           ; the arguments, the first at the lowest address
 %assign k k-1
 %endrep
-        mov ax, [sel_blk]               ; DS, SS and ES share the block: rep movs/stos in the rules write through ES
+        mov ax, [sel_blk]               ; DS, SS and ES share the block
         mov ds, ax
         mov es, ax
-        call far [cs:%1]                ; the far pointer is in the player's image, read through CS
-        mov [cs:ret_eax], eax           ; the rules' return value (rules_save's length): the restore below uses AX
+        call far [cs:%1]                ; the far pointer is in the loader's image, read through CS
         mov ax, [cs:sel_data]
         mov ds, ax
         mov es, ax
@@ -60,29 +82,36 @@
         mov ss, ax
         mov esp, [cs:saved_esp]
         popfd
-        mov ax, [sel_blk]               ; the canary below the rules' stack must be intact
+        mov ax, [sel_blk]               ; the canary below the player's stack must be intact
         mov es, ax
         cmp dword [es:STACK_CANARY], CANARY
         mov ax, [sel_data]
         mov es, ax
         jne stack_overflow
-        mov eax, [cs:ret_eax]           ; back in EAX, after the last AX use
 %endmacro
 
-; Layout of the block (offsets from its base, which is the base of the rules' image).
-BLK_SIZE  equ 0x40000                   ; 256 KB
-STACK_TOP equ 0x3FFF0                  ; the rules' stack: the top of the block, growing down
-STACK_CANARY equ 0x37FFC               ; under the stack's room: an overflow writes here first
-CANARY equ 0x5EC7A9
-WORDS_MAX equ 0x7F00                   ; the words end below the canary
-GAME_SIZE equ 0x96C                     ; rules_game_size(): 2412 bytes (the rules' RULES.MAP shows it returns this)
-GAME_OFF  equ 0x10000                  ; the game's state: rules_game_size() bytes, at most 0x2000
-SAVE_OFF  equ 0x12000                   ; the save: at most SAVED = 4096 bytes
-STORY_OFF equ 0x20000                   ; the packed story: at most 0x10000 bytes
-WORDS_OFF equ 0x30000                   ; the packed words: at most 0x10000 bytes
-SEED_LO   equ 1                         ; the chance seed; the host writes SAVE0.BIN with the same
+; Layout of the block, as offsets from its base. dos/player/src/lib.rs has the same numbers.
+BLK_SIZE     equ 0x40000                ; 256 KB
+PLAYER_OFF   equ 0x00000                ; the player's image, at most PLAYER_MAX bytes: its code, data and bss
+PLAYER_MAX   equ 0x1E000
+GAME_OFF     equ 0x1E000                ; the game's state (the player's Game): at most 0x1000 bytes
+SAVE_OFF     equ 0x1F000                ; the first save: at most SAVE_MAX bytes
+SAVE_MAX     equ 0x1000
+MAIL_OFF     equ 0x20000                ; the mailbox: 14 dwords (see dos/player/src/lib.rs, Mail)
+RESULT_OFF   equ 0x20100                ; the result text: at most RESULT_MAX bytes
+RESULT_MAX   equ 0xE00
+ORDERS_OFF   equ 0x21000                ; the walkthrough's orders: at most ORDERS_MAX bytes
+ORDERS_MAX   equ 0x6000
+STORY_OFF    equ 0x28000                ; the packed story: at most STORY_MAX bytes
+STORY_MAX    equ 0x8000
+WORDS_OFF    equ 0x30000                ; the packed words: at most WORDS_MAX bytes, below the canary
+WORDS_MAX    equ 0x7F00
+STACK_CANARY equ 0x37FFC                ; under the player's stack's room: an overflow writes here first
+CANARY       equ 0x5EC7A9
+STACK_TOP    equ 0x3FFF0                ; the player's stack: the top of the block, growing down
+SEED_LO      equ 1                      ; the chance seed; the host writes SAVE0.BIN with the same
 
-        %include "RULES.INC"            ; rules_far_*: far entry stubs, the offsets in RULES.BIN
+        %include "PLAYER.INC"           ; rules_far, rules_panic, rules_line, rules_esp: the offsets in PLAYER.BIN
 
         bits 16
         org 0x100
@@ -121,18 +150,18 @@ start:
         jc nohost
         mov es, ax                      ; the host's data block is in ES for the switch
 .no_data:
-        ; the block for the rules: 256 KB of DOS memory (4000h paragraphs), so its linear address is its segment times 16
+        ; the block for the player: 256 KB of DOS memory, so its linear address is its segment times 16
         mov bx, BLK_SIZE >> 4
         mov ah, 0x48
         int 0x21
         jc block_fail
         mov [blk_seg], ax
-        ; the three files, opened in real mode: their handles stay valid for the calls through 0301h
+        ; the four files, opened in real mode: their handles stay valid for the reads through 0301h
         mov ax, 0x3D00
-        mov dx, name_rules
+        mov dx, name_player
         int 0x21
         jc open_fail
-        mov [h_rules], ax
+        mov [h_player], ax
         mov ax, 0x3D00
         mov dx, name_story
         int 0x21
@@ -143,6 +172,11 @@ start:
         int 0x21
         jc open_fail
         mov [h_words], ax
+        mov ax, 0x3D00
+        mov dx, name_orders
+        int 0x21
+        jc open_fail
+        mov [h_orders], ax
 
         ; AX = 1: a 32-bit client (CWSDPMI refuses AX = 0 with "16-bit DPMI unsupported.", and its client code stays 16-bit)
         mov ax, 1
@@ -185,7 +219,7 @@ pm16:
         SETDESC sel_code, lin_base+2, lin_base, 0xFA, 0xC0 ; code, 32-bit, at the segment's base
         SETDESC sel_data, lin_base+2, lin_base, 0xF2, 0xC0 ; data, 32-bit, at the segment's base
         SETDESC sel_blk, zero, zero, 0xF2, 0xC0            ; the block's data: its base is set in 32-bit code
-        SETDESC sel_rcode, zero, zero, 0xFA, 0xC0          ; the rules' code: the same base
+        SETDESC sel_rcode, zero, zero, 0xFA, 0xC0          ; the player's code: the same base
         mov ax, [sel_code]
         mov [pm_ptr+4], ax
         o32 jmp far [pm_ptr]            ; into the 32-bit code below
@@ -212,7 +246,7 @@ pm32_entry:
         mov al, 'R'
         call mark
 
-        ; the block: BX:CX = its size, BX:CX back = its linear address
+        ; the block: its linear address is the segment times 16
         movzx eax, word [blk_seg]
         shl eax, 4
         mov [blk_lin], eax
@@ -227,94 +261,52 @@ pm32_entry:
         mov bx, [sel_blk]
         mov ax, 0x0007
         int 0x31
-        jc .alloc_fail
+        jc pm_alloc_fail
         mov ecx, [blk_lin]
         shr ecx, 16
         mov edx, [blk_lin]
         mov bx, [sel_rcode]
         mov ax, 0x0007
         int 0x31
-        jc .alloc_fail
+        jc pm_alloc_fail
         mov al, 'J'                     ; the selectors have the block's base
         call mark
 
-        ; the three files into the block
-        mov ax, [h_rules]
-        mov [ld_handle], ax
-        mov dword [ld_dest], 0
-        mov dword [ld_max], 0x10000
-        call load
-        cmp byte [ld_bad], 0
-        jne .load_fail
-        mov eax, [ld_len]
-        mov [rules_len], eax
-        mov al, '1'                     ; the rules are in the block
-        call mark
+        ; the four files into the block
+        LOADF h_player, PLAYER_OFF, PLAYER_MAX, player_len, '1'
+        LOADF h_story, STORY_OFF, STORY_MAX, story_len, '2'
+        LOADF h_words, WORDS_OFF, WORDS_MAX, words_len, '3'
+        LOADF h_orders, ORDERS_OFF, ORDERS_MAX, orders_len, '4'
 
-        mov ax, [h_story]
-        mov [ld_handle], ax
-        mov dword [ld_dest], STORY_OFF
-        mov dword [ld_max], 0x10000
-        call load
-        cmp byte [ld_bad], 0
-        jne .load_fail
-        mov eax, [ld_len]
-        mov [story_len], eax
-        mov al, '2'
-        call mark
-
-        mov ax, [h_words]
-        mov [ld_handle], ax
-        mov dword [ld_dest], WORDS_OFF
-        mov dword [ld_max], 0x10000
-        call load
-        cmp byte [ld_bad], 0
-        jne .load_fail
-        mov eax, [ld_len]
-        mov [words_len], eax
-        cmp dword [story_len], 0
-        je .load_fail
-
-        ; the rules' stack is in the block from STACK_TOP down to STACK_CANARY: the words must end below the canary
-        cmp dword [words_len], WORDS_MAX
-        ja .load_fail
+        ; the mailbox (dos/player/src/lib.rs, Mail): the story, the words and the orders, the seed; the player writes the rest
         mov ax, [sel_blk]
         mov es, ax
-        mov dword [es:STACK_CANARY], CANARY
+        mov dword [es:STACK_CANARY], CANARY ; the player's stack: the words end below this
+        mov dword [es:MAIL_OFF+0], STORY_OFF
+        mov eax, [story_len]
+        mov [es:MAIL_OFF+4], eax
+        mov dword [es:MAIL_OFF+8], WORDS_OFF
+        mov eax, [words_len]
+        mov [es:MAIL_OFF+12], eax
+        mov dword [es:MAIL_OFF+16], ORDERS_OFF
+        mov eax, [orders_len]
+        mov [es:MAIL_OFF+20], eax
+        mov dword [es:MAIL_OFF+24], SEED_LO
+        mov dword [es:MAIL_OFF+28], 0
+        mov dword [es:MAIL_OFF+32], 0   ; save_len, result_len, status: written by the player
+        mov dword [es:MAIL_OFF+36], 0
+        mov dword [es:MAIL_OFF+40], 0
         mov ax, [sel_data]
         mov es, ax
-        ; the far pointers to the rules' routines: the rules' code selector
+        mov al, '5'
+        call mark
+
+        ; the far pointer to the player's entry (rules_far) with the code selector based at the block
         mov ax, [sel_rcode]
-        mov [fp_init+4], ax
-        mov [fp_begin+4], ax
-        mov [fp_save+4], ax
-        mov ax, [sel_data]
-        mov es, ax
+        mov [fp_player+4], ax
 
-        mov al, '3'                     ; diagnosis: the three files are in the block
-        call mark
-        ; diagnosis: the rules image as loaded, before rules_init (RULESCHK.BIN)
-        mov dword [dmp_name], name_ruleschk
-        mov dword [dmp_off], 0
-        mov eax, [rules_len]
-        mov [dmp_len], eax
-        call dump_block
-        mov dword [init_args], GAME_OFF ; rules_init(game)
-        RCALL fp_init, init_args, 1
-        mov al, '4'                     ; diagnosis: rules_init returned
-        call mark
-        ; diagnosis: after rules_init, the game area (GAMEINIT.BIN) and the image (RULESINIT.BIN)
-        mov dword [dmp_name], name_gameinit
-        mov dword [dmp_off], GAME_OFF
-        mov dword [dmp_len], GAME_SIZE
-        call dump_block
-        mov dword [dmp_name], name_rulesinit
-        mov dword [dmp_off], 0
-        mov eax, [rules_len]
-        mov [dmp_len], eax
-        call dump_block
-
-        mov bx, 0x00                    ; the exceptions the rules could raise are recorded (FAULT.BIN), not fatal
+        ; the exceptions the player could raise are recorded (FAULT.BIN), not fatal
+        mov bx, 0x00
         mov edx, exc_00
         call set_exc
         mov bx, 0x06
@@ -341,120 +333,70 @@ pm32_entry:
         mov bx, 0x11
         mov edx, exc_11
         call set_exc
-        mov eax, [story_len]            ; rules_begin(game, story, story_len, words, words_len, seed): args_buf, seed low first
-        mov [args_buf+8], eax
-        mov eax, [words_len]
-        mov [args_buf+16], eax
-        RCALL fp_begin, args_buf, 7
-        mov ax, [sel_blk]               ; did the rules panic? Their flag is in the block
-        mov es, ax
-        cmp byte [es:rules_panic], 0x50
-        mov ax, [sel_data]
-        mov es, ax
-        je .begin_panic
-        mov al, 'B'
-        call mark
-        ; diagnosis: what the rules got and what they made, for the host comparison (GAME.BIN, dos-run32). Not a fix.
-        mov dword [dmp_name], name_gamedump
-        mov dword [dmp_off], GAME_OFF
-        mov dword [dmp_len], GAME_SIZE
-        call dump_block
-        mov dword [dmp_name], name_storychk
-        mov dword [dmp_off], STORY_OFF
-        mov eax, [story_len]
-        mov [dmp_len], eax
-        call dump_block
-        mov dword [dmp_name], name_wordschk
-        mov dword [dmp_off], WORDS_OFF
-        mov eax, [words_len]
-        mov [dmp_len], eax
-        call dump_block
-        mov eax, [story_len]
-        mov [args_buf+8], eax
-        mov eax, [words_len]
-        mov [args_buf+16], eax
-        mov dword [wf_name], name_args
-        mov dword [wf_buf], args_buf
-        mov dword [wf_len], 28
-        call write_file
 
-        mov dword [save_args], GAME_OFF ; rules_save(game, save, SAVED): the number of bytes written
-        mov dword [save_args+4], SAVE_OFF
-        mov dword [save_args+8], 4096
-        RCALL fp_save, save_args, 3
+        mov al, 'B'                     ; the player runs: the orders, then the result
+        call mark
+        RCALL fp_player, no_args, 0
+        mov al, 'V'                     ; the player returned
+        call mark
+
+        ; the player's report, from the mailbox; a panic is seen in its flag (rules_panic, 0x50)
+        mov ax, [sel_blk]
+        mov es, ax
+        cmp dword [es:rules_panic], 0x50
+        mov eax, [es:MAIL_OFF+32]
         mov [save_len], eax
-        mov al, 'V'                     ; the save call returned; a panic in it is reported as P
-        call mark
-        mov ax, [sel_blk]
-        mov es, ax
-        cmp byte [es:rules_panic], 0x50
+        mov eax, [es:MAIL_OFF+36]
+        mov [result_len], eax
+        mov eax, [es:MAIL_OFF+40]
+        mov [mail_status], eax
         mov ax, [sel_data]
         mov es, ax
-        je .begin_panic
-        mov eax, [save_len]
-        cmp eax, 4800                   ; one chunk, as for the file below
-        ja .load_fail
+        je pm_panic
 
-        ; the save, from the block to the chunk buffer, then to SAVE.BIN
-        mov al, 'q'                     ; diagnosis: the copy is about to start
-        call mark
-        mov ecx, [save_len]             ; read it while DS is still the data selector (it is a variable)
-        mov ax, [sel_blk]
-        mov ds, ax
-        mov esi, SAVE_OFF
-        mov edi, chunk_buf
-.savecopy:                       ; a byte loop, not rep movsb: the save is copied to chunk_buf for SAVE.BIN
-        test ecx, ecx
-        jz .savecopied
-        mov al, [ds:esi]
-        mov [es:edi], al
-        inc esi
-        inc edi
-        dec ecx
-        jmp .savecopy
-.savecopied:
-        mov ax, [cs:sel_data]           ; DS is still the block here: read the selector through CS, not DS
-        mov ds, ax
-        mov al, 'r'                     ; diagnosis: the copy loop has finished
-        call mark
-        mov al, 'C'                     ; the save is in chunk_buf
-        call mark
-
-        mov eax, 0x3C00                 ; create SAVE.BIN
-        xor ecx, ecx
-        mov edx, name_save
-        call dos21
-        cmp byte [cf_flag], 0
-        jne .save_fail
-        movzx ebx, ax
-        mov al, 'F'                     ; SAVE.BIN is created (the handle is in EBX)
-        call mark
-        mov eax, 0x4000                 ; write the save
-        mov ecx, [save_len]
-        mov edx, chunk_buf
-        call dos21
-        cmp byte [cf_flag], 0
-        jne .save_fail
-        mov [diag_buf], eax             ; diagnosis: the bytes the write reported, and the save length, in DIAG.BIN
+        ; SAVE.BIN: the first save, if it was made
+        cmp dword [save_len], SAVE_MAX
+        ja pm_write_fail
+        cmp dword [save_len], 0
+        je .nosave
+        mov dword [dmp_name], name_save
+        mov dword [dmp_off], SAVE_OFF
         mov eax, [save_len]
-        mov [diag_buf+4], eax
-        call diag_save
-        mov eax, 0x3E00                 ; close it
-        call dos21
+        mov [dmp_len], eax
+        call write_block
+        cmp byte [cf_flag], 0
+        jne pm_write_fail
         mov al, 'S'
         call mark
+.nosave:
+        ; RESULT.TXT: the orders' result text, if there is one
+        cmp dword [result_len], RESULT_MAX
+        ja pm_write_fail
+        cmp dword [result_len], 0
+        je .noresult
+        mov dword [dmp_name], name_result
+        mov dword [dmp_off], RESULT_OFF
+        mov eax, [result_len]
+        mov [dmp_len], eax
+        call write_block
+        cmp byte [cf_flag], 0
+        jne pm_write_fail
+        mov al, 'T'
+        call mark
+.noresult:
         mov al, 'D'
         call mark
-        mov ax, 0x4C00
+        mov al, [mail_status]           ; the exit code: the player's status (0 the game ended)
+        mov ah, 0x4C
         int 0x21
 
-.begin_panic:
+pm_panic:
         mov al, 'P'
         call mark
         mov ax, [sel_blk]               ; the line of the panic, for PANIC.BIN
         mov es, ax
         mov eax, [es:rules_line]
-        mov [panic_line], eax
+        mov [panic_line], eax           ; stored before ES and AX change (DS is the loader's data)
         mov ax, [sel_data]
         mov es, ax
         mov eax, 0x3C00                 ; create PANIC.BIN
@@ -471,19 +413,19 @@ pm32_entry:
         mov ax, 0x4C05
         int 0x21
 
-.alloc_fail:
+pm_alloc_fail:
         mov al, 'A'
         call mark
         mov ax, 0x4C02
         int 0x21
 
-.load_fail:
+pm_load_fail:
         mov al, 'L'
         call mark
         mov ax, 0x4C02
         int 0x21
 
-.save_fail:
+pm_write_fail:
         mov al, 'W'
         call mark
         mov ax, 0x4C02
@@ -516,7 +458,7 @@ exc_10: push dword 0x10
 exc_11: push dword 0x11
         jmp fault_common
 
-; Records the fault in the variables below, then returns to recover on the player's own stack.
+; Records the fault in the variables below, then returns to recover on the loader's own stack.
 fault_common:
         mov ax, [cs:sel_data]           ; the interrupted DS may be the block's: the variables are in sel_data
         mov ds, ax
@@ -550,19 +492,26 @@ recover:
         mov ax, [cs:fault_ss]
         mov ss, ax
         mov esp, [fault_esp]
-        mov al, 'X'                     ; an exception in the rules: FAULT.BIN has the vector, error code, EIP and CS
+        mov al, 'X'                     ; an exception in the player: FAULT.BIN has the vector, error code, EIP and CS
         call mark
         mov eax, 0x3C00                 ; create FAULT.BIN
         xor ecx, ecx
         mov edx, name_fault
         call dos21
         movzx ebx, ax
-        mov eax, 0x4000                 ; write the four dwords
+        mov eax, 0x4000                 ; write the eight dwords
         mov ecx, 32
         mov edx, fault_vec
         call dos21
         mov eax, 0x3E00
         call dos21
+        mov ax, 0x4C06
+        int 0x21
+
+; stack_overflow: the player's stack reached the canary. Stops here: the run is not trusted after this.
+stack_overflow:
+        mov al, 'O'
+        call mark
         mov ax, 0x4C06
         int 0x21
 
@@ -590,20 +539,11 @@ dos21:
         pop es
         ret
 
-; stack_overflow: the rules' stack reached the canary. Stops here: the run is not trusted after this.
-stack_overflow:
-        mov al, 'O'
-        call mark
-        mov ax, 0x4C06
-        int 0x21
-
 ; load: reads the rest of a file into the block. In: ld_handle (the file), ld_dest (the offset in the block), ld_max (most bytes).
 ; Out: ld_len = the bytes read, ld_bad = 1 if the file did not fit or a read failed.
 load:
         mov dword [ld_len], 0
         mov byte [ld_bad], 0
-        mov al, 'a'                     ; diagnosis: the stage letter says how far the load got
-        call mark
 .again:
         mov eax, 0x3F00                 ; read up to one chunk into the chunk buffer
         movzx ebx, word [ld_handle]
@@ -619,8 +559,6 @@ load:
         add eax, [ld_len]
         cmp eax, [ld_max]
         ja .bad
-        mov al, 'b'                     ; diagnosis: a chunk was read
-        call mark
         mov eax, [ld_dest]              ; the chunk to the block, at dest + len
         add eax, [ld_len]
         mov edi, eax
@@ -641,7 +579,7 @@ load:
 
 ; mark: writes the letter in AL to STAGE.TXT (a new file each time, so the last letter is the last step)
 mark:
-        push ebx                        ; the caller may hold a handle in EBX (SAVE.BIN's): it must come back unchanged
+        push ebx                        ; the caller may hold a handle in EBX: it must come back unchanged
         mov [mark_char], al
         mov eax, 0x3C00
         xor ecx, ecx
@@ -657,39 +595,26 @@ mark:
         pop ebx
         ret
 
-; write_file: writes wf_len bytes from the image at wf_buf to the file wf_name. Diagnosis only; EBX is kept.
-write_file:
+; write_block: writes dmp_len bytes from the block, at dmp_off, to the new file dmp_name, through chunk_buf. Out: cf_flag = 1 if
+; the file could not be made or written. EBX is kept.
+write_block:
         push ebx
-        mov eax, 0x3C00
-        xor ecx, ecx
-        mov edx, [wf_name]
-        call dos21
-        movzx ebx, ax
-        mov eax, 0x4000
-        mov ecx, [wf_len]
-        mov edx, [wf_buf]
-        call dos21
-        mov eax, 0x3E00
-        call dos21
-        pop ebx
-        ret
-
-; dump_block: writes dmp_len bytes from the block, at dmp_off, to the file dmp_name, through chunk_buf. Diagnosis only.
-dump_block:
-        push ebx
+        mov byte [wb_err], 0
         mov eax, 0x3C00
         xor ecx, ecx
         mov edx, [dmp_name]
         call dos21
+        cmp byte [cf_flag], 0
+        jne .failed
         movzx ebx, ax
-.dchunk:
+.chunk:
         mov ecx, [dmp_len]
         test ecx, ecx
-        jz .dclose
+        jz .close
         cmp ecx, 4800
-        jbe .dn
+        jbe .n
         mov ecx, 4800
-.dn:
+.n:
         mov [dmp_n], ecx
         mov esi, [dmp_off]              ; every variable is read before DS or ES changes
         mov edi, chunk_buf
@@ -704,30 +629,25 @@ dump_block:
         mov ecx, [dmp_n]
         mov edx, chunk_buf
         call dos21
+        cmp byte [cf_flag], 0
+        jne .write_failed
         mov eax, [dmp_n]
         add [dmp_off], eax
         sub [dmp_len], eax
-        jmp .dchunk
-.dclose:
+        jmp .chunk
+.write_failed:
+        mov byte [wb_err], 1
+.close:
         mov eax, 0x3E00
         call dos21
+        mov al, [wb_err]
+        mov [cf_flag], al
         pop ebx
         ret
-
-; diag_save: writes diag_buf (8 bytes) to DIAG.BIN. Diagnosis only; EBX (the SAVE.BIN handle) is kept.
-diag_save:
-        push ebx
-        mov eax, 0x3C00
-        xor ecx, ecx
-        mov edx, name_diag
-        call dos21
-        movzx ebx, ax
-        mov eax, 0x4000
-        mov ecx, 8
-        mov edx, diag_buf
-        call dos21
-        mov eax, 0x3E00
-        call dos21
+.failed:
+        mov byte [wb_err], 1
+        mov al, [wb_err]
+        mov [cf_flag], al
         pop ebx
         ret
 
@@ -748,15 +668,12 @@ blk_lin:    dd 0
 blk_seg:    dw 0
 pm_ptr:     dd pm32_entry
             dw 0
-fp_init:    dd rules_far_init
+fp_player:  dd rules_far
             dw 0
-fp_begin:   dd rules_far_begin
-            dw 0
-fp_save:    dd rules_far_save
-            dw 0
-h_rules:    dw 0
+h_player:   dw 0
 h_story:    dw 0
 h_words:    dw 0
+h_orders:   dw 0
 ld_handle:  dw 0
 ld_dest:    dd 0
 ld_max:     dd 0
@@ -764,55 +681,46 @@ ld_len:     dd 0
 ld_chunk:   dd 0
 ld_bad:     db 0
 cf_flag:    db 0
-rules_len:  dd 0
+wb_err:     db 0
+mark_char:  db '?'
+player_len: dd 0
 story_len:  dd 0
 words_len:  dd 0
+orders_len: dd 0
 save_len:   dd 0
-mark_char:  db '?'
-msg_nohost: db 'No DPMI host: load CWSDPMI first (CWSDPMI.EXE -p)', 13, 10, '$'
-msg_open:   db 'Could not open RULES.BIN, STORY.BIN or WORDS.BIN', 13, 10, '$'
-msg_block:  db 'No 256 KB of DOS memory for the rules: free some memory', 13, 10, '$'
-msg_pm:     db 'DPMI failed in protected mode', 13, 10, '$'
-name_rules: db 'RULES.BIN', 0
-name_story: db 'STORY.BIN', 0
-name_words: db 'WORDS.BIN', 0
-name_save:  db 'SAVE.BIN', 0
-name_panic: db 'PANIC.BIN', 0
-panic_line: dd 0
-name_fault: db 'FAULT.BIN', 0
-fault_esp: dd 0
-fault_ss:  dw 0
-saved_esp: dd 0                 ; the player's stack, across an RCALL
-ret_eax:   dd 0                 ; the rules' EAX, across the restore
-saved_ss:  dw 0
-init_args: dd 0
-save_args: dd 0, 0, 0
-fault_vec: dd 0
-fault_err: dd 0
-fault_eip: dd 0
-fault_cs:  dd 0
-fault_f4:  dd 0
-fault_f5:  dd 0
-fault_f6:  dd 0
-fault_f7:  dd 0
-name_stage: db 'STAGE.TXT', 0
-name_diag:  db 'DIAG.BIN', 0
-diag_buf:   dd 0, 0
-dmp_name:   dd 0                        ; dump_block and write_file: their arguments
+result_len: dd 0
+mail_status: dd 0
+saved_esp:  dd 0                        ; the loader's stack, across the player's call
+saved_ss:   dw 0
+fault_esp:  dd 0
+fault_ss:   dw 0
+no_args:    dd 0
+dmp_name:   dd 0                        ; write_block's arguments
 dmp_off:    dd 0
 dmp_len:    dd 0
 dmp_n:      dd 0
-wf_name:    dd 0
-wf_buf:     dd 0
-wf_len:     dd 0
-name_gamedump: db 'GAMEDUMP.BIN', 0
-name_storychk: db 'STORYCHK.BIN', 0
-name_wordschk: db 'WORDSCHK.BIN', 0
-name_ruleschk: db 'RULESCHK.BIN', 0
-name_gameinit: db 'GAMEINIT.BIN', 0
-name_rulesinit: db 'RULEINIT.BIN', 0
-name_args:  db 'ARGS.BIN', 0
-args_buf:   dd GAME_OFF, STORY_OFF, 0, WORDS_OFF, 0, SEED_LO, 0   ; rules_begin's arguments: story_len and words_len are filled in
+panic_line: dd 0
+fault_vec:  dd 0
+fault_err:  dd 0
+fault_eip:  dd 0
+fault_cs:   dd 0
+fault_f4:   dd 0
+fault_f5:   dd 0
+fault_f6:   dd 0
+fault_f7:   dd 0
+msg_nohost: db 'No DPMI host: load CWSDPMI first (CWSDPMI.EXE -p)', 13, 10, '$'
+msg_open:   db 'Could not open PLAYER.BIN, STORY.BIN, WORDS.BIN or ORDERS.TXT', 13, 10, '$'
+msg_block:  db 'No 256 KB of DOS memory for the game: free some memory', 13, 10, '$'
+msg_pm:     db 'DPMI failed in protected mode', 13, 10, '$'
+name_player: db 'PLAYER.BIN', 0
+name_story: db 'STORY.BIN', 0
+name_words: db 'WORDS.BIN', 0
+name_orders: db 'ORDERS.TXT', 0
+name_save:  db 'SAVE.BIN', 0
+name_result: db 'RESULT.TXT', 0
+name_panic: db 'PANIC.BIN', 0
+name_fault: db 'FAULT.BIN', 0
+name_stage: db 'STAGE.TXT', 0
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
 rm_call:    times 50 db 0
 chunk_buf:  times 4800 db 0
