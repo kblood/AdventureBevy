@@ -71,7 +71,7 @@ shot 16-square-star-on-tree
 use switch
 wait 2
 shot 17-square-lit-tree
-wait 4
+wait 12
 shot 18-square-gran-blinks
 wait 6
 shot 19-the-end
