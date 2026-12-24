@@ -125,8 +125,9 @@ jobs:
         run: |
           # CWSDPMI refuses a CPU below a 386, and DOSBox's default CPU type is not fixed: set a 386 with XMS
           printf '[cpu]\ncore=normal\ncputype=386\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
-          # RUN.BAT: CWSDPMI resident (-p; the doc: -s- turns swapping off and must be last), its messages and exit level to files
-          printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s- > CWSDPMI.TXT\r\nECHO LEVEL %%ERRORLEVEL%% > LEVEL.TXT\r\nSTART.COM > START.TXT\r\n' > dos-run/RUN.BAT
+          # RUN.BAT: CWSDPMI resident (-p; the doc: -s- turns swapping off and must be last), then START.COM on the screen (no redirects:
+          # with them the batch did not finish in DOSBox, see docs/work/DOS.md task 7)
+          printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nSTART.COM\r\nECHO START.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
           cat dos-run/RUN.BAT
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 180 dosbox -conf dos-host/dosbox.conf -exit \
             -c "mount c $GITHUB_WORKSPACE/dos-run" -c "c:" -c "RUN.BAT" -c "exit"
