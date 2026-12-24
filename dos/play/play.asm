@@ -8,7 +8,7 @@
 ; and the registers for each call are set in the call structure rm_call, which is in this image.
 ;
 ; STAGE.TXT: each step writes its letter there (the last one written is where the program stopped). R 32-bit code, A block
-; allocation failed, L a file did not load, B begin, S save written, D done, W SAVE.BIN could not be written, F 16-bit code failed.
+; allocation failed, L a file did not load, B begin, S save written, D done, W SAVE.BIN could not be written, P the rules panicked (PANIC.BIN has the line), F 16-bit code failed.
 ;
 ;   build:   nasm -f bin -i dos/lib/ -i <folder with RULES.INC> dos/play/play.asm -o PLAY.COM
 ;   run:     CWSDPMI.EXE -p -s-, then PLAY.COM, in a folder with RULES.BIN, STORY.BIN and WORDS.BIN
@@ -268,6 +268,12 @@ pm32_entry:
         push dword GAME_OFF
         RCALL fp_begin
         add esp, 28
+        mov ax, [sel_blk]               ; did the rules panic? Their flag is in the block
+        mov es, ax
+        cmp byte [es:rules_panic], 0x50
+        mov ax, [sel_data]
+        mov es, ax
+        je .begin_panic
         mov al, 'B'
         call mark
 
@@ -310,6 +316,29 @@ pm32_entry:
         mov al, 'D'
         call mark
         mov ax, 0x4C00
+        int 0x21
+
+.begin_panic:
+        mov al, 'P'
+        call mark
+        mov ax, [sel_blk]               ; the line of the panic, for PANIC.BIN
+        mov es, ax
+        mov eax, [es:rules_line]
+        mov [panic_line], eax
+        mov ax, [sel_data]
+        mov es, ax
+        mov eax, 0x3C00                 ; create PANIC.BIN
+        xor ecx, ecx
+        mov edx, name_panic
+        call dos21
+        movzx ebx, ax
+        mov eax, 0x4000                 ; write the line: 4 bytes
+        mov ecx, 4
+        mov edx, panic_line
+        call dos21
+        mov eax, 0x3E00
+        call dos21
+        mov ax, 0x4C05
         int 0x21
 
 .alloc_fail:
@@ -458,6 +487,8 @@ name_rules: db 'RULES.BIN', 0
 name_story: db 'STORY.BIN', 0
 name_words: db 'WORDS.BIN', 0
 name_save:  db 'SAVE.BIN', 0
+name_panic: db 'PANIC.BIN', 0
+panic_line: dd 0
 name_stage: db 'STAGE.TXT', 0
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
 rm_call:    times 50 db 0

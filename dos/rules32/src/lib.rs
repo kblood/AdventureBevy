@@ -6,9 +6,28 @@
 use ami_contract::story::{Story, Words};
 use ami_rules::Game;
 
+/// For the player: `rules_panic` is 0x50 once a panic has happened, and `rules_line` is the line it was on. Both start
+/// nonzero so that they are in the flat image. `rules_esp` is the stack pointer at the entry of the last far stub.
+#[unsafe(no_mangle)]
+pub static mut rules_panic: u32 = 0x11;
+#[unsafe(no_mangle)]
+pub static mut rules_line: u32 = 0x11;
+#[unsafe(no_mangle)]
+pub static mut rules_esp: u32 = 0x11;
+
+unsafe extern "C" {
+    /// Returns to the player from the last far stub, as if the call had returned (see the stubs below).
+    fn rules_unwind() -> !;
+}
+
+/// A panic does not hang: it records where it was and returns to the player, which records it too.
 #[panic_handler]
-fn on_panic(_: &core::panic::PanicInfo) -> ! {
-    loop {}
+fn on_panic(info: &core::panic::PanicInfo) -> ! {
+    unsafe {
+        core::ptr::write_volatile(&raw mut rules_line, info.location().map_or(0, |l| l.line()));
+        core::ptr::write_volatile(&raw mut rules_panic, 0x50);
+        rules_unwind()
+    }
 }
 
 // The C routines the rules call (no C runtime is linked). Volatile accesses keep the compiler from turning these loops back
@@ -129,24 +148,28 @@ pub unsafe extern "C" fn rules_save(g: *mut Game<'static>, out: *mut u8, cap: us
 core::arch::global_asm!(
     ".globl rules_far_init",
     "rules_far_init:",
+    "mov dword ptr [rules_esp], esp",
     "push dword ptr [esp + 8]",
     "call rules_init",
     "add esp, 4",
     "retf",
     ".globl rules_far_busy",
     "rules_far_busy:",
+    "mov dword ptr [rules_esp], esp",
     "push dword ptr [esp + 8]",
     "call rules_busy",
     "add esp, 4",
     "retf",
     ".globl rules_far_take_event",
     "rules_far_take_event:",
+    "mov dword ptr [rules_esp], esp",
     "push dword ptr [esp + 8]",
     "call rules_take_event",
     "add esp, 4",
     "retf",
     ".globl rules_far_save",
     "rules_far_save:",
+    "mov dword ptr [rules_esp], esp",
     "push dword ptr [esp + 16]",
     "push dword ptr [esp + 16]",
     "push dword ptr [esp + 16]",
@@ -155,6 +178,7 @@ core::arch::global_asm!(
     "retf",
     ".globl rules_far_begin",
     "rules_far_begin:",
+    "mov dword ptr [rules_esp], esp",
     "push dword ptr [esp + 32]",
     "push dword ptr [esp + 32]",
     "push dword ptr [esp + 32]",
@@ -164,5 +188,9 @@ core::arch::global_asm!(
     "push dword ptr [esp + 32]",
     "call rules_begin",
     "add esp, 28",
+    "retf",
+    ".globl rules_unwind",
+    "rules_unwind:",
+    "mov esp, dword ptr [rules_esp]",
     "retf",
 );
