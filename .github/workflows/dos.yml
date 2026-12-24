@@ -220,8 +220,8 @@ jobs:
           test "$(stat -c %s ../../dos-run/PLAYER.BIN)" -le 122880
       - name: Pack the story, its words, the first save the host expects, and the walkthrough's orders
         run: cd dos/packstory && cargo run --release -q -- ../../story/first ../../assets ../../dos-run ../../story/first/walkthrough.txt
-      - name: Install NASM, DOSBox, and the virtual screen with its screenshots
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox xvfb imagemagick
+      - name: Install NASM, DOSBox, the virtual screen with its screenshots, and xdotool (the live input)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox xvfb imagemagick xdotool
       - name: Assemble the loader
         # the listing (PLAY.LST) maps each offset to its source line, so a fault's EIP can be checked against a line
         run: nasm -f bin -l dos-run/PLAY.LST -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
@@ -284,6 +284,43 @@ jobs:
           test "$(sed -n 's/^checks //p' dos-click/RESULT.TXT)" = "$(sed -n 's/^checks //p' dos-run/RESULT.TXT)"
           cmp dos-click/SAVE.BIN dos-run/SAVE.BIN
           echo "clicks: $(sed -n 's/^steps //p' dos-click/RESULT.TXT) steps, $(sed -n 's/^checks //p' dos-click/RESULT.TXT) checks, the save equal"
+      - name: Play the live screen with real mouse clicks and a key (xdotool on Xvfb) in DOSBox
+        # Live play (task 10d, stage 2): with no ORDERS.TXT the loader waits for a mouse click or a key. xdotool sends real X events
+        # to DOSBox: the first three clicks of CLICKS.TXT, then Esc, which quits. RESULT must show the mouse found, steps given to
+        # the game, and no frame check failing. The keys and the mouse are not otherwise tested here.
+        run: |
+          rm -rf dos-live && mkdir dos-live && cp -r dos-run/. dos-live/
+          rm -f dos-live/ORDERS.TXT dos-live/SAVE.BIN dos-live/RESULT.TXT dos-live/STAGE.TXT dos-live/SCENE.BIN
+          Xvfb :98 -screen 0 1024x768x24 -nolisten tcp &
+          XVFB=$!
+          sleep 2
+          export DISPLAY=:98 SDL_AUDIODRIVER=dummy
+          timeout 150 dosbox -conf dos-host/dosbox.conf -c "mount c $GITHUB_WORKSPACE/dos-live" -c "c:" -c "RUN.BAT" &
+          DB=$!
+          WIN=$(timeout 60 xdotool search --sync --name DOSBox | head -1)
+          sleep 12
+          eval "$(xdotool getwindowgeometry --shell "$WIN")"
+          # a dot of the 320 x 240 screen is a part of the window (DOSBox scales the screen to it)
+          click_dot() {
+            px=$(( X + ($1 * WIDTH + WIDTH / 2) / 320 ))
+            py=$(( Y + ($2 * HEIGHT + HEIGHT / 2) / 240 ))
+            xdotool mousemove "$px" "$py" click 1
+            sleep 3
+          }
+          xdotool windowfocus --sync "$WIN" || true
+          while read -r _ x y; do click_dot "$x" "$y"; done < <(grep -m3 '^click ' dos-live/CLICKS.TXT)
+          xdotool key Escape
+          for i in $(seq 1 60); do test -s dos-live/STAGE.TXT && break; sleep 1; done
+          kill $DB 2>/dev/null || true
+          kill $XVFB 2>/dev/null || true
+          echo "--- live RESULT.TXT"; cat dos-live/RESULT.TXT || true
+          test "$(cat dos-live/STAGE.TXT)" = D
+          grep -qx 'status 0' dos-live/RESULT.TXT
+          grep -qx 'mouse 1' dos-live/RESULT.TXT
+          grep -qx 'copy bad 0' dos-live/RESULT.TXT
+          grep -qx 'vga bad 0' dos-live/RESULT.TXT
+          test "$(sed -n 's/^steps //p' dos-live/RESULT.TXT)" -ge 1
+          echo "live: $(sed -n 's/^steps //p' dos-live/RESULT.TXT) steps from the mouse and the key"
       - name: Check the shipped host, licence, credit and launch file, then take the host out of the folder
         # The host and its licence are not in the artifact (docs/work/DOS.md): they are removed after the check.
         run: |
