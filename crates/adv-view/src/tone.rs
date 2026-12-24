@@ -97,8 +97,12 @@ const BELL: [(f32, f32, f32); 7] =
 pub const PLUCK: [(f32, f32, f32); 4] = [(1.0, 1.0, 2.6), (2.0, 0.35, 4.5), (3.0, 0.14, 7.0), (4.02, 0.08, 10.0)];
 
 /// Everything [`music`] knows.
-pub const TUNES: [(&str, &str); 3] =
-    [("harbour", "a quiet night by the water"), ("home", "coming home, warm and slow"), ("lamp", "up in the lamp room")];
+pub const TUNES: [(&str, &str); 4] = [
+    ("harbour", "a quiet night by the water"),
+    ("home", "coming home, warm and slow"),
+    ("lamp", "up in the lamp room"),
+    ("square", "a small tune for the Christmas square, looping"),
+];
 
 /// Everything [`sound`] knows, and what a player hears in it.
 pub const SOUNDS: [(&str, &str); 13] = [
@@ -222,7 +226,7 @@ pub struct Piece {
     pub sea: f32,
 }
 
-pub const PIECES: [(&str, Piece); 3] = [
+pub const PIECES: [(&str, Piece); 4] = [
     (
         "harbour",
         Piece {
@@ -302,6 +306,36 @@ pub const PIECES: [(&str, Piece); 3] = [
             ],
             bright: 0.6,
             sea: 0.5,
+        },
+    ),
+    (
+        "square",
+        Piece {
+            beat: 0.5,
+            bar: 4,
+            chords: &[&[43, 59, 62, 67], &[40, 59, 64, 67], &[36, 60, 64, 67], &[38, 57, 62, 66], &[43, 59, 62, 67], &[38, 57, 62, 66]],
+            tune: &[
+                (0.0, 1.0, 74),
+                (1.0, 1.0, 71),
+                (2.0, 2.0, 67),
+                (4.0, 1.0, 69),
+                (5.0, 1.0, 71),
+                (6.0, 2.0, 72),
+                (8.0, 1.0, 71),
+                (9.0, 1.0, 69),
+                (10.0, 2.0, 67),
+                (12.0, 1.0, 64),
+                (13.0, 1.0, 67),
+                (14.0, 2.0, 69),
+                (16.0, 1.0, 71),
+                (17.0, 1.0, 69),
+                (18.0, 2.0, 67),
+                (20.0, 1.0, 66),
+                (21.0, 1.0, 69),
+                (22.0, 2.0, 74),
+            ],
+            bright: 0.6,
+            sea: 0.0,
         },
     ),
 ];
