@@ -363,6 +363,10 @@ pm32_entry:
         call dos21
         cmp byte [cf_flag], 0
         jne .save_fail
+        mov [diag_buf], eax             ; diagnosis: the bytes the write reported, and the save length, in DIAG.BIN
+        mov eax, [save_len]
+        mov [diag_buf+4], eax
+        call diag_save
         mov eax, 0x3E00                 ; close it
         call dos21
         mov al, 'S'
@@ -572,6 +576,23 @@ mark:
         pop ebx
         ret
 
+; diag_save: writes diag_buf (8 bytes) to DIAG.BIN. Diagnosis only; EBX (the SAVE.BIN handle) is kept.
+diag_save:
+        push ebx
+        mov eax, 0x3C00
+        xor ecx, ecx
+        mov edx, name_diag
+        call dos21
+        movzx ebx, ax
+        mov eax, 0x4000
+        mov ecx, 8
+        mov edx, diag_buf
+        call dos21
+        mov eax, 0x3E00
+        call dos21
+        pop ebx
+        ret
+
 ; ---- data (real-mode addresses are offsets in this image: DS is the image's segment for the DOS calls) ----
 
         bits 16
@@ -631,6 +652,8 @@ fault_f5:  dd 0
 fault_f6:  dd 0
 fault_f7:  dd 0
 name_stage: db 'STAGE.TXT', 0
+name_diag:  db 'DIAG.BIN', 0
+diag_buf:   dd 0, 0
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.
 rm_call:    times 50 db 0
 chunk_buf:  times 4800 db 0
