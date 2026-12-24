@@ -274,6 +274,18 @@ pm32_entry:
         mov bx, 0x0E
         mov edx, exc_0e
         call set_exc
+        mov bx, 0x0A
+        mov edx, exc_0a
+        call set_exc
+        mov bx, 0x0B
+        mov edx, exc_0b
+        call set_exc
+        mov bx, 0x10
+        mov edx, exc_10
+        call set_exc
+        mov bx, 0x11
+        mov edx, exc_11
+        call set_exc
         mov [fault_esp], esp
         push dword 0                    ; rules_begin(game, story, story_len, words, words_len, seed): the seed last pushed
         push dword SEED_LO              ; is the lowest word, so it is the seed's low half
@@ -299,6 +311,15 @@ pm32_entry:
         RCALL fp_save
         add esp, 12
         mov [save_len], eax
+        mov al, 'V'                     ; the save call returned; a panic in it is reported as P
+        call mark
+        mov ax, [sel_blk]
+        mov es, ax
+        cmp byte [es:rules_panic], 0x50
+        mov ax, [sel_data]
+        mov es, ax
+        je .begin_panic
+        mov eax, [save_len]
         cmp eax, 4800                   ; one chunk, as for the file below
         ja .load_fail
 
@@ -392,6 +413,14 @@ exc_0c: push dword 0x0C
 exc_0d: push dword 0x0D
         jmp fault_common
 exc_0e: push dword 0x0E
+        jmp fault_common
+exc_0a: push dword 0x0A
+        jmp fault_common
+exc_0b: push dword 0x0B
+        jmp fault_common
+exc_10: push dword 0x10
+        jmp fault_common
+exc_11: push dword 0x11
         jmp fault_common
 
 ; Records the fault in the variables below, then returns to recover on the player's own stack.
