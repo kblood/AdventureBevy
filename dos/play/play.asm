@@ -355,6 +355,8 @@ dos21:
 load:
         mov dword [ld_len], 0
         mov byte [ld_bad], 0
+        mov al, 'a'                     ; diagnosis: the stage letter says how far the load got
+        call mark
 .again:
         mov eax, 0x3F00                 ; read up to one chunk into the chunk buffer
         movzx ebx, word [ld_handle]
@@ -370,6 +372,8 @@ load:
         add eax, [ld_len]
         cmp eax, [ld_max]
         ja .bad
+        mov al, 'b'                     ; diagnosis: a chunk was read
+        call mark
         mov eax, [ld_dest]              ; the chunk to the block, at dest + len
         add eax, [ld_len]
         mov edi, eax
