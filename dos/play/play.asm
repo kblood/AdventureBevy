@@ -315,6 +315,11 @@ pm32_entry:
         mov eax, [story_len]
         mov [dmp_len], eax
         call dump_block
+        mov dword [dmp_name], name_ruleschk
+        mov dword [dmp_off], 0
+        mov eax, [rules_len]
+        mov [dmp_len], eax
+        call dump_block
         mov dword [dmp_name], name_wordschk
         mov dword [dmp_off], WORDS_OFF
         mov eax, [words_len]
@@ -745,6 +750,7 @@ wf_len:     dd 0
 name_gamedump: db 'GAMEDUMP.BIN', 0
 name_storychk: db 'STORYCHK.BIN', 0
 name_wordschk: db 'WORDSCHK.BIN', 0
+name_ruleschk: db 'RULESCHK.BIN', 0
 name_args:  db 'ARGS.BIN', 0
 args_buf:   dd GAME_OFF, STORY_OFF, 0, WORDS_OFF, 0, SEED_LO, 0   ; rules_begin's arguments: story_len and words_len are filled in
 ; The real-mode call structure of DPMI 0301h (50 bytes): EDI ESI EBP reserved EBX EDX ECX EAX, FLAGS ES DS FS GS IP CS SP SS.

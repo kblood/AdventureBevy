@@ -246,6 +246,8 @@ jobs:
           cd dos-run
           echo "--- story bytes in the block vs STORY.BIN (equal, or the first differing bytes)"
           cmp STORYCHK.BIN STORY.BIN && echo equal || cmp -l STORYCHK.BIN STORY.BIN | head -20 || true
+          echo "--- the rules image in the block vs RULES.BIN"
+          cmp RULESCHK.BIN RULES.BIN && echo equal || cmp -l RULESCHK.BIN RULES.BIN | head -20 || true
           echo "--- words bytes in the block vs WORDS.BIN"
           cmp WORDSCHK.BIN WORDS.BIN && echo equal || cmp -l WORDSCHK.BIN WORDS.BIN | head -20 || true
           echo "--- rules_begin's arguments: game, story, story_len, words, words_len, seed lo, seed hi (u32 each)"
