@@ -32,7 +32,10 @@ const LIVE: usize = 0x20040;
 const NAME: usize = 0x200B0;
 /// The live event the loader writes for the player (EVENT_KIND, a, b: three dwords), when `Live::ev` is 1.
 const EVENT: usize = 0x200C0;
-const _: () = assert!(NAME + 16 <= EVENT && EVENT + 12 <= RESULT);
+/// The frame checks the loader makes (a diagnostic): the frames whose buffer differs from the block's, then the VGA planes that
+/// differ from the buffer, summed over the presents. Two dwords.
+const DIAG: usize = 0x20060;
+const _: () = assert!(NAME + 16 <= EVENT && EVENT + 12 <= RESULT && LIVE + 20 <= DIAG && DIAG + 8 <= NAME);
 /// The record of the step (REC bytes).
 const SCENE: usize = 0x20F00;
 /// The Cache (the player's state between its calls).
@@ -766,6 +769,11 @@ unsafe fn finish(g: &Game<'static>, c: &Cache, mail: &mut Mail, live: &mut Live,
     out.line("steps ", mail.steps as i64);
     out.line("checks ", mail.checks as i64);
     out.line("mouse ", mail.mouse as i64);
+    // the frame checks (DIAG): the copies into the screen buffer that differ, then the VGA planes that differ
+    let diag = DIAG as *const u32;
+    let (copy_bad, vga_bad) = unsafe { (core::ptr::read_volatile(diag), core::ptr::read_volatile(diag.add(1))) };
+    out.line("copy bad ", copy_bad as i64);
+    out.line("vga bad ", vga_bad as i64);
     out.line("room ", scene.room as i64);
     out.line("ended ", scene.ended as i64);
     if mail.line != 0 {

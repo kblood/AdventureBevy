@@ -122,6 +122,7 @@ FRAME_PARAS  equ FRAME_BYTES / 16       ; the DOS memory for one screen, in para
 LIVE_OFF     equ 0x20040                ; the request and the answer of a file (dos/player/src/lib.rs, Live): 5 dwords (ev at +16)
 NAME_OFF     equ 0x200B0                ; the name of a file to load: 16 bytes, NUL-terminated
 EVENT_OFF    equ 0x200C0                ; a live event for the player (dos/player/src/lib.rs, EVENT): kind, a, b (3 dwords)
+DIAG_OFF     equ 0x20060                ; the frame checks (dos/player/src/lib.rs, DIAG): copies that differ, then VGA planes that differ
 SCENE_OFF    equ 0x20F00                ; the record of a screen (SCENE.BIN gets one a screen): REC bytes
 SCENE_REC    equ 256
 FRAME_OFF    equ 0x50000                ; the frame of the screen (the player composes it): FRAME_BYTES
@@ -290,6 +291,34 @@ rm_frame:
         shl bl, 1
         cmp bl, 0x10
         jne .plane
+        retf
+
+; rm_check: the diagnostic for the streaks. DS = the screen buffer, ES = the VGA (A000h): each plane of the VGA is read back
+; (the read map) and compared with the plane in the buffer. Returns in BX the number of planes that differ (0 when the screen is right).
+rm_check:
+        xor bx, bx                      ; BL: the plane, BH: the planes that differ
+.plane:
+        mov al, bl
+        xor ah, ah
+        mov cx, 19200
+        mul cx                          ; AX: the plane's bytes (plane * 19200)
+        add ax, 768                     ; after the palette
+        mov si, ax
+        mov dx, 0x3CE
+        mov al, 4                       ; graphics: the read map select
+        mov ah, bl
+        out dx, ax
+        xor di, di
+        mov cx, 19200
+        repe cmpsb                      ; DS:SI (the buffer) against ES:DI (the VGA)
+        je .same
+        inc bh
+.same:
+        inc bl
+        cmp bl, 4
+        jne .plane
+        mov bl, bh
+        xor bh, bh
         retf
 
 ; rm_poll: one look at the mouse and the keyboard. DS = the screen buffer, whose first bytes are the record (buttons, x, y, the key
@@ -482,6 +511,8 @@ no_orders_load:
         mov ax, [sel_blk]
         mov es, ax
         mov dword [es:STACK_CANARY], CANARY ; the player's stack: the words end below this
+        mov dword [es:DIAG_OFF], 0      ; the frame checks: copies that differ, VGA planes that differ
+        mov dword [es:DIAG_OFF+4], 0
         mov dword [es:MAIL_OFF+0], STORY_OFF
         mov eax, [story_len]
         mov [es:MAIL_OFF+4], eax
@@ -722,7 +753,16 @@ req_present:
         xor edi, edi
         mov ecx, FRAME_BYTES
         rep movsb
+        mov esi, FRAME_OFF              ; the diagnostic: the buffer must equal the block's frame (DIAG_OFF)
+        xor edi, edi
+        mov ecx, FRAME_BYTES
+        repe cmpsb                      ; DS:ESI (the block) against ES:EDI (the buffer)
         pop ds
+        je .copy_ok
+        mov ax, [sel_blk]
+        mov es, ax
+        inc dword [es:DIAG_OFF]
+.copy_ok:
         mov ax, [sel_data]
         mov es, ax
         call present
@@ -803,6 +843,17 @@ present:
         mov word [rm_call+34], 0xA000   ; ES: the VGA
         mov word [rm_call+42], rm_frame
         call rm_go
+        mov word [rm_call+42], rm_check
+        call rm_go                      ; the diagnostic: the VGA's planes against the buffer (DIAG_OFF+4)
+        movzx ecx, word [rm_call+16]    ; BX: the planes that differ
+        test ecx, ecx
+        jz .vga_ok
+        mov ax, [sel_blk]
+        mov es, ax
+        add [es:DIAG_OFF+4], ecx
+        mov ax, [sel_data]
+        mov es, ax
+.vga_ok:
         cmp byte [live_mode], 0
         jne .live_shown                 ; live play: no pause; the loader waits for the next event
         mov word [rm_call+42], rm_pause
