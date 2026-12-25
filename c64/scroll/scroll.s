@@ -180,7 +180,7 @@ done:
 .text
 ; ---------- programs of the cartridge ----------
 ; X: column, A: 0, 1: writes the far layer over the bare room, at either place; 2, 3: moves it from one place to the other, 3: back;
-; 4, 5: the screen's colours for this column, from two columns before or behind; 6, 7: colour RAM, from one column before or behind.
+; 4: the screen's colours for this column, from two columns before or behind; 5: colour RAM, from one column before or behind.
 ; Twice, as `step` interrupts `builder`.
 .macro RUN at, bank
 	sta \bank
@@ -276,8 +276,7 @@ build_some:
 	sta go+1
 	jmp (go)
 .Llast:
-	lda b_way
-	ora #4
+	lda #4
 	ldx b_c
 	jsr run_below
 	lda far
@@ -539,10 +538,7 @@ step:
 	bcs 1b
 2:	jsr start_clock
 	ldx col
-	lda dirp
-	asl                     ; 6 to the right, 7 to the left
-	lda #3
-	rol
+	lda #5
 	jsr run
 	lda $d011
 	asl
@@ -1203,7 +1199,7 @@ e_end:
 	cmp #160
 1:	ldy #2
 	bcc 1f
-	ldy #4
+	ldy right_half
 1:	sty h_rest+1
 	lda c_xh
 	and #$20
@@ -1213,7 +1209,7 @@ e_end:
 	cmp #160
 1:	ldy #2
 	bcc 1f
-	ldy #4
+	ldy right_half
 1:	sty a_rest+1
 	; the pointer
 	lda mouse_x
@@ -1271,6 +1267,7 @@ e_end:
 e_seen:
 1:	jmp leave
 t3:	.byte 0
+right_half: .byte 5     ; NTSC, whose lines are longer; PAL: 4
 
 ; ---------- mouse in port 1, joystick in port 2, keys ----------
 input:
@@ -1567,6 +1564,7 @@ begin:
 	cmp #$20
 	bcc 1f
 	inc is_pal
+	dec right_half
 	bcs 2f
 1:	lda #0                  ; 60 dots a second: one in a picture
 	sta pace_lo+2

@@ -28,11 +28,11 @@ def modal(pictures):
     return out
 
 
-def program(old, new, base, cell=8):
-    """6502 code that makes `new` of `old`: lda #, then sta for each place with this value. `cell` bytes lie behind each other."""
-    old, new = old.reshape(art.ROWS, 40, cell), new.reshape(art.ROWS, 40, cell)
+def program(olds, new, base, cell=8):
+    """6502 code that makes `new` of any of `olds`: lda #, then sta for each place with this value. `cell` bytes lie behind each other."""
+    new = new.reshape(art.ROWS, 40, cell)
     out = b""
-    where = old != new
+    where = np.any([old.reshape(new.shape) != new for old in olds], axis=0)
     for value in np.unique(new[where]):
         out += bytes([0xA9, value])
         for r, c, i in np.argwhere(where & (new == value)):
@@ -166,17 +166,16 @@ def main(mos, out, look):
     bare, far_stride, far_at, far_steps, far_size = slabs(middle, every, FIRST + len(plain))
     assert stride == far_stride
 
-    # For each column eight programs: see scroll.s.
+    # For each column six programs: see scroll.s.
     first = FIRST + len(plain) + len(bare)
-    codes, tail, at, bank_of, sizes = [], b"", [], [], np.zeros((CAMERAS, 8), int)
+    codes, tail, at, bank_of, sizes = [], b"", [], [], np.zeros((CAMERAS, 6), int)
     for c in range(CAMERAS):
         a, b, m = every[c][1], every[c][2], every[c][0]
         dots_at, screen = (0xA000, 0x8C00) if c & 1 else (0xE000, 0xCC00)
-        near = lambda p, d: see(p, c + d if 0 <= c + d < CAMERAS else c)
+        near = lambda p, d: [see(p, k) for k in (c - d, c + d) if 0 <= k < CAMERAS]
         for i, code in enumerate((
-            program(m, a, dots_at), program(m, b, dots_at), program(a, b, dots_at), program(b, a, dots_at),
-            program(near(two, -2), see(two, c), screen, 1), program(near(two, 2), see(two, c), screen, 1),
-            program(near(third, -1), see(third, c), 0xD800, 1), program(near(third, 1), see(third, c), 0xD800, 1),
+            program([m], a, dots_at), program([m], b, dots_at), program([a], b, dots_at), program([b], a, dots_at),
+            program(near(two, 2), see(two, c), screen, 1), program(near(third, 1), see(third, c), 0xD800, 1),
         )):  # fmt: skip
             if len(tail) + len(code) > BANK:
                 codes.append(tail)
@@ -185,6 +184,8 @@ def main(mos, out, look):
             bank_of.append(first + len(codes))
             sizes[c, i] = len(code)
             tail += code
+        for t in at, bank_of:
+            t += [0, 0]  # the tables have eight places for each column
     codes.append(tail)
 
     # Panel and people.
@@ -256,8 +257,8 @@ def main(mos, out, look):
     for name, steps, size in ("without far layer", plain_steps, plain_size), ("with it", far_steps, far_size):
         all_of = [sum(s) for s in steps]
         print(f"dots {name}: {size} bytes of programs, {np.mean(all_of):.0f} steps a column, at most {max(all_of)}, a part at most {max(map(max, steps))}")
-    for i, name in (0, "far layer, written over"), (2, "far layer, moved"), (4, "screen"), (6, "colour RAM"):
-        part = sizes[:, i : i + 2]
+    for i, name in (slice(0, 2), "far layer, written over"), (slice(2, 4), "far layer, moved"), (4, "screen"), (5, "colour RAM"):
+        part = sizes[:, i]
         print(f"{name}: {part.sum()} bytes, a program {part.mean():.0f}, at most {part.max()}")
     print(f"{len(room.clash)} of {art.ROWS * art.COLS} cells lack one of the far layer's colours")
     if look:

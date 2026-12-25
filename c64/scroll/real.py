@@ -65,7 +65,7 @@ def main():
                 p.look()
             if ticks:
                 need = 1 - waited * STEPS / (ticks * tick)
-                print(f"{tv}, {name}: {ticks} ticks, {pictures * 50 / ticks:.1f} pictures a second, needs {need:.0%} of the time, "
+                print(f"{tv}, {name}: {ticks} ticks, {pictures * 50 / ticks:.1f} pictures a second, needs {need:.1%} of the time (waited {waited} rounds), "
                       f"{need * ticks * tick / max(pictures, 1):.0f} steps of the processor a picture; the room moved by {p.left - left} dots", flush=True)
 
         hero = lambda: (p.s.at[p.s.hero].x >> 4, p.s.at[p.s.hero].y >> 4)
@@ -77,6 +77,14 @@ def main():
             p.look()
             measure(f"walking from {hero()[0]} to {p.left + x}", lambda: p.s.walk[p.s.hero] != 0)
             p.wait(lambda: not p.s.busy(), 1500, "the hero to stand")
+        # Does the loop count at all? Now and then it is told that the picture has not been taken yet.
+        before = count()
+        for _ in range(60):
+            v.poke(at["nx_ready"], [1])
+            p.run(3)
+        waits = count() - before & 0xFFFF
+        print(f"{tv}, for comparison: when it has to wait, the loop counts {waits}", flush=True)
+        assert waits, "the counting loop does not count"
     finally:
         v.close()
 
