@@ -21,6 +21,7 @@ LINE_END   = 251
 LEAD       = 5
 LAST       = 327
 MID        = 152                ; the middle of the screen
+NEAR       = 8                  ; with so many left the other bitmap is made ready for the new way; who turns again before has lost nothing
 FREE       = 8                  ; so far beyond it the hero walks before the room follows: after a turn there is time for the other bitmap
 EDGE       = 31                 ; sprites' x of the first dot seen in 38 columns
 POINTER    = 24                 ; number of its two sprites, behind those of the people
@@ -65,6 +66,8 @@ b_c:	.fill 1         ; the same, as `builder` began with it
 b_n:	.fill 1
 b_way:	.fill 1
 b_job:	.fill 1
+haste:	.fill 1         ; the other bitmap is made as fast as it can be, after a turn
+gap:	.fill 1         ; so many dots the hero may still walk before the room follows, 255: more
 quota:	.fill 1         ; parts that may still be done in this picture
 mid:	.fill 1         ; the far layer moves in the bitmap that is seen: 1 there, 2 back
 flip:	.fill 1
@@ -290,6 +293,7 @@ build_some:
 	bne 1f                  ; meanwhile something else is wanted
 	lda #0
 	sta build
+	sta haste
 	lda frame
 	sec
 	sbc build_from
@@ -380,7 +384,9 @@ step:
 	bcc 1f
 	lda #<LAST
 	sta target
-1:	lda target
+1:	lda #0
+	sta gap
+	lda target
 	and even
 	sta target
 	sec
@@ -416,8 +422,7 @@ step:
 	bne 3f
 	cpy #$fe
 	bcs 1f
-3:
-	ldy #$fe
+3:	ldy #$fe
 1:	tya
 	clc
 	adc cam
@@ -428,7 +433,20 @@ step:
 	lda #255
 	sta dirp
 	bne .Lmoved
-.Lsame:
+.Lsame:	; Y, A: how far the room is from where it should be
+	cmp #0
+	beq 1f
+	cmp #$ff
+	bne 2f
+	tya
+	eor #$ff
+	clc
+	adc #1
+	bne 3f
+2:	lda #255
+	bne 3f
+1:	tya
+3:	sta gap
 	lda cam
 	sta new
 	lda cam+1
@@ -553,7 +571,10 @@ step:
 1:	; what the other bitmap should have: the next column of this way
 	ldx speed
 	lda quotas,x
-	sta quota
+	ldy haste
+	beq 1f
+	lda #255
+1:	sta quota
 	ldy face
 	lda col
 	clc
@@ -567,11 +588,22 @@ step:
 	ora #1
 1:	cpx have_c
 	bne 2f
-	ldy far
-	beq .Lnone
+	pha
+	lda far
+	cmp #1
+	pla
+	bcc .Lnone
 	cmp have_n
 	beq .Lnone
-2:	stx have_c
+2:	cpy have_way            ; A: the new have_n, X: have_c
+	beq 3f
+	ldy gap
+	cpy #NEAR+1
+	bcs .Lnone
+	inc haste
+	ldy #255
+	sty quota
+3:	stx have_c
 	sta have_n
 	lda face
 	sta have_way
@@ -968,7 +1000,8 @@ e_work:
 	sta $de00
 	jmp leave
 
-; The next sprites' lines are set while the upper ones are still drawn; numbers in the last line of these, then colours.
+; The next sprites' lines are set while the upper ones are still drawn; numbers in the last line of these, then colours. These must come
+; when the beam has drawn that line of the sprites, and before it draws the next: for somebody in the right half later.
 e_aksel:
 	lda #LINE_HERO-LEAD
 	sta $d012
@@ -984,7 +1017,9 @@ a2:	lda #0
 a2t:	sta $cffd
 a3:	lda #0
 a3t:	sta $cffe
-	jsr rest
+a_rest:	ldx #2
+1:	dex
+	bne 1b
 a4:	lda #0
 	sta $d02b
 a5:	lda #0
@@ -1007,7 +1042,9 @@ h2:	lda #0
 h2t:	sta $cffa
 h3:	lda #0
 h3t:	sta $cffb
-	jsr rest
+h_rest:	ldx #2
+1:	dex
+	bne 1b
 h4:	lda #0
 	sta $d028
 h5:	lda #0
@@ -1015,7 +1052,6 @@ h5:	lda #0
 h6:	lda #0
 	sta $d02a
 	jmp leave
-rest:	rts
 
 e_panel:
 	lda #LINE_END
@@ -1158,6 +1194,27 @@ e_end:
 	sta a5+1
 	lda pose_colours+5,x
 	sta a6+1
+	; when their colours change
+	lda c_xh
+	and #$04
+	cmp #1
+	bcs 1f
+	lda c_x+1
+	cmp #160
+1:	ldy #2
+	bcc 1f
+	ldy #4
+1:	sty h_rest+1
+	lda c_xh
+	and #$20
+	cmp #1
+	bcs 1f
+	lda c_x+4
+	cmp #160
+1:	ldy #2
+	bcc 1f
+	ldy #4
+1:	sty a_rest+1
 	; the pointer
 	lda mouse_x
 	clc
@@ -1637,6 +1694,7 @@ draw_all:
 	jsr draw_one
 	lda #0
 	sta build
+	sta haste
 	sta mid
 	inc job
 	; colour RAM

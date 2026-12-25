@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  actions: read
 env:
   # The same as in c64.yml.
   MOS: https://github.com/llvm-mos/llvm-mos-sdk/releases/download/v23.4.0/llvm-mos-linux.tar.xz
@@ -52,3 +53,22 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "c64-scroll-${{ matrix.tv }}", path: pictures, if-no-files-found: ignore }
+
+  # How much time the real game needs, to judge what the scrolling leaves: with the last cartridge that passed its own tests.
+  real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          id=$(gh run list --workflow c64.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$id" -n c64 -D game && ls game
+      - run: sudo apt-get update -q && sudo apt-get install -yq vice xvfb
+      - run: |
+          python3 c64/scroll/real.py game/xmas.crt game/player.sym pal > pal.txt 2>&1 & a=$!
+          sleep 2
+          python3 c64/scroll/real.py game/xmas.crt game/player.sym ntsc > ntsc.txt 2>&1 & b=$!
+          ok=0; wait $a || ok=1; wait $b || ok=1
+          cat pal.txt ntsc.txt; python3 c64/test/show.py pal.txt ntsc.txt; exit $ok

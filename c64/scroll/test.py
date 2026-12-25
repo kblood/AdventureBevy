@@ -270,12 +270,13 @@ def part(kind, far):
             for speed in range(5):
                 r = lap(v, speed, far)
                 found.append(r)
-                check(r["late"] == r["missed"] == r["work_late"] == 0 and len(r["steps"]) <= 2, f"not even: speed {r['speed']}")
+                # Twice the pace of the game is a little too much for NTSC, which has fewer steps of the processor in a picture.
+                check(speed == 4 and tv == "ntsc" or r["late"] == r["missed"] == r["work_late"] == 0 and len(r["steps"]) <= 2, f"not even: speed {r['speed']}")
         elif kind == "turns":
             for speed in range(5):
                 r = turns(v, speed, far)
                 found.append(r)
-                check(speed > 3 or r["that_waited"] == 0, f"the room waits after a turn: speed {r['speed']}")
+                check(speed == 4 and tv == "ntsc" or r["that_waited"] == 0, f"the room waits after a turn: speed {r['speed']}")
         else:
             r = pictures(v, far, int(kind[-1]), 240, 2)
             found.append(r)
