@@ -215,4 +215,5 @@ Next: T17 (the HDF section of `docs/AMIGA.md` and the hardware checklist for a r
   3. Keep the HDF build out of the plan and say so; the plain ADF stays as the only playable build.
 - **Plain build:** the plain tries (a500, aga, a500-more, aga-more, a500-1mb, a500-over, aga-over) pass in run 51425334484 and
   in each later run. The split test (`split-a500`, `split-aga`) stays red and documented.
+- **2026-12-25:** the tries `hdf-aga` and `hdf-over` are now in `KNOWN` of `look.py`: run and reported, but not counted, until option 1 or 2 is built.
 - The diagnostic probe, the `hdf-diag` try and the `diagnose()` function are temporary and come out with the HDF work.

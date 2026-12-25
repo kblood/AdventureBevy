@@ -89,7 +89,8 @@ jobs:
           done; done
           cmake -S "$GITHUB_WORKSPACE/amiga/test" -B /tmp/look -DVAMIGA="$HOME/vamiga" && cmake --build /tmp/look --target look -j 4
           cp /tmp/look/look ~/tools/
-      # The plain single ADF (dist/gannet.adf): the program and the story on one disk, as the plain tries of look.py start it.
+      # The first game as it is shipped, on as many disks as it needs (dist/gannet.adf, or gannet-1.adf, gannet-2.adf ...); the plain tries
+      # of look.py start it and change the disks when the game asks.
       - run: AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --out dist
       # The HDF build (D6): the floppy with the program only (dist/hdf/gannet.adf) and the hard disk image with the story (dist/hdf/game.hdf),
       # for the HDF tests in T15 and T16. The plain disk above stays as it is.
@@ -98,8 +99,8 @@ jobs:
       - run: mkdir -p dist/split && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --disks 2 --out dist/split
       # The same two disks with the program of the two-drive build (`--two`): the game reads disk 2 from drive 1 (the two-* tries).
       - run: mkdir -p dist/two && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --disks 2 --two --out dist/two
-      # The Christmas story (story/xmas) on its own disk, and its walkthrough orders (amiga/test/whole-xmas.txt). Its pictures are not
-      # played in the emulator yet: look.py knows the first story's pictures only.
+      # The Christmas story (story/xmas) on its own disk, and its walkthrough orders (amiga/test/whole-xmas.txt),
+      # for the xmas tries of look.py.
       - run: mkdir -p dist/xmas && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --story story/xmas --out dist/xmas
       - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas.txt --story ../story/xmas --assets ../assets --out ../dist/xmas/whole.orders
       # The English walkthrough of the same story (story/xmas/walkthrough.en.txt), with the English orders (amiga/test/whole-xmas-en.txt).
@@ -114,7 +115,8 @@ jobs:
           AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py tools --out amiga-tools
           python3 crates/adv-editor/tours/wav.py test-results/raw
           cargo run --release --locked -p adv-editor --example tour -- story/first amiga/test/edited.txt test-results/edited
-          cd test-results/edited/build && mv first.adf gannet.adf
+          cd test-results/edited/build
+          for d in first*.adf; do mv "$d" "gannet${d#first}"; done
           cp "$GITHUB_WORKSPACE/story/first/walkthrough.txt" first-linux/story/first/
           "$GITHUB_WORKSPACE/amiga-tools/ami-pack" orders --more "$GITHUB_WORKSPACE/amiga/test/whole.txt" --out whole.orders \
             --story first-linux/story/first --assets first-linux/assets

@@ -320,10 +320,12 @@ jobs:
           # no window manager: the key goes to the focused window, so DOSBox is focused again right before it
           xdotool windowfocus --sync "$WIN" || true
           sleep 1
-          # F5 saves the game (the loader writes GAME.SAV), F9 reads it back and the saved screen is shown again
-          xdotool key F5
+          # F5 saves the game (the loader writes GAME.SAV), F9 reads it back and the saved screen is shown again. By their key codes, 71
+          # and 75: by name, xdotool on Ubuntu 26.04 presses Alt with every F key (its key map has F5 for Alt+F5 too), which is
+          # another key to DOS (scan code 6C, not 3F), and the game rightly does nothing with it.
+          xdotool key 71
           sleep 3
-          xdotool key F9
+          xdotool key 75
           sleep 3
           # Esc clears a chosen verb first and quits when none is chosen: the second one is the quit
           xdotool key Escape

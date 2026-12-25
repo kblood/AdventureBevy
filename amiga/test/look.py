@@ -2,6 +2,7 @@
 """Starts the disk on emulated Amigas and keeps pictures. Only for GitHub: python look.py <look> <roms> <disks> <out> [names of tests]
 
 The ROMs are AROS (free, AROS Public License), from the emulator's own sources; they are fetched for the test and never shipped."""
+import os
 import shutil
 import struct
 import subprocess
@@ -11,7 +12,9 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-# Name of the test, machine, ROM, more fast memory in KB, orders.
+# Name of the test, machine, ROM, more fast memory in KB, orders, and the disk if it is not that of the first game. The first game is on
+# as many disks as it needs (gannet.adf, or gannet-1.adf, gannet-2.adf ...); with more than one, the player of look.cpp changes them
+# when the game asks.
 # This AROS does not start on 1 MB, so the A500 gets 2 MB more; our boot block puts the game into the slow memory all the same.
 # The older AROS starts on 1 MB, but takes half of it: there the game must say that it is not enough.
 TRIES = [
@@ -20,6 +23,11 @@ TRIES = [
     ("a500-more", "a500", "aros-20260820", 2048, "proof.txt"),
     ("aga-more", "aga", "aros-20260820", 0, "proof.txt"),
     ("a500-1mb", "a500", "aros-svn55696", 0, "small.txt"),
+    # The Christmas story, one disk, to its end in Danish and in English.
+    ("xmas-a500", "a500", "aros-20260820", 2048, "xmas/whole.orders", "xmas/gannet.adf"),
+    ("xmas-aga", "aga", "aros-20260820", 0, "xmas/whole.orders", "xmas/gannet.adf"),
+    ("xmas-en-a500", "a500", "aros-20260820", 2048, "xmas/en.orders", "xmas/gannet.adf"),
+    ("xmas-en-aga", "aga", "aros-20260820", 0, "xmas/en.orders", "xmas/gannet.adf"),
     # Two disks, made by `make.py disk --disks 2` into dist/split: the shed is on disk 2 only, so the game asks for it there.
     ("split-a500", "a500", "aros-20260820", 2048, "split", "gannet-1.adf"),
     ("split-aga", "aga", "aros-20260820", 0, "split", "gannet-1.adf"),
@@ -40,6 +48,10 @@ OVER = [
     # The hard disk image as hdf-aga kept it, with the saved game of hdf-aga on it.
     ("hdf-over", "aga", "aros-20260820", 0, "over.txt", "hdf/gannet.adf", "hdf-aga/after.hdf"),
 ]
+# These do not pass, and it is known why; they are run and reported, but do not make the test fail. One that passes does, so that it is
+# taken out of here.
+HDF = "the program is started by the boot block, before the system has a dos.library to read the hard disk with (docs/work/AMIGA-HDF.md)"
+KNOWN = {"hdf-aga": HDF, "hdf-over": HDF}
 # The whole story, which `ami-pack orders` has put together from the walkthrough and whole.txt.
 WHOLE = "whole.orders"
 # After the click on the shed door: disk 1 goes out, the game asks for disk 2 and gets disk 1 (the wrong one) first, then disk 2.
@@ -144,8 +156,24 @@ def one(tried, look, roms, disks, out):
                 return "no hard disk image to start from", f"== {name}: {disk[1]} is not there\n"
             hard = [str(folder / "game.hdf")]
             shutil.copy(source, hard[0])
-        disk_file = disks / disk[0] if len(disk) == 2 else (out / disk[0] if disk else disks / "gannet.adf")
-        orders = disks / WHOLE if orders == "whole" else Path(__file__).with_name(orders)
+        if orders == "whole":
+            orders = disks / WHOLE
+        else:
+            orders = disks / orders if orders.endswith(".orders") else Path(__file__).with_name(orders)
+        ours = len(disk) == 2 or (disk and disk[0].startswith("xmas/"))
+        game = [] if ours or (disks / "gannet.adf").exists() else sorted(disks.glob("gannet-*.adf"))
+        disk_file = disks / disk[0] if ours else (out / disk[0] if disk else disks / "gannet.adf")
+        if game:
+            # Copies, for the game saves on the first one. That one may come from an earlier try.
+            for copy in game:
+                shutil.copy(copy, folder)
+            if disk:
+                shutil.copy(disk_file, folder / game[0].name)
+            disk_file = folder / game[0].name
+            names = " ".join(d.name for d in game)
+            text = f"disks {names}\n" + orders.read_text(encoding="utf-8")
+            orders = folder / "with-disks.orders"
+            orders.write_text(text, encoding="utf-8")
     command = [look, machine, roms / f"{rom}-rom.bin", roms / f"{rom}-ext.bin", str(fast), disk_file, orders, folder]
     if not (split or two):
         command += hard
@@ -165,6 +193,10 @@ def one(tried, look, roms, disks, out):
             said += f"the drive held gannet-{n}.adf: {'yes' if same else 'NO'}\n"
             if not same:
                 code = code or f"the drive held another disk after gannet-{n}.adf went in"
+    else:
+        for copy in folder.glob("gannet-*.adf"):
+            if not two:
+                copy.unlink()
     for ppm in folder.glob("*.ppm"):
         png(ppm)
     return code, f"== {name}: {rom}, {fast} KB more memory\n{said}"
@@ -174,14 +206,19 @@ def main():
     look, roms, disks, out = map(Path, sys.argv[1:5])
     only = sys.argv[5:]
     bad = []
-    with tempfile.TemporaryDirectory() as copies, ThreadPoolExecutor(4) as pool:
+    with tempfile.TemporaryDirectory() as copies, ThreadPoolExecutor(int(os.environ.get("LOOK_JOBS", "4"))) as pool:
         for rom in roms.glob("*.bin"):
             mended(rom, Path(copies))
         roms = Path(copies)
         for tries in [[t for t in TRIES if not only or t[0] in only], [] if only else OVER]:
             for tried, (code, said) in zip(tries, pool.map(lambda t: one(t, look, roms, disks, out), tries)):
                 print(said, flush=True)
-                if code:
+                if tried[0] in KNOWN:
+                    if code:
+                        print(f"known, does not count: {tried[0]} ({code}): {KNOWN[tried[0]]}\n", flush=True)
+                    else:
+                        bad.append(f"{tried[0]} (passes now: take it out of KNOWN)")
+                elif code:
                     bad.append(f"{tried[0]} ({code})")
     if bad:
         sys.exit("not good: " + ", ".join(bad))

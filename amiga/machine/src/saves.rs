@@ -4,7 +4,7 @@
 use crate::{
     disk::{Disk, Fault},
     memory::Pool,
-    parts::ours,
+    parts::which,
 };
 use ami_contract::disk::{SAVE_HEAD, SAVES_AT, SECTOR, TRACK, open, seal};
 
@@ -34,7 +34,9 @@ impl Saves {
     fn newest(&mut self, disk: &mut Disk) -> Result<Option<(usize, u32)>, Fault> {
         disk.forget();
         // Before anything is written: is this our disk at all?
-        ours(disk, self.track, self.stamp, 0)?;
+        if which(disk, self.track, self.stamp)? != Some(0) {
+            return Err(Fault::WrongDisk);
+        }
         let first = self.read(disk, 0)?.map(|n| (0, n));
         let second = self.read(disk, 1)?.map(|n| (1, n));
         Ok(if second.map(|s| s.1) > first.map(|f| f.1) { second } else { first })

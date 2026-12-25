@@ -218,6 +218,7 @@ impl Play<'_> {
                 // Disks are counted from 1 for the player.
                 let mut line = Line::new();
                 only(line.text(pages::INSERT).number(nr as u32 + 1).text(pages::INSERT_END).bytes(), self.screen);
+                told::set(told::WANTED, nr as u16 + 1);
             }
             _ => only(pages::BAD_DISK, self.screen),
         }
@@ -235,6 +236,7 @@ impl Play<'_> {
                 break;
             }
         }
+        told::set(told::WANTED, 0);
         only(pages::LOADING, self.screen);
     }
 

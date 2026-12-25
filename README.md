@@ -24,7 +24,8 @@ from other programs, talks and scripts with their faults shown at once, "Play fr
 
 ## On an Amiga
 The same story runs on two kinds of Amiga from **one disk**, `gannet.adf`. It starts by itself and finds out which one it is in. Get it under
-[Releases](https://github.com/kblood/AdventureBevy/releases); the newest one from every change is under Actions, `amiga`, in `amiga-disks`.
+[Releases](https://github.com/kblood/AdventureBevy/releases); the newest one from every change is under Actions, `amiga`, in `amiga-disks`. That newest one
+is two disks, `gannet-1.adf` and `gannet-2.adf`: start with the first, the game asks for the other.
 
 | Machine | |
 |---|---|

@@ -9,12 +9,24 @@ under **Build**. No compiler is needed on the user's machine. Plan and status: [
 
 | | |
 |---|---|
-| Folder | `RUN.BAT` (starts the host, then the game), `CWSDPMI.EXE` and `CWSDPMI.DOC` (the DPMI host and its licence), `CREDITS.TXT`, `PLAY.COM` (the loader), `PLAYER.BIN` (the game), the packed story `STORY.BIN`, `WORDS.BIN`, `LANGS.BIN` (a story in more than one language: the flags, the names, and each other language's words; not in a one-language story), the pictures `RM*.BIN`, `GR*.BIN`, `FG*.BIN`, `LETTERS.BIN`, and `GAME.SAV` (written by the game when saving: not working yet) |
+| Folder | `RUN.BAT` (starts the host, then the game), `CWSDPMI.EXE` and `CWSDPMI.DOC` (the DPMI host and its licence), `CREDITS.TXT`, `PLAY.COM` (the loader), `PLAYER.BIN` (the game), the packed story `STORY.BIN`, `WORDS.BIN`, `LANGS.BIN` (a story in more than one language: the flags, the names, and each other language's words; not in a one-language story), the pictures `RM*.BIN`, `GR*.BIN`, `FG*.BIN`, `LETTERS.BIN`, and `GAME.SAV` (written by the game when saving) |
 | Machine | a **486 or better** (the target is a fast 486; the tests run DOSBox at cputype=486, and a 386 is not enough) with 4 MB and VGA; a DPMI host (see below); mouse driver (INT 33h) if there is one; Sound Blaster optional |
 | Picture | VGA Mode X, 320 x 240, 256 colours, square dots. Room: rows 0 to 179 (the Amiga's room size). Panel: rows 180 to 239 |
 | Controls | mouse (INT 33h): left click a verb in the panel and then a thing in the room or the satchel (no verb: the default action on the thing); a click on empty room walks there; right click looks at a thing or clears a verb; a click ends a line being said. Keys: 1 to 4 choose a verb; Enter or space ends a line; Esc skips a locked scene, else clears a verb, else quits. F5 saves the game to GAME.SAV, F9 loads it (live play). No hover: the panel's sentence is the line being said, else the chosen verb |
 | Panel | rows 180 to 239: the sentence on the top line, the verbs in a column (the chosen one lit), the satchel in twelve cells by name. Not yet: icons, the arrows of a longer satchel, the held item, the sentence of a thing under the pointer |
 | Saves | the same bytes as the Amiga's saved game, one file |
+
+## Build it on your own machine
+
+One command makes the whole game folder, on Windows and on Linux, without DOSBox:
+
+```
+python dos/make.py --out <folder>                       the first game
+python dos/make.py --story story/xmas --out <folder>    the Christmas game
+```
+
+It needs Rust with `rustup target add i686-unknown-linux-gnu`, NASM (on the PATH, or its program in `DOS_NASM`), and on Windows also `rustup component add llvm-tools`,
+whose linker is used. `RUN.BAT` in the folder starts the game in DOSBox or on a DOS machine.
 
 ## Packer (no compiler needed)
 

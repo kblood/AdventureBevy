@@ -11,7 +11,7 @@ same chance must give the same game. The story files and the pictures of the PC 
 | Kickstart | from 1.3 | from 3.0 |
 | Room | 5 planes, 32 colours of 4096 | 8 planes, 256 colours of 16 million |
 | Panel | 5 planes | 5 planes |
-| Disk | one for both | the same |
+| Disk | the same for both: the Christmas game is one, the first game two (since its program has the languages) | the same |
 
 What works: the whole story from the title to the end, played by mouse on both emulated machines on GitHub for every push (see "Tests"), with saving, switching
 off and going on. On a MiSTer (the machine rebuilt in a chip) the same disk starts with Kickstart 1.3 as an A500 and with 3.0 and 3.1 as an A1200. As an A1200 with 3.1 the whole story was played there to the end, and games saved on one machine went on on the other, both ways.
@@ -297,7 +297,7 @@ In this order: what is needed from the beginning, the sounds, each room with its
   AGA is switched off in the menu of Kickstart 3, it is an `aga` all the same: the program sets the chips itself.
 - **Pictures:** planes 0 to 4 are for both, see "Colours". The `aga` has three more in parts of their own, 87 KB; a second set of pictures took 238.
 - **Sounds and tunes:** each machine has its own, the `aga` better ones (`heard` in `pack/src/lib.rs`), 163 KB. Bell, lamp and trapdoor are the same.
-- **Room:** 863 KB of 869. A longer story needs a second disk, or the `aga` gives up some of its sounds again (the three tunes are 84 KB); those of the `a500` are good for both.
+- **Room:** the first game does not fit any more: 791 KB and 190 KB on `gannet-1.adf` and `gannet-2.adf`; the game asks for the other disk. The Christmas game is one disk. To get the first game back on one disk, the `aga` would have to give up some of its sounds (the three tunes are 84 KB); those of the `a500` are good for both.
 - **Saved games:** one for both, for the rules and the story are the same.
 - **Languages:** every language of the story has its words in a part of its own (`Words`, id = its number from 1; the source language is id 0). The panel has one flag per language at the start (Denmark, United Kingdom; `adv_view::flags`), and the game asks which to play before it begins. `story/xmas` has both languages on one floppy: 621 KB of 869 on disk 1 (`make.py disk --story story/xmas`, `gannet.adf` 901,120 bytes). The words of the Danish source are 7,044 bytes, the English 7,070. A story with one language has no flags and no question.
 
@@ -533,6 +533,9 @@ saves are written into the file. Only the `hdf` build has this code (`machine/sr
 Limits, honest: the image holds one story disk. A story that needs more disks is refused by the packer; several files and a choice
 of file by disk number in the game are not built. The Amiga's own file system must mount `DH0` when it starts.
 
+**It does not work yet, on any machine:** the boot block starts the program before the system has a dos.library to read the hard disk with. It needs another way to
+start, or to read the drive itself; see [work/AMIGA-HDF.md](work/AMIGA-HDF.md). Its two tries are run and reported, but do not make the test red (`KNOWN` in `look.py`).
+
 CI tests (`amiga/test/look.py`): `hdf-aga` starts the floppy with the image on an A1200 with its IDE controller, plays the save and
 the load of `proof.txt`, and keeps the image; `hdf-over` starts from that image and loads a game saved elsewhere. Both are tests
 of the emulator's own disk and hard disk; they do not show a real drive.
@@ -553,6 +556,9 @@ of the emulator's own disk and hard disk; they do not show a real drive.
   window and without sound, driven by `amiga/test/look.cpp`; the ROM is AROS (its own free licence). Both are fetched there and never shipped. The same orders
   give the same pictures. An order file (`test/*.txt`) moves the mouse, presses buttons and keys, takes the disk out, protects it and keeps pictures;
   `test/look.py` has the list of tries. `whole.txt` is the whole story, `proof.txt` pages, saving and the disk, `over.txt` a game that the other machine has saved: three to six minutes of the Amiga in about one.
+
+The first game is on two disks: `look.cpp` changes them when the game asks, as somebody at the machine would (order `disks`). `split-*` puts in the wrong disk first, `two-*` has the second
+disk in a second drive, `xmas-*` plays the Christmas game to its end in Danish and in English.
 
 The AROS there is of 2026-08-20 and can lose a task (see "Traps of the machine"). `look.py` closes that gap, one byte, in a copy for the test, and stops if the ROM is another one: then a newer
 AROS has come and `mended` can go. The order `tasks` tells what every task waits for, if something stands still again.

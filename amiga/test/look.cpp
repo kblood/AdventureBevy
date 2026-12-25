@@ -16,6 +16,9 @@
 //   hdf after.hdf           keep the hard disk image as it is now (with a hard disk image only)
 //   out                     take the disk out
 //   in after.adf protected  put in a disk that was kept, protected or not
+//   disks a-1.adf a-2.adf   the disks of the game, the first of them is in the drive: from now on the player puts in the one that the
+//                           game asks for, as somebody at the machine would. `disk` then keeps the first one, `out` leaves the drive
+//                           empty until an `in`, which is the first one again, and `reset` starts from the first one
 //   reset                   switch off and on again, the disk stays in
 // The game tells where everything is (game/src/told.rs), so these need no known places. Each has a time to do it in:
 //   page 1 3000             wait until this page is open (0: none), 3000 pictures at most
@@ -94,7 +97,7 @@ static int picture(VAmiga &v, const std::filesystem::path &file) {
 // The running game, as game/src/told.rs shows it, and a player who has only a mouse and a few keys.
 struct Player {
     enum { PICTURES = 8, ROOM, CAMERA, MOUSE, FLAGS = 13, OVER, PAGE, ITEMS, CHOICES = 49, ROWS, VERB = 56, HELD, PEOPLE, WALKED = 76,
-           DRAWN = 84, LOADED = 92, MEMORY = 100, PARTS = 108, WRONG = 110, STACK, FAULT, START, SEEN = 114, SEEN_LEN = 12, LANGUAGE = 126 };
+           DRAWN = 84, LOADED = 92, MEMORY = 100, PARTS = 108, WRONG = 110, STACK, FAULT, START, SEEN = 114, SEEN_LEN = 12, LANGUAGE = 126, WANTED = 127 };
     enum { SPEAKING = 1, LOCKED = 2, BUSY = 4, DARK = 8, ENDED = 16, LINES = 32 };
     static constexpr int PANEL = 184;
 
@@ -103,6 +106,25 @@ struct Player {
     u32 at = 0;
     // Of a game that was switched off: its words may still lie in the memory.
     int old = -1;
+    // The disks of the game (`disks`), which of them is in the drive (0: none, and the player leaves it so), and how often one was changed.
+    std::vector<std::filesystem::path> disks;
+    int inside = 1, swaps = 0;
+
+    // The disk that is in goes back to its file, with what was saved on it.
+    void put(int nr, const std::function<void(int)> &wait) {
+        if (inside == nr) return;
+        if (inside) v.df0.writeToFile(disks[inside - 1]);
+        v.df0.ejectDisk();
+        wait(150);
+        v.df0.insert(disks[nr - 1], false);
+        inside = nr;
+        swaps++;
+    }
+    void serve(const std::function<void(int)> &wait) {
+        if (disks.empty() || !inside || !there()) return;
+        int nr = word(WANTED);
+        if (nr && nr <= int(disks.size())) put(nr, wait);
+    }
 
     int word(int i) { return v.mem.debugger.spypeek16(Accessor::CPU, at + 2 * i); }
     int place(int i) { return i16(word(i)); }
@@ -367,8 +389,16 @@ static int work(char **a) {
     if (!orders) throw std::runtime_error("no such file with orders");
     int faults = 0, at = 0;
     auto start = std::chrono::steady_clock::now();
-    auto go = [&](int frames) { run(v, frames); at += frames; };
-    Player player{v, go};
+    auto plain = [&](int frames) { run(v, frames); at += frames; };
+    Player player{v, {}};
+    auto go = [&](int frames) {
+        // Whoever sits there sees within a second that a disk is asked for.
+        for (; frames > 0; frames -= 50) {
+            plain(std::min(frames, 50));
+            player.serve(plain);
+        }
+    };
+    player.go = go;
     for (std::string line; std::getline(orders, line);) try {
         std::istringstream words(line);
         std::string what;
@@ -421,7 +451,10 @@ static int work(char **a) {
         } else if (what == "disk") {
             std::string name;
             words >> name;
-            v.df0.writeToFile(folder / name);
+            if (player.inside > 1) std::filesystem::copy_file(player.disks[0], folder / name, std::filesystem::copy_options::overwrite_existing);
+            else v.df0.writeToFile(folder / name);
+        } else if (what == "disks") {
+            for (std::string name; words >> name;) player.disks.push_back(folder / name);
         } else if (what == "hdf") {
             // With a hard disk image: keep the image as it is now (the saved games are on it).
             std::string name;
@@ -429,10 +462,13 @@ static int work(char **a) {
             v.hd0.writeToFile(folder / name);
         } else if (what == "out") {
             v.df0.ejectDisk();
+            player.inside = 0;
         } else if (what == "in") {
             std::string name, more;
             words >> name >> more;
             v.df0.insert(folder / name, more == "protected");
+            if (!player.disks.empty()) player.disks[0] = folder / name;
+            player.inside = 1;
         } else if (what == "out1") {
             v.df1.ejectDisk();
         } else if (what == "in1") {
@@ -442,6 +478,7 @@ static int work(char **a) {
             v.df1.insert(folder / name, more == "protected");
         } else if (what == "reset") {
             if (player.there()) player.old = player.word(Player::PICTURES);
+            if (!player.disks.empty()) player.put(1, plain);
             v.hardReset();
         } else if (what == "numbers") {
             player.numbers();
@@ -509,7 +546,7 @@ static int work(char **a) {
         break;
     }
     std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
-    std::cout << at / 50.0 << " s of the Amiga in " << took.count() << " s" << std::endl;
+    std::cout << at / 50.0 << " s of the Amiga in " << took.count() << " s, " << player.swaps << " changes of the disk" << std::endl;
     v.powerOff();
     return faults ? 1 : 0;
 }

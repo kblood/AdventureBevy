@@ -256,7 +256,19 @@ with a hard disk. Those are not tested by CI; the owner tests them. I do not tou
 - The two-disk set for a test by hand is in the artifact `amiga-disks` of every `amiga` run that passes the `disks`
   job's upload step: `split/gannet-1.adf` and `split/gannet-2.adf` (the single disk is `gannet.adf` in the same artifact).
   Download it from the run's page on GitHub, then insert gannet-1.adf and, when the game asks, gannet-2.adf.
-- The split test (`split-a500`, `split-aga`) stays red until a real Amiga swap has been tried. No more attempts on it.
+- (The split test stayed red until 2026-12-25; see below.)
+
+## Why the `amiga` run was red, and the end of T9/T10 (2026-12-25)
+
+- **The plain tries** looked for `dist/gannet.adf`, but since 47cb9fb the first game needs two disks (791 KB and 190 KB). `look` now changes the
+  disks when the game asks (told word `WANTED`), and the Christmas game, which is one disk, is played to its end as well.
+- **The stale header after a swap (T9/T10)** was neither the emulator nor the game's check: the trackdisk.device of AROS keeps the last four
+  tracks it has decoded (since 839ea77ad7, July 2026) and never drops them for a new disk. `maybe_detect` would, but only for a disk whose
+  format is not known, and `TestInsert` finds the format out as soon as a disk goes in. `CMD_CLEAR` does not touch them. (Read in the AROS sources.)
+  So after a wrong disk its header came back for the right one, and other tracks of the old disk could have come back as well.
+- **The fix:** when the drive's change count has moved, `parts.rs` reads eight other tracks first (`fresh`), which pushes all four out;
+  only then the header. It takes about two seconds a swap. A real Kickstart is not known to need it; not tried there.
+- `hdf-aga` and `hdf-over` can not pass as the HDF build is made (see `AMIGA-HDF.md`); they are reported, but do not count (`KNOWN`).
 
 ## Traps
 
