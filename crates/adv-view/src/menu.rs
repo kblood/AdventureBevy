@@ -4,11 +4,12 @@
 //! remembered it also needs a field in `open::Settings`.
 
 use crate::{
-    WIDE, flags,
+    HIGH, WIDE, flags,
     art::{frame, frame_at},
     hud::{DIM, LINE, NIGHT, PALE, WARM, panel},
     letters::{self, Face},
     pixels::{Pic, Rect, ink, mix},
+    open::Speed,
     play::{Hover, Key, Play},
 };
 use adv_contract::{Facing, Name};
@@ -25,6 +26,8 @@ pub enum Setting {
     Sound,
     /// Names of things, shown while they are held: on or off.
     Names,
+    /// How fast spoken words appear.
+    Text,
     /// An action, as the key of the same name does it: a row to touch where a phone has no keys.
     Save,
     Load,
@@ -35,7 +38,7 @@ pub enum Setting {
 
 /// What the page has in this story. A thing without a choice is left out.
 pub fn rows(play: &Play) -> Vec<Setting> {
-    let all = [Setting::Language, Setting::Look, Setting::Dots, Setting::Sound, Setting::Names, Setting::Save, Setting::Load, Setting::Help, Setting::Back];
+    let all = [Setting::Language, Setting::Look, Setting::Dots, Setting::Sound, Setting::Names, Setting::Text, Setting::Save, Setting::Load, Setting::Help, Setting::Back];
     all.into_iter().filter(|s| acts(*s) || *s == Setting::Back || choices(play, *s).len() > 1).collect()
 }
 
@@ -51,6 +54,7 @@ fn title(play: &Play, setting: Setting) -> String {
         Setting::Dots => "picture",
         Setting::Sound => "sound_row",
         Setting::Names => "names_row",
+        Setting::Text => "text_row",
         Setting::Save => "save_row",
         Setting::Load => "load_row",
         Setting::Help => "help_row",
@@ -61,7 +65,7 @@ fn title(play: &Play, setting: Setting) -> String {
 
 /// The setting that lists of steps call so.
 pub fn named(word: &str) -> Option<Setting> {
-    [("language", Setting::Language), ("look", Setting::Look), ("dots", Setting::Dots)].into_iter().find(|(w, _)| *w == word).map(|(_, s)| s)
+    [("language", Setting::Language), ("look", Setting::Look), ("dots", Setting::Dots), ("text", Setting::Text)].into_iter().find(|(w, _)| *w == word).map(|(_, s)| s)
 }
 
 /// What can be chosen: the word for it, and how the player reads it.
@@ -80,6 +84,7 @@ pub fn choices(play: &Play, setting: Setting) -> Vec<(Name, String)> {
         Setting::Dots => vec![("large".to_owned(), play.ui("dots_large")), ("full".to_owned(), play.ui("dots_full"))],
         Setting::Sound => vec![("off".to_owned(), play.ui("sound_off")), ("on".to_owned(), play.ui("sound_on"))],
         Setting::Names => vec![("off".to_owned(), play.ui("names_off")), ("on".to_owned(), play.ui("names_on"))],
+        Setting::Text => Speed::ALL.iter().map(|s| (s.word().to_owned(), play.ui(&format!("text_{}", s.word())))).collect(),
         Setting::Save | Setting::Load | Setting::Help | Setting::Back => Vec::new(),
     }
 }
@@ -92,6 +97,7 @@ pub fn now(play: &Play, setting: Setting) -> Name {
         Setting::Dots => if play.sharp { "full" } else { "large" }.to_owned(),
         Setting::Sound => if play.sound { "on" } else { "off" }.to_owned(),
         Setting::Names => if play.names { "on" } else { "off" }.to_owned(),
+        Setting::Text => play.speed.word().to_owned(),
         Setting::Save | Setting::Load | Setting::Help | Setting::Back => Name::new(),
     }
 }
@@ -106,6 +112,7 @@ pub fn choose(play: &mut Play, setting: Setting, word: &str) {
         Setting::Dots => play.sharp = word == "full",
         Setting::Sound => play.sound = word == "on",
         Setting::Names => play.names = word == "on",
+        Setting::Text => play.speed = Speed::named(word).unwrap_or_default(),
         Setting::Save | Setting::Load | Setting::Help => {}
         Setting::Back => play.menu = None,
     }
@@ -158,7 +165,8 @@ const CHOICE: i32 = 46;
 /// Above the heads of people in the room, so that a new look shows on the hero too.
 fn page(play: &Play) -> Rect {
     let high = (rows(play).len() as i32 * ROW + 24).max(68);
-    Rect::new((WIDE - 214) / 2, 27, 214, high)
+    // A page with many rows begins higher, to stay on the picture.
+    Rect::new((WIDE - 214) / 2, 27.min(HIGH - high - 1).max(0), 214, high)
 }
 
 pub fn row(play: &Play, nr: usize) -> Rect {
@@ -262,6 +270,32 @@ mod tests {
         let kept = open::Settings::read(Some(&folder));
         std::fs::remove_dir_all(&folder).unwrap();
         assert_eq!((kept.look.as_deref(), &kept), (Some("forge"), &settings));
+    }
+
+    #[test]
+    fn the_text_speed_is_chosen_kept_and_fits_the_page() {
+        let (story, _) = open::story(&open::find(Path::new("story/xmas")).unwrap()).unwrap();
+        let art = Art::new(open::find(Path::new("assets")).unwrap());
+        let mut play = Play::with_language(Arc::new(story), art, None, 1, Some("da"));
+        assert_eq!(play.speed, Speed::Slow, "slow unless chosen otherwise");
+        let at = rows(&play).iter().position(|r| *r == Setting::Text).unwrap();
+        for wanted in [Speed::Normal, Speed::Fast, Speed::Instant, Speed::Slow] {
+            turn(&mut play, at, 1);
+            assert_eq!(play.speed, wanted);
+        }
+        let last = row(&play, rows(&play).len() - 1);
+        assert!(page(&play).y >= 0 && last.y + last.h < HIGH, "{:?}", page(&play));
+        for code in ["da", "en"] {
+            play.choose_language(code).unwrap();
+            assert!(letters::width(Face::Small, &title(&play, Setting::Text)) <= CHOICE - 4, "{code}");
+        }
+
+        let folder = std::env::temp_dir().join(format!("adv-speed-{}", std::process::id()));
+        let settings = open::Settings { speed: Speed::Fast, ..Default::default() };
+        settings.write(&folder).unwrap();
+        let kept = open::Settings::read(Some(&folder));
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(kept, settings);
     }
 
     /// A phone has no keys: what the keys do is a row to touch, and a key-only row (Left) does nothing.

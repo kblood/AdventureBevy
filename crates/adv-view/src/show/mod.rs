@@ -25,7 +25,11 @@ use bevy::{
     camera::{RenderTarget, visibility::RenderLayers},
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
     image::ImageSampler,
-    input::{keyboard::Key as Cap, touch::Touches},
+    input::{
+        keyboard::Key as Cap,
+        mouse::{AccumulatedMouseScroll, MouseScrollUnit},
+        touch::Touches,
+    },
     prelude::*,
     render::{
         RenderPlugin,
@@ -168,6 +172,7 @@ pub fn run(options: Options) -> u8 {
             art.wear(settings.look.clone());
             let mut play = Play::with_language(Arc::new(story), art, own.clone(), seed, settings.language.as_deref());
             (play.sharp, play.sound, play.warned) = (settings.sharp, settings.sound, warnings);
+            play.speed = settings.speed;
             app.insert_resource(Sitting(play));
             app.insert_resource(Kept { folder: own, widen: settings.whole_screen, settings, file: kept });
             app.add_plugins(space::SpacePlugin);
@@ -367,6 +372,8 @@ fn hands(
     mut finger: Local<touch::Touch>,
     mut names_held: Local<bool>,
     mut diag_at: Local<f32>,
+    scroll: Option<Res<AccumulatedMouseScroll>>,
+    mut scrolled: Local<f32>,
 ) {
     let play = &mut sitting.0;
     let Some(mut window) = window else { return };
@@ -425,6 +432,16 @@ fn hands(
         Some(touch::Click::Right(_)) => play.right(),
         None => {}
     }
+    // A wheel counts in lines, a touch pad in dots of the screen: a part of a line waits for the rest.
+    if let Some(scroll) = scroll {
+        *scrolled += match scroll.unit {
+            MouseScrollUnit::Line => scroll.delta.y,
+            MouseScrollUnit::Pixel => scroll.delta.y / 20.0,
+        };
+        let lines = scrolled.trunc();
+        *scrolled -= lines;
+        play.wheel(lines as i32);
+    }
     // Letters go by what is printed on the key, unless it is none of ours, as on a Greek keyboard.
     let letter = |c: &Cap| match c {
         Cap::Character(c) => c.chars().next().map(|c| c.to_ascii_lowercase()).filter(char::is_ascii),
@@ -435,6 +452,7 @@ fn hands(
         match c {
             'm' => play.key(Key::Sound),
             'i' => play.key(Key::Satchel),
+            'l' => play.key(Key::Log),
             _ => {}
         }
     }
@@ -444,6 +462,7 @@ fn hands(
             KeyCode::Escape => Key::Escape,
             KeyCode::Tab => Key::Satchel,
             KeyCode::KeyI if typed.is_empty() => Key::Satchel,
+            KeyCode::KeyL if typed.is_empty() => Key::Log,
             KeyCode::F1 => Key::Help,
             KeyCode::F3 => Key::Sharp,
             KeyCode::F5 => Key::Save,
@@ -506,7 +525,7 @@ fn keep(mut kept: ResMut<Kept>, sitting: Res<Sitting>, window: Option<Single<&Wi
     let whole_screen = window.mode != WindowMode::Windowed;
     // The language is the one chosen in this sitting, or else the one that was remembered.
     let language = play.chosen.clone().or_else(|| kept.settings.language.clone());
-    let now = Settings { sharp: play.sharp, sound: play.sound, whole_screen, look: play.art.look.clone(), language };
+    let now = Settings { sharp: play.sharp, sound: play.sound, whole_screen, look: play.art.look.clone(), language, speed: play.speed };
     if now == kept.settings {
         return;
     }

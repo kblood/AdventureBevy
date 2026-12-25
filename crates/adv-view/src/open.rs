@@ -83,6 +83,44 @@ pub fn own_folder() -> Option<PathBuf> {
     Some(base.join("AdventureBevy"))
 }
 
+/// How fast spoken words appear.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Speed {
+    #[default]
+    Slow,
+    Normal,
+    Fast,
+    Instant,
+}
+
+impl Speed {
+    pub const ALL: [Speed; 4] = [Speed::Slow, Speed::Normal, Speed::Fast, Speed::Instant];
+
+    /// As it is written in the settings and in lists of steps.
+    pub fn word(self) -> &'static str {
+        match self {
+            Speed::Slow => "slow",
+            Speed::Normal => "normal",
+            Speed::Fast => "fast",
+            Speed::Instant => "instant",
+        }
+    }
+
+    pub fn named(word: &str) -> Option<Speed> {
+        Speed::ALL.into_iter().find(|s| s.word() == word)
+    }
+
+    /// Letters a second. `None`: all at once.
+    pub fn letters(self) -> Option<f32> {
+        match self {
+            Speed::Slow => Some(22.0),
+            Speed::Normal => Some(40.0),
+            Speed::Fast => Some(70.0),
+            Speed::Instant => None,
+        }
+    }
+}
+
 /// What the player has set, one line for each thing that is not as usual.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
@@ -93,11 +131,13 @@ pub struct Settings {
     pub look: Option<Name>,
     /// The language the player chose, by its code; `None`: never chosen, so the language of the files is read.
     pub language: Option<String>,
+    /// How fast spoken words appear.
+    pub speed: Speed,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { sharp: false, sound: true, whole_screen: false, look: None, language: None }
+        Settings { sharp: false, sound: true, whole_screen: false, look: None, language: None, speed: Speed::Slow }
     }
 }
 
@@ -107,7 +147,8 @@ impl Settings {
         let has = |word| text.lines().any(|l| l.trim() == word);
         let look = text.lines().find_map(|l| l.trim().strip_prefix("look ")).map(|l| l.trim().to_owned());
         let language = text.lines().find_map(|l| l.trim().strip_prefix("language ")).map(|l| l.trim().to_owned());
-        Settings { sharp: has("sharp"), sound: !has("silent"), whole_screen: has("whole-screen"), look, language }
+        let speed = text.lines().find_map(|l| Speed::named(l.trim().strip_prefix("text ")?.trim())).unwrap_or_default();
+        Settings { sharp: has("sharp"), sound: !has("silent"), whole_screen: has("whole-screen"), look, language, speed }
     }
 
     /// Takes over what the player has changed, and only that: words given at the start hold for one time.
@@ -122,6 +163,7 @@ impl Settings {
         one(&mut self.whole_screen, &before.whole_screen, &now.whole_screen);
         one(&mut self.look, &before.look, &now.look);
         one(&mut self.language, &before.language, &now.language);
+        one(&mut self.speed, &before.speed, &now.speed);
     }
 
     pub fn write(&self, folder: &Path) -> std::io::Result<()> {
@@ -129,6 +171,7 @@ impl Settings {
         let mut text: Vec<String> = words.iter().filter(|w| w.0).map(|w| w.1.to_owned()).collect();
         text.extend(self.look.as_ref().map(|l| format!("look {l}")));
         text.extend(self.language.as_ref().map(|l| format!("language {l}")));
+        text.extend((self.speed != Speed::default()).then(|| format!("text {}", self.speed.word())));
         store::write(&folder.join("settings.txt"), &text.join("\n"))
     }
 }

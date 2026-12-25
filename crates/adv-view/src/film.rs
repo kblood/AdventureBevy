@@ -76,6 +76,8 @@ impl Film {
                     play.tick(PACE);
                 }
                 play.settle();
+                // A picture shows what is said, not how far its letters have come.
+                play.reveal();
             }
             Step::Next => {
                 if !play.next_line() {

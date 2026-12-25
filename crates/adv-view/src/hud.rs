@@ -53,6 +53,19 @@ const WHEEL: [&str; 11] = [
     ".ooowwwooo.",
     "....ooo....",
 ];
+const BOOK: [&str; 11] = [
+    "...........",
+    "ooooo.ooooo",
+    "owwwwowwwwo",
+    "owooowooowo",
+    "owwwwowwwwo",
+    "owooowooowo",
+    "owwwwowwwwo",
+    "owooowooowo",
+    "owwwwowwwwo",
+    "ooooooooooo",
+    "...........",
+];
 const ARROW: [&str; 13] = [
     "o........",
     "oo.......",
@@ -144,9 +157,15 @@ fn wheel() -> Rect {
     Rect::new(WIDE - 16, 15, 11, 11)
 }
 
+/// The button for the log, beside that for the settings. It lies just right of the last item of the strip.
+fn book() -> Rect {
+    Rect::new(WIDE - 28, 15, 11, 11)
+}
+
 fn arrows(play: &Play) -> [(i32, Rect); 2] {
     let top = strip_top(play) + 2;
-    [(-1, Rect::new(cell(play, 0).x - 9, top, 8, CELL)), (1, Rect::new(cell(play, cells(play) - 1).x + CELL + 1, top, 8, CELL))]
+    // The one on the right ends above the button for the log.
+    [(-1, Rect::new(cell(play, 0).x - 9, top, 8, CELL)), (1, Rect::new(cell(play, cells(play) - 1).x + CELL + 1, top, 8, 13))]
 }
 
 /// The lines that can be said: letters, lines of each, and where each is.
@@ -188,6 +207,15 @@ pub fn under(play: &Play) -> Hover {
     if play.menu.is_some() {
         return menu::under(play, x, y);
     }
+    if play.reading.is_some() {
+        return if book().holds(x, y) {
+            Hover::Log
+        } else if LOG.holds(x, y) {
+            Hover::Panel
+        } else {
+            Hover::Nothing
+        };
+    }
     if !play.scene.choices.is_empty() {
         let (_, boxes) = choice_boxes(play);
         let nr = boxes.iter().position(|(_, r)| r.holds(x, y)).filter(|_| !play.hasty());
@@ -201,6 +229,9 @@ pub fn under(play: &Play) -> Hover {
     }
     if wheel().holds(x, y) {
         return Hover::Settings;
+    }
+    if book().holds(x, y) {
+        return Hover::Log;
     }
     if play.strip > 0.0 && y < (strip_top(play) + STRIP) as f32 {
         if let Some((nr, _)) = verb_boxes(play).iter().find(|(_, r)| r.holds(x, y)) {
@@ -239,6 +270,7 @@ pub fn dot_of(play: &Play, what: &Hover) -> Option<(f32, f32)> {
         Hover::Choice(nr) => choice_boxes(play).1.get(*nr)?.1,
         Hover::Satchel => satchel(play),
         Hover::Settings => wheel(),
+        Hover::Log => book(),
         Hover::Set(nr, _) => menu::row(play, *nr),
         _ => return None,
     };
@@ -275,6 +307,14 @@ pub fn draw(play: &mut Play, out: &mut Pic) {
     }
     if play.menu.is_some() {
         menu::draw(play, out);
+        note(play, out);
+        pointer(play, out);
+        return;
+    }
+    if play.reading.is_some() {
+        log(play, out);
+        // Over the page, so that it can close it.
+        book_button(play, out);
         note(play, out);
         pointer(play, out);
         return;
@@ -398,6 +438,52 @@ fn corner(play: &Play, out: &mut Pic) {
     let r = wheel();
     let inks = [('o', ink(EDGE)), ('w', ink(if play.hover == Hover::Settings { WARM } else { DIM }))];
     out.stamp(r.x, r.y, &WHEEL, &inks);
+    book_button(play, out);
+}
+
+fn book_button(play: &Play, out: &mut Pic) {
+    let r = book();
+    let inks = [('o', ink(EDGE)), ('w', ink(if play.hover == Hover::Log { WARM } else { DIM }))];
+    out.stamp(r.x, r.y, &BOOK, &inks);
+}
+
+// ---------- the log ----------
+
+const LOG: Rect = Rect::new(4, 4, WIDE - 8, HIGH - 8);
+/// Where the rows of the log begin, below its title.
+const LOG_TOP: i32 = 24;
+const LOG_ROWS: usize = ((LOG.y + LOG.h - 4 - LOG_TOP) / Face::Small.line()) as usize;
+
+/// Every entry of the log broken into rows, oldest first, with the colour of the one who speaks.
+fn log_rows(play: &Play) -> Vec<(u32, String)> {
+    let entry = |(who, line): &(String, adv_contract::Line)| {
+        let colour = play.story.actors.get(who).map_or(PALE, |a| if a.color == 0 { PALE } else { a.color });
+        let text = format!("{}: {}", play.label(who), play.game.shown(line).text);
+        letters::wrap(Face::Small, &text, LOG.w - 12).into_iter().map(move |row| (colour, row))
+    };
+    play.log.iter().flat_map(entry).collect()
+}
+
+/// How many rows the log can be scrolled up.
+pub fn log_reach(play: &Play) -> usize {
+    log_rows(play).len().saturating_sub(LOG_ROWS)
+}
+
+fn log(play: &Play, out: &mut Pic) {
+    panel(out, LOG);
+    letters::write(out, Face::Big, LOG.x + 6, LOG.y + 6, &play.ui("log"), ink(WARM));
+    let rows = log_rows(play);
+    let most = rows.len().saturating_sub(LOG_ROWS);
+    let from = most - play.reading.unwrap_or(0).min(most);
+    for (nr, (colour, row)) in rows.iter().skip(from).take(LOG_ROWS).enumerate() {
+        letters::write(out, Face::Small, LOG.x + 6, LOG_TOP + nr as i32 * Face::Small.line(), row, ink(*colour));
+    }
+    // Small marks where there is more.
+    for (more, y, mark) in [(from > 0, LOG_TOP, "^"), (from < most, LOG.y + LOG.h - 10, "v")] {
+        if more {
+            letters::write(out, Face::Small, LOG.x + LOG.w - 7, y, mark, ink(DIM));
+        }
+    }
 }
 
 /// How the words of somebody are broken, and where they hang, seen from the head.
@@ -429,7 +515,7 @@ fn in_the_way(play: &mut Play) -> Vec<(Rect, i32)> {
         out.push((thing, ON_THING));
     }
     if !play.scene.locked {
-        out.push((Rect::new(WIDE - 19, 0, 19, 29), ON_CORNER));
+        out.push((Rect::new(WIDE - 31, 0, 31, 29), ON_CORNER));
         out.push((Rect::new(0, HIGH - 14, WIDE, 14), ON_THING));
     }
     out
@@ -473,6 +559,19 @@ fn place(text: &str, head: (i32, i32), space: &Rect, way: &[(Rect, i32)]) -> (Ve
     best.map_or((Vec::new(), Rect::default()), |b| (b.1, b.2))
 }
 
+/// The first `count` letters of broken lines; a break counts as the space it stands for.
+fn so_far(lines: &[String], count: usize) -> Vec<String> {
+    let mut left = count;
+    lines
+        .iter()
+        .map(|line| {
+            let part = line.chars().take(left).collect();
+            left = left.saturating_sub(line.chars().count() + 1);
+            part
+        })
+        .collect()
+}
+
 /// Words near the heads. Returns where they are.
 fn speech(play: &mut Play, out: &mut Pic) -> Vec<Rect> {
     let sayings = play.scene.saying.clone();
@@ -503,13 +602,15 @@ fn speech(play: &mut Play, out: &mut Pic) -> Vec<Rect> {
 
         let colour = play.story.actors.get(&saying.who).map_or(PALE, |a| if a.color == 0 { PALE } else { a.color });
         let edge = ink(mix(colour, EDGE, 0.9));
-        for (nr, line) in lines.iter().enumerate() {
+        // Each line keeps the place it will have when all of it can be seen.
+        let so_far = so_far(&lines, play.shown_letters(saying));
+        for (nr, (line, part)) in lines.iter().zip(&so_far).enumerate() {
             let x = r.x + (r.w - letters::width(face, line)) / 2;
-            letters::shade(out, face, x, r.y + 2 + nr as i32 * face.line(), line, thin(EDGE, 60));
+            letters::shade(out, face, x, r.y + 2 + nr as i32 * face.line(), part, thin(EDGE, 60));
         }
-        for (nr, line) in lines.iter().enumerate() {
+        for (nr, (line, part)) in lines.iter().zip(&so_far).enumerate() {
             let x = r.x + (r.w - letters::width(face, line)) / 2;
-            letters::edged(out, face, x, r.y + 2 + nr as i32 * face.line(), line, ink(colour), edge);
+            letters::edged(out, face, x, r.y + 2 + nr as i32 * face.line(), part, ink(colour), edge);
         }
         way.push((r, ON_HEAD));
         taken.push(r);
@@ -556,7 +657,7 @@ fn names(play: &Play, out: &mut Pic) {
 
 fn pointer(play: &mut Play, out: &mut Pic) {
     let Some((x, y)) = play.mouse else { return };
-    if play.scene.locked && play.menu.is_none() && !play.help && play.warned.is_empty() {
+    if play.scene.locked && play.menu.is_none() && play.reading.is_none() && !play.help && play.warned.is_empty() {
         return;
     }
     let (x, y) = (x as i32, y as i32);
@@ -565,7 +666,7 @@ fn pointer(play: &mut Play, out: &mut Pic) {
     let on = !hears
         && match play.hover {
             Hover::Thing(_) | Hover::Item(_) | Hover::Verb(_) | Hover::Choice(_) => true,
-            Hover::Satchel | Hover::Page(_) | Hover::Settings | Hover::Set(..) => true,
+            Hover::Satchel | Hover::Page(_) | Hover::Settings | Hover::Log | Hover::Set(..) => true,
             Hover::Nothing | Hover::Floor(_) | Hover::Panel | Hover::Flag(_) => false,
         };
     let inks = [('o', ink(EDGE)), ('w', ink(if on { WARM } else { PALE }))];
@@ -676,6 +777,15 @@ mod tests {
     use std::{path::Path, sync::Arc};
 
     #[test]
+    fn letters_fill_the_lines_in_order() {
+        let lines = ["ab cd".to_owned(), "ef".to_owned()];
+        assert_eq!(so_far(&lines, 0), ["", ""]);
+        assert_eq!(so_far(&lines, 4), ["ab c", ""]);
+        assert_eq!(so_far(&lines, 7), ["ab cd", "e"]);
+        assert_eq!(so_far(&lines, 99), ["ab cd", "ef"]);
+    }
+
+    #[test]
     fn verbs_and_satchel_share_the_strip() {
         let (mut story, _) = open::story(&open::find(Path::new("story/first")).unwrap()).unwrap();
         let verb = story.verbs[0].clone();
@@ -689,6 +799,12 @@ mod tests {
             let left = arrows(&play)[0].1;
             let verbs = verb_boxes(&play);
             assert!(verbs.iter().all(|(_, r)| r.x + r.w <= left.x), "{more}: {verbs:?} {left:?}");
+            assert!(
+                (0..cells(&play))
+                    .map(|n| cell(&play, n))
+                    .chain(arrows(&play).map(|a| a.1))
+                    .all(|r| !r.meets(&book()) && !r.meets(&wheel()))
+            );
             assert!(verbs.iter().enumerate().all(|(i, a)| verbs[..i].iter().all(|b| !a.1.meets(&b.1))), "{verbs:?}");
         }
     }

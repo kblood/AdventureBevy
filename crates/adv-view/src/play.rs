@@ -7,10 +7,11 @@ use crate::{
     flags,
     flat::{self, Eye},
     hud, lens, letters, menu,
+    open::Speed,
     pixels::{Pic, Rect},
     store,
 };
-use adv_contract::{Event, Input, Name, Room, RoomKind, Scene, Spot, Story, Verb};
+use adv_contract::{Event, Input, Line, Name, Room, RoomKind, Saying, Scene, Spot, Story, Verb};
 use adv_core::Game;
 use adv_script::{actor_key, item_key, joiner_key, object_key, verb_key};
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
@@ -30,6 +31,8 @@ pub enum Hover {
     Satchel,
     /// The button that opens the settings.
     Settings,
+    /// The button that opens the log, or closes it.
+    Log,
     /// A row of the page of settings, and which way a click turns it.
     Set(usize, i32),
     /// Turns the pages of the satchel.
@@ -55,12 +58,23 @@ pub enum Key {
     Satchel,
     Sharp,
     Sound,
-    /// These mean something on the page of settings only.
+    /// Everything that was said.
+    Log,
+    /// These mean something on the pages of settings and of the log, and Enter also ends a line.
     Up,
     Down,
     Left,
     Right,
     Enter,
+}
+
+/// How much of what somebody says has appeared.
+struct Told {
+    text: String,
+    /// The time of the line when this part of it began.
+    from: f32,
+    /// The player asked for the rest.
+    whole: bool,
 }
 
 pub struct Play {
@@ -105,6 +119,14 @@ pub struct Play {
     /// Full resolution instead of large dots.
     pub sharp: bool,
     pub sound: bool,
+    /// How fast spoken words appear.
+    pub speed: Speed,
+    /// By who speaks.
+    told: BTreeMap<Name, Told>,
+    /// Who has said what in this playthrough, oldest first. Saved games do not keep it.
+    pub log: Vec<(Name, Line)>,
+    /// The page of the log is open, scrolled so many rows up from the newest. The game stands still meanwhile.
+    pub reading: Option<usize>,
     /// Things in the story that are probably not meant, for its writer: a page of its own before the game goes on.
     pub warned: Vec<String>,
     /// When there was something to choose, and where the mouse was then: see [`Play::hasty`].
@@ -173,6 +195,10 @@ impl Play {
             menu: None,
             sharp: false,
             sound: true,
+            speed: Speed::default(),
+            told: BTreeMap::new(),
+            log: Vec::new(),
+            reading: None,
             warned: Vec::new(),
             asked: None,
             away: false,
@@ -198,7 +224,9 @@ impl Play {
     fn begin(&mut self) {
         self.measure();
         (self.verb, self.hand, self.task, self.pinned, self.ended_at) = (None, None, None, false, None);
-        (self.menu, self.asked) = (None, None);
+        (self.menu, self.asked, self.reading) = (None, None, None);
+        self.told.clear();
+        self.log.clear();
         self.fresh = true;
         self.scene = self.game.scene();
         self.arrive();
@@ -286,7 +314,7 @@ impl Play {
     /// Time goes on; call once a frame.
     pub fn tick(&mut self, seconds: f32) {
         let before = self.scene.room.clone();
-        self.game.tick(if self.menu.is_some() || self.help || !self.warned.is_empty() || self.picking { 0.0 } else { seconds });
+        self.game.tick(if self.paused() { 0.0 } else { seconds });
         self.scene = self.game.scene();
         self.news = self.game.events();
         for fault in self.game.faults() {
@@ -295,9 +323,11 @@ impl Play {
         }
         self.clock += seconds;
         self.eye.clock += seconds;
+        self.follow_words();
         let mut page = None;
         for event in &self.news {
             match event {
+                Event::Said(said) => self.log.push((said.who.clone(), said.line.clone())),
                 Event::Got(item) => {
                     self.strip_until = self.clock + 2.6;
                     if let Some(nr) = self.scene.items.iter().position(|i| i == item) {
@@ -342,8 +372,73 @@ impl Play {
         self.strip = if down { (self.strip + step).min(1.0) } else { (self.strip - step).max(0.0) };
     }
 
+    fn paused(&self) -> bool {
+        self.menu.is_some() || self.reading.is_some() || self.help || !self.warned.is_empty() || self.picking
+    }
+
+    // ---------- words that appear letter by letter ----------
+
+    /// Notes when each part of what is being said began.
+    fn follow_words(&mut self) {
+        let saying = &self.scene.saying;
+        self.told.retain(|who, _| saying.iter().any(|s| s.who == *who));
+        for s in saying {
+            let old = self.told.get(&s.who).filter(|t| t.text == s.line.text && s.time >= t.from);
+            if old.is_none() {
+                self.told.insert(s.who.clone(), Told { text: s.line.text.clone(), from: s.time, whole: false });
+            }
+        }
+    }
+
+    /// How many letters of what somebody says can be seen now.
+    pub fn shown_letters(&self, saying: &Saying) -> usize {
+        let all = saying.line.text.chars().count();
+        let Some(rate) = self.speed.letters() else { return all };
+        match self.told.get(&saying.who).filter(|t| t.text == saying.line.text) {
+            Some(t) if t.whole => all,
+            Some(t) => ((saying.time - t.from).max(0.0) * rate) as usize,
+            None => 0,
+        }
+        .min(all)
+    }
+
+    /// Shows the rest of everything that is being said. False: all of it could be seen already.
+    pub fn reveal(&mut self) -> bool {
+        let part = |s: &Saying| self.shown_letters(s) < s.line.text.chars().count();
+        if !self.scene.saying.iter().any(part) {
+            return false;
+        }
+        self.follow_words();
+        self.told.values_mut().for_each(|t| t.whole = true);
+        true
+    }
+
+    /// What a player's click or key does to words: first all of them appear, the next time the line ends.
+    fn hurry(&mut self) {
+        if !self.reveal() {
+            self.next_line();
+        }
+    }
+
+    // ---------- the log ----------
+
+    /// The mouse wheel turned so many lines; up is positive.
+    pub fn wheel(&mut self, lines: i32) {
+        if let Some(back) = self.reading {
+            self.reading = Some(back.saturating_add_signed(lines as isize).min(hud::log_reach(self)));
+        }
+    }
+
+    /// Not on the last page: nothing could be seen of it.
+    fn open_log(&mut self) {
+        if !self.scene.ended {
+            (self.hand, self.verb, self.pinned, self.help, self.menu) = (None, None, false, false, None);
+            self.reading = Some(0);
+        }
+    }
+
     fn strip_wanted(&self) -> bool {
-        if self.scene.ended || !self.scene.choices.is_empty() || self.menu.is_some() {
+        if self.scene.ended || !self.scene.choices.is_empty() || self.menu.is_some() || self.reading.is_some() {
             return false;
         }
         let shown = self.clock < self.strip_until;
@@ -395,7 +490,7 @@ impl Play {
 
     /// The rows of the page of help: what the key is, and what it does.
     pub fn help_rows(&self) -> Vec<(String, String)> {
-        let keys = ["help_left", "help_right", "help_top", "help_digits", "help_space", "help_esc", "help_h", "help_saving", "help_f3", "help_f11", "help_m"];
+        let keys = ["help_left", "help_right", "help_top", "help_digits", "help_space", "help_esc", "help_h", "help_l", "help_saving", "help_f3", "help_f11", "help_m"];
         keys.iter().map(|k| (self.ui(k), self.ui(&format!("{k}_text")))).collect()
     }
 
@@ -590,6 +685,12 @@ impl Play {
             self.help = false;
             return;
         }
+        if self.reading.is_some() {
+            if self.hover != Hover::Panel {
+                self.reading = None;
+            }
+            return;
+        }
         if self.menu.is_some() {
             match self.hover {
                 Hover::Set(row, by) => menu::turn(self, row, by),
@@ -625,6 +726,10 @@ impl Play {
                 self.open_settings();
                 return;
             }
+            Hover::Log => {
+                self.open_log();
+                return;
+            }
             Hover::Page(by) => {
                 self.page = self.page.saturating_add_signed(by as isize);
                 return;
@@ -649,8 +754,8 @@ impl Play {
             }
             _ => {}
         }
-        // Words first: a click in the room while somebody speaks ends the line and nothing else.
-        if self.next_line() {
+        // Words first: a click in the room while somebody speaks shows the whole line, or ends it, and does nothing else.
+        if self.reveal() || self.next_line() {
             return;
         }
         if !self.scene.choices.is_empty() {
@@ -689,18 +794,20 @@ impl Play {
             self.warned.clear();
         } else if self.help {
             self.help = false;
+        } else if self.reading.is_some() {
+            self.reading = None;
         } else if self.menu.is_some() {
             self.menu = None;
         } else if self.hand.is_some() || self.verb.is_some() {
             (self.hand, self.verb) = (None, None);
         } else if self.scene.locked {
-            self.next_line();
+            self.hurry();
         } else if let Hover::Thing(name) | Hover::Item(name) = self.hover.clone() {
             let look = self.looking().map(|v| v.id.clone());
             self.verb = look.clone();
             self.act(look, name, None);
         } else {
-            self.next_line();
+            self.hurry();
         }
     }
 
@@ -724,7 +831,7 @@ impl Play {
 
     /// A tap by touch. A phone has no Esc, so a tap on a scene that can be skipped skips it; otherwise a tap is a click.
     pub fn tap(&mut self) {
-        let quiet = self.menu.is_none() && self.warned.is_empty() && !self.help;
+        let quiet = self.menu.is_none() && self.reading.is_none() && self.warned.is_empty() && !self.help;
         if quiet && self.scene.locked && !self.scene.ended && self.scene.saying.is_empty() && self.scene.choices.is_empty() {
             if self.game.skippable() {
                 self.give(Input::SkipScene);
@@ -754,15 +861,24 @@ impl Play {
             }
             return;
         }
+        if let Some(back) = self.reading {
+            match key {
+                Key::Escape | Key::Log => self.reading = None,
+                Key::Up => self.wheel(1),
+                Key::Down => self.reading = Some(back.saturating_sub(1)),
+                Key::Names(on) => self.names = on,
+                _ => {}
+            }
+            return;
+        }
         if let Some(row) = self.menu
             && menu::key(self, row, key)
         {
             return;
         }
         match key {
-            Key::Space => {
-                self.next_line();
-            }
+            Key::Space | Key::Enter => self.hurry(),
+            Key::Log => self.open_log(),
             Key::Escape => {
                 if self.scene.locked && !self.scene.ended {
                     self.give(Input::SkipScene);
@@ -801,7 +917,7 @@ impl Play {
                 let text = self.ui(if self.sound { "sound_on" } else { "sound_off" });
                 self.say(&text);
             }
-            Key::Up | Key::Down | Key::Left | Key::Right | Key::Enter => {}
+            Key::Up | Key::Down | Key::Left | Key::Right => {}
             Key::Save => match self.save() {
                 Ok(()) => {
                     let text = self.ui("saved");
@@ -1077,6 +1193,110 @@ mod tests {
         play.key(Key::Digit(1));
         play.tick(5.0);
         assert!(play.help && play.verb.is_none() && play.game.save() == before);
+    }
+
+    /// Ticks until somebody has just begun to speak a long line.
+    fn speaking() -> Play {
+        let mut play = after("skip\ntalk barnaby\nshot a");
+        for _ in 0..600 {
+            if play.scene.saying.iter().any(|s| s.line.text.chars().count() > 20) {
+                return play;
+            }
+            play.next_line();
+            if !play.scene.choices.is_empty() {
+                play.give(Input::Choose(0));
+            }
+            play.tick(0.1);
+        }
+        panic!("nobody says anything long");
+    }
+
+    fn letters_of(play: &Play) -> (usize, usize) {
+        let s = &play.scene.saying[0];
+        (play.shown_letters(s), s.line.text.chars().count())
+    }
+
+    #[test]
+    fn words_appear_at_the_chosen_speed() {
+        let mut play = speaking();
+        let start = letters_of(&play).0;
+        play.tick(0.5);
+        let (slow, all) = letters_of(&play);
+        assert!((10..=12).contains(&(slow - start)) && slow < all, "22 a second: {start} {slow} {all}");
+        // Nothing appears while the game stands still.
+        play.key(Key::Log);
+        play.tick(1.0);
+        assert_eq!(letters_of(&play).0, slow);
+        play.speed = Speed::Instant;
+        assert_eq!(letters_of(&play).0, all);
+    }
+
+    #[test]
+    fn a_click_or_key_shows_the_line_and_the_next_one_ends_it() {
+        let said = |p: &Play| p.scene.saying.first().map(|s| s.line.clone());
+        for by in [None, Some(Key::Space), Some(Key::Enter)] {
+            let mut play = speaking();
+            play.tick(0.2);
+            let line = said(&play);
+            let press = |p: &mut Play| match by {
+                Some(key) => p.key(key),
+                None => {
+                    p.point(Some((160.0, 150.0)));
+                    p.tap();
+                }
+            };
+            press(&mut play);
+            play.tick(0.0);
+            assert_eq!(said(&play), line, "{by:?}: the first only shows the rest");
+            let (shown, all) = letters_of(&play);
+            assert_eq!(shown, all, "{by:?}");
+            press(&mut play);
+            play.tick(0.0);
+            assert_ne!(said(&play), line, "{by:?}: the second ends it");
+        }
+    }
+
+    #[test]
+    fn the_log_keeps_what_was_said_until_a_new_game() {
+        let mut play = speaking();
+        let line = play.scene.saying[0].line.key.clone();
+        assert_eq!(play.log.last().map(|e| e.1.key.clone()), Some(line));
+        for _ in 0..20 {
+            play.log.extend(play.log.last().cloned());
+        }
+        let before = play.game.save();
+        play.key(Key::Log);
+        assert_eq!(play.reading, Some(0));
+        play.key(Key::Up);
+        play.wheel(2);
+        assert_eq!(play.reading, Some(3));
+        play.key(Key::Down);
+        assert_eq!(play.reading, Some(2));
+        play.wheel(1000);
+        assert_eq!(play.reading, Some(hud::log_reach(&play)));
+        play.tick(5.0);
+        assert_eq!(play.game.save(), before, "the game stands still");
+        play.draw_plain();
+        play.key(Key::Escape);
+        assert!(play.reading.is_none() && play.menu.is_none(), "Esc only closes it");
+        play.key(Key::Log);
+        play.key(Key::Log);
+        assert!(play.reading.is_none());
+
+        // The button in the corner does the same.
+        play.scene.saying.clear();
+        play.scene.locked = false;
+        play.scene.choices.clear();
+        play.point(hud::dot_of(&play, &Hover::Log));
+        assert_eq!(play.hover, Hover::Log);
+        play.left();
+        assert_eq!(play.reading, Some(0));
+        play.point(hud::dot_of(&play, &Hover::Log));
+        play.left();
+        assert!(play.reading.is_none());
+
+        play.begin();
+        assert!(play.log.is_empty(), "a new game has said nothing yet");
     }
 
     #[test]
