@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="da" data-l="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AdventureBevy: én historie, fem slags maskiner</title>
+<meta name="description" content="Hvordan en motor til pege-og-klik-eventyr blev bygget i Rust og Bevy på fire dage: med editor, to spil og udgaver til PC, browser, Amiga, C64 og DOS.">
+<meta name="claude:search" content="The story of AdventureBevy, an engine for point-and-click adventures written in Rust on Bevy. It shows with real screenshots how one story file becomes a game on PC, in the browser, on Amiga, Commodore 64 and DOS, how the C64 graphics were redrawn several times, and what went wrong. Two games can be played in the browser from the page. Danish and English.">
+<meta property="og:title" content="AdventureBevy: én historie, fem slags maskiner">
+<meta property="og:description" content="En motor til pege-og-klik-eventyr i Rust og Bevy. Spil de to spil i browseren, og se hvordan de blev til.">
+<meta property="og:image" content="https://www.dionysus.dk/test/AdventureBevy-motor/pc-quay-lit.png">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Gannet;src:url(data:font/woff2;base64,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) format("woff2");font-display:block}
+:root{color-scheme:light dark;
+ --ground:light-dark(#f1f5f3,#0d211f);--panel:light-dark(#fff,#15302d);--ink:light-dark(#12302d,#e2eeea);--soft:light-dark(#47625e,#a5bfb9);
+ --line:light-dark(#c9d8d3,#2a4b46);--link:light-dark(#1b655f,#7fd0c6);--teal:#17544f;--yellow:#f2c230;--red:light-dark(#b8321f,#ff8a72);
+ --code:light-dark(#e6eeeb,#091a18)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-l=da] body [lang=en],:root[data-l=en] body [lang=da]{display:none}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+section{padding:56px 0;border-top:1px solid var(--line)}
+section.first{border:0}
+h1,h2,h3{font-family:Gannet,system-ui,sans-serif;font-weight:400;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:50px}h2{font-size:40px;margin-bottom:18px}h3{font-size:20px;line-height:1.35;margin:0 0 6px}
+p{margin:0 0 16px;max-width:64ch}
+a{color:var(--link);text-underline-offset:3px}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,.code:focus-visible,.scroll:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+img{display:block;width:100%;height:auto}
+.px{image-rendering:pixelated}
+figure{margin:0;min-width:0}
+figcaption{font-size:14px;line-height:1.45;color:var(--soft);padding-top:8px;max-width:64ch}
+figcaption b{color:var(--ink)}
+.top{background:var(--teal);color:#fff}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:12px;padding-bottom:12px}
+.bar strong{font:400 20px Gannet,system-ui,sans-serif}
+.lang{display:flex}
+.lang button{min-width:48px;min-height:44px;border:2px solid #fff;background:none;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer}
+.lang button+button{border-left:0}
+.lang button[aria-pressed=true]{background:#fff;color:var(--teal)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center;padding-top:28px;padding-bottom:52px}
+.hero p{font-size:19px;line-height:1.5;margin:18px 0 24px}
+.hero figcaption{color:#cfe3df}
+.go{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:8px 18px;background:var(--yellow);color:#1c2a10;font-weight:650;text-decoration:none}
+.btn:hover{background:#ffd75c}
+.btn.b{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}.btn.b:hover{background:#ffffff22}
+.scroll{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--panel)}
+.scroll .wrap{display:flex;margin:0 auto;width:max-content;max-width:none}
+.scroll a{white-space:nowrap;padding:12px;min-height:44px;font-size:15px;text-decoration:none;color:var(--ink)}
+.scroll a:hover{text-decoration:underline}
+.g2,.g3,.g4{display:grid;gap:24px;margin-top:24px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tp{align-items:start}
+.code{margin:0;background:var(--code);padding:18px;overflow-x:auto;font:14px/1.55 ui-monospace,Consolas,Menlo,monospace;tab-size:2}
+.code i{font-style:normal;color:var(--link)}.code b{font-weight:600;color:var(--red)}
+.cmp{position:relative;touch-action:pan-y;background:#000}
+.cmp img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--at,50%))}
+.cmp::after{content:"";position:absolute;top:0;bottom:0;left:var(--at,50%);width:3px;margin-left:-1px;background:var(--yellow);pointer-events:none}
+.rng{width:100%;height:44px;margin:0;accent-color:var(--teal);cursor:ew-resize}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
+.four{display:grid;grid-template-columns:repeat(4,1fr);font-size:14px;line-height:1.35;background:#d6cdb8;color:#2a2418}
+.four img{grid-column:1/-1}.four span.c{padding:8px 6px 12px;text-align:center}
+.play{min-height:44px;padding:8px 16px;margin-top:10px;border:2px solid var(--link);background:none;color:var(--link);font:600 15px system-ui,sans-serif;cursor:pointer}
+.days{list-style:none;margin:28px 0 0;padding:0}
+.days li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:24px;padding:22px 0;border-top:1px solid var(--line)}
+.days p:last-child{margin:0}
+.wrong{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px;margin-top:24px}
+.wrong p{margin:0}
+.tb{overflow-x:auto;margin-top:20px}
+table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid var(--line)}
+thead th{border:0;font-size:14px;color:var(--soft);font-weight:500}
+tbody th{font-weight:650;white-space:nowrap}
+.sub{margin-top:44px}
+footer{background:var(--teal);color:#e3f0ed;padding:32px 0;font-size:15px}footer a{color:#fff}footer p{margin:0}
+@media(max-width:860px){.hero,.g2,.g3,.wrong{grid-template-columns:minmax(0,1fr)}.g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.hero{gap:24px;padding-bottom:36px}
+ h1{font-size:40px}h2{font-size:30px}section{padding:40px 0}.days li{grid-template-columns:1fr;gap:4px}
+ .st,.st tbody,.st tr,.st td,.st th{display:block}.st thead{display:none}.st td,.st th{border:0;padding:0 0 6px}.st tr{border-top:1px solid var(--line);padding:14px 0}
+ .scroll .wrap{margin:0;padding:0 8px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+<div class="wrap bar"><strong>AdventureBevy</strong><div class="lang" role="group" aria-label="Sprog / Language"><button type="button" data-set="da" aria-pressed="true" aria-label="Dansk">DA</button><button type="button" data-set="en" aria-pressed="false" aria-label="English">EN</button></div></div>
+<div class="wrap hero">
+<div>
+<h1><span lang="da">Én historie, fem slags maskiner</span><span lang="en">One story, five kinds of machine</span></h1>
+<p><span lang="da">AdventureBevy er en motor til pege-og-klik-eventyr, skrevet fra bunden i Rust med spilmotoren Bevy. Historien skrives som tekst, og derfra bliver den til et spil på PC, i browseren, på Amiga og på Commodore 64. En udgave til DOS er på vej.</span><span lang="en">AdventureBevy is an engine for point-and-click adventures, written from scratch in Rust on the Bevy game engine. The story is written as text, and from there it becomes a game on PC, in the browser, on Amiga and on the Commodore 64. A DOS version is on its way.</span></p>
+<div class="go"><a class="btn" href="https://www.dionysus.dk/test/AdventureBevy/"><span lang="da">Spil The Lamp at Gannet Point</span><span lang="en">Play The Lamp at Gannet Point</span></a><a class="btn" href="https://www.dionysus.dk/test/AdventureBevy-jul/"><span lang="da">Spil julespillet</span><span lang="en">Play the Christmas game</span></a><a class="btn b" href="https://github.com/kblood/AdventureBevy"><span lang="da">Koden på GitHub</span><span lang="en">Code on GitHub</span></a><a class="btn b" href="https://github.com/kblood/AdventureBevy/releases"><span lang="da">Hent spillene</span><span lang="en">Downloads</span></a></div>
+</div>
+<figure><img class="px" src="pc-quay-lit.png" width="320" height="180" alt="Natlig kaj med tændt fyrtårn i baggrunden, Nell i gul regnfrakke og færgemanden Barnaby" data-en="A quay at night with the lighthouse lit, Nell in a yellow oilskin and Barnaby the ferryman"><figcaption><span lang="da">Slutningen af det første spil på PC: lyset i fyret brænder igen.</span><span lang="en">The end of the first game on PC: the lighthouse is lit again.</span></figcaption></figure>
+</div>
+</header>
+<nav class="scroll" tabindex="0" aria-label="Afsnit" data-en="Sections"><div class="wrap"><a href="#maskiner"><span lang="da">Samme rum</span><span lang="en">Same room</span></a><a href="#tekst"><span lang="da">Fra tekst til spil</span><span lang="en">From text to game</span></a><a href="#editor">Editor</a><a href="#rum">2D & 3D</a><a href="#dage"><span lang="da">Fire dage</span><span lang="en">Four days</span></a><a href="#c64">C64</a><a href="#galt"><span lang="da">Det gik galt</span><span lang="en">What went wrong</span></a><a href="#arbejde"><span lang="da">Arbejdet</span><span lang="en">The work</span></a><a href="#status"><span lang="da">Afprøvet</span><span lang="en">Tested</span></a><a href="#hent"><span lang="da">Spil og hent</span><span lang="en">Play and download</span></a></div></nav>
+<main>
+<section class="first" id="maskiner"><div class="wrap">
+<h2><span lang="da">Samme sted i historien på fire maskiner</span><span lang="en">The same point in the story on four machines</span></h2>
+<p><span lang="da">Lampemager Nell Farrow er kommet op i fyrets lamperum, hvor fyrmesteren Odile Marsh har slukket lyset. Historien og reglerne er de samme på alle fire billeder. Kun tegning, farver og panel er lavet til den enkelte maskine.</span><span lang="en">Lamp mender Nell Farrow has reached the lamp room, where the keeper Odile Marsh has put out the light. Story and rules are the same in all four pictures. Only the art, the colours and the panel are made for each machine.</span></p>
+<div class="g2 tp">
+<figure><img class="px" src="pc-lamproom.png" width="320" height="180" alt="Lamperummet på PC" data-en="The lamp room on PC"><figcaption><b>PC.</b> <span lang="da">Skærmbillede fra Windows-udgaven. 320 × 180 punkter.</span><span lang="en">Screenshot of the Windows version. 320 × 180 dots.</span></figcaption></figure>
+<figure><img class="px" src="amiga1200-lamproom.png" width="358" height="285" loading="lazy" alt="Lamperummet på Amiga 1200" data-en="The lamp room on an Amiga 1200"><figcaption><b>Amiga 1200.</b> <span lang="da">256 farver. Fra en emuleret maskine.</span><span lang="en">256 colours. From an emulated machine.</span></figcaption></figure>
+<figure><img class="px" src="amiga500-lamproom.png" width="358" height="285" loading="lazy" alt="Lamperummet på Amiga 500" data-en="The lamp room on an Amiga 500"><figcaption><b>Amiga 500.</b> <span lang="da">32 farver, fra samme diskette. Fra en emuleret maskine.</span><span lang="en">32 colours, from the same disk. From an emulated machine.</span></figcaption></figure>
+<figure><img class="px" src="c64-now-lamproom.png" width="320" height="200" loading="lazy" alt="Lamperummet på Commodore 64" data-en="The lamp room on a Commodore 64"><figcaption><b>Commodore 64.</b> <span lang="da">16 faste farver, tegnet for sig. Fra emulatoren VICE.</span><span lang="en">16 fixed colours, drawn separately. From the VICE emulator.</span></figcaption></figure>
+</div>
+</div></section>
+
+<section id="tekst"><div class="wrap">
+<h2><span lang="da">Fra tekst til spil</span><span lang="en">From text to game</span></h2>
+<p><span lang="da">Et spil er en mappe med <code>.adv</code>-filer. De beskriver rum, ting, personer og samtaler, og hvad der sker, når man ser på, tager, bruger eller taler til noget. Her er messingklokken på kajen, præcis som den står i spillet. Hver gang man ringer, kommer næste svar under <code>turns</code>.</span><span lang="en">A game is a folder of <code>.adv</code> files. They describe rooms, things, people and conversations, and what happens when you look at, take, use or talk to something. This is the brass bell on the quay, exactly as it stands in the game. Each time you ring it, you get the next answer under <code>turns</code>.</span></p>
+<div class="g2 tp">
+<pre class="code" tabindex="0" aria-label="story/first/quay.adv"><i>object</i> bell "brass bell" {
+  area 212,70,20,28  stand 222,153 back  default use
+  <i>on look</i> { <b>nell:</b> "Polished every day. By someone with nothing else to do." }
+  <i>on take</i> { <b>nell:</b> "Stealing a bell is a crime that announces itself." }
+  <i>on talk</i> { <b>nell:</b> "It is waiting to be asked properly." }
+  <i>on use</i> {
+    play nell use
+    sound bell
+    turns {
+      { <b>barnaby:</b> "We're closed." }
+      { <b>barnaby:</b> "Still closed." }
+      { <b>barnaby:</b> "That bell is for when the light is lit. Every evening for thirty years. Not once this month." }
+      { <b>nell:</b> "Once more, and he'll charge me for it." }
+    }
+  }</pre>
+<figure><img class="px" src="pc-quay-bell.png" width="320" height="180" loading="lazy" alt="Nell ved klokken. Barnaby siger We're closed" data-en="Nell at the bell. Barnaby says We're closed"><figcaption><span lang="da">Samme klokke i spillet, første gang Nell ringer. Skærmbillede fra PC.</span><span lang="en">The same bell in the game, the first time Nell rings it. PC screenshot.</span></figcaption></figure>
+</div>
+<div class="g2 tp sub">
+<div><h3><span lang="da">Reglerne ved ikke, hvordan spillet ser ud</span><span lang="en">The rules don't know what the game looks like</span></h3>
+<p><span lang="da">En del af motoren læser historien, en anden afgør, hvad der sker, og først den tredje tegner. Derfor kan de samme regler køre i Bevy på en PC og i små programmer på gamle maskiner.</span><span lang="en">One part of the engine reads the story, another decides what happens, and only the third draws. That is why the same rules can run in Bevy on a PC and in small programs on old machines.</span></p>
+<p><span lang="da">Hvert spil har også en fil med en hel gennemspilning. Den spilles automatisk til ende i test, så en ny fejl i historien bliver opdaget.</span><span lang="en">Each game also has a file with a complete playthrough. Tests play it to the end automatically, so a new fault in the story is caught.</span></p></div>
+<div><h3><span lang="da">Flere sprog i samme historie</span><span lang="en">Several languages in one story</span></h3>
+<p><span lang="da">Julespillet er skrevet på dansk. Den engelske tekst ligger i sin egen fil, og spillet begynder med at vise flagene.</span><span lang="en">The Christmas game is written in Danish. The English text is in a file of its own, and the game starts by showing the flags.</span></p></div>
+</div>
+<div class="g2 tp">
+<figure><img class="px" src="pc-xmas-square.png" width="320" height="180" loading="lazy" alt="Enebærtorvet i sne, dansk tekst" data-en="Juniper Square in snow, Danish text"><figcaption><span lang="da">Åbningen af »Stjernen på Enebærtorvet« på dansk.</span><span lang="en">The opening of “The Star on Juniper Square” in Danish.</span></figcaption></figure>
+<figure><img class="px" src="pc-xmas-square-en.png" width="320" height="180" loading="lazy" alt="Enebærtorvet i sne, engelsk tekst" data-en="Juniper Square in snow, English text"><figcaption><span lang="da">Samme scene på engelsk. Begge er skærmbilleder fra PC.</span><span lang="en">The same scene in English. Both are PC screenshots.</span></figcaption></figure>
+</div>
+</div></section>
+
+<section id="editor"><div class="wrap">
+<h2><span lang="da">Editoren skriver i de samme filer</span><span lang="en">The editor writes the same files</span></h2>
+<p><span lang="da">Man kan også bygge et spil uden at skrive det hele i hånden. Editoren viser rummet, gulvet, tingene og samtalerne og retter kun de linjer, man ændrer. »Play from here« starter spillet fra det sted, man arbejder på. Det første spil er bygget op igen i editoren fra en tom mappe og derefter gennemspillet i test.</span><span lang="en">You can also build a game without writing it all by hand. The editor shows the room, the floor, the things and the talks, and changes only the lines you edit. “Play from here” starts the game at the place you are working on. The first game has been rebuilt in the editor from an empty folder and then played through in a test.</span></p>
+<figure><a href="editor-room.png"><img src="editor-room.png" width="1280" height="800" loading="lazy" alt="Editoren med kajen åben" data-en="The editor with the quay open"></a><figcaption><span lang="da">Kajen i editoren. Alle editorbilleder er skærmbilleder taget af programmet selv i den automatiske test. Tryk på et billede for at se det i fuld størrelse.</span><span lang="en">The quay in the editor. All editor pictures are screenshots the program took itself in the automatic test. Click a picture to see it in full size.</span></figcaption></figure>
+<div class="g2 tp">
+<figure><a href="editor-thing.png"><img src="editor-thing.png" width="1280" height="800" loading="lazy" alt="Logikken for en ting vist som trin" data-en="The logic of a thing shown as steps"></a><figcaption><span lang="da">Hvad en ting gør, vist som trin.</span><span lang="en">What a thing does, shown as steps.</span></figcaption></figure>
+<figure><a href="editor-talk.png"><img src="editor-talk.png" width="1280" height="800" loading="lazy" alt="En samtale vist som et træ" data-en="A talk shown as a tree"></a><figcaption><span lang="da">En samtale med dens valg.</span><span lang="en">A talk with its choices.</span></figcaption></figure>
+<figure><a href="editor-map.png"><img src="editor-map.png" width="1280" height="800" loading="lazy" alt="Kort over spillets rum og udgange" data-en="Map of the rooms and exits"></a><figcaption><span lang="da">Kortet over spillets rum og udgange.</span><span lang="en">The map of the game's rooms and exits.</span></figcaption></figure>
+<figure><a href="editor-c64.png"><img src="editor-c64.png" width="1280" height="800" loading="lazy" alt="Bageriet til PC ved siden af C64-udgaven" data-en="The bakery for PC beside its C64 version"></a><figcaption><span lang="da">Bageriet til PC ved siden af billedet til C64.</span><span lang="en">The bakery for PC beside its picture for the C64.</span></figcaption></figure>
+</div>
+</div></section>
+
+<section id="rum"><div class="wrap">
+<h2><span lang="da">Tegnet eller bygget</span><span lang="en">Drawn or built</span></h2>
+<p><span lang="da">Motoren kan vise et rum som et billede eller som 3D-modeller med samme regler. Lamperummet var først i 3D. Ejeren syntes, at stilskiftet midt i spillet var mærkeligt, så rummet blev malet om til 2D. 3D-udgaven lever videre som en lille historie for sig.</span><span lang="en">The engine can show a room as a picture or as 3D models under the same rules. The lamp room was 3D at first. The owner found the change of style in mid-game odd, so the room was repainted in 2D. The 3D version lives on as a small story of its own.</span></p>
+<div class="g2 tp">
+<figure><img class="px" src="pc-lamproom-lit.png" width="320" height="180" loading="lazy" alt="Lamperummet malet i 2D" data-en="The lamp room painted in 2D"><figcaption><span lang="da"><b>2D.</b> Lamperummet i spillet nu.</span><span lang="en"><b>2D.</b> The lamp room in the game now.</span></figcaption></figure>
+<figure><img src="pc-3d-lamproom.png" width="1280" height="720" loading="lazy" alt="Lamperummet i 3D-modeller" data-en="The lamp room in 3D models"><figcaption><span lang="da"><b>3D.</b> Det gamle lamperum. Editoren kan vise 3D-rum, men de rettes som tekst, og Amiga og C64 kan ikke bruge dem.</span><span lang="en"><b>3D.</b> The old lamp room. The editor can show 3D rooms, but they are edited as text, and Amiga and C64 cannot use them.</span></figcaption></figure>
+</div>
+</div></section>
+
+<section id="dage"><div class="wrap">
+<h2><span lang="da">Fire dage i december</span><span lang="en">Four days in December</span></h2>
+<p><span lang="da">Den første ændring blev gemt den 22. december 2026 kl. 17.49. Den 25. om morgenen var der over 400.</span><span lang="en">The first change was saved on 22 December 2026 at 17:49. By the morning of the 25th there were more than 400.</span></p>
+<ol class="days">
+<li><h3><span lang="da">22. december</span><span lang="en">22 December</span></h3><div><p><span lang="da">Motoren og det første spil med tre rum: kajen, skuret og lamperummet. De første fejl blev fundet ved at spille: lange ord gik ud over kanten, fødderne gled, og figurerne drev, når de gik. Nell blev tegnet i tre udgaver, som alle kan vælges i indstillingerne. Om aftenen begyndte Amiga-udgaven, og samme nat kunne spillet gennemføres med mus i en emulator.</span><span lang="en">The engine and the first game with three rooms: the quay, the shed and the lamp room. The first faults were found by playing: long words ran over the edge, feet slid, and people drifted as they walked. Nell was drawn in three versions, all of which can be chosen in the settings. The Amiga version began that evening, and the same night the game could be completed by mouse in an emulator.</span></p></div></li>
+<li><h3><span lang="da">23. december</span><span lang="en">23 December</span></h3><div><p><span lang="da">Reglerne blev skrevet om i C til Commodore 64 og lagt på et modul med lyd og gemte spil. Editoren kom til, først til rum og siden til logik, samtaler og lyde. Browserudgaven og de første rum på DOS fulgte.</span><span lang="en">The rules were rewritten in C for the Commodore 64 and put on a cartridge with sound and saved games. The editor arrived, first for rooms and then for logic, talks and sounds. The browser version and the first rooms on DOS followed.</span></p></div></li>
+<li><h3><span lang="da">24. december</span><span lang="en">24 December</span></h3><div><p><span lang="da">DOS-udgaven kunne spille hele historien i emulatoren DOSBox. Browserudgaven lærte at bruge en finger på en telefon. Julespillet »Stjernen på Enebærtorvet« blev skrevet, tegnet og sat i musik, og motoren lærte flere sprog.</span><span lang="en">The DOS version could play the whole story in the DOSBox emulator. The browser version learned to use a finger on a phone. The Christmas game “The Star on Juniper Square” was written, drawn and set to music, and the engine learned several languages.</span></p></div></li>
+<li><h3><span lang="da">25. december</span><span lang="en">25 December</span></h3><div><p><span lang="da">Natten gik med C64-grafikken: alle seks rum blev tegnet på ny, figurerne lavet om to gange, og kajen begyndte at rulle.</span><span lang="en">The night went to the C64 graphics: all six rooms were redrawn, the people remade twice, and the quay began to scroll.</span></p></div></li>
+</ol>
+<div class="g3 tp">
+<figure><img class="px" src="pc-xmas-bakery.png" width="320" height="180" loading="lazy" alt="Bageriet i julespillet" data-en="The bakery in the Christmas game"><figcaption><span lang="da">Fru Lunds bageri i julespillet, PC.</span><span lang="en">Mrs Lund's bakery in the Christmas game, PC.</span></figcaption></figure>
+<figure><img class="px" src="pc-xmas-belfry.png" width="320" height="180" loading="lazy" alt="Klokketårnet i julespillet" data-en="The belfry in the Christmas game"><figcaption><span lang="da">Klokketårnet, PC.</span><span lang="en">The belfry, PC.</span></figcaption></figure>
+<figure><img class="px" src="pc-shed.png" width="320" height="180" loading="lazy" alt="Barnabys skur i det første spil" data-en="Barnaby's shed in the first game"><figcaption><span lang="da">Barnabys skur i det første spil, PC.</span><span lang="en">Barnaby's shed in the first game, PC.</span></figcaption></figure>
+</div>
+</div></section>
+
+<section id="c64"><div class="wrap">
+<h2><span lang="da">C64: tegnet om, til det lignede noget</span><span lang="en">C64: redrawn until it looked right</span></h2>
+<p><span lang="da">Commodore 64 har 16 faste farver, og i hvert lille felt på 4 × 8 punkter er der kun plads til fire af dem. Et program regnede først PC-billederne om. Det virkede, men det var svært at se, hvad der var hvad. Derefter blev hvert rum tegnet direkte til C64 efter en præcis beskrivelse af maskinens regler, og et kontrolprogram afviser billeder, der bryder dem.</span><span lang="en">The Commodore 64 has 16 fixed colours, and each small cell of 4 × 8 dots has room for only four of them. At first a program converted the PC pictures. It worked, but it was hard to tell what was what. Then each room was drawn directly for the C64 from an exact description of the machine's rules, and a checking program rejects pictures that break them.</span></p>
+<div class="g2 tp">
+<div><figure><div class="cmp" id="cmp"><img class="px" src="c64-first-speech.png" width="320" height="200" alt="Kajen på C64, automatisk omregnet" data-en="The quay on the C64, converted automatically"><img class="px" src="c64-now-speech.png" width="320" height="200" alt="Kajen på C64, tegnet til maskinen" data-en="The quay on the C64, drawn for the machine"></div>
+<input class="rng" id="rng" type="range" min="0" max="100" value="50" aria-label="Flyt grænsen mellem før og nu" data-en="Move the border between before and now"><div class="ends"><span><span lang="da">Omregnet</span><span lang="en">Converted</span></span><span><span lang="da">Tegnet</span><span lang="en">Drawn</span></span></div>
+<figcaption><span lang="da">Samme replik før og nu. Træk i skyderen. Skærmbilleder fra emulatoren VICE.</span><span lang="en">The same line before and now. Drag the slider. Screenshots from the VICE emulator.</span></figcaption></figure></div>
+<div><figure><img class="px" id="gif" src="c64-quay-scroll-still.png" width="640" height="400" loading="lazy" alt="Kajen på C64 ruller sidelæns" data-en="The quay on the C64 scrolls sideways"><button class="play" type="button" id="go"><span lang="da">Afspil optagelsen</span><span lang="en">Play the recording</span></button>
+<figcaption><span lang="da">Kajen ruller punkt for punkt, og havnen bagved bevæger sig halvt så hurtigt. Optaget i VICE. Figurerne er her den ældre, brede udgave.</span><span lang="en">The quay scrolls dot by dot, and the harbour behind moves at half the speed. Recorded in VICE. The people here are the older, wide version.</span></figcaption></figure></div>
+</div>
+<div class="g2 tp">
+<figure><img class="px" src="c64-first-shed.png" width="320" height="200" loading="lazy" alt="Skuret på C64, omregnet" data-en="The shed on the C64, converted"><figcaption><span lang="da">Skuret, regnet om fra PC-billedet. VICE.</span><span lang="en">The shed, converted from the PC picture. VICE.</span></figcaption></figure>
+<figure><img class="px" src="c64-now-shed.png" width="320" height="200" loading="lazy" alt="Skuret på C64, tegnet" data-en="The shed on the C64, drawn"><figcaption><span lang="da">Skuret, tegnet til C64. VICE.</span><span lang="en">The shed, drawn for the C64. VICE.</span></figcaption></figure>
+</div>
+<div class="g2 tp sub">
+<div><h3><span lang="da">Figurerne tog tre forsøg</span><span lang="en">The people took three tries</span></h3>
+<p><span lang="da">De omregnede figurer var smalle og urolige. Den næste udgave blev tegnet til maskinen, men maskinens farvede figurpunkter er dobbelt så brede som høje, så alle kom til at ligne små, tykke børn.</span><span lang="en">The converted people were thin and noisy. The next version was drawn for the machine, but its coloured sprite dots are twice as wide as they are high, so everyone came to look like small, stout children.</span></p>
+<p><span lang="da">Løsningen var at lægge en figur med fine punkter i én farve oven på to med brede punkter i flere farver, og at skifte farver på vej ned. Fire nye udgaver blev prøvet side om side med den gamle, før formatet blev valgt.</span><span lang="en">The answer was to lay one sprite with fine dots in a single colour over two with wide dots in several colours, and to change colours on the way down. Four new versions were tried beside the old one before the format was chosen.</span></p>
+<p><span lang="da">Det koster tid. Det første spil faldt fra knap 30 til godt 26 billeder i sekundet på en europæisk C64, målt i VICE.</span><span lang="en">It costs time. The first game went from just under 30 to just over 26 pictures a second on a European C64, measured in VICE.</span></p></div>
+<div>
+<figure><div class="four"><img class="px" src="figures-ida-front.png" width="240" height="70" loading="lazy" alt="Ida forfra i fire udgaver" data-en="Ida from the front in four versions"><img class="px" src="figures-nell-side.png" width="240" height="70" loading="lazy" alt="Nell fra siden i fire udgaver" data-en="Nell from the side in four versions"><span class="c"><span lang="da">Omregnet</span><span lang="en">Converted</span></span><span class="c"><span lang="da">Brede punkter</span><span lang="en">Wide dots</span></span><span class="c"><span lang="da">C64 nu</span><span lang="en">C64 now</span></span><span class="c">PC</span></div>
+<figcaption><span lang="da">Ida fra julespillet og Nell fra det første spil. Forstørret fra spillets egne tegneark, ikke skærmbilleder.</span><span lang="en">Ida from the Christmas game and Nell from the first game. Enlarged from the game's own sprite sheets, not screenshots.</span></figcaption></figure></div>
+</div>
+</div></section>
+
+<section id="galt"><div class="wrap">
+<h2><span lang="da">Det, der gik galt</span><span lang="en">What went wrong</span></h2>
+<div class="wrong">
+<div><h3><span lang="da">Striber på Amigaen</span><span lang="en">Stripes on the Amiga</span></h3><p><span lang="da">Panelet fik striber på Amiga 500. Årsagen var fejl i de oversættere, der laver maskinkoden, ikke i spillet. Siden er de færdige billeder blevet sammenlignet punkt for punkt.</span><span lang="en">The panel had stripes on the Amiga 500. The cause was faults in the compilers that make the machine code, not in the game. Since then the finished pictures are compared dot by dot.</span></p></div>
+<div><h3><span lang="da">DOS blev ved med at gå ned</span><span lang="en">DOS kept crashing</span></h3><p><span lang="da">Oversætteren brugte instruktioner, som en 486 ikke har, og hukommelsen blev overskrevet. Det gav en regel: efter to mislykkede forsøg skal man stoppe og fortælle, hvad man ved, i stedet for at gætte videre.</span><span lang="en">The compiler used instructions a 486 does not have, and memory was overwritten. It led to a rule: after two failed attempts, stop and tell what you know instead of guessing on.</span></p></div>
+<div><h3><span lang="da">Fingeren ramte ved siden af</span><span lang="en">The finger missed</span></h3><p><span lang="da">På en telefon landede hvert tryk et forkert sted, fordi browseren talte i skærmens fysiske punkter og spillet i sidens. Fejlen kom frem, da testen begyndte at bruge rigtige tryk.</span><span lang="en">On a phone every tap landed in the wrong place, because the browser counted the screen's physical dots and the game counted the page's. The fault appeared once the test used real taps.</span></p></div>
+<div><h3><span lang="da">Arbejdet stod i vejen for sig selv</span><span lang="en">The work got in its own way</span></h3><p><span lang="da">Når flere agenter sendte ændringer ind, afbrød de hinandens test. Hver test måtte have sin egen plads i køen, før man kunne stole på svaret.</span><span lang="en">When several agents sent in changes, they cut off each other's tests. Each test needed its own place in the queue before the answer could be trusted.</span></p></div>
+</div>
+</div></section>
+
+<section id="arbejde"><div class="wrap">
+<h2><span lang="da">Et menneske og flere AI-modeller</span><span lang="en">One person and several AI models</span></h2>
+<div class="g2 tp"><div>
+<p><span lang="da">Koden er næsten udelukkende skrevet af AI-agenter. De arbejdede samtidig i hver sit spor, for eksempel editor, Amiga, C64 eller DOS, og efterlod et dokument om, hvad der var færdigt, og hvad der manglede. De fleste ændringer er lavet af Claude-modeller. De tegnede billeder kommer fra billedmodeller hos OpenAI og Google og er bagefter gjort klar til hver maskine.</span><span lang="en">The code was written almost entirely by AI agents. They worked at the same time in separate tracks, such as editor, Amiga, C64 or DOS, and left a document on what was done and what was missing. Most changes were made by Claude models. The painted pictures come from image models by OpenAI and Google and were then prepared for each machine.</span></p></div><div>
+<p><span lang="da">Mennesket bestemte retningen, spillede spillene og valgte. Det var et menneske, der så, at 3D-rummet brød stilen, at C64-figurerne så barnlige ud, og hvilken af to tegnestile bageriet skulle have. Ingen af testene kunne have sagt det.</span><span lang="en">The person set the direction, played the games and chose. It was a person who saw that the 3D room broke the style, that the C64 people looked childish, and which of two drawing styles the bakery should have. None of the tests could have said so.</span></p></div></div>
+</div></section>
+
+<section id="status"><div class="wrap">
+<h2><span lang="da">Hvad der er afprøvet</span><span lang="en">What has been tested</span></h2>
+<p><span lang="da">Status den 25. december 2026.</span><span lang="en">As of 25 December 2026.</span></p>
+<table class="st"><thead><tr><th><span lang="da">Maskine</span><span lang="en">Machine</span></th><th><span lang="da">Det virker</span><span lang="en">Works</span></th><th><span lang="da">Ikke afprøvet eller ikke færdigt</span><span lang="en">Untested or unfinished</span></th></tr></thead><tbody>
+<tr><th scope="row">PC</th><td><span lang="da">Begge spil og editoren på Windows og Linux.</span><span lang="en">Both games and the editor on Windows and Linux.</span></td><td><span lang="da">Linux-pakken er ikke spillet i hånden. 3D-rum kan ikke bygges med musen i editoren.</span><span lang="en">The Linux package has not been played by hand. 3D rooms cannot be built with the mouse in the editor.</span></td></tr>
+<tr><th scope="row">Browser</th><td><span lang="da">Begge spil er prøvet i Chrome, også som telefon med tryk.</span><span lang="en">Both games have been tried in Chrome, also as a phone with taps.</span></td><td><span lang="da">Telefonen var efterlignet. Vi har ikke noteret prøver i andre browsere.</span><span lang="en">The phone was simulated. We have no record of tests in other browsers.</span></td></tr>
+<tr><th scope="row">Amiga</th><td><span lang="da">Det første spil er gennemført i emulator og på en MiSTer, der efterligner maskinen i en chip, som A1200 med Kickstart 3.1. Med 3.0, og som A500 med 1.3, starter det og kan spilles.</span><span lang="en">The first game has been completed in an emulator and on a MiSTer, which rebuilds the machine in a chip, as an A1200 with Kickstart 3.1. With 3.0, and as an A500 with 1.3, it starts and plays.</span></td><td><span lang="da">Ingen har prøvet det på en rigtig Amiga endnu. Julespillet er spillet til ende i emulator, men ikke prøvet med Commodores egen Kickstart. Spil på flere disketter er ikke bevist, og en udgave til harddisk er ikke klar.</span><span lang="en">Nobody has tried it on a real Amiga yet. The Christmas game has been played to the end in an emulator, but not tried with Commodore's own Kickstart. Games on more than one disk are unproven, and a hard disk version is not ready.</span></td></tr>
+<tr><th scope="row">Commodore 64</th><td><span lang="da">Begge spil gennemføres i VICE. En tidligere udgave startede på en MiSTer, og tasterne virkede.</span><span lang="en">Both games are completed in VICE. An earlier version started on a MiSTer, and the keys worked.</span></td><td><span lang="da">Ikke set på en rigtig C64. Den nye grafik er kun kørt i VICE. Rigtig mus og rigtigt joystick er ikke prøvet. En af to personer kan stå en linje for højt eller lavt.</span><span lang="en">Not seen on a real C64. The new graphics have only run in VICE. A real mouse and joystick are untested. One of two people may stand a line too high or low.</span></td></tr>
+<tr><th scope="row">DOS</th><td><span lang="da">Det første spil gennemføres i DOSBox.</span><span lang="en">The first game is completed in DOSBox.</span></td><td><span lang="da">Ikke prøvet på en rigtig PC fra dengang. Der er ingen lyd, man kan ikke gemme undervejs, og der er intet at hente endnu. Vi har heller ikke noget skærmbillede til denne side.</span><span lang="en">Not tried on a real PC of the time. There is no sound, you cannot save during play, and there is nothing to download yet. We also have no screenshot for this page.</span></td></tr>
+</tbody></table>
+</div></section>
+
+<section id="hent"><div class="wrap">
+<h2><span lang="da">Spil og hent</span><span lang="en">Play and download</span></h2>
+<div class="g2 tp">
+<figure><a href="https://www.dionysus.dk/test/AdventureBevy/"><img src="web-gannet.png" width="1280" height="720" loading="lazy" alt="Det første spil i browseren" data-en="The first game in the browser"></a><figcaption><span lang="da"><b>The Lamp at Gannet Point</b> i browseren. På engelsk.</span><span lang="en"><b>The Lamp at Gannet Point</b> in the browser. In English.</span> <a href="https://www.dionysus.dk/test/AdventureBevy/"><span lang="da">Spil</span><span lang="en">Play</span></a></figcaption></figure>
+<figure><a href="https://www.dionysus.dk/test/AdventureBevy-jul/"><img src="web-jul.png" width="1280" height="720" loading="lazy" alt="Julespillet i browseren" data-en="The Christmas game in the browser"></a><figcaption><span lang="da"><b>Stjernen på Enebærtorvet</b> i browseren. På dansk eller engelsk, cirka et kvarter.</span><span lang="en"><b>The Star on Juniper Square</b> in the browser. In Danish or English, about a quarter of an hour.</span> <a href="https://www.dionysus.dk/test/AdventureBevy-jul/"><span lang="da">Spil</span><span lang="en">Play</span></a></figcaption></figure>
+</div>
+<table class="st" style="margin-top:32px"><thead><tr><th><span lang="da">Udgivelse</span><span lang="en">Release</span></th><th><span lang="da">Indhold</span><span lang="en">Contents</span></th></tr></thead><tbody>
+<tr><th scope="row"><a href="https://github.com/kblood/AdventureBevy/releases/tag/jul-0.2">jul-0.2</a></th><td><span lang="da">»Stjernen på Enebærtorvet« til Windows, Linux, Amiga og C64. Editoren og det første spil er med til Windows og Linux</span><span lang="en">“The Star on Juniper Square” for Windows, Linux, Amiga and C64. The Windows and Linux packages include the editor and the first game</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/kblood/AdventureBevy/releases/tag/c64-0.2">c64-0.2</a></th><td><span lang="da">»The Lamp at Gannet Point« som C64-modul med den nye grafik</span><span lang="en">“The Lamp at Gannet Point” as a C64 cartridge with the new graphics</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/kblood/AdventureBevy/releases/tag/amiga-0.2">amiga-0.2</a></th><td><span lang="da">»The Lamp at Gannet Point« på én diskette til Amiga 500 og 1200</span><span lang="en">“The Lamp at Gannet Point” on one disk for Amiga 500 and 1200</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/kblood/AdventureBevy/releases/tag/pc-0.1">pc-0.1</a></th><td><span lang="da">Det første spil og editoren til Windows og Linux</span><span lang="en">The first game and the editor for Windows and Linux</span></td></tr>
+</tbody></table>
+<p style="margin-top:20px"><span lang="da">Alle er tidlige udgaver. Se <a href="https://github.com/kblood/AdventureBevy/releases">alle udgivelser</a> eller <a href="https://github.com/kblood/AdventureBevy">koden på GitHub</a>.</span><span lang="en">All are early versions. See <a href="https://github.com/kblood/AdventureBevy/releases">all releases</a> or <a href="https://github.com/kblood/AdventureBevy">the code on GitHub</a>.</span></p>
+</div></section>
+</main>
+<footer><div class="wrap"><p><span lang="da">AdventureBevy er skrevet fra bunden og indeholder ingen kode eller data fra andre eventyrmotorer eller spil. <a href="https://github.com/kblood/AdventureBevy/blob/try/editor/docs/UDVIKLINGEN.md">Hele udviklingshistorien</a> ligger i kodelageret.</span><span lang="en">AdventureBevy is written from scratch and contains no code or data from other adventure engines or games. <a href="https://github.com/kblood/AdventureBevy/blob/try/editor/docs/UDVIKLINGEN.md">The full development story</a> is in the repository (in Danish).</span></p></div></footer>
+<script>
+{
+const root=document.documentElement,titles={da:document.title,en:'AdventureBevy: one story, five kinds of machine'};
+const alts=[...document.querySelectorAll('[data-en]')].map(e=>{const k=e.hasAttribute('alt')?'alt':'aria-label';return{e,k,da:e.getAttribute(k),en:e.dataset.en}});
+const go=document.getElementById('go'),gif=document.getElementById('gif'),cmp=document.getElementById('cmp'),rng=document.getElementById('rng');
+const set=(l,keep)=>{root.dataset.l=root.lang=l;document.title=titles[l];for(const a of alts)a.e.setAttribute(a.k,a[l]);
+ for(const b of document.querySelectorAll('[data-set]'))b.setAttribute('aria-pressed',b.dataset.set===l);if(keep)try{localStorage.setItem('adventure-story-lang',l)}catch{}};
+for(const b of document.querySelectorAll('[data-set]'))b.addEventListener('click',()=>set(b.dataset.set,true));
+let want=null;try{want=localStorage.getItem('adventure-story-lang')}catch{}
+if(location.hash==='#en')want='en';
+if(want==='en')set('en');
+const at=()=>cmp.style.setProperty('--at',rng.value+'%');rng.addEventListener('input',at);at();
+const drag=e=>{if(e.type==='pointerdown'||e.buttons){const r=cmp.getBoundingClientRect();rng.value=(e.clientX-r.left)/r.width*100;at()}};
+cmp.addEventListener('pointerdown',drag);cmp.addEventListener('pointermove',drag);cmp.addEventListener('dragstart',e=>e.preventDefault());
+const words=[['Afspil optagelsen','Play the recording'],['Stop optagelsen','Stop the recording']];let on=false;
+go.addEventListener('click',()=>{on=!on;gif.src=on?'c64-quay-scroll.gif':'c64-quay-scroll-still.png';const w=words[+on],s=go.querySelectorAll('span');s[0].textContent=w[0];s[1].textContent=w[1]});
+}
+</script>
+</body>
+</html>
