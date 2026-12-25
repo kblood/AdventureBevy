@@ -4,6 +4,17 @@ For whoever paints a person, model or human. A sheet is accepted only when `tool
 code that makes the cartridge: `PASS` means that the C64 shows every dot as it is painted. Rooms have their own rules:
 [C64-ART-SPEC.md](C64-ART-SPEC.md).
 
+There are **two kinds of sheets**, and `sheet.json` says which one it is. Both can stand in the same room.
+
+| | fine | wide dots |
+|---|---|---|
+| cell, `foot` | 48 x 42 single dots, [24, 42] | 24 x 42 double dots, [12, 42] |
+| colours | the outline and small things in single dots, one colour in each line; two more in pairs of dots; they can change on the way down | black, light red and up to three more in each half |
+| drawn as | text, `art/c64/people/fine/<name>.txt` | picture |
+| used by | **the people of both games** | figures that a model or a person paints; stories without a fine sheet |
+
+[The fine kind](#fine-sheets) is at the end of this page. All between here and there is about sheets in wide dots.
+
 **Begin with the sheet in `art/c64/people/<name>/`.** It has the right size, places and `sheet.json`, and passes. It is the machine's
 conversion, so its *drawing* is what has to be replaced.
 
@@ -157,12 +168,33 @@ It prints `PASS` or `FAIL` and writes two pictures (without `-To`: into the temp
 Copy `sheet.png` and `sheet.json` to `assets/actors/<name>/c64/`; for Nell to `assets/actors/nell/painted/c64/`. `c64-pack` takes them
 from then on, for the C64 alone. `c64-pack sheet --story story/<game> --out FILE.png` shows them.
 
+## Fine sheets
+
+Drawn as text, checked and made by `python art/c64/people/fine/fine.py NAME`; the head of that file explains the text. Format, packer and
+player: [C64-FINE-FIGURES.md](C64-FINE-FIGURES.md). The same check, `tools/c64figcheck.ps1 art/c64/people/fine/<name>`, says whether the C64 shows
+each dot. The rules it goes by:
+
+- `w` 48, `h` 42, `columns` 8, `foot` [24, 42]; the sixteen colours above; clips and cell numbers as in the table above.
+- `fine` in `sheet.json` has for each cell its zones, `[line, first, second, hires]`: three colours of the chip that hold from that line on.
+- A dot in the **hires** colour of its line can stand alone. All others fill a pair, columns 2n and 2n+1, or the half of one whose other
+  half is a hires dot. Black and light red can be in every line.
+- Each of the three colours keeps within 24 dots over the whole height of the cell.
+- From one zone to the next a colour changes at the middle (line 21) or where at least 3 lines have neither the old nor the new one. Not at
+  the middle: at most 2 changes in a cell.
+
+| `FAULT` | |
+|---|---|
+| no zones for a cell that is used | `fine.py` writes them |
+| a dot in a colour that its line does not have, or half a pair | cell, line and column are named |
+| a colour that is wider than 24 dots | cell and width |
+| a change without 3 free lines, or a third one | cell and lines |
+
 ## What the hardware does not give
 
-- 24 x 42 dots and no more: Odile, taller on the PC, is as tall as the others here. All standing people fill the height.
+- 24 x 42 wide dots and no more: Odile, taller on the PC, is as tall as the others here. All standing people fill the height.
 - The skin is light red for all, and black and light red can not be changed for one person. A white *and* a coloured garment beside hair of
   a third colour do not fit into one half: something must become black or light red.
 - The outer columns have one colour of their own: an outstretched arm has the colour of the sleeve and the skin, and what is held in the hand
   gets no colour of its own.
-- The person can be drawn one line higher than the floor at some places, because the chip needs the time.
+- The person can be drawn one line higher or lower than the floor at some places, because the chip needs the time; two people together now and then up to 4.
 - Two people at once at the most, and no more sprites: that is why there is only one more colour, over the middle.

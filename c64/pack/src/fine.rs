@@ -44,6 +44,30 @@ pub fn zones(json: &[u8]) -> Res<BTreeMap<u32, Vec<Zone>>> {
     Ok(fine)
 }
 
+/// Lets the pictures of a person change their colours in the same lines wherever they can: the player works its lines out anew only when
+/// something is different, and nobody hops by a line in the middle of a walk.
+pub fn agree<'a>(all: impl Iterator<Item = &'a mut Sprites>) {
+    let mut groups: Vec<(Vec<Change>, Vec<&mut Sprites>)> = vec![];
+    for one in all.filter(|s| !s.changes.is_empty()) {
+        let shared = |have: &[Change]| {
+            let both = have.iter().zip(&one.changes).map(|(a, b)| Change { may: a.may.max(b.may), must: a.must.min(b.must), ..*a });
+            let alike = have.len() == one.changes.len() && have.iter().zip(&one.changes).all(|(a, b)| (a.sprite, a.colour) == (b.sprite, b.colour));
+            let both: Vec<Change> = both.filter(|c| c.must >= c.may + SLACK).collect();
+            (alike && both.len() == have.len()).then_some(both)
+        };
+        match groups.iter_mut().find_map(|g| shared(&g.0).map(|both| (both, g))) {
+            Some((both, group)) => {
+                group.0 = both;
+                group.1.push(one);
+            }
+            None => groups.push((one.changes.clone(), vec![one])),
+        }
+    }
+    for (changes, group) in groups {
+        group.into_iter().for_each(|s| s.changes.clone_from(&changes));
+    }
+}
+
 /// The sprites that show these 48 x 42 dots exactly, or all that is in the way of it.
 pub fn sprites(dots: &[Option<u8>], zones: &[Zone]) -> Result<Sprites, Vec<String>> {
     let (w, h) = FINE;

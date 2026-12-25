@@ -282,9 +282,21 @@ static void draw_people(void) {
     if (level == 4) nx.on = nx.y[0] = nx.y[1] = 0;
     nx.near = near;
     if (wide) low_wide_people(who, cuts, last, page);
-    const Cut *seen[PEOPLE] = {&cuts[near], &cuts[near ^ 1]};
-    low_lines(seen);
-    for (u8 i = 0; i < 8; i++) nx.col[i] = dim[nx.col[i]];
+    /* Most pictures differ from the one before only in what the sprites show. */
+    static u8 y0, y1, found[2], sets[2], lit = NO;
+    if (nx.y[0] != y0 || nx.y[1] != y1 || cuts[near].set != sets[0] || cuts[near ^ 1].set != sets[1] || level != lit) {
+        y0 = nx.y[0];
+        y1 = nx.y[1];
+        sets[0] = cuts[near].set;
+        sets[1] = cuts[near ^ 1].set;
+        lit = level;
+        low_lines(sets);
+        for (u8 i = 0; i < 8; i++) nx.col[i] = dim[nx.col[i]];
+        found[0] = nx.y[0];
+        found[1] = nx.y[1];
+    }
+    nx.y[0] = found[0];
+    nx.y[1] = found[1];
     nx.ground = dim[ground];
     nx.same = dim[ROSE];
     nx_ready = 1;

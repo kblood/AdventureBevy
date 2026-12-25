@@ -219,7 +219,7 @@ static IN_TABLES void person(u8 who) {
     u8 clip = A(shown, who), facing = A(facing, who);
     const u8 *c = now[who & 7].at;
     if (!c || now[who & 7].clip != clip || now[who & 7].facing != facing) {
-        const u8 *list = people + le(people + who * 2);
+        const u8 *list = people + le(people + 2 + who * 2);
         c = find(list, clip, facing);
         if (!c) c = find(list, STAND, facing);
         if (!c) c = list;
@@ -246,6 +246,7 @@ static IN_TABLES void person(u8 who) {
         memcpy(&cut, people + le(c + 6) + n * sizeof cut, sizeof cut);
     }
 }
+void low_set(u8 set, u8 *to) { memcpy(to, people + le(people) + set * 6, 6); }
 LOW Cut low_person(u8 who) { SEE(HOME); person(who); SHUT(); return cut; }
 
 /* ---------- flags ---------- */

@@ -93,6 +93,7 @@ impl Person {
             let made = made.map_err(|e| format!("{actor}: frame {nr} of the sheet for the C64: {}", e.join("; ")))?;
             out.fine.insert((nr, mirror), made);
         }
+        fine::agree(out.fine.values_mut());
         Ok(out)
     }
     /// The PC's pictures converted, whether or not there are others for the C64.
@@ -147,17 +148,20 @@ impl Person {
 }
 
 /// Bytes that the order has for a picture.
-pub const ENTRY: usize = 5 + CHANGES * 3;
+pub const ENTRY: usize = 6;
+/// And for the changes of colour that pictures have in common.
+pub const SET: usize = CHANGES * 3;
 
-/// For each actor a word: where their clips are, from the beginning of this table; then the clips, ended by 255, then the order of the
+/// A word: where the changes of colour are, from the beginning of this table. For each actor a word: where their clips are; then the clips, ended by 255, then the order of the
 /// pictures. A clip: its number, facing (front, back, left, right), pictures, whether it goes round, rate (pictures a tick, or for
 /// `walk` one dot of the way, in 1/65536), where its order begins. The order has for each picture its bank, address, and where its corner
-/// lies, seen from the foot; then two changes of colour, each the first line that may have it, the last that may be without it, and sprite
-/// and colour. 255: no change.
+/// lies, seen from the foot; then the number of its changes. Those are two each, with the first line that may have the colour, the last that
+/// may be without it, and sprite and colour. 255: no change; number 0 has none.
 pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told: &mut Told, assets: &Path) -> Res<Vec<u8>> {
     let mut heads = Bytes::default();
     let mut rest = Bytes::default();
-    let base = names.actors.len() * 2;
+    let base = 2 + names.actors.len() * 2;
+    let mut sets: Vec<[u8; SET]> = vec![[255, 255, 0, 255, 255, 0]];
     let (mut known, mut bytes): (HashMap<Vec<u8>, Place>, _) = (HashMap::new(), 0);
     for actor in &names.actors {
         let who = Person::new(story, art, assets, actor)?;
@@ -213,13 +217,14 @@ pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told
                             p
                         }
                     };
-                    order.at(place).b(corner.0 as u8).b(corner.1 as u8);
-                    for i in 0..CHANGES {
-                        match changes.get(i) {
-                            Some(c) => order.b(c.may).b(c.must).b(c.sprite << 4 | c.colour),
-                            None => order.b(255).b(255).b(0),
-                        };
+                    let mut set = sets[0];
+                    set.chunks_exact_mut(3).zip(&changes).for_each(|(s, c)| s.copy_from_slice(&[c.may, c.must, c.sprite << 4 | c.colour]));
+                    let nr = sets.iter().position(|s| *s == set).unwrap_or(sets.len());
+                    if nr == sets.len() {
+                        sets.push(set);
                     }
+                    let nr = u8::try_from(nr).map_err(|_| format!("{actor}: more than 255 ways to change the colours"))?;
+                    order.at(place).b(corner.0 as u8).b(corner.1 as u8).b(nr);
                 }
             }
         }
@@ -233,5 +238,7 @@ pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told
         rest.all(&clips.0).all(&order.0);
     }
     told.sizes.push((format!("{} pictures of people", known.len()), bytes));
-    Ok([heads.0, rest.0].concat())
+    let mut out = Bytes::default();
+    out.w((base + rest.0.len()) as u16).all(&heads.0).all(&rest.0).all(&sets.concat());
+    Ok(out.0)
 }

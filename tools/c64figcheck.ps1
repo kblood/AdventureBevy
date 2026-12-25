@@ -1,4 +1,4 @@
-# Checks sheets of people for the C64 against docs/work/C64-FIGURE-SPEC.md, with the program that makes the cartridge.
+# Checks sheets of people for the C64, fine ones (48 x 42) and those in wide dots (24 x 42), against docs/work/C64-FIGURE-SPEC.md, with the program that makes the cartridge.
 # Usage: pwsh tools/c64figcheck.ps1 [-To folder] art/c64/people/ida [...]     (folders with sheet.json and sheet.png)
 param([Parameter(Mandatory, Position = 0, ValueFromRemainingArguments)][string[]]$Folders, [string]$To)
 $full = @($Folders | ForEach-Object { (Resolve-Path $_).Path })

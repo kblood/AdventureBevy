@@ -5,7 +5,7 @@ use crate::{
     fine::Change,
     cart::{BANK, HALF, HEADS, HOME},
     look::{self, CELLS, COLUMNS, FINE, HIGH, Sprites, WIDE},
-    people::ENTRY,
+    people::{ENTRY, SET},
     rooms::{ANY, SCROLLS, SEEN, States},
     scroll, sheet,
 };
@@ -177,7 +177,7 @@ impl Console {
             out.push(actor.len() as u8);
             out.extend(actor.bytes());
             out.push(clips.len() as u8);
-            let mut head = people + self.w(HOME, people + nr * 2);
+            let mut head = people + self.w(HOME, people + 2 + nr * 2);
             for (_, _, pictures) in &clips {
                 out.extend((0..6).map(|i| self.b(HOME, head + i) as u8));
                 head += 8;
@@ -189,25 +189,21 @@ impl Console {
     /// All that a person does.
     pub fn clips(&self, actor: usize) -> Vec<Clip> {
         let people = self.head(2);
-        let mut clip = people + self.w(HOME, people + actor * 2);
-        // Cartridges from before the colours could change have less to say of a picture: the order of a clip begins where the last one ends.
-        let old = self.b(HOME, clip + 8) != 255 && self.w(HOME, clip + 14).wrapping_sub(self.w(HOME, clip + 6)) == self.b(HOME, clip + 2) * 5;
-        let size = if old { 5 } else { ENTRY };
+        let mut clip = people + self.w(HOME, people + 2 + actor * 2);
         let mut out = vec![];
         while self.b(HOME, clip) != 255 && out.len() < 255 {
             let first = people + self.w(HOME, clip + 6);
             let picture = |i: usize| {
-                let entry = first + i * size;
-                let b = |i: usize| self.b(HOME, entry + i) as u8;
-                let (bank, from) = (self.b(HOME, entry), self.w(HOME, entry + 1));
-                let mut dots = std::array::from_fn(|b| self.b(bank, from + b) as u8);
-                if old {
-                    // The third sprite was multicolour too, and the places were always the same.
-                    [0..63, 192..255].into_iter().flatten().for_each(|i| dots[i] |= dots[i] >> 1 & 0x55);
-                    (dots[63], dots[191]) = (dots[63] | 0x60, dots[191] | 0xc0);
-                }
-                let change = |i: usize| Change { sprite: b(i + 2) >> 4, colour: b(i + 2) & 15, may: b(i), must: b(i + 1) };
-                let changes = if old { vec![] } else { [5, 8].map(change).into_iter().filter(|c| c.may != 255).collect() };
+                let entry = first + i * ENTRY;
+                let b = |i: usize| self.b(HOME, entry + i);
+                let (bank, from) = (b(0), self.w(HOME, entry + 1));
+                let dots = std::array::from_fn(|i| self.b(bank, from + i) as u8);
+                let set = people + self.w(HOME, people) + b(5) * SET;
+                let change = |at: usize| {
+                    let [may, must, what] = [0, 1, 2].map(|i| self.b(HOME, at + i) as u8);
+                    Change { sprite: what >> 4, colour: what & 15, may, must }
+                };
+                let changes = (set..set + SET).step_by(3).map(change).filter(|c| c.may != 255).collect();
                 Sprites { dots, corner: (b(3) as i8, b(4) as i8), changes }
             };
             out.push((self.b(HOME, clip) as u8, self.b(HOME, clip + 1) as u8, (0..self.b(HOME, clip + 2)).map(picture).collect()));

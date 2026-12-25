@@ -1,9 +1,8 @@
-# C64 people in the fine format: what packer and player must do
+# C64 people in the fine format
 
-The whole cast is drawn in it (format "2b"): `art/c64/people/fine/`. Nothing of the game uses it yet. Nothing here has run on a C64 or in
-VICE; what is marked *estimate* must be measured. The reference for every rule is `sprites()` in
-[fine.py](../../art/c64/people/fine/fine.py): it makes the six sprites, their places and the colour changes, and `show()` puts the picture
-together from them again. For all 93 cells the result is the drawing, dot for dot.
+The people of both games are drawn in it: `art/c64/people/fine/`. Packer: `c64/pack/src/fine.rs`, `look.rs`, `people.rs`. Player: `lines.c`,
+`irq.s`, `place()` in `ui.c`. The rules are those of `sprites()` in [fine.py](../../art/c64/people/fine/fine.py), which the pictures are drawn
+with. `c64/pack/tests/figures.rs` shows all 93 cells dot for dot, both ways round; `c64/test/fine.py` does it on the screen, in VICE.
 
 ## The picture
 
@@ -24,8 +23,7 @@ second. Where the hires sprite covers a pair, the pair below still has its colou
 ## What the packer reads
 
 `art/c64/people/fine/<name>/sheet.png` and `sheet.json`, written by `python art/c64/people/fine/fine.py`. To install one, copy both to the
-actor's folder `c64` under `assets/actors/` (Nell: `nell/painted/c64`). Do this only when packer **and** player are ready: today's packer
-would take the sheet for one to be made smaller.
+actor's folder `c64` under `assets/actors/` (Nell: `nell/painted/c64`).
 
 - `w` 48, `h` 42, `columns` 8, `foot` [24, 42]: **single (hires) dots**. The clips are those of today's sheets, with the same cell numbers.
 - `fine` says that it is this format: for each cell its zones `[line, first, second, hires]`, chip's colour numbers, valid from that line
@@ -46,12 +44,12 @@ For each picture the packer finds:
    line in which the old colour is seen, `must` the first line in which the new one is. At least 3 lines lie between (`must - may >= 3`),
    else an error. A change over the middle (line 21) is not one: the lower half has its own byte 63.
 
-The order entry of a picture grows from 5 to 9 bytes: bank, address (2), dx, dy, then twice `may` (255: none) and
-`sprite << 4 | colour`, the earlier one first. In `people.rs` this is `make`; the same dots with other changes may share their 384 bytes,
-because the changes are in the order.
+The order entry of a picture is 11 bytes: bank, address (2), dx, dy, then twice `may` (255: none), `must` and `sprite << 4 | colour`, the one
+with the smaller `must` first. The same dots with other changes share their 384 bytes, because the changes are in the order.
 
-Also in the packer: `look::exact`, `preview::person`, `people::is_exact`, `figure.rs` (the check behind `tools/c64figcheck.ps1`) and
-`show.rs` know only the old layout. `Person::sprites` must give the changes as well, and a preview must use places and changes.
+**Sheets in wide dots** (cells of 24 x 42, [C64-FIGURE-SPEC.md](C64-FIGURE-SPEC.md)) and people who are converted by machine come out of the same six
+sprites without loss: the hires sprite has each dot twice and lies in the middle (distances 12, 0, 24), without changes. So a story without drawn
+people goes on as it was, and both kinds can stand in one room.
 
 What there is now, looking right (`dx` and distances in dots; everyone not named has -12 and 0, 0, 0):
 
@@ -64,44 +62,25 @@ What there is now, looking right (`dx` and distances in dots; everyone not named
 | Mrs Lund | none | 8: -12 [0, 4, 0]; 16: -12 [2, 4, 0] |
 | Odile | none | 9, 17: -12 [0, 0, 4]; 16: -12 [2, 0, 6] |
 
-## What the player must do
+## What the player does
 
-**Setting.** In `ui.c`, `main`: `$d01c` from `0x7e` to **`0x6c`** (sprites 1 and 4 hires). Priority needs nothing: a lower sprite number is
-in front. The pointer (0 and 7) stays as it is. All people must be in this format at the same time, because of this one setting; a person
-in the old format would come out wrong. (Or make `$d01c` a part of `Stage`, for a time.)
+- `$d01c` is `0x6c`: sprites 1 and 4 hires. In front is the lower number, so nothing else is needed. The pointer (0 and 7) stays as it was.
+- **Places:** the distances come from byte 63 of the upper sprites, in a room that scrolls through `nx.apart` to the interrupt. No x is
+  written in the middle of a picture.
+- **Lines of the screen:** line L of a cell is line `nx.y + 1 + L`. A change may be stored from the beginning of `nx.y + 1 + may` to the end of
+  `nx.y + must`.
+- `lines.c` makes the list of what happens on the way down: up to four changes, one or two middles, panel, end; eight entries of
+  `line`, `what`, `reg`, `col`. It counts with what the chip leaves: 44 steps in a line with eight sprites, next to none in one in which it
+  reads letters (`line & 7 == 3`). A change is there at the end of its line and the next one can come one good line later; a middle must be
+  exact and its colours are there on the third good line. It is worked out again only when a height or the changes are others than before.
+- **When it does not fit** it moves one or both by a line or more, the hero first, to the nearest heights that do. A lower half that would begin
+  in a line with `& 7` of 3 (the chip has it for itself) or 2 (the colours would come a line late, an old fault) also moves by one line.
+  Worked out for all pairs of pictures and all heights: @@NUDGE@@ Nobody loses a change.
+- `irq.s`: an entry with 128 added follows so soon that the interrupt does not leave in between.
 
-**Places.** `place()` in `ui.c`: in place of the fixed `dx[3] = {12, 0, 24}` the distance `(dots[n * 64 + 63] >> 4) * 2` of the upper sprite
-`n`. The rest of the loop (hidden left of 0 and right of 343, ninth bit) stays. They are the same for both halves, so no x is written in
-the middle of a picture.
+## Measured in VICE
 
-**The middle** stays as it is: three pointers before, three colours right after line 20, `first`, `second` and `both` in `irq.s`.
-The lines at which the lower half may not begin also stay.
-
-**Changes.** `Cut` and `person()` in `low.c` get the two changes (entry `n * 9`), and `Stage` gets a list of them.
-
-- Cell line L of a person is raster line `nx.y + 1 + L` (`nx.y` as it is after `y--` and after both have been put on the same line). The store
-  may fall anywhere from the beginning of raster line `nx.y + 1 + may` to the end of `nx.y + must`. No exact timing is needed inside that.
-- The store is one register: `$d028 + 3 * i + sprite`, `i` 0 for the nearer person, colour through `dim[]` like the others.
-- Up to 4 changes and 2 middles in a picture, with panel and end: `line` and `what` in `Stage` and the `n_`/`l_` lists in `irq.s` go from
-  4 to **8**. One more kind of event in `jumps`, with a register and a colour for each entry: wait for the line, store, `next`.
-  Unused entries are filled with 251 and 8 as now, and `first_line`/`first_what` get as long.
-- **Order:** sorted by line. Next to a middle at line E (`nx.y + 21`): a change whose first line is E - 2 or earlier comes before it, one from
-  E - 1 on comes after it. The middle must be exact, the change need not. Two people a few lines apart can bring both together
-  (Barnaby and Nell on the quay: four changes), so this is the case to test: all differences of y from -25 to 25.
-- `next` already goes on without leaving when the next event is near. If a change should still come too late in such a case, put the two
-  people on the same line or one a line higher, as is done today for the middles.
-- **Time, an estimate:** an event with the present way in takes about 5 lines, roughly 300 cycles; 4 of them 1,200 cycles or some 6 % of
-  a PAL picture, only while two people with two changes each are seen. Alone, Ida costs 3 %. Where `must - may` is 7 or more the event may be set to
-  `may` itself with no waiting, which takes about half. Aksel, Mrs Lund and Odile cost nothing.
-- Two bitmaps for scrolling: nothing special. The dots are copied as today, 384 bytes for a new picture; byte 63 comes with them.
-
-## The check when it runs
-
-1. The packer's preview of each cell is `sheet.png`, both ways round.
-2. VICE, PAL and NTSC: each person standing and walking; two people at all differences of height; the pointer over them; at the left and
-   right edge of the room (sprites with different distances disappear one by one); `dim` in the dark.
-3. Look for: a line of the wrong colour below a hat or above a boot (change too late or too early), a hires sprite drawn double-wide
-   (`$d01c`), an arm beside the body (distance from byte 63 not used, or that of the not mirrored picture).
+@@MEASURED@@
 
 ## Drawing
 

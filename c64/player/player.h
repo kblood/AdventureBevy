@@ -118,13 +118,16 @@ void low_wide_colours(void);
 /* Which picture each part shows now. */
 void low_wide_patch(const Part *parts, const u16 *longs, const u8 *want);
 
-/* Which picture somebody shows; bank 0: none. `more`: two changes of colour, each the first line of the picture that may have it (255:
-   there is none), the last that may be without it, and sprite and colour. As the cartridge has it. */
-typedef struct { u8 bank; u16 at; i8 dx, dy; u8 more[6]; } Cut;
+/* Which picture somebody shows; bank 0: none. `set`: which changes of colour it has. As the cartridge has it. */
+typedef struct { u8 bank; u16 at; i8 dx, dy; u8 set; } Cut;
 Cut low_person(u8 who);
+/* What a set of changes says, while the bank with the tables is seen: two changes, each the first line of the picture that may have the
+   colour (255: there is none), the last that may be without it, and sprite and colour. */
+void low_set(u8 set, u8 *to);
 /* The lines at which something happens in the next picture, for people at the heights in `nx.y`: those are changed by a line or a few if
-   there would be no time. Their pictures, the nearer one first. The colours are those of a bright room. */
-void low_lines(const Cut *const *cuts);
+   there would be no time. `sets`: the changes of colour of both, the nearer one first. The colours are those of a bright room. Asked only
+   when something is not as it was. */
+void low_lines(const u8 *sets);
 /* `last`: up to when the rules have come; `still`: they stand still. */
 void low_wide_people(const u8 *who, const Cut *cuts, u16 last, bool still);
 /* Reckons how far the things of the far layer lie to the right of where the story has them: for `rules_hit` and the next thing. */

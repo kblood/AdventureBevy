@@ -73,7 +73,7 @@ class Stage:
         self.set("facing", nr, facing)
         self.set("shown", nr, clip)
         if clip == 1:
-            self.set("stride", nr, ((n << 20) + (rate << 4) + (1 << 16)) // max(rate, 1) if n else 0)
+            self.set("stride", nr, ((n << 24) + (1 << 20)) // max(rate, 1) if n else 0)
         else:
             self.set("shown_time", nr, min(time_, 65535))
 
@@ -117,12 +117,13 @@ class Stage:
 
     def check(self, people, what):
         """`people`: the pictures, places and numbers of the nearer one and the other one."""
-        nx = self.v.peek(self.at["nx"], 10)
+        # What is on the screen, and not what the program is about to show.
+        nx = self.v.peek(self.at["keep_y"], 2)
         dim = self.v.peek(self.at["dim"], 16)
         want = {}
         for i, (nr, picture, x, y) in reversed(list(enumerate(people))):
             top = (y + 8) // 20 - 42
-            have = nx[6 + i] - 50
+            have = nx[i] - 50
             self.moved[abs(have - top)] += 1
             if abs(have - top) > MOST:
                 self.fault(f"{what}: somebody is {have - top} lines from their place")
@@ -145,8 +146,8 @@ class Stage:
                 best = wrong
         self.seen += 1
         if best:
-            low = min(w[1] for w in best) - nx[6] + 50, max(w[1] for w in best) - nx[6] + 50
-            self.fault(f"{what}: {len(best)} dots are wrong, in lines {low[0]} to {low[1]} of the nearer one: {best[:3]}; heights {nx[6]} {nx[7]}, changes {changes_of(self.v, self.at['nx'] + 36)}")
+            low = min(w[1] for w in best) - nx[0] + 50, max(w[1] for w in best) - nx[0] + 50
+            self.fault(f"{what}: {len(best)} dots are wrong, in lines {low[0]} to {low[1]} of the nearer one: {best[:3]}; heights {nx[0]} {nx[1]}, changes {changes_of(self.v, self.at['l_line'])}")
 
     def fault(self, text):
         self.faults.append(text)
@@ -204,11 +205,32 @@ class Stage:
                 self.nobody()
                 self.put(nr, p, self.left + 160, 140 * 20)
                 self.settle(2)
-                n = len(changes_of(self.v, self.at["nx"] + 36))
+                n = len(changes_of(self.v, self.at["l_line"]))
                 if best is None or n > best[0]:
                     best = n, p
             out.append(best[1])
         return out
+
+    def cost(self, names):
+        """Steps that the program needs to work out new lines, with the interrupts that come in between, for some heights."""
+        v, at, out = self.v, self.at, []
+        length, all_ = (63, 312) if v.pal else (65, 263)
+        for n in range(16):
+            for k, name in enumerate(names):
+                self.put(self.cast.people[name][0], self.poses[k], self.left + 150 + k * 20, (120 + n * (5, 3)[k] % 23) * 20)
+            v.stop_at(at["low_lines"])
+            v.next_stop_any(at["low_lines"])
+            _, line, step = v.clock()
+            v.no_stop()
+            sp = v.stack()
+            back = int.from_bytes(v.peek(0x100 + sp + 1, 2), "little") + 1
+            v.stop_at(back)
+            v.next_stop_any(back)
+            _, line2, step2 = v.clock()
+            v.no_stop()
+            out.append((line2 - line) % all_ * length + step2 - step)
+            self.settle(2)
+        return sorted(out)
 
     def times(self, names):
         """How long the interrupts take from the first line of the room to the panel, and how near a colour comes to its last line."""
@@ -224,7 +246,7 @@ class Stage:
             self.settle()
             changes = changes_of(v, at["l_line"])
             v.stop_at(at["irq"], at["leave"], at["coloured"], at["panel"])
-            spent, began, late, worst, nr = 0, None, 0, 0, 99
+            spent, began, worst, came, seen = 0, None, 0, [], []
             for _ in range(60):
                 v.next_stop_any(at["irq"], at["leave"])
                 pc, line, step = v.clock()
@@ -236,18 +258,24 @@ class Stage:
                     spent += now - began + 60
                     began = None
                 elif pc == at["coloured"]:
-                    if nr < len(changes):
-                        late = max(late, now - changes[nr][0] * length)
-                    nr += 1
+                    came.append((line, step))
                 elif pc == at["panel"]:
                     worst = max(worst, spent)
-                    spent, began, nr = 0, None, 0
+                    spent, began, seen, came = 0, None, came or seen, []
             v.no_stop()
+            # How long after the beginning of its line each colour came.
+            late = [(l - c[0]) * length + s for (l, s), c in zip(seen, changes)] if len(seen) == len(changes) else [seen, changes]
             out.append((apart, len(changes), worst, late))
         return out
 
 
 class Clocked(Stops):
+    def stack(self):
+        self.clock()
+        b = self.ask(0x31, b"\0")
+        found = {b[i + 1]: b[i + 2] for i in range(2, len(b) - 3, 4)}
+        return found[self.names["SP"]]
+
     def next_stop_any(self, *always):
         """At one of these addresses in any case, at others only while what lies behind the window is seen."""
         self.go()
@@ -296,7 +324,8 @@ def main():
             stage.poses = stage.worst(names)
             times = stage.times(names)
             line = 63 if v.pal else 65
-            told.append(f"{tv} {pair}: {n} pictures; time for apart/changes: " + ", ".join(f"{a}/{e} {t} steps = {t / line:.0f} lines, colour {b} steps after its line began" for a, e, t, b in times))
+            told.append(f"{tv} {pair}: new lines cost {stage.cost(names)} steps")
+            told.append(f"{tv} {pair}: {n} pictures; time for apart/changes: " + ", ".join(f"{a}/{e} {t} steps = {t / line:.0f} lines, colours after {b}" for a, e, t, b in times))
         told.append(f"{stage.seen} pictures looked at, {len(stage.faults)} wrong; people moved by lines: {dict(sorted(stage.moved.items()))}")
         told += stage.faults[:9]
         faults = len(stage.faults)
