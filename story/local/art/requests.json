@@ -1,0 +1,75 @@
+{
+  "style": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights",
+  "rooms": [
+    {
+      "look": "plaza",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. Wide exterior, straight on: far left a dark arched doorway in brick; left of centre a noticeboard; centre a bare stone umbrella stand; centre-right a round dry fountain with dead leaves in its basin; right of centre a small wooden guard desk, logbook open on top; far right a broad-trunked oak, canopy high up; at the right edge an open iron gate, warm light on the paving; clear paving across the bottom sixth."
+    },
+    {
+      "look": "reptile",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. Narrow interior at night, straight on: far left a closed wooden door; left of centre a glowing amber heat lamp high up, below it an open glass tank holding one rubber plant; centre a tall plain wooden cabinet, its top edge empty; far right a closed weathered door with a small padlock, paint darker with neglect; worn tiles across the bottom sixth."
+    },
+    {
+      "look": "aviary",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. Warm interior at night, straight on: far left a plain wooden door; left of centre a nine-pane window onto a plaza with a dry stone fountain and a broad oak; centre a tall perch stand with a small swing; right of centre a shelf holding a mirror, a bell on a string, a rope toy; far right, high up, a wall shelf with a bare top board; swept gravel across the bottom sixth."
+    }
+  ],
+  "characters": [
+    {
+      "look": "juno",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One woman in her late twenties, full body, standing front view, shoulders slightly hunched: olive skin, dark hair in a loose frizzy bun, mustard-yellow high-visibility vest over a dark-green parka jacket, dark work trousers, scuffed brown boots, a worn leather satchel strapped across her hip."
+    },
+    {
+      "look": "cyrus",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One thin man in his sixties, full body, standing front view, slightly stooped: white hair sticking out at the sides, round wire glasses, beige cardigan over a checked shirt, grey trousers, soft brown shoes, a small torch on a strap around his neck."
+    },
+    {
+      "look": "wendell",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One broad man in his fifties, full body, standing front view, ruddy face, flat cap pushed back on his head, navy security uniform jacket with a small blank brass name tag and a lanyard, navy trousers, black shoes, a ring of keys hanging from his belt."
+    }
+  ],
+  "cutouts": [
+    {
+      "name": "bandit",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One raccoon, whole, seen from the front, sitting upright, grey-brown fur, black mask across the eyes, black paws, ringed grey and black tail, hugging a small orange torch against its chest."
+    },
+    {
+      "name": "duchess",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One large python, whole, seen from the front, coiled flat in a low heap, brown and gold net pattern with a darker stripe along the head, head resting on the top coil, tongue out."
+    },
+    {
+      "name": "marigold",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One large blue parrot, whole, seen from the front, deep cobalt feathers, bare white face patch with fine blue feather lines, small yellow patch at the throat, black beak, long blue tail."
+    },
+    {
+      "name": "snake_hook",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One long snake hook, whole, seen from the front, standing vertically, pale ash-wood shaft, small grip in the middle, soft rounded loop at the lower end."
+    }
+  ],
+  "icons": [
+    {
+      "name": "umbrella",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One closed black umbrella, whole, front view, standing upright, fabric folded in wet points, short curved handle."
+    },
+    {
+      "name": "coin",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One large silver coin, whole, seen flat from the front, plain blank face, no lettering, bright rim highlight."
+    },
+    {
+      "name": "torch",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One small orange torch, whole, side view lying flat, bright lens at the front end, plain body, no lettering."
+    },
+    {
+      "name": "hook",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One long snake hook, whole, front view, standing vertically, pale ash-wood shaft, small grip in the middle, soft rounded loop at the lower end."
+    },
+    {
+      "name": "ladder",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One folded metal stepladder, whole, side view, closed and standing upright, two side rails and steps, no lettering."
+    },
+    {
+      "name": "seed",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One small metal seed tin, whole, front view, lid on, a plain sunflower painted on the label, no lettering, sunflower seeds spilled at its base."
+    }
+  ]
+}
