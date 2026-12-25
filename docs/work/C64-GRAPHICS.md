@@ -111,7 +111,7 @@ gives each band its own free fourth colour at almost no cost.
 
 ## Step 4: scrolling
 
-**Done, with step 5**: the quay scrolls with its far layer in the real player. How: "Rooms that scroll" in [C64.md](../C64.md). Not yet seen on a real C64.
+**Done, with step 5**: the quay scrolls with its far layer in the real player. How: "Rooms that scroll" in [C64.md](../C64.md). So far only seen in VICE (earlier versions of the game were tried on a C64 Ultimate).
 
 All rooms of the Christmas game are one screen wide, so it needs a wider room to have anything to scroll: the square at 480 PC
 dots (240 C64 dots). `story/first` has one already (the quay), shown with a cut today.

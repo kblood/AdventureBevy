@@ -148,8 +148,8 @@ Et menneske satte retningen, spillede spillene, valgte mellem forslag og bestemt
 |---|---|---|
 | PC | Begge spil og editoren på Windows og Linux | Linux-pakken er ikke spillet i hånden. 3D-rum rettes som tekst, ikke med musen |
 | Browser | Begge spil i Chrome, også som efterlignet telefon | Ingen noterede prøver på en rigtig telefon eller i andre browsere |
-| Amiga | Det første spil er spillet til ende i emulator og på en MiSTer som A1200 med Kickstart 3.1. Med 3.0, og som A500 med 1.3, starter det og kan spilles | Ingen har prøvet det på en rigtig Amiga endnu. Julespillet er spillet til ende i emulator, men ikke prøvet med Commodores egen Kickstart. Flere disketter er ikke bevist, og harddisk-udgaven er ikke klar |
-| C64 | Begge spil er spillet til ende i VICE. En tidligere udgave startede på en MiSTer, og tasterne virkede | Ikke set på en rigtig C64. Den nye grafik er kun kørt i VICE. Rigtig mus og rigtigt joystick er ikke prøvet. En af to personer kan stå en linje for højt eller lavt |
-| DOS | Det første spil er spillet til ende i DOSBox | Ikke prøvet på en rigtig 486. Ingen lyd, og man kan ikke gemme undervejs. Byggeriet fra editoren er nyt og mangler sin første godkendte kørsel |
+| Amiga | Det første spil er spillet til ende i emulator og på en MiSTer som A1200 med Kickstart 3.1. Med 3.0, og som A500 med 1.3, starter det og kan spilles | Ingen har prøvet det på en rigtig Amiga endnu. Julespillet er spillet til ende i emulator, men ikke prøvet med Commodores egen Kickstart. Skift mellem to disketter virker i emulator, men er ikke prøvet på en rigtig maskine, og harddisk-udgaven er ikke klar |
+| C64 | Begge spil er spillet til ende i VICE. Tidligere udgaver er prøvet på en C64 Ultimate, og en af dem startede på en MiSTer, hvor tasterne virkede | De nye udgaver med den nye grafik er kun kørt i VICE. De automatiske test bruger ikke rigtig mus og rigtigt joystick. En af to personer kan stå en linje for højt eller lavt |
+| DOS | Det første spil er spillet til ende i DOSBox | Ikke prøvet på en rigtig 486. Ingen lyd. At gemme og hente undervejs virker i DOSBox. Byggeriet fra editoren er nyt og mangler sin første godkendte kørsel |
 
 Arbejdet med Amiga- og DOS-byggeriet var i gang, da dette blev skrevet. [AMIGA.md](AMIGA.md), [C64.md](C64.md), [DOS.md](DOS.md), [WEB.md](WEB.md) og [EDITOR.md](EDITOR.md) har de nyeste detaljer.
