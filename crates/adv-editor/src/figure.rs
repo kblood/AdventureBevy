@@ -44,6 +44,8 @@ pub fn costumes(project: &Project, look: &str) -> Vec<String> {
     let root = format!("actors/{look}");
     let names = project.asset_names(&format!("{root}/"));
     let mut out: Vec<String> = names.iter().filter_map(|n| n.strip_suffix("/sheet.json")).map(str::to_owned).collect();
+    // Drawn for the Commodore 64 alone: no costume.
+    out.retain(|f| !f.ends_with("/c64"));
     if out.len() > 1 {
         out.retain(|f| *f != root);
     }

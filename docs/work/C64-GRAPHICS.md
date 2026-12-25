@@ -40,7 +40,7 @@ State of commit 401afa0. Found on the sheets and with the frames of `look` (`<ro
 
 **People** are still converted, and are now the weakest part beside the drawn rooms: Barnaby has lost his beard, Nell's face and
 hat are blotches, Ida's face is as red as her scarf, Odile's hair is only seen from behind. They need drawn sheets
-(`assets/actors/<name>/c64`, see C64.md).
+(`assets/actors/<name>/c64`): what they must be like is in [C64-FIGURE-SPEC.md](C64-FIGURE-SPEC.md), sheets to begin with in `art/c64/people`.
 
 ## What is left: program
 

@@ -343,7 +343,10 @@ pub fn sheet_clips(sheet: &Sheet) -> BTreeMap<Name, f32> {
     out
 }
 
-/// Every folder in the folder of an actor that has a sheet is a look. `over`: files that are not in the folder yet.
+/// Pictures of a person for the Commodore 64 alone, beside those for all others: no look.
+const C64: &str = "c64";
+
+/// Every folder in the folder of an actor that has a sheet is a look, but for that of the C64. `over`: files that are not in the folder yet.
 fn find_looks(actors: &Path, over: &BTreeMap<String, Arc<[u8]>>) -> BTreeMap<Name, Vec<Name>> {
     let inside = |folder: &Path| -> Vec<(Name, PathBuf)> {
         let list = std::fs::read_dir(folder).into_iter().flatten().flatten();
@@ -352,12 +355,14 @@ fn find_looks(actors: &Path, over: &BTreeMap<String, Arc<[u8]>>) -> BTreeMap<Nam
     let whole = |p: &Path| p.join("sheet.json").is_file() && p.join("sheet.png").is_file();
     let mut out: BTreeMap<Name, Vec<Name>> = BTreeMap::new();
     for (actor, folder) in inside(actors) {
-        for (look, _) in inside(&folder).into_iter().filter(|l| whole(&l.1)) {
+        for (look, _) in inside(&folder).into_iter().filter(|l| l.0 != C64 && whole(&l.1)) {
             out.entry(actor.clone()).or_default().push(look);
         }
     }
     for (name, bytes) in over {
-        if let ["actors", actor, look, "sheet.json"] = name.split('/').collect::<Vec<_>>()[..] {
+        if let ["actors", actor, look, "sheet.json"] = name.split('/').collect::<Vec<_>>()[..]
+            && look != C64
+        {
             let list = out.entry(actor.into()).or_default();
             list.retain(|l| l != look);
             if !bytes.is_empty() {

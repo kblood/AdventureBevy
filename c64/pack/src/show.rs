@@ -311,7 +311,10 @@ fn poses(who: &Person, names: &Names, old: Option<Vec<Clip>>) -> Vec<Option<Pic>
         let middle = wide * i as i32 + wide / 2;
         let (pic, foot) = who.picture(*nr, false);
         let k = K as f32;
-        pc.stretch(&pic, pic.whole(), middle as f32 - foot.0 * k, floor as f32 - foot.1 * k, pic.w as f32 * k, pic.h as f32 * k, false);
+        // Drawn dot for dot, a dot is as wide as two of the PC's.
+        let (kx, ky) = if who.exact { (k * 2.0, k * 1.25) } else { (k, k) };
+        let (x, y) = (middle as f32 - foot.0 * kx, floor as f32 - foot.1 * ky);
+        pc.stretch(&pic, pic.whole(), x, y, pic.w as f32 * kx, pic.h as f32 * ky, false);
         // Three dots of these are as high as 3.75 of the PC's.
         let stand = |to: &mut Pic, sprites: &[u8; look::FRAME]| {
             let mut small = Pic::new(PERSON.0 as i32 * 2, PERSON.1 as i32);

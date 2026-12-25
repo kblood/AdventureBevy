@@ -392,12 +392,22 @@ pub fn habit(pictures: &[&(Pic, (f32, f32))], scheme: Option<&Scheme>, can: u16)
 /// One picture of a person. `foot`: the point between the feet in `pic`. Gives the sprites and where their left top corner lies, seen from
 /// the foot, in dots of the C64's screen (320 x 200). `can`: a bit for each colour that may be used.
 pub fn person(pic: &Pic, foot: (f32, f32), scheme: Option<&Scheme>, can: u16, habit: Option<Habit>) -> ([u8; FRAME], (i8, i8)) {
+    let Some((dots, left, low)) = cut(pic, foot) else { return ([0; FRAME], (0, 0)) };
+    let dy = (low as f32 - foot.1) * 0.8 - PERSON.1 as f32;
+    (six(&worn(dots, scheme), can, habit), ((left - foot.0) as i8, dy.round() as i8))
+}
+/// One picture drawn dot for dot, 24 x 42, as the sprites show it: the same, if it keeps the rules of docs/work/C64-FIGURE-SPEC.md, else
+/// the nearest that they can.
+pub fn exact(dots: &[Option<u8>]) -> [u8; FRAME] {
+    let costs = between();
+    six(&dots.iter().map(|d| d.map(|c| costs[c as usize & 15])).collect::<Vec<_>>(), u16::MAX, None)
+}
+/// The colours of the six sprites with which these 24 x 42 dots come out best, and their bytes.
+fn six(dots: &[Option<Costs>], can: u16, habit: Option<Habit>) -> [u8; FRAME] {
     /// What it costs a sprite to have another colour than usual.
     const CHANGE: f32 = 0.5;
-    let (w, h) = PERSON;
+    let w = PERSON.0;
     let mut out = [0; FRAME];
-    let Some((dots, left, low)) = cut(pic, foot) else { return (out, (0, 0)) };
-    let dots = worn(dots, scheme);
     let middle = 6..18;
     for band in 0..2 {
         let at = |x: usize, y: usize| dots[(band * 21 + y) * w + x].as_ref();
@@ -434,6 +444,5 @@ pub fn person(pic: &Pic, foot: (f32, f32), scheme: Option<&Scheme>, can: u16, ha
         }
         [over, l.1, r.1].into_iter().enumerate().for_each(|(i, c)| out[base + i * 64 + 63] = c as u8);
     }
-    let dy = (low as f32 - foot.1) * 0.8 - h as f32;
-    (out, ((left - foot.0) as i8, dy.round() as i8))
+    out
 }

@@ -23,6 +23,13 @@ c64-pack check PICTURE ...
     says whether pictures can be used dot for dot. One that is not called base.png is a state of the room when base.png lies beside it.
     Writes each as the C64 shows it, with the cells that have too many colours marked, into the folder for temporary files
 
+c64-pack figure check FOLDER ... [--to FOLDER]
+    says whether the sheet.json and sheet.png in a folder can be used dot for dot for a person (docs/work/C64-FIGURE-SPEC.md). Writes
+    <name>-check.png, large, as the C64 shows it, with the dots that come out wrong marked, and <name>-shown.png, the same as a sheet
+
+c64-pack figure start --to FOLDER [--story FOLDER] [--assets FOLDER] [--actor NAME]
+    sheets to begin with, from the PC's pictures: FOLDER/<actor>/{sheet.json,sheet.png,pc.png,preview.png}
+
 c64-pack sheet --out FILE.png [--old FILE.crt] [--story FOLDER] [--assets FOLDER] [--report FILE.json]
     each room, state and person: PC, C64 before (the cartridge --old), C64 now; and what can hardly be told apart
 
@@ -50,6 +57,7 @@ fn run() -> Res<()> {
         "sheet" => sheet(&args),
         "check" => check(&args),
         "side" => side(&args),
+        "figure" => figure(&args),
         "help" => {
             println!("{HELP}");
             Ok(())
@@ -277,6 +285,82 @@ fn check(files: &[String]) -> Res<()> {
         }
     }
     if bad > 0 { Err(format!("{bad} of {} pictures are not for the C64", files.len()).into()) } else { Ok(()) }
+}
+
+fn figure(args: &[String]) -> Res<()> {
+    use c64_pack::figure;
+    let (what, args) = args.split_first().ok_or(format!("figure check or figure start?\n\n{HELP}"))?;
+    let verdict = |folder: &Path, needs: Option<&[String]>| -> Res<figure::Verdict> {
+        let json = std::fs::read(folder.join("sheet.json")).map_err(|e| format!("{}: {e}", folder.join("sheet.json").display()))?;
+        Ok(figure::check(&json, &Pic::load(&folder.join("sheet.png"))?, needs))
+    };
+    match what.as_str() {
+        "start" => {
+            let args = Args::read(args, &["--story", "--assets", "--to", "--actor"])?;
+            let (story, to) = (c64_pack::read_story(&args.story())?, args.must("--to")?);
+            let mut art = adv_view::art::Art::new(args.assets());
+            if let Some(a) = args.get("--actor").filter(|a| !story.actors.contains_key(*a)) {
+                return Err(format!("the story has nobody called {a}").into());
+            }
+            for actor in story.actors.keys().filter(|a| args.get("--actor").is_none_or(|b| a.as_str() == b)) {
+                let made = figure::start(&story, &mut art, actor)?;
+                let dir = to.join(actor.as_str());
+                if dir.join("sheet.png").exists() {
+                    return Err(format!("{} has a sheet already: it is not written over", dir.display()).into());
+                }
+                std::fs::create_dir_all(&dir)?;
+                write(&dir.join("sheet.json"), &made.json)?;
+                made.sheet.save(&dir.join("sheet.png"))?;
+                made.pc.save(&dir.join("pc.png"))?;
+                let told = verdict(&dir, Some(&figure::needs(&story, actor)))?;
+                if let Some(view) = told.view {
+                    view.save(&dir.join("preview.png"))?;
+                }
+                println!("{}: {}", dir.display(), if told.faults.is_empty() { "PASS" } else { "FAIL" });
+            }
+            art.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
+            Ok(())
+        }
+        "check" => {
+            let split = args.iter().position(|a| a.starts_with("--")).unwrap_or(args.len());
+            let (folders, args) = args.split_at(split);
+            let args = Args::read(args, &["--to"])?;
+            let to = args.path("--to").unwrap_or_else(std::env::temp_dir);
+            if folders.is_empty() {
+                return Err("which folder?".into());
+            }
+            std::fs::create_dir_all(&to)?;
+            let mut all: Vec<_> = std::fs::read_dir(home().join("story"))?.filter_map(|f| Some(f.ok()?.path())).collect();
+            all.sort();
+            let stories: Vec<_> = all.iter().filter(|f| f.is_dir()).filter_map(|f| c64_pack::read_story(f).ok()).collect();
+            let mut bad = 0;
+            for folder in folders {
+                let dir = std::path::absolute(folder)?;
+                let owner = figure::owner(&stories, &dir);
+                let needs = owner.as_ref().map(|(story, actor)| figure::needs(story, actor));
+                let mut told = verdict(&dir, needs.as_deref())?;
+                if owner.is_none() {
+                    told.notes.push("nobody in story/ is called like a folder of this path: which clips are needed is not checked".into());
+                }
+                let name = owner.map_or("figure".into(), |o| o.1);
+                let mut seen = String::new();
+                for (pic, what) in [(&told.view, "check"), (&told.shown, "shown")] {
+                    if let Some(pic) = pic {
+                        let file = to.join(format!("{name}-{what}.png"));
+                        pic.save(&file)?;
+                        seen += &format!("\n    {what}: {}", file.display());
+                    }
+                }
+                let good = told.faults.is_empty();
+                bad += !good as usize;
+                println!("{} {folder}{seen}", if good { "PASS" } else { "FAIL" });
+                told.faults.iter().for_each(|f| println!("    FAULT {f}"));
+                told.notes.iter().for_each(|n| println!("    look at: {n}"));
+            }
+            if bad > 0 { Err(format!("{bad} of {} sheets are not for the C64", folders.len()).into()) } else { Ok(()) }
+        }
+        _ => Err(format!("what is figure {what}?\n\n{HELP}").into()),
+    }
 }
 
 fn side(args: &[String]) -> Res<()> {
