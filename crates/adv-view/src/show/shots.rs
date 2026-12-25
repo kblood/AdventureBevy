@@ -5,9 +5,18 @@ use super::{Screen, Sitting, Turn, space::Space};
 use crate::film::{Film, Stop};
 use bevy::{
     prelude::*,
-    render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk},
+    render::{
+        Render, RenderApp, RenderSystems,
+        render_resource::PollType,
+        renderer::RenderDevice,
+        view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk},
+    },
 };
-use std::{path::PathBuf, sync::Mutex, time::Instant};
+use std::{
+    path::PathBuf,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
 /// Frames between the last change and the picture: for transforms, bones and the picture within the picture.
 const DRY: u32 = 4;
@@ -28,6 +37,18 @@ impl Plugin for ShotsPlugin {
         app.world_mut().resource_mut::<Space>().still = true;
         app.insert_resource(Studio { film, out, now: Now::Run, since: Instant::now(), taken: 0, faults: 0 });
         app.add_systems(Update, work.in_set(Turn));
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            render.add_systems(Render, keep_pace.in_set(RenderSystems::Cleanup));
+        }
+    }
+}
+
+/// No window holds the frames back here: without this, a slow processor that draws would have thousands of them waiting,
+/// a picture would come back after all of them, and the program could not end before they were drawn.
+fn keep_pace(device: Res<RenderDevice>) {
+    // Bounded: a picture that never comes back must not keep the program from ending.
+    if let Err(e) = device.poll(PollType::Wait { submission_index: None, timeout: Some(Duration::from_secs(30)) }) {
+        error!("drawing: {e}");
     }
 }
 
