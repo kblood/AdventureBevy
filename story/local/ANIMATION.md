@@ -43,8 +43,8 @@ standing figure for each of them. What is lost is only the picture of the action
 | Duchess | caught → in her tank | the layer `reptile/duchess_tank.png` (`of pythontank`, state `snake`) appears on the floor of the glass, the lid off as it is painted | `catch_duchess`, `state pythontank to snake` |
 | the snake hook | on its peg → in the satchel | the layer `reptile/snake_hook.png` (`of snake_hook`) goes away | `take snake_hook` |
 | the umbrella stand | full → empty | **no picture change.** The painting keeps its umbrella; the words say the stand is empty | `take gatestand` |
-| **the feed room door** | `locked` → `open` | the painted leaf and padlock are covered by `reptile/feedroom_open.png` (`of feedroom`, state `open`): the door stands ajar on its hinges, the gap is dark, and the shelves and sacks are in it | `catch_duchess`, `state feedroom to open` |
-| **the stepladder in the feed room** | in the gap → carried out | the layer `reptile/ladder_in_dark.png` (`of feedroom`, state `open`) stops showing, and the door itself stays open because the state moves to `emptied`, which has its own copy of the same picture | `fetch_ladder`, `state feedroom to emptied` |
+| **the feed cupboard door** | `locked` → `open` | the painted leaf and padlock are covered by `reptile/feedroom_open.png` (`of feedroom`, state `open`): the door stands ajar on its hinges, the gap is dark, and the shelves and sacks are in it | `catch_duchess`, `state feedroom to open` |
+| **the stepladder in the feed cupboard** | inside the dark → carried out | the layer `reptile/ladder_in_dark.png` (`of feedroom`, state `open`) stops showing, and the door itself stays open because the state moves to `emptied`, which has its own copy of the same picture | `fetch_ladder`, `state feedroom to emptied` |
 | **the seed shelf** | `high` → `climbed` | the layer `aviary/ladder_stood.png` (`of seedshelf`, state `climbed`) appears: a stepladder standing against the wall under the board, and it stays there | `fetch_seed`, `state seedshelf to climbed` |
 
 A thing that leaves the story either disappears from the picture or moves to a
@@ -60,6 +60,17 @@ glyph and cannot be scaled up into a room picture.
 Note for whoever takes pictures of the story: while a talk's option list is open the
 room is drawn only in the top part of the window, so a `shot` straight after a
 `choose` comes out short at the bottom. Take those pictures where nobody is talking.
+
+## The feed cupboard is a cupboard, not a room
+
+The door at x 206..261, y 44..148 opens onto a **cupboard built into the wall of
+the reptile house**. It is not a room: there is no fourth room file, no exit into
+it, and no actor ever walks into it, so no clip is needed for it and nothing in a
+sheet changes when it opens. What changes is one layer and one state — the leaf and
+the padlock are covered by `reptile/feedroom_open.png` and the stepladder inside it
+by `reptile/ladder_in_dark.png`, both of them `of feedroom`. Its mouth is 56 x 105
+px, 1.07 m by 2.0 m at the room's 52.5 px to the metre, so a person of 1.7 m is 85 %
+of the opening (`../AUTHORING.md` section 1).
 
 ## Timing
 

@@ -36,7 +36,7 @@ Standing pose, slightly hunched shoulders (it is cold). Same every time.
 **Cyrus Pike** (keeper of scales, 60s). Thin and stooped, white hair sticking out
 under nothing, round wire glasses, beige cardigan over a checked shirt, grey
 trousers, soft brown shoes. Holds a torch on a strap around his neck. He stands
-in the reptile house at 198,152, facing left, beside the feed room door (not in
+in the reptile house at 198,152, facing left, beside the feed cupboard (not in
 front of it: the padlock at x 201..208 must stay in view).
 
 **Wendell Cross** (night security, 50s). Broad, ruddy, navy security uniform with
@@ -78,7 +78,7 @@ the oak at 263,13,19,17 — 0.5 m of bird — shown while her state is `high`.
 
 **The snake hook** (the painted "snake hook" cutout): a pale ash-wood pole with
 a metal hook at the end, about a metre long, hanging from its peg on the wall
-right of the feed room door at 264,50,44,44. A picture layer (`assets/rooms/reptile/snake_hook.png`)
+right of the feed cupboard door at 264,50,44,44. A picture layer (`assets/rooms/reptile/snake_hook.png`)
 while the object `snake_hook` is there; gone once Juno takes it.
 
 Item icons (assets/icons/, 16-20 px): `umbrella` (folded black), `coin` (silver
@@ -91,7 +91,7 @@ fifty-pence), `torch` (small orange flashlight), `hook` (ash-wood snake hook),
 
 The big cutouts in `art/cutouts/` were trimmed, scaled (box filter) and saved
 beside each room's painting; `story/local/art/fit.py` does this. The three pictures
-that are *drawn* rather than painted — the open feed room door and the two
+that are *drawn* rather than painted — the open cupboard door and the two
 stepladders — are built by `story/local/art/props.py`, from the room pictures and
 from the palette taken out of them. They are layers in each `room.json` with `of`
 (and `state` where the object has one), so they go away with the object:
@@ -110,8 +110,8 @@ coil 24x13 to 18x10, whose top was 2.25 m off the floor and is now 2.19 m, insid
 the reach. `art/sizes.py` without `--write` draws the before-and-after strips.
 | Duchess coiled in her tank | reptile | `duchess_tank.png` | 81,135 | `pythontank` / `snake` |
 | the snake hook on the wall | reptile | `snake_hook.png` | 264,50 | `snake_hook` |
-| the feed room door stood open | reptile | `feedroom_open.png` | 206,44 | `feedroom` / `open` **and** `emptied` |
-| the stepladder in the gap | reptile | `ladder_in_dark.png` | 220,84 | `feedroom` / `open` |
+| the feed cupboard door stood open | reptile | `feedroom_open.png` | 206,44 | `feedroom` / `open` **and** `emptied` |
+| the stepladder inside the cupboard | reptile | `ladder_in_dark.png` | 220,84 | `feedroom` / `open` |
 | the stepladder under the seed shelf | aviary | `ladder_stood.png` | 264,106 | `seedshelf` / `climbed` |
 
 `feedroom_open.png` is listed twice, once for each of the two states the door can be
@@ -119,7 +119,7 @@ in after Cyrus has the key. `hide` works on a whole object, so the ladder cannot
 removed with it while the door stays: the state moves from `open` to `emptied` and
 the ladder layer simply stops matching.
 
-### The feed room door, measured on `reptile.png`
+### The feed cupboard, measured on `reptile.png`
 
 The frame runs **x 206..261, y 44..148** — 56 x 105 — and that is exactly the
 object's `area` and exactly the rectangle `feedroom_open.png` covers, so picture,
@@ -131,9 +131,17 @@ in on the right — which is why the sliver of open leaf in the picture stands a
 right of the gap.
 
 In the open picture the frame stays as painted, the leaf and the padlock go, the gap
-is the dark of the feed room (from (9,10,26) at the head to (23,26,51) at the floor,
+is the dark of the cupboard (from (9,10,26) at the head to (23,26,51) at the floor,
 a little lighter along the jambs where the reptile house's light comes in), with two
 shelves of sacks and tins low down in it.
+
+The cupboard is **built into the wall of the reptile house, behind the door painted
+here**. It is not a room: there is no fourth room file and no exit into it, and the
+story never puts Juno inside it. Its mouth is the door, 56 x 105 px, which at this
+room's 52.5 px to the metre is **1.07 m by 2.0 m**. A person of 1.7 m is 89 px and
+so is 85 % of the opening — the proportion `../AUTHORING.md` section 1 asks for at
+the back line — so the cupboard is sized to the person and no larger. The
+stepladder inside it is 1.2 m, 63 px, the same 2.2 m reach rule as everything else.
 
 ### The stepladders are placeholders
 
@@ -176,14 +184,14 @@ painted at its own height, and each room's `scale` line is set so that a person
 on the back line (y 150) is about 85 % of that room's normal door, growing a
 little towards the front line (y 178):
 
-| room | door (measured on the painting) | door height | `scale` | person at back / front |
+| room | door (measured on the painting) | door height | `scale` at back / front | person at back / front |
 |---|---|---|---|---|
-| plaza | the Reptile House arch | y 62..131 | 68 px | `150:0.72 178:0.81` | 58 / 65 px |
-| reptile | the feed room door | y 44..148 | 105 px | `150:1.12 178:1.25` | 90 / 100 px |
-| aviary | the door to the plaza | y 69..147 | 78 px | `150:0.83 178:0.93` | 66 / 74 px |
+| plaza | the Reptile House arch | y 62..131 | 68 px | `150:0.72` `178:0.81` | 58 / 65 px |
+| reptile | the feed cupboard door | y 44..148 | 105 px | `150:1.12` `178:1.25` | 90 / 100 px |
+| aviary | the door to the plaza | y 69..147 | 78 px | `150:0.83` `178:0.93` | 66 / 74 px |
 
 The reptile house entrance door (y 29..163, 134 px) is deliberately far taller
-than a person; the feed room door is the room's normal door, and the scale
+than a person; the feed cupboard door is the room's normal door, and the scale
 follows it. Wendell and Cyrus come from the same 80/84 px sheets, so in one
 room they stand in proportion with Juno.
 
@@ -234,15 +242,15 @@ tank. Viewpoint: straight on, eye level. Left edge: the tall door back to the
 plaza. Along the left wall: the glass python tank with a rubber plant in it, and
 above it the heat lamp in a cone of light. Centre: a tall wooden cabinet; coiled
 along its top edge, Duchess the python (picture layer). Right of centre stands
-Cyrus (198,152) beside the feed room door. Far right: the feed room door,
-padlocked, paint darker with neglect. On the wall right of the feed room door the
+Cyrus (198,152) beside the feed cupboard. Far right: the feed cupboard door,
+padlocked, paint darker with neglect. On the wall right of the cupboard door the
 snake hook hangs on its peg (picture layer). Floor: worn tiles, a folded cloth
 under the tank.
 
 What changes with the story is in layers, never in the painting: before the catch
 Duchess lies on the cabinet top and the tank is empty; after it the cabinet top is
 bare and she is coiled on the floor of the tank (`duchess_tank.png`, at 81,135, over
-the state `snake` of `pythontank`), the lid off as it is painted. The feed room door
+the state `snake` of `pythontank`), the lid off as it is painted. The feed cupboard door
 is the other one: the painting keeps its closed leaf and its padlock for ever, and
 `feedroom_open.png` at 206,44 covers that whole rectangle when the state is `open`
 or `emptied`, so the padlock goes with the leaf and the gap shows the dark, the
@@ -257,11 +265,11 @@ Rectangles the script uses (measured on the painting):
 | object `pythontank` (glass tank, rubber plant inside; state open → snake after the rescue) | 79,105,46,44 | 101,153 back |
 | object `cabinet` (tall cabinet; empty on top after the rescue) | 128,43,66,106 | 160,153 back |
 | object `duchess` (python picture layer on the cabinet top; hidden after the rescue, when she goes into her tank) | 148,30,24,13 | 160,153 back |
-| object `snake_hook` (the snake hook picture layer on the wall right of the feed room door; hidden once taken) | 264,50,44,44 | 285,153 back |
-| object `feedroom` (feed room door; state `locked` → `open` when Cyrus unlocks it → `emptied` when the ladder is carried out. The area is the door exactly as painted, and the open picture covers the same rectangle) | 206,44,56,105 | 235,153 back |
+| object `snake_hook` (the snake hook picture layer on the wall right of the feed cupboard door; hidden once taken) | 264,50,44,44 | 285,153 back |
+| object `feedroom` (the feed cupboard built into the wall, behind its door; state `locked` → `open` when Cyrus unlocks it → `emptied` when the ladder is carried out. The area is the door exactly as painted, and the open picture covers the same rectangle) | 206,44,56,105 | 235,153 back |
 
 Cyrus (actor) at 198,152, facing left. The room is drawn with `scale 150:1.12 178:1.25`
-(people a little smaller at the back line, larger at the front): the feed room door
+(people a little smaller at the back line, larger at the front): the feed cupboard door
 is the tallest normal door of the story, so the people are scaled up here.
 
 ---

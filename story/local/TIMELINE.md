@@ -21,7 +21,7 @@ above it that it depends on; the dependencies are written with each step.
 | 8 | first talk with Cyrus | `talk cyrus`: he tells her about Duchess on the cabinet, the hook on the peg, Marigold and the seed, Bandit and Wendell | reptile | `met_cyrus` = yes, `heard_seed` = yes | — |
 | 9 | any time | `take snake_hook`: the hook comes off its peg | reptile | `snake_hook` hidden, Juno has `hook` | — |
 | 10 | any time | `use duchess with hook` → `catch_duchess` | reptile | `hook` gone, `duchess` coiled → caught and hidden, `duchess_caught` = yes, `pythontank` open → **snake** (she is seen in her tank), `feedroom` locked → **open** (the door stands ajar, the dark and its shelves behind it, and the stepladder in the gap) | 9 |
-| 11 | after 10 | `talk cyrus` now runs `cyrus_after`: the feed room is open, the ladder is in it | reptile | — | 10 |
+| 11 | after 10 | `talk cyrus` now runs `cyrus_after`: the feed cupboard is open, the ladder is in it | reptile | — | 10 |
 | 12 | any time | `use feedroom with torch`, then `take feedroom` → `fetch_ladder` | reptile | Juno has `ladder`; `feedroom` open → **emptied**, so the stepladder is gone from the gap and the door stays open | 6 (torch) and 10 (unlocked) |
 | 13 | any time | through the aviary gate into the aviary | aviary | music `warm` | — |
 | 14 | any time | `use seedshelf with ladder` → `fetch_seed`: the tin comes down | aviary | Juno has `seed`; `seedshelf` high → **climbed**, so the stepladder stands under the board and stays | 12 |
@@ -29,10 +29,21 @@ above it that it depends on; the dependencies are written with each step.
 | 16 | any time | `use marigold with seed` → `marigold_down`: one handful and she lands on Juno's shoulder | plaza | `seed` gone, `marigold` high → **close** | 14, and 3 for the player to know |
 | 17 | the end | `click aviary_gate` while Marigold is close → `go_home`: home to her perch, Wendell half wakes, `music morning`, fade out, `end story` | aviary | the story ends | 16, 13 |
 
+## The feed cupboard is not a room
+
+Steps 10, 11 and 12 happen at a **cupboard built into the wall of the reptile
+house**, behind the door painted at x 206..261, y 44..148. There is no fourth room
+file and no exit into it: the story never puts Juno inside, and `feedroom` is an
+object in `reptile`, not a room. Its mouth is that door — 56 x 105 px, which at the
+reptile house's 52.5 px to the metre is 1.07 m by 2.0 m, so a person of 1.7 m (89 px)
+is 85 % of the opening, the proportion `../AUTHORING.md` section 1 asks for. The
+padlock is painted on the closed leaf only; `state feedroom to open` takes the leaf
+and the padlock away and shows the dark, its shelves and the stepladder inside.
+
 ## What may not happen before what
 
 - The seed tin cannot be had before the ladder, and the ladder cannot be found
-  before the feed room is unlocked, and it is unlocked only by the catch, and the
+  before the feed cupboard is unlocked, and it is unlocked only by the catch, and the
   torch that shows the ladder cannot be had before the coin, and the coin before
   the umbrella. The chain is 4 → 5 → 6 → 10 → 12 → 14.
 - Marigold cannot come down before the seed is in hand: `marigold_down` answers
@@ -42,7 +53,7 @@ above it that it depends on; the dependencies are written with each step.
   in that state, and otherwise simply puts Juno in the aviary.
 - `cyrus_first` runs only while `duchess_caught` is `no`, so nobody is told the
   snake is on the cabinet after she is in her tank; `cyrus_after` replaces it.
-- The torch is used in the feed room only; after the ladder is taken no line asks
+- The torch is used on the feed cupboard only; after the ladder is taken no line asks
   for it again. `look feedroom` says what is in the dark with and without it, and
   what the doorway holds before and after the ladder is carried out: `locked`,
   `open`, `emptied`.

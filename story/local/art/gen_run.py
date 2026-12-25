@@ -45,9 +45,36 @@ def get_bytes(path, params, timeout=120):
         return r.read()
 
 
-def workflow(job):
+def workflow_zimage(job):
+    """Z-Image turbo, the second model on this machine. Its own validated graph is text to image
+    only -- an empty latent, no picture in -- so the picture is put in here by hand: the actor's own
+    standing frame is encoded and the sampler starts from it at `denoise`."""
+    return {
+        "1": {"class_type": "UNETLoader",
+              "inputs": {"unet_name": "z_image_turbo_bf16.safetensors", "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader",
+              "inputs": {"clip_name": "qwen_3_4b.safetensors", "type": "lumina2", "device": "default"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": "ae.safetensors"}},
+        "4": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": job["prompt"]}},
+        "5": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["4", 0]}},
+        "11": {"class_type": "LoadImage", "inputs": {"image": f"advgen/{os.path.basename(job['base'])}"}},
+        "12": {"class_type": "VAEEncode", "inputs": {"pixels": ["11", 0], "vae": ["3", 0]}},
+        "7": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["1", 0], "shift": 3.0}},
+        "8": {"class_type": "KSampler", "inputs": {
+            "model": ["7", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["12", 0],
+            "seed": job["seed"], "steps": job.get("zsteps", 8), "cfg": 1.0,
+            "sampler_name": "res_multistep", "scheduler": "simple", "denoise": job["denoise"]}},
+        "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
+        "10": {"class_type": "SaveImage",
+               "inputs": {"images": ["9", 0], "filename_prefix": f"advgen/{job['id']}"}},
+    }
+
+
+def workflow(job, model="sdxl"):
     """img2img from the actor's own standing frame, so the clothes and the colours stay;
     txt2img from nothing but the words, for the frames where the pose has to change more."""
+    if model == "zimage":
+        return workflow_zimage(job)
     if job.get("mode", "img2img") == "txt2img":
         latent = {"4": {"class_type": "EmptyLatentImage",
                         "inputs": {"width": 1024, "height": 1024, "batch_size": 1}}}
@@ -73,9 +100,9 @@ def workflow(job):
     }
 
 
-def make(job, out_dir):
+def make(job, out_dir, model="sdxl"):
     t = time.monotonic()
-    p = post("/prompt", {"prompt": workflow(job), "client_id": "advgen"})
+    p = post("/prompt", {"prompt": workflow(job, model), "client_id": "advgen"})
     pid = p["prompt_id"]
     deadline = time.monotonic() + 900
     history = {}
@@ -105,6 +132,8 @@ def main():
     ap.add_argument("--denoise", type=float, default=None)
     ap.add_argument("--steps", type=int, default=None)
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--model", default="sdxl", choices=("sdxl", "zimage"),
+                    help="sdxl: sd_xl_base_1.0 as one checkpoint. zimage: z_image_turbo with qwen_3_4b.")
     args = ap.parse_args()
 
     jobs = json.loads(Path(args.jobs).read_text())
@@ -180,7 +209,7 @@ def main():
         results = []
         for job in jobs:
             try:
-                secs, saved, status = make(job, out_dir)
+                secs, saved, status = make(job, out_dir, args.model)
                 results.append({"id": job["id"], "seconds": round(secs, 1), "files": saved, "status": status})
                 print(f"{job['id']}: {secs:.1f}s {status} {saved}", flush=True)
             except Exception as exc:
