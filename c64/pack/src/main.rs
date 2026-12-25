@@ -1,7 +1,29 @@
-//! `cargo run --release -p c64-pack -- [--story FOLDER] [--assets FOLDER] [--out FILE] [--look FOLDER]`
-//! With `--orders FILE` it writes the story's walkthrough for `test/drive.py`, with `--names FILE` its sounds for `test/hear.py`, too.
-//! `--walk FILE` is the walkthrough to play (default: walkthrough.txt of the story); a `set language` line in it chooses the language.
-use std::path::PathBuf;
+//! What it can do is in `HELP`; see docs/C64.md.
+use adv_view::pixels::Pic;
+use c64_pack::{Res, hand, paint, sheet};
+use std::path::{Path, PathBuf};
+
+const HELP: &str = "c64-pack [build] [--story FOLDER] [--assets FOLDER] [--out FILE.crt] [--look FOLDER] [--report FILE.json]
+    makes the cartridge
+    for tests: --orders FILE writes the walkthrough for test/drive.py, --walk FILE is the one to play (`set language` in it chooses the
+    language), --more FILE is what else to do on the way, --names FILE writes the sounds for test/hear.py
+
+c64-pack look --to FOLDER [--story FOLDER] [--assets FOLDER] [--room NAME]
+    writes each room in each state as on the PC and as on the C64, with broken cells marked, and report.json; makes no cartridge
+
+c64-pack look --crt FILE.crt --to FOLDER [--story FOLDER]
+    the same from a finished cartridge: every picture that is in it
+
+c64-pack paint PICTURE --out FILE.png [--wide 160] [--light 0.5] [--dots 0] [--base FILE.png [--only X,Y,W,H]] [--marked FILE.png]
+               [--report FILE.json]
+    turns any picture into one for assets/rooms/<room>/c64: 160 x 144 dots, sixteen colours, four in a cell. With --base it is another
+    state of that finished picture, and differs from it only in the box of --only, in dots of the PC
+
+c64-pack sheet --out FILE.png [--old FILE.crt] [--story FOLDER] [--assets FOLDER] [--report FILE.json]
+    each room, state and person: PC, C64 before (the cartridge --old), C64 now; and what can hardly be told apart
+
+c64-pack side --out FILE.png [--heads A,B,C] [--row NAME FILE ... [--note TEXT]] ...
+    pictures side by side at one size; `-` leaves a place empty";
 
 fn main() {
     if let Err(e) = run() {
@@ -10,45 +32,205 @@ fn main() {
     }
 }
 
-fn run() -> c64_pack::Res<()> {
-    let home = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let (mut folder, mut assets, mut out) = (home.join("story/first"), home.join("assets"), PathBuf::from("story.crt"));
-    let (mut look, mut orders, mut names, mut walk) = (None, None, None, None);
-    let mut more = home.join("c64/test/whole.txt");
-    let mut args = std::env::args().skip(1);
-    while let Some(a) = args.next() {
-        let mut to = || args.next().map(PathBuf::from).ok_or(format!("{a} what?"));
-        match a.as_str() {
-            "--story" => folder = to()?,
-            "--assets" => assets = to()?,
-            "--out" => out = to()?,
-            "--more" => more = to()?,
-            "--look" => look = Some(to()?),
-            "--names" => names = Some(to()?),
-            "--orders" => orders = Some(to()?),
-            "--walk" => walk = Some(to()?),
-            _ => return Err(format!("what is {a}?").into()),
+fn write(path: &Path, bytes: impl AsRef<[u8]>) -> Res<()> {
+    Ok(std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?)
+}
+
+fn run() -> Res<()> {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let command = if args.first().is_some_and(|a| !a.starts_with("--")) { args.remove(0) } else { "build".into() };
+    match command.as_str() {
+        "build" => build(&args),
+        "paint" => paint(&args),
+        "look" => look(&args),
+        "sheet" => sheet(&args),
+        "side" => side(&args),
+        "help" => {
+            println!("{HELP}");
+            Ok(())
         }
+        _ => Err(format!("what is {command}?\n\n{HELP}").into()),
     }
+}
+
+/// The values behind the names that a command knows.
+struct Args<'a>(Vec<(&'a str, &'a str)>);
+impl<'a> Args<'a> {
+    fn read(args: &'a [String], known: &[&str]) -> Res<Args<'a>> {
+        let mut out = vec![];
+        let mut args = args.iter();
+        while let Some(a) = args.next() {
+            if a == "--help" {
+                return Err(HELP.into());
+            }
+            if !known.contains(&a.as_str()) {
+                return Err(format!("what is {a}?\n\n{HELP}").into());
+            }
+            out.push((a.as_str(), args.next().ok_or(format!("{a} what?"))?.as_str()));
+        }
+        Ok(Args(out))
+    }
+    fn get(&self, name: &str) -> Option<&'a str> {
+        self.0.iter().rev().find(|a| a.0 == name).map(|a| a.1)
+    }
+    fn path(&self, name: &str) -> Option<PathBuf> {
+        self.get(name).map(PathBuf::from)
+    }
+    fn must(&self, name: &str) -> Res<PathBuf> {
+        Ok(self.path(name).ok_or(format!("{name} is missing"))?)
+    }
+    fn number(&self, name: &str, else_: f32) -> Res<f32> {
+        self.get(name).map_or(Ok(else_), |v| v.parse().map_err(|_| format!("{name} needs a number, not {v}").into()))
+    }
+    fn story(&self) -> PathBuf {
+        self.path("--story").unwrap_or_else(|| home().join("story/first"))
+    }
+    fn assets(&self) -> PathBuf {
+        self.path("--assets").unwrap_or_else(|| home().join("assets"))
+    }
+}
+fn home() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn build(args: &[String]) -> Res<()> {
+    let args = Args::read(args, &["--story", "--assets", "--out", "--more", "--look", "--names", "--orders", "--walk"])?;
+    let folder = args.story();
+    let out = args.path("--out").unwrap_or("story.crt".into());
     let story = c64_pack::read_story(&folder)?;
-    let (crt, told) = c64_pack::cartridge(&story, &assets)?;
+    let (crt, told) = c64_pack::cartridge(&story, &args.assets())?;
     told.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
     told.sizes.iter().for_each(|(what, n)| println!("{n:7} {what}"));
-    std::fs::write(&out, &crt)?;
+    write(&out, &crt)?;
     println!("{}: {} bytes", out.display(), crt.len());
-    if let Some(to) = orders {
-        let walk = walk.unwrap_or_else(|| folder.join("walkthrough.txt"));
+    if let Some(to) = args.path("--orders") {
+        let walk = args.path("--walk").unwrap_or_else(|| folder.join("walkthrough.txt"));
+        let more = args.path("--more").unwrap_or_else(|| home().join("c64/test/whole.txt"));
         let (steps, chosen) = c64_pack::walk::steps(&story, &std::fs::read_to_string(&walk)?)?;
         let more = c64_pack::walk::start(&story, chosen.as_deref()) + &std::fs::read_to_string(&more)?;
         let names = ami_pack::story::Names::new(&story);
-        std::fs::write(to, ami_pack::orders::orders_in(&story, &names, &steps, &more, chosen.as_deref())?)?;
+        write(&to, ami_pack::orders::orders_in(&story, &names, &steps, &more, chosen.as_deref())?)?;
     }
-    if let Some(to) = names {
-        let line = |s: &c64_pack::Sound| format!("{} {} {:.2}\n", if s.kind == c64_sound::Kind::Music { "music" } else { "sound" }, s.name, s.seconds);
-        std::fs::write(to, told.sounds.iter().map(line).collect::<String>())?;
+    if let Some(to) = args.path("--names") {
+        let line = |s: &c64_pack::Sound| {
+            format!("{} {} {:.2}\n", if s.kind == c64_sound::Kind::Music { "music" } else { "sound" }, s.name, s.seconds)
+        };
+        write(&to, told.sounds.iter().map(line).collect::<String>())?;
     }
-    if let Some(to) = look {
+    if let Some(to) = args.path("--look") {
         c64_pack::preview::write(&story, &crt, &to)?;
     }
+    Ok(())
+}
+
+fn paint(args: &[String]) -> Res<()> {
+    let (from, args) = args.split_first().filter(|a| !a.0.starts_with("--")).ok_or(format!("which picture?\n\n{HELP}"))?;
+    let args = Args::read(args, &["--out", "--wide", "--light", "--dots", "--base", "--only", "--marked", "--report"])?;
+    let usual = c64_pack::choose::Settings::default();
+    let settings =
+        c64_pack::choose::Settings { light: args.number("--light", usual.light)?, dots: args.number("--dots", usual.dots)? }.checked()?;
+    let mut to = paint::Options { wide: args.number("--wide", 160.0)? as usize, settings, base: None, only: None };
+    if !(160..=640).contains(&to.wide) {
+        return Err("--wide goes from 160 to 640".into());
+    }
+    if let Some(base) = args.path("--base") {
+        let pic = Pic::load(&base)?;
+        if (pic.w as usize, pic.h as usize) != (to.wide, c64_pack::look::HIGH) {
+            return Err(format!("{} is not a finished picture of {} x {} dots", base.display(), to.wide, c64_pack::look::HIGH).into());
+        }
+        to.base = Some(hand::grid(&pic).0);
+    }
+    if let Some(only) = args.get("--only") {
+        let four: Vec<f32> = only.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+        to.only = Some(four.try_into().map_err(|_| "--only needs four numbers: left, top, width, height")?);
+        if to.base.is_none() {
+            return Err("--only needs --base, the picture that is seen everywhere else".into());
+        }
+    }
+    let done = paint::paint(&Pic::load(Path::new(from))?, &to);
+    paint::picture(&done.dots, done.wide).save(&args.must("--out")?)?;
+    if let Some(file) = args.path("--marked") {
+        let mut pic = sheet::shown(&done.dots, done.wide);
+        pic = sheet::fill(&pic, done.wide as i32 * 8, done.high as i32 * 4);
+        sheet::mark(&mut pic, done.squeezed.iter().map(|s| (s.column, s.row)), done.wide.div_ceil(4));
+        pic.save(&file)?;
+    }
+    if let Some(file) = args.path("--report") {
+        write(&file, serde_json::to_vec_pretty(&done)?)?;
+    }
+    done.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
+    println!(
+        "{}",
+        if done.sixteen { "painted in the sixteen colours: each dot took the one it has most of" } else { "colours were chosen for it" }
+    );
+    println!("ground colour: {}", paint::name(done.ground));
+    if to.base.is_some() {
+        println!("{} cells differ from the base", done.other_than_base);
+    }
+    println!("{} cells had more than four colours; {:.1} % of the dots got another one for it", done.squeezed.len(), done.changed);
+    for s in &done.squeezed {
+        println!(
+            "  column {:2} row {:2}: {} ({} dots changed)",
+            s.column,
+            s.row,
+            s.colours.iter().map(|c| paint::name(*c)).collect::<Vec<_>>().join(", "),
+            s.dots
+        );
+    }
+    Ok(())
+}
+
+fn look(args: &[String]) -> Res<()> {
+    let args = Args::read(args, &["--story", "--assets", "--to", "--room", "--crt"])?;
+    let (story, to) = (c64_pack::read_story(&args.story())?, args.must("--to")?);
+    if let Some(crt) = args.path("--crt") {
+        return c64_pack::preview::write(&story, &std::fs::read(crt)?, &to);
+    }
+    let told = c64_pack::show::look(&story, &args.assets(), args.get("--room"), &to)?;
+    say(&told);
+    Ok(())
+}
+
+fn sheet(args: &[String]) -> Res<()> {
+    let args = Args::read(args, &["--story", "--assets", "--old", "--room", "--out", "--report"])?;
+    let story = c64_pack::read_story(&args.story())?;
+    let old = args.path("--old").map(std::fs::read).transpose()?;
+    let (pic, told) = c64_pack::show::sheet(&story, &args.assets(), old.as_deref(), args.get("--room"))?;
+    pic.save(&args.must("--out")?)?;
+    if let Some(file) = args.path("--report") {
+        write(&file, serde_json::to_vec_pretty(&told)?)?;
+    }
+    say(&told);
+    Ok(())
+}
+
+fn say(told: &c64_pack::show::Report) {
+    told.faults.iter().for_each(|w| eprintln!("does not fit: {w}"));
+    told.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
+    for shot in told.rooms.iter().flat_map(|r| &r.shots) {
+        let list = |all: &std::collections::BTreeMap<String, f32>| {
+            all.iter().map(|(o, c)| format!("{o} {:.0}", c * 100.0)).collect::<Vec<_>>().join(", ")
+        };
+        let change = shot.change.map(|c| format!("; {:.0} % of the change is seen", c * 100.0)).unwrap_or_default();
+        println!("{}: {} broken cells{change}; lines left, in %: {}", shot.name, shot.broken.len(), list(&shot.clear));
+        if let Some(b) = &shot.before {
+            println!("    before: {}", list(b));
+        }
+    }
+}
+
+fn side(args: &[String]) -> Res<()> {
+    let (mut out, mut heads, mut rows): (Option<PathBuf>, Vec<String>, Vec<sheet::Row>) = Default::default();
+    let mut args = args.iter();
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--out" => out = args.next().map(PathBuf::from),
+            "--heads" => heads = args.next().ok_or("--heads what?")?.split(',').map(str::to_owned).collect(),
+            "--row" => rows.push((args.next().ok_or("--row what?")?.clone(), vec![], vec![])),
+            "--note" => rows.last_mut().ok_or("--row NAME comes first")?.2.push(args.next().ok_or("--note what?")?.clone()),
+            _ => rows.last_mut().ok_or(format!("{a}: --row NAME comes first"))?.1.push(a.into()),
+        }
+    }
+    sheet::side(heads, &rows)?.save(&out.ok_or("--out is missing")?)?;
     Ok(())
 }

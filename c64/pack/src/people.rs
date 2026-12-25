@@ -3,6 +3,7 @@
 use crate::{
     Bytes, Res, Told,
     cart::{Banks, Place},
+    choose::Scheme,
     look,
 };
 use adv_contract::Story;
@@ -11,7 +12,7 @@ use adv_view::{
     pixels::Pic,
 };
 use ami_pack::{pictures::acts, story::Names};
-use std::{collections::HashMap, path::Path};
+use std::{collections::HashMap, path::Path, sync::Arc};
 
 /// A folder `c64` beside an actor's pictures (`actors/<folder>/c64`), with its own `sheet.json` and `sheet.png`, is used for the C64 in
 /// place of them: drawn by hand, as the rooms are not. Nothing else is read from it.
@@ -25,6 +26,43 @@ fn hand_made(assets: &Path, name: &str) -> Res<Option<Figure>> {
     Ok(Some(Figure { pic, sheet, ..Figure::default() }))
 }
 
+/// Somebody with the colours that they have on the C64.
+pub struct Person {
+    pub figure: Arc<Figure>,
+    /// Drawn for the C64.
+    pub hand: bool,
+    scheme: Option<Scheme>,
+    can: u16,
+}
+impl Person {
+    pub fn new(story: &Story, art: &mut Art, assets: &Path, actor: &str) -> Res<Person> {
+        let made = art.figure(story, actor);
+        let hand = hand_made(assets, &made.name)?;
+        let mut out = Person { hand: hand.is_some(), figure: hand.map_or(made, Arc::new), scheme: None, can: u16::MAX };
+        let mut all: Vec<u32> = out.figure.sheet.clips.values().flat_map(|c| c.frames.iter().copied()).collect();
+        all.sort_unstable();
+        all.dedup();
+        let pictures: Vec<_> = all.iter().map(|n| out.picture(*n, false)).collect();
+        // Pictures by hand have their colours.
+        out.scheme = (!out.hand).then(|| look::dress(&pictures));
+        let first: Vec<_> = all.iter().map(|n| out.sprites(*n, false).0).collect();
+        out.can = look::usual(&first);
+        Ok(out)
+    }
+    /// One picture of the sheet, and where the foot is in it.
+    pub fn picture(&self, nr: u32, mirror: bool) -> (Pic, (f32, f32)) {
+        let sheet = &self.figure.sheet;
+        let r = frame(sheet, nr);
+        let mut pic = Pic::new(r.w, r.h);
+        pic.stretch(&self.figure.pic, r, 0.0, 0.0, r.w as f32, r.h as f32, mirror);
+        (pic, (if mirror { r.w as f32 - sheet.foot[0] } else { sheet.foot[0] }, sheet.foot[1]))
+    }
+    pub fn sprites(&self, nr: u32, mirror: bool) -> ([u8; look::FRAME], (i8, i8)) {
+        let (pic, foot) = self.picture(nr, mirror);
+        look::person(&pic, foot, self.scheme.as_ref(), self.can)
+    }
+}
+
 /// For each actor a word: where their clips are, from the beginning of this table; then the clips, ended by 255, then the order of the
 /// pictures. A clip: its number, facing (front, back, left, right), pictures, whether it goes round, rate (pictures a tick, or for
 /// `walk` one dot of the way, in 1/65536), where its order begins. The order has for each picture its bank, address, and where its corner
@@ -35,24 +73,11 @@ pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told
     let base = names.actors.len() * 2;
     let (mut known, mut bytes): (HashMap<Vec<u8>, Place>, _) = (HashMap::new(), 0);
     for actor in &names.actors {
-        let made = art.figure(story, actor);
-        let hand = hand_made(assets, &made.name)?;
-        let f: &Figure = hand.as_ref().unwrap_or(&*made);
-        let sheet = &f.sheet;
+        let who = Person::new(story, art, assets, actor)?;
+        let sheet = &who.figure.sheet;
         let mut clips = Bytes::default();
         let mut order = Bytes::default();
         let mut have = vec![];
-        let picture = |n: u32, mirror: bool| {
-            let r = frame(sheet, n);
-            let mut pic = Pic::new(r.w, r.h);
-            pic.stretch(&f.pic, r, 0.0, 0.0, r.w as f32, r.h as f32, mirror);
-            (pic, (if mirror { r.w as f32 - sheet.foot[0] } else { sheet.foot[0] }, sheet.foot[1]))
-        };
-        let mut all: Vec<u32> = sheet.clips.values().flat_map(|c| c.frames.iter().copied()).collect();
-        all.sort_unstable();
-        all.dedup();
-        let first: Vec<_> = all.into_iter().map(|n| picture(n, false)).map(|(pic, foot)| look::person(&pic, foot, u16::MAX).0).collect();
-        let can = look::usual(&first);
         for (clip, view) in acts(story, actor) {
             // What the sheet does not have looks like standing.
             let Some(c) = sheet.clips.get(&format!("{clip}_{view}")).filter(|c| !c.frames.is_empty()) else { continue };
@@ -64,10 +89,16 @@ pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told
                 _ => &[(2, true), (3, false)],
             };
             for (facing, mirror) in facings {
-                have.push((nr as u8, *facing, c.frames.len() as u8, c.again as u8, (rate as f64 * 65536.0).ceil().min(65535.0) as u16, order.0.len()));
+                have.push((
+                    nr as u8,
+                    *facing,
+                    c.frames.len() as u8,
+                    c.again as u8,
+                    (rate as f64 * 65536.0).ceil().min(65535.0) as u16,
+                    order.0.len(),
+                ));
                 for n in &c.frames {
-                    let (pic, foot) = picture(*n, *mirror);
-                    let (dots, corner) = look::person(&pic, foot, can);
+                    let (dots, corner) = who.sprites(*n, *mirror);
                     let place = match known.get(&dots[..]) {
                         Some(p) => *p,
                         None => {

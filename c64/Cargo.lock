@@ -127,6 +127,8 @@ dependencies = [
  "ami-pack",
  "ami-rules",
  "c64-sound",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

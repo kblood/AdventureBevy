@@ -2,11 +2,16 @@
 //! No compiler for the C64 is needed: `player.bin` is in the repository, and [`cartridge`] puts it together with everything else.
 
 pub mod cart;
-pub mod look;
+pub mod choose;
+pub mod hand;
 mod language;
-mod people;
+pub mod look;
+pub mod paint;
+pub mod people;
 pub mod preview;
-mod rooms;
+pub mod rooms;
+pub mod sheet;
+pub mod show;
 mod sounds;
 pub mod walk;
 mod words;
@@ -27,6 +32,8 @@ pub struct Told {
     /// Bytes by what they are for.
     pub sizes: Vec<(String, usize)>,
     pub warnings: Vec<String>,
+    /// Why there can be no cartridge.
+    pub faults: Vec<String>,
     /// In the order of the player's table; the last sound is that for things that are taken. A silent one has no length.
     pub sounds: Vec<Sound>,
 }
@@ -87,7 +94,9 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
     let packed = ami_pack::story::pack(story, &ami_pack::story::told(story, &mut art))?;
     ami_rules::fits(ami_contract::story::Story(&packed.story))?;
     if packed.story.len() > cart::HALF {
-        return Err(format!("the story is too long for a C64: its rules take {} bytes, {} are the most", packed.story.len(), cart::HALF).into());
+        return Err(
+            format!("the story is too long for a C64: its rules take {} bytes, {} are the most", packed.story.len(), cart::HALF).into()
+        );
     }
     told.sizes.push(("rules of the story".into(), packed.story.len()));
     let mut banks = Banks::new(PLAYER, &packed.story)?;
@@ -104,7 +113,11 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
     // The home bank: the tables that the player looks at all the time, and at its end where those are.
     let words = words::make(story, &packed, &codes, &mut banks, &mut told)?;
     let people = people::make(story, &packed.names, &mut art, &mut banks, &mut told, assets)?;
-    let rooms = rooms::make(story, &packed.names, &mut art, &mut banks, &mut told)?;
+    let painted = rooms::paint(story, &packed.names, &mut art, assets, None, &mut told);
+    if !told.faults.is_empty() {
+        return Err(told.faults.join("\n").into());
+    }
+    let rooms = rooms::make(&packed.names, &painted, &mut banks, &mut told)?;
     let sounds = sounds::make(&packed.names, assets, &mut banks, &mut told)?;
     let mut home = vec![];
     let mut heads = Bytes::default();
@@ -122,7 +135,12 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
         home.extend(index);
     }
     if home.len() > cart::HALF - cart::HEADS {
-        return Err(format!("too many texts, people and rooms for a C64: their tables take {} bytes, {} are the most", home.len(), cart::HALF - cart::HEADS).into());
+        return Err(format!(
+            "too many texts, people and rooms for a C64: their tables take {} bytes, {} are the most",
+            home.len(),
+            cart::HALF - cart::HEADS
+        )
+        .into());
     }
     told.sizes.push(("tables".into(), home.len()));
     home.resize(cart::HALF - cart::HEADS, 0xff);

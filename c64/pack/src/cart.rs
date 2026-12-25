@@ -7,8 +7,8 @@ pub const BANK: usize = 0x4000;
 pub const WINDOW: u16 = 0x8000;
 /// Banks 0 to 2: the program for the memory, 3: the screen's, 4 and 5: the story with parts of the rules, 6: the tables with what reads
 /// them. Then come all others. The last ones are for saved games.
-const HOME: usize = 6;
-const SAVES: usize = 56;
+pub const HOME: usize = 6;
+pub const SAVES: usize = 56;
 /// What the player leaves free in the banks 4 to 6.
 pub const HALF: usize = BANK / 2;
 /// The top of the home bank's lower half, read by the player at $9FA0 (`HEADS` in player/player.h): the addresses of the tables, the
@@ -50,7 +50,8 @@ impl Banks {
     }
     /// Puts it into the first bank that has room for all of it.
     pub fn put(&mut self, bytes: &[u8]) -> Res<Place> {
-        let nr = (HOME + 1..SAVES).find(|b| self.0[*b].len() + bytes.len() <= BANK).ok_or("more pictures and words than a cartridge holds")?;
+        let nr =
+            (HOME + 1..SAVES).find(|b| self.0[*b].len() + bytes.len() <= BANK).ok_or("more pictures and words than a cartridge holds")?;
         let at = WINDOW + self.0[nr].len() as u16;
         self.0[nr].extend(bytes);
         Ok(Place { bank: nr as u8, at })
