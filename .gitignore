@@ -7,3 +7,6 @@ __pycache__/
 /build/
 /amiga-tools/
 /c64-tools/
+
+# Check renders written beside the C64 art (c64 pack -check.png); generated, not source
+*-check.png
