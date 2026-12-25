@@ -131,6 +131,7 @@ Every room is turned into a picture for the C64 by itself. The page (Build, Comm
 - **Take it away** removes the picture of one state; **Back to automatic** removes all of the room's own pictures. Both are undone with Ctrl+Z, and nothing is written before you save.
 - **Lighter** and **Mixed dots** set the automatic pictures: how much a dark room is lifted, and how much two colours are mixed in a pattern. They have no effect on a picture you have brought in.
 - Cells with more colours than the C64 can show are framed in the picture and listed below it.
+- A room wider than the screen (up to 480) with a base of its own scrolls on the C64. Its far layer is the file `far.png` in the same folder: put it there by hand, the page has no button for it. The page shows such a room from the left, the middle and the right. It takes much of the cartridge (the quay: about 310 KB of 1 MB).
 - A room with a base of its own shows the PC's pictures, converted, for states that have none; bring in those too, or they look out of place.
 
 The files are `assets/rooms/<room>/c64/*.png`. How to paint them: [C64.md](C64.md) and [work/C64-ART-SPEC.md](work/C64-ART-SPEC.md). The page needs the folder `c64-tools`.

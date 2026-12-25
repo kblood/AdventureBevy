@@ -55,6 +55,22 @@ fn a_game_in_two_languages_looks_the_same_in_the_cartridge() {
     same_in_the_cartridge("xmas");
 }
 
+/// The quay scrolls: the programs that the player runs bring every column onto the screen as it is when drawn anew.
+#[test]
+fn a_wide_room_scrolls_column_by_column() {
+    let story = c64_pack::read_story(&home().join("story/first")).unwrap();
+    let assets = home().join("assets");
+    let (crt, told) = c64_pack::cartridge(&story, &assets).unwrap();
+    println!("{:?}", told.sizes.iter().filter(|s| s.0.contains("quay") || s.0.contains("banks")).collect::<Vec<_>>());
+    println!("{:?}", told.warnings.iter().filter(|w| w.contains("quay")).collect::<Vec<_>>());
+    // Two variants (the lighthouse), 40 steps from end to end and back, two places of the far layer.
+    assert_eq!(Console::new(&crt).unwrap().walk(&Names::new(&story), "quay").unwrap(), 160);
+    let rooms = Game::new(&story, &assets).rooms(Some("quay"));
+    let scroll = rooms[0].scroll.as_ref().unwrap();
+    assert_eq!(scroll.far.iter().map(String::as_str).collect::<Vec<_>>(), ["gannets", "lighthouse"]);
+    assert_eq!(rooms[0].shots.iter().filter(|s| s.other.is_none()).map(|s| s.left).collect::<Vec<_>>(), [0, 80, 160]);
+}
+
 /// Black with a wall of grey, and `more` on it.
 fn drawn(more: &[(Rect, usize)]) -> Pic {
     let mut pic = Pic::new(WIDE as i32, HIGH as i32);

@@ -14,6 +14,8 @@
 /* It runs in the cartridge; what it remembers is in memory. */
 #pragma clang section text = ".ui.text" rodata = ".ui.rodata"
 
+/* Memory that holds nothing at the start. */
+#define LATER __attribute__((section(".spare")))
 #define SIZE(a) (u8)(sizeof(a) / sizeof(*(a)))
 enum { BLACK, WHITE, RED, CYAN, PURPLE, GREEN, BLUE, YELLOW, ORANGE, BROWN, ROSE, COAL, GREY, LIME, SKY, PALE };
 
@@ -47,8 +49,8 @@ static bool past(u16 when) { return (i16)(ticks - when) >= 0; }
 /* ---------- words ---------- */
 
 static u8 cells[CELL_ROW + 16];
-static u8 text[256];
-static char line[160];
+static u8 text[256] LATER;
+static char line[160] LATER;
 static u8 long_;
 
 static u16 width(const u8 *t, u8 n) {
@@ -130,12 +132,14 @@ static void light(u8 to) {
         for (u8 l = 0; l < 16; l++) *m++ = dim[h] << 4 | dim[l];
 }
 static void draw_colours(void) {
+    if (wide) { low_wide_colours(); return; }
     cart_mapped((u8 *)SCREEN, bank_shown, 0x8000 + 5760, 720, MAP);
     cart_mapped((u8 *)COLOURS, bank_shown, 0x8000 + 6480, 720, MAP);
 }
 /* From top to bottom, dots and colours together. */
 static void draw_room(u8 bank) {
     bank_shown = bank;
+    wide_shut();
     u16 dots = 0, cell = 0;
     for (u8 row = 0; row < 18; row++, dots += CELL_ROW, cell += 40) {
         cart_copy((u8 *)DOTS + dots, bank, 0x8000 + dots, CELL_ROW);
@@ -170,6 +174,15 @@ static u8 part_now(u8 i) {
 static void draw_parts(void) {
     static u8 want[PARTS];
     bool gone = false;
+    if (wide) {
+        for (u8 i = 0; i < part_count; i++) {
+            want[i] = part_now(i);
+            if (want[i] != part_shown[i]) gone = true;
+            part_shown[i] = want[i];
+        }
+        if (gone) low_wide_patch(parts, list_long, want);
+        return;
+    }
     for (u8 i = 0; i < part_count; i++) {
         want[i] = part_now(i);
         if (want[i] == NO && part_shown[i] != NO) {
@@ -205,7 +218,9 @@ static void place(u8 i, u8 k, u8 who, const Cut *c) {
     if (slot_bank[k][b] != c->bank || slot_at[k][b] != c->at) {
         b ^= 1;
         if (slot_bank[k][b] != c->bank || slot_at[k][b] != c->at) {
-            cart_copy((u8 *)SPRITES + (u16)(k * 2 + b) * 384, c->bank, c->at, 384);
+            u16 to = (u16)(k * 2 + b) * 384;
+            if (wide) cart_people(to, c->bank, c->at);
+            else cart_copy((u8 *)SPRITES + to, c->bank, c->at, 384);
             slot_bank[k][b] = c->bank;
             slot_at[k][b] = c->at;
         }
@@ -213,8 +228,14 @@ static void place(u8 i, u8 k, u8 who, const Cut *c) {
     }
     const u8 *dots = (const u8 *)SPRITES + (u16)(k * 2 + b) * 384;
     u8 base = (k * 2 + b) * 6, o = i * 3;
-    i16 x = ((A(at, who).x + 8) >> 4) - left + c->dx + 24;
-    i16 y = (A(at, who).y + 8) / 20 + c->dy + 50;
+    static i16 y_was[PEOPLE], y_is[PEOPLE];
+    if (y_was[k] != A(at, who).y) {
+        y_was[k] = A(at, who).y;
+        y_is[k] = (y_was[k] + 8) / 20;
+    }
+    i16 x = 0, y = y_is[k] + c->dy + 50;
+    /* In a room that scrolls, the interrupt knows better. */
+    if (!wide) x = ((A(at, who).x + 8) >> 4) - left + c->dx + 24;
     /* The lower half must not begin in a line in which the chip needs the time for itself. */
     if (((y + 21) & 7) == 3) y--;
     static const u8 dx[3] = {12, 0, 24};
@@ -233,6 +254,8 @@ static void place(u8 i, u8 k, u8 who, const Cut *c) {
     nx.on |= i ? 0x70 : 0x0e;
 }
 static void wait_picture(void) { while (nx_ready) {} }
+/* They are to be where they are at once, and not on the way there. */
+static bool jump;
 static void draw_people(void) {
     wait_picture();
     /* The hero and whoever else comes first. */
@@ -245,8 +268,11 @@ static void draw_people(void) {
     for (u8 k = 0; k < PEOPLE; k++) {
         cuts[k].bank = 0;
         if (who[k] != NO) cuts[k] = low_person(who[k]);
+        if (old[k] != who[k]) jump = true;
         old[k] = who[k];
     }
+    nx.snap = jump;
+    jump = false;
     nx.xh = nx.on = 0;
     nx.y[0] = nx.y[1] = 0;
     u8 near = 0;
@@ -256,6 +282,8 @@ static void draw_people(void) {
         if (cuts[k].bank) place(i, k, who[k], &cuts[k]);
     }
     if (level == 4) nx.on = nx.y[0] = nx.y[1] = 0;
+    nx.near = near;
+    if (wide) low_wide_people(who, cuts, last, page);
     /* Both in lines that are too near to each other: the same line then. */
     if (nx.y[0] && nx.y[1]) {
         i8 d = nx.y[1] - nx.y[0];
@@ -290,6 +318,20 @@ static void draw_people(void) {
 static void look_there(bool new) {
     i16 x = s.look ? s.look_at.x >> 4 : A(room_, s.hero) == s.room ? A(at, s.hero).x >> 4 : left + 160;
     View v = low_view(new ? -1000 : left, x);
+    if (v.wide) {
+        if (!low_wide(v.bank, new ? x : NOWHERE, parts, list_long)) return;
+        bank_shown = v.bank;
+        ground = wide_ground();
+        part_count = wide_parts();
+        /* They have to be on both screens. */
+        if (new) memset(slot_bank, 0, sizeof slot_bank);
+        memset(part_shown, 254, sizeof part_shown);
+        if (new) jump = true;
+        over.known = false;
+        if (!level) draw_parts();
+        w_hold = level != 0;
+        return;
+    }
     if (!v.bank || (!new && v.bank == bank_shown)) return;
     left = v.left;
     over.known = false;
@@ -302,9 +344,11 @@ static void set_light(void) {
     if (!started || s.ended || fade < dark) fade = dark;
     fade = (fade + 8) >> 4;
     if (fade == level) return;
+    w_hold = 1;
     light(fade);
     draw_colours();
-    memset(part_shown, NO, sizeof part_shown);
+    if (wide) w_hold = level != 0;
+    else memset(part_shown, NO, sizeof part_shown);
 }
 static void draw_picture(void) {
     look_there(false);
@@ -316,7 +360,7 @@ static void draw_picture(void) {
 /* ---------- the panel ---------- */
 
 /* Rows in place of verbs and things: from where in which text, and what a click on them means. */
-SEEN static struct { u16 text; const char *own; u8 from, n, what; } rows[24];
+SEEN static struct { u16 text; const char *own; u8 from, n, what; } rows[24] LATER;
 SEEN static u8 row_count, row_first, choice_count;
 static u16 choice[CHOICES];
 /* What the screen shows, to draw only what is new. */
@@ -364,7 +408,14 @@ static void turn_rows(bool forth) {
     mode = M_NEW;
 }
 static u8 joining(void) { return low_joining(verb); }
-static bool locked(void) { return s.ended || (!choice_count && rules_locked()); }
+/* Asked for often, and it looks through all scripts: 0: not known yet. */
+static u8 lock_is;
+static bool locked(void) {
+    if (s.ended) return true;
+    if (choice_count) return false;
+    if (!lock_is) lock_is = rules_locked() + 1;
+    return lock_is == 2;
+}
 static u8 speaks(void) { return rules_spoken(); }
 
 /* What a click on this thing would do, in words. */
@@ -391,7 +442,7 @@ static void order(u16 thing) {
     }
 }
 /* The row above: a message, what was ordered, or what a click would do. */
-static char kept[128];
+static char kept[128] LATER;
 static void keep_line(void) {
     memcpy(kept, line, sizeof kept);
     kept[sizeof kept - 1] = 0;
@@ -886,6 +937,7 @@ static void key(u8 k) {
     }
 }
 static void press(u8 kind, i16 x, u8 y) {
+    lock_is = 0;
     if (note_on && lines()) note_on = false;
     if (kind > 2) { key(kind - 2); return; }
     under(x, y);
@@ -911,10 +963,12 @@ static void enter(void) {
     if (bank_shown)
         while (level < 4) {
             u16 now = ticks;
+            w_hold = 1;
             light(level + 1);
             draw_colours();
             memset(part_shown, NO, sizeof part_shown);
             wait_picture();
+            nx.move = 0;
             for (u8 i = 0; i < 6; i++) nx.c1[i] = nx.c2[i] = BLACK;
             nx.ground = dim[ground];
             nx.same = dim[ROSE];
@@ -960,13 +1014,14 @@ static void pass(void) {
     u16 now = ticks;
     u8 passed = now - last < MOST ? (u8)(now - last) : MOST;
     last = now;
-    for (; passed; passed--) {
-        u8 step = s.ended ? 2 : 4;
+    while (passed) {
+        u8 n = page ? passed : low_ticks(passed), step = s.ended ? n * 2 : n * 4;
         dark = dark > step ? dark - step : 0;
-        if (page) continue;
-        low_tick();
-        if (news()) break;
+        passed -= n;
+        if (!page && news()) break;
     }
+    rules_settle();
+    lock_is = 0;
     if (s.ended && !was_ended && started) {
         was_ended = true;
         dark = 64;
@@ -995,24 +1050,6 @@ static void pass(void) {
     if (cell >= s.held) cell = s.held ? (s.held - 1) & ~(CELLS - 1) : 0;
 }
 
-/* The arrow in two sprites: itself, and a rim of black below everything. Its tip is the dot at 1, 1. */
-static const u8 arrow[11] = {0x80, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc, 0xfe, 0xf8, 0xd8, 0x8c, 0x0c};
-static void make_pointer(void) {
-    u8 *a = (u8 *)SPRITES + 24 * 64, *b = a + 64;
-    memset(a, 0, 128);
-    for (u8 r = 0; r < SIZE(arrow); r++) {
-        u16 w = (u16)arrow[r] << 7, rim = w | w << 1 | w >> 1;
-        a[r * 3 + 3] = w >> 8;
-        a[r * 3 + 4] = (u8)w;
-        for (u8 k = 0; k < 3; k++) {
-            b[(r + k) * 3] |= rim >> 8;
-            b[(r + k) * 3 + 1] |= (u8)rim;
-        }
-    }
-    REG(0xcff8) = 24;
-    REG(0xcfff) = 25;
-}
-
 int main(void) {
     static const u8 chip[][2] = {
         {0x11, 0}, {0x20, 0}, {0x21, 0}, {0x15, 0}, {0x17, 0}, {0x1b, 0}, {0x1c, 0x7e}, {0x1d, 0}, {0x25, 0}, {0x2e, 0},
@@ -1020,7 +1057,6 @@ int main(void) {
     for (u8 i = 0; i < SIZE(chip); i++) REG(0xd000 + chip[i][0]) = chip[i][1];
     memset((u8 *)SCREEN, 0, 1000);
     memset((u8 *)DOTS, 0, 8000);
-    make_pointer();
     verb = held_item = NO;
     level = 4;
     mode = M_NEW;
@@ -1042,10 +1078,12 @@ int main(void) {
             u8 i = pr_out;
             i16 x = pr_x[i] | (i16)pr_xh[i] << 8;
             u8 kind = pr_kind[i], y = pr_y[i];
+            if (wide) left = pr_left[i];
             pr_out = (i + 1) & 7;
             press(kind, x, y);
         }
         pass();
+        if (wide) left = r_left;
         look_under();
         point();
         draw_panel();

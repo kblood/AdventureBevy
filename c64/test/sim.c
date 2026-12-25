@@ -31,16 +31,20 @@ int main(void) {
     story = the_story;
     CLOCK = 0;
     rules_begin(1);
-    unsigned long first = CLOCK, all = 0, most = 0, ticks = 0, inputs = 0;
+    unsigned long first = CLOCK, all = 0, most = 0, ticks = 0, calls = 0, inputs = 0;
     /* How many ticks cost more than n * 2000 cycles. */
     static u16 over[24];
     const u8 *t = the_tape;
     for (u16 step = 0; *t != 255; step++) {
-        for (u8 n = *t++; n; n--) {
+        for (u8 n = *t++; n;) {
             CLOCK = 0;
-            rules_tick();
+            /* As the player does it when it makes some ten pictures a second. */
+            u8 now = rules_ticks(n < 5 ? n : 5);
+            n -= now;
+            if (!n) rules_settle();
             unsigned long c = CLOCK;
-            ticks++;
+            ticks += now;
+            calls++;
             all += c;
             if (c > most) most = c;
             u8 at = c / 2000 > 23 ? 23 : (u8)(c / 2000);
@@ -64,7 +68,7 @@ int main(void) {
         t += 2;
     }
     if (!s.ended) { printf("Not at the end\n"); return 1; }
-    printf("The same game to the end. %lu ticks, %lu cycles each, at most %lu; an input at most %lu, the beginning %lu\n", ticks, all / ticks, most, inputs, first);
+    printf("The same game to the end. %lu ticks, %lu cycles each, at most %lu at once in %lu steps; an input at most %lu, the beginning %lu\n", ticks, all / ticks, most, calls, inputs, first);
     for (u8 i = 0; i < 24; i++) printf("%u: %u\n", i * 2000, over[i]);
     return 0;
 }

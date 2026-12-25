@@ -26,7 +26,7 @@ def tool(name):
     return str(found[0]) if name != "mos-common-clang" or len(found) < 2 else str(mos / f"{name}.bat")
 
 
-sources = [str(player / n) for n in ("boot.s", "low.s", "irq.s", "math.s", "flash.s", "sound.s", "low.c", "rules.c", "save.c", "sound.c", "ui.c") if (player / n).exists()]
+sources = [str(player / n) for n in ("boot.s", "low.s", "irq.s", "scroll.s", "math.s", "flash.s", "sound.s", "low.c", "wide.c", "rules.c", "save.c", "sound.c", "ui.c") if (player / n).exists()]
 flags = ["-Oz", "-flto", "-DSTORY_AT=0x8000", "-Wall", "-Wextra", "-nostartfiles", "-fno-ident", f"-T{player / 'link.ld'}", "-Wl,-Map,player.map", "-Wl,--emit-relocs"]
 if subprocess.run([tool("mos-common-clang"), *flags, *sources, "-o", "player.raw"], cwd=out).returncode:
     sys.exit("not built")
@@ -40,7 +40,7 @@ if wrong:
 sym = subprocess.run([tool("llvm-nm"), "player.raw.elf"], cwd=out, check=True, capture_output=True, text=True).stdout
 (out / "player.sym").write_text(sym)
 at = {p[2]: int(p[0], 16) for p in (line.split() for line in sym.splitlines()) if len(p) == 3}
-ends = {"low": 0x8000, "hidden": 0x2A800, "ui": 0x3C000, "cold": 0x4C000, "click": 0x5C000, "tables": 0x6C000, "spare": 0xCC00}
+ends = {"low": 0x8000, "hidden": 0x28C00, "behind": 0x2A000, "ui": 0x3C000, "cold": 0x4C000, "click": 0x5C000, "tables": 0x6C000, "spare": 0xCC00}
 print("free:", ", ".join(f"{name} {end - at[f'__{name}_end']}" for name, end in ends.items()))
 image = raw
 if check:

@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 const HELP: &str = "c64-pack [build] [--story FOLDER] [--assets FOLDER] [--out FILE.crt] [--look FOLDER] [--report FILE.json]
     makes the cartridge; the report says how much is used of what there is a most of, and what is wrong when there can be none
     for tests: --orders FILE writes the walkthrough for test/drive.py, --walk FILE is the one to play (`set language` in it chooses the
-    language), --more FILE is what else to do on the way, --names FILE writes the sounds for test/hear.py
+    language), --more FILE is what else to do on the way, --names FILE writes the sounds for test/hear.py,
+    --columns FILE a room that scrolls for test/scroll.py
 
 c64-pack look --to FOLDER [--story FOLDER] [--assets FOLDER] [--room NAME]
     writes each room in each state as on the PC and as on the C64, with broken cells marked, and report.json; makes no cartridge
@@ -107,7 +108,7 @@ fn home() -> PathBuf {
 }
 
 fn build(args: &[String]) -> Res<()> {
-    let args = Args::read(args, &["--story", "--assets", "--out", "--more", "--look", "--names", "--orders", "--walk", "--report"])?;
+    let args = Args::read(args, &["--story", "--assets", "--out", "--more", "--look", "--names", "--orders", "--walk", "--report", "--columns"])?;
     let folder = args.story();
     let out = args.path("--out").unwrap_or("story.crt".into());
     let mut told = c64_pack::Told::default();
@@ -134,6 +135,10 @@ fn build(args: &[String]) -> Res<()> {
             format!("{} {} {:.2}\n", if s.kind == c64_sound::Kind::Music { "music" } else { "sound" }, s.name, s.seconds)
         };
         write(&to, told.sounds.iter().map(line).collect::<String>())?;
+    }
+    if let Some(to) = args.path("--columns") {
+        let names = ami_pack::story::Names::new(&story);
+        write(&to, c64_pack::preview::Console::new(&crt)?.columns(&names).ok_or("no room scrolls")?)?;
     }
     if let Some(to) = args.path("--look") {
         c64_pack::preview::write(&story, &crt, &to)?;

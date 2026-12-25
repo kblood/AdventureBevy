@@ -59,8 +59,18 @@ and width and take four fifths of y and height. The PC layers of the room and wh
 Every object with an `area` must be recognisable at its place, and every state that looks different on the PC must look
 different here.
 
-The far layers of a wide room lag behind on the PC as the view moves. The C64's picture is one piece: paint such a thing where
-the `area` in the `.adv` file says.
+The far layers of a wide room lag behind on the PC as the view moves. On the C64 they do so if there is a `far.png` beside `base.png`;
+without it the picture is one piece, and such a thing is painted where the `area` in the `.adv` file says.
+
+`far.png` (the quay has one: sea, sky, clouds, lighthouse, birds):
+
+- the same size as the base, no holes, no more than four colours in a block. It is seen with the view at the left end of the room where it is
+  painted, and moves half as fast as the room: at the right end of the quay it lies 40 dots further right than painted. So its last 40 dots are never seen.
+- `base.png` stays the whole picture. What hangs together with the ground at the bottom and differs from `far.png` is taken as near; islands in the
+  sky (a moon, a cloud) are left out of the base, as the far layer has its own.
+- **Where near and far meet in a block, both together have three colours besides the ground.** They move against each other, so the block is tried in all
+  places. Make the outlines of near things one colour, and the far layer behind them one or two.
+- a state of a thing on the far layer (`lighthouse-lit.png`) is painted for `far.png`'s place.
 
 ## Check before you deliver
 

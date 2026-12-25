@@ -18,6 +18,8 @@ pub struct Grid {
 #[derive(Default)]
 pub struct Hand {
     pub base: Option<Grid>,
+    /// What lies far behind a wide room, and lags behind when it scrolls; what is before it comes from the base.
+    pub far: Option<Grid>,
     /// By the name of the file without its ending, `_` as `-`.
     pub states: BTreeMap<String, Grid>,
     pub settings: Settings,
@@ -70,6 +72,8 @@ pub fn read(assets: &Path, look: &str, wide: usize) -> Res<Hand> {
                 return Err(format!("{shown} has holes: the base must cover the whole picture").into());
             }
             out.base = Some(grid);
+        } else if name == "far" {
+            out.far = Some(grid);
         } else {
             out.states.insert(plain(&name), grid);
         }
@@ -83,6 +87,9 @@ pub fn read(assets: &Path, look: &str, wide: usize) -> Res<Hand> {
     if out.base.is_none() && !out.states.is_empty() {
         out.warnings.push(format!("rooms/{look}/c64 has no base.png, so its other pictures are not used"));
         out.states.clear();
+    }
+    if out.base.is_none() {
+        out.far = None;
     }
     Ok(out)
 }

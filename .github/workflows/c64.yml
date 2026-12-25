@@ -61,7 +61,7 @@ jobs:
           python3 c64/test/show.py /tmp/play/player.txt; cp c64/target-player/player.sym /tmp/play; exit $ok
       - run: |
           cd c64 && cargo build -q --release --locked -p c64-pack -p c64-sound && cp target/release/c64-sound test/*.py /tmp/play
-          target/release/c64-pack --out /tmp/play/story.crt --orders /tmp/play/orders.txt --names /tmp/play/names.txt
+          target/release/c64-pack --out /tmp/play/story.crt --orders /tmp/play/orders.txt --names /tmp/play/names.txt --columns /tmp/play/columns.bin
           # The Christmas story (story/xmas): its own cartridge and walkthrough orders, with the pictures named in test/whole-xmas.txt.
           target/release/c64-pack --story ../story/xmas --out /tmp/play/xmas.crt --more test/whole-xmas.txt --orders /tmp/play/orders-xmas.txt
           # The same cartridge, played in English: its orders take the steps of story/xmas/walkthrough.en.txt, and the language page picks English.
@@ -100,6 +100,24 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "c64-pictures-${{ matrix.tv }}", path: play/pictures }
+
+  # The room that scrolls: every single picture of the screen, on the way there and back, dot by dot.
+  scroll:
+    needs: cartridge
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { tv: [pal, ntsc] }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: c64, path: play }
+      - run: sudo apt-get update -q && sudo apt-get install -yq vice xvfb
+      - run: |
+          cd play && timeout 600 python3 scroll.py story.crt player.sym columns.bin ${{ matrix.tv }} scroll 40 > scroll.txt 2>&1 && ok=0 || ok=$?
+          cat scroll.txt; python3 show.py scroll.txt; exit $ok
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "c64-scroll-pictures-${{ matrix.tv }}", path: play/scroll, if-no-files-found: ignore }
 
   # The Christmas story (story/xmas), played to its end in the same emulator and with the same mouse, with its own pictures and names.
   # It has no sounds job of its own; the first story's tests above stay as they are.

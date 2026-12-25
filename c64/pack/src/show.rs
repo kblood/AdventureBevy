@@ -167,9 +167,11 @@ impl<'a> Game<'a> {
     fn report(&mut self, all: &[RoomArt], old: Option<&Console>) -> Report {
         let rooms = all.iter().map(|room| {
             let layers = &self.art.backdrop(&room.look).layers;
-            // A picture drawn for the C64 is one layer, so nothing in it drifts.
+            // A picture drawn for the C64 is one layer, so nothing in it drifts, unless it scrolls: then its far layer lags behind by half.
             let drifts = layers.iter().filter(|l| l.0.drift != 1.0 && !room.hand);
-            let drifts = drifts.filter_map(|l| Some((flat::owner(&l.0, &self.story.rooms[&room.id])?.clone(), l.0.drift))).collect();
+            let drifts = drifts.filter_map(|l| Some((flat::owner(&l.0, &self.story.rooms[&room.id])?.clone(), l.0.drift)));
+            let far = room.scroll.iter().flat_map(|s| &s.far).map(|o| (o.clone(), 0.5));
+            let drifts = drifts.chain(far).collect();
             let mut first: Option<(i32, Seen)> = None;
             let mut shots = vec![];
             for shot in &room.shots {
@@ -208,7 +210,7 @@ impl<'a> Game<'a> {
                 hand: room.hand,
                 settings: room.settings,
                 whole_pictures: room.pictures.len(),
-                parts: room.pictures.iter().map(|p| p.parts.len()).max().unwrap_or(0),
+                parts: room.changes(),
                 parts_most: PARTS,
                 files: room.files.clone(),
                 shots,

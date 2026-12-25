@@ -4,8 +4,8 @@ use crate::{
     Res,
     cart::{BANK, HALF, HEADS, HOME},
     look::{self, CELLS, COLUMNS, FRAME, HIGH, PERSON, WIDE},
-    rooms::{ANY, SEEN, States},
-    sheet,
+    rooms::{ANY, SCROLLS, SEEN, States},
+    scroll, sheet,
 };
 use adv_contract::Story;
 use adv_view::pixels::{Pic, ink};
@@ -44,10 +44,19 @@ impl Console {
     fn head(&self, nr: usize) -> usize {
         self.w(HOME, HALF - HEADS + nr * 2)
     }
+    /// The bank with the table of a room that scrolls.
+    fn scrolls(&self, room: usize) -> Option<usize> {
+        let rooms = self.head(3);
+        let list = rooms + self.w(HOME, rooms + room * 2);
+        (self.b(HOME, list + 2) == SCROLLS as usize).then(|| self.b(HOME, list + 3))
+    }
     /// The pictures of a room.
     fn pictures(&self, room: usize) -> Vec<Whole> {
         let rooms = self.head(3);
         let list = rooms + self.w(HOME, rooms + room * 2);
+        if self.scrolls(room).is_some() {
+            return vec![];
+        }
         (0..self.b(HOME, list + 2))
             .map(|i| list + 3 + i * 9)
             .map(|at| {
@@ -86,7 +95,16 @@ impl Console {
             let now = names.objects.get(object as usize).and_then(|o| states.iter().find(|s| s.0 == *o));
             object == ANY || now.is_some_and(|n| state == SEEN || names.states.get(state as usize) == Some(&n.1))
         };
-        let pictures = self.pictures(names.rooms.iter().position(|r| r == room)?);
+        let nr = names.rooms.iter().position(|r| r == room)?;
+        if let Some(table) = self.scrolls(nr) {
+            let wide = Wide { crt: self, table };
+            let at = 4..4 + 24;
+            let on: Vec<(u8, u8)> = at.step_by(2).map(|i| (self.b(table, i) as u8, self.b(table, i + 1) as u8)).collect();
+            let variant = on.chunks(3).take(self.b(table, 2)).position(|v| v.iter().all(|(o, s)| is(*o, *s)))?;
+            let column = left as usize / 8;
+            return Some(wide.shown(&wide.whole(variant, column, 1), column, &|o, s| is(o, s)));
+        }
+        let pictures = self.pictures(nr);
         let (bank, ..) = pictures.into_iter().find(|p| p.1 == left && p.2.iter().all(|(o, s)| is(*o, *s)))?;
         let mut out = self.base(bank);
         for part in 0..self.b(bank, 7201) {
@@ -94,6 +112,56 @@ impl Console {
             if is(self.b(bank, head) as u8, self.b(bank, head + 1) as u8) {
                 self.part(&mut out, bank, part);
             }
+        }
+        Some(out)
+    }
+    /// Walks a room that scrolls from end to end and back with the programs that the player runs, in each of its variants, and compares
+    /// every column with one that is drawn anew. Gives how many were compared.
+    pub fn walk(&self, names: &Names, room: &str) -> Res<usize> {
+        let nr = names.rooms.iter().position(|r| r == room).ok_or("no such room")?;
+        let table = self.scrolls(nr).ok_or("it does not scroll")?;
+        let wide = Wide { crt: self, table };
+        let last = self.b(table, 1);
+        let mut compared = 0;
+        for variant in 0..self.b(table, 2) {
+            let mut now = wide.whole(variant, 0, 1);
+            // Something else than what will lie there.
+            now[0xa000..0xa000 + 5760].fill(0x55);
+            now[0x8c00..0x8c00 + CELLS].fill(0x55);
+            let mut other = 1;
+            for (column, old) in (1..=last).map(|c| (c, c - 1)).chain((0..last).rev().map(|c| (c, c + 1))) {
+                let back = old > column;
+                // The first time nothing that is known lies on the other screen.
+                if other == 1 && !back {
+                    let fresh = wide.whole(variant, 1, 0);
+                    now[0x8c00..0xc000].copy_from_slice(&fresh[0x8c00..0xc000]);
+                }
+                other += 1;
+                let first = if back { 1 } else { 0 };
+                wide.step(&mut now, variant, column, back, first)?;
+                for phase in [first, 1 - first] {
+                    if phase != first {
+                        wide.run(&mut now, variant, column, if phase == 1 { 2 } else { 3 })?;
+                    }
+                    let nothing = |_: u8, _: u8| false;
+                    if wide.shown(&now, column, &nothing) != wide.shown(&wide.whole(variant, column, phase), column, &nothing) {
+                        return Err(format!("variant {variant}, column {column}, place {phase}: not as it is when drawn anew").into());
+                    }
+                    compared += 1;
+                }
+            }
+        }
+        Ok(compared)
+    }
+    /// The first room that scrolls as the chip should show it, for `test/scroll.py`: the number of its pictures of the far layer and of its
+    /// columns, then for each of these, for each column and both places of the far layer 160 x 144 colours. Without what changes.
+    pub fn columns(&self, names: &Names) -> Option<Vec<u8>> {
+        let table = (0..names.rooms.len()).find_map(|r| self.scrolls(r))?;
+        let wide = Wide { crt: self, table };
+        let (last, variants) = (self.b(table, 1), self.b(table, 2));
+        let mut out = vec![variants as u8, last as u8 + 1];
+        for (v, c, phase) in (0..variants).flat_map(|v| (0..=last).flat_map(move |c| [(v, c, 0), (v, c, 1)])) {
+            out.extend(wide.shown(&wide.whole(v, c, phase), c, &|_, _| false));
         }
         Some(out)
     }
@@ -110,6 +178,104 @@ impl Console {
             };
             out.push((self.b(HOME, clip) as u8, self.b(HOME, clip + 1) as u8, (0..self.b(HOME, clip + 2)).map(picture).collect()));
             clip += 8;
+        }
+        out
+    }
+}
+
+/// A room that scrolls, see `Scroll::put`.
+struct Wide<'a> {
+    crt: &'a Console,
+    table: usize,
+}
+impl Wide<'_> {
+    fn b(&self, at: usize) -> usize {
+        self.crt.b(self.table, at)
+    }
+    fn w(&self, at: usize) -> usize {
+        self.crt.w(self.table, at)
+    }
+    fn screens(column: usize) -> (usize, usize) {
+        if column % 2 == 1 { (0xa000, 0x8c00) } else { (0xe000, 0xcc00) }
+    }
+    fn record(&self, variant: usize, column: usize) -> usize {
+        self.w(50) + (variant * (self.b(1) + 1) + column) * 64
+    }
+    /// The memory with this column on its screen, without the patch, as it is drawn when the room is entered.
+    fn whole(&self, variant: usize, column: usize, phase: usize) -> Vec<u8> {
+        let mut out = vec![0; 0x10000];
+        let (dots, colours) = Wide::screens(column);
+        let (record, stride, wide) = (self.record(variant, column), self.w(52), self.b(3));
+        let (bank, from) = (self.b(record + 32), self.w(record + 51));
+        for (r, i) in (0..18).flat_map(|r| (0..320).map(move |i| (r, i))) {
+            out[dots + r * 320 + i] = self.crt.b(bank, from + r * stride + i) as u8;
+        }
+        let map = self.w(44) + variant * wide * 18 * 2;
+        for (r, c) in (0..18).flat_map(|r| (0..40).map(move |c| (r, c))) {
+            out[colours + r * 40 + c] = self.b(map + r * wide + column + c) as u8;
+            out[0xd800 + r * 40 + c] = self.b(map + wide * 18 + r * wide + column + c) as u8;
+        }
+        let list = self.w(self.w(46) + (variant * (self.b(1) + 1) + column) * 2);
+        for at in (0..self.w(list)).map(|i| list + 2 + i * 4) {
+            out[colours + self.w(at)] = self.b(at + 2) as u8;
+            out[0xd800 + self.w(at)] = self.b(at + 3) as u8;
+        }
+        let _ = self.run(&mut out, variant, column, phase);
+        out
+    }
+    /// Runs one of the six programs of a column.
+    fn run(&self, memory: &mut [u8], variant: usize, column: usize, which: usize) -> Res<usize> {
+        let at = self.record(variant, column) + 33 + which * 3;
+        self.program(memory, self.b(at), self.w(at + 1))
+    }
+    fn program(&self, memory: &mut [u8], bank: usize, at: usize) -> Res<usize> {
+        let rom = self.crt.0.get(bank * BANK..(bank + 1) * BANK).ok_or("no such bank")?;
+        Ok(scroll::run(rom, at & 0x3fff, memory, rom).ok_or("a program is broken")?)
+    }
+    /// From the column before, or with `back` from the one behind.
+    fn step(&self, memory: &mut [u8], variant: usize, column: usize, back: bool, phase: usize) -> Res<()> {
+        let record = self.record(variant, column);
+        let bank = self.b(record + 32);
+        for at in (0..8).map(|i| self.w(record + if back { 16 } else { 0 } + i * 2)).take_while(|a| *a != 0) {
+            self.program(memory, bank, at)?;
+        }
+        for which in [phase, 4, 5] {
+            self.run(memory, variant, column, which)?;
+        }
+        Ok(())
+    }
+    /// What the chip shows of a memory, with the patch over it.
+    fn shown(&self, memory: &[u8], column: usize, is: &dyn Fn(u8, u8) -> bool) -> Vec<u8> {
+        let mut memory = memory.to_vec();
+        let (dots, colours) = Wide::screens(column);
+        let (row, col, high, wide) = (self.b(28), self.b(29), self.b(30), self.b(31));
+        let cells = high * wide;
+        let mut patch: Vec<Vec<u8>> = (0..cells)
+            .map(|i| {
+                let mut cell: Vec<u8> = (0..8).map(|b| self.b(self.w(42) + i * 8 + b) as u8).collect();
+                cell.extend([8, 9].map(|k| self.b(self.w(42) + cells * k + i) as u8));
+                cell
+            })
+            .collect();
+        for part in (0..self.b(40)).map(|p| self.w(48) + p * 8).filter(|p| is(self.b(*p) as u8, self.b(p + 1) as u8)) {
+            let list = self.w(part + 4);
+            for at in (0..self.w(list)).map(|i| list + 2 + i * 12) {
+                patch[self.w(at)] = (0..10).map(|b| self.b(at + 2 + b) as u8).collect();
+            }
+        }
+        for (i, cell) in patch.iter().enumerate().filter(|(i, _)| (column..column + 40).contains(&(col + i % wide))) {
+            let to = (row + i / wide) * 40 + col + i % wide - column;
+            memory[dots + to * 8..][..8].copy_from_slice(&cell[..8]);
+            memory[colours + to] = cell[8];
+            memory[0xd800 + to] = cell[9];
+        }
+        let mut out = vec![0; WIDE * HIGH];
+        for (i, d) in out.iter_mut().enumerate() {
+            let (x, y) = (i % WIDE, i / WIDE);
+            let cell = y / 8 * 40 + x / 4;
+            let two = memory[colours + cell];
+            let four = [self.b(0) as u8, two >> 4, two & 15, memory[0xd800 + cell] & 15];
+            *d = four[(memory[dots + cell * 8 + y % 8] >> (6 - 2 * (x % 4)) & 3) as usize];
         }
         out
     }
@@ -141,6 +307,13 @@ pub fn write(story: &Story, crt: &[u8], to: &Path) -> Res<()> {
         Ok(sheet::fill(&pic, WIDE as i32 * 4, HIGH as i32 * 2).save(&to.join(format!("{name}.png")))?)
     };
     for (nr, room) in names.rooms.iter().enumerate() {
+        if let Some(table) = console.scrolls(nr) {
+            let wide = Wide { crt: &console, table };
+            for column in [0, console.b(table, 1) / 2, console.b(table, 1)] {
+                let plain = console.b(table, 2) - 1;
+                save(&wide.shown(&wide.whole(plain, column, 1), column, &|_, _| false), format!("{room}-{}", column * 8))?;
+            }
+        }
         for (i, (bank, ..)) in console.pictures(nr).into_iter().enumerate() {
             let base = console.base(bank);
             save(&base, format!("{room}-{i}"))?;

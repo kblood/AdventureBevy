@@ -515,22 +515,39 @@ static void next_part(Speech *p) {
 }
 
 /* How far each actor comes in a tick, in 1/256 of 1/16 dots, and at which height that was reckoned: it needs a division. */
-static struct { i16 y; u8 room; u16 step; } pace[ACTORS];
+static struct { i16 y, size; u8 room; u16 step; } pace[ACTORS];
 static u16 step_of(u8 who) {
     if (pace[who].room != A(room_, who) || pace[who].y != A(at, who).y) {
         pace[who].room = A(room_, who);
         pace[who].y = A(at, who).y;
-        u16 speed = sw(actor_at(who) + A_SPEED);
         i16 size = size_at(A(room_, who), A(at, who).y);
+        if (size == pace[who].size) return pace[who].step;
+        pace[who].size = size;
+        u16 speed = sw(actor_at(who) + A_SPEED);
         if (!speed) speed = 60 * 256;
         pace[who].step = div32(mul16(speed, size < 26 ? 26 : size > 800 ? 800 : size), 800);
     }
     return pace[who].step;
 }
+
+/* Where somebody is on the way needs two multiplications and two divisions. While `rough` is set, it is left out as long as nothing
+   asks for it: only the height counts, for the size of the next steps. */
+static bool rough;
+static u8 late;
+/* See rules.h: as this file asks for them. */
+u8 far_set[8], far_by;
+u16 rules_step(u8 who) { return pace[who & (ACTORS - 1)].step; }
+static void reckon_y(u8 who) { A(at, who).y = A(from, who).y + part_of(A(along, who).y, (u16)(A(gone, who) >> 8), A(far, who)); }
+static void reckon_x(u8 who) { A(at, who).x = A(from, who).x + part_of(A(along, who).x, (u16)(A(gone, who) >> 8), A(far, who)); }
+void rules_settle(void) {
+    for (u8 who = 0; late; who++, late >>= 1)
+        if (late & 1) reckon_x(who);
+}
 /* Goes on for some ticks. */
 static void go_on(u8 who, u8 ticks) {
     if (A(room_, who) == NO) return;
-    u32 left = mul16(step_of(who), ticks);
+    u16 step = step_of(who);
+    u32 left = ticks == 1 ? step : mul16(step, ticks);
     for (;;) {
         if (!A(far, who)) {
             /* The next straight piece. */
@@ -559,14 +576,15 @@ static void go_on(u8 who, u8 ticks) {
             A(pace, who) = div32((u32)div32(mul16(legs, speed / 4), A(far, who)) * 4, 50);
         }
         u32 whole = (u32)A(far, who) << 8;
-        A(stride, who) += mul16(A(pace, who), ticks);
+        A(stride, who) += ticks == 1 ? A(pace, who) : mul16(A(pace, who), ticks);
         if (A(gone, who) + left < whole) {
             A(gone, who) += left;
-            u16 done = (u16)(A(gone, who) >> 8);
-            A(at, who).x = A(from, who).x + part_of(A(along, who).x, done, A(far, who));
-            A(at, who).y = A(from, who).y + part_of(A(along, who).y, done, A(far, who));
+            if (A(along, who).y) reckon_y(who);
+            if (rough) late |= 1 << who;
+            else reckon_x(who);
             return;
         }
+        late &= ~(1 << who);
         left -= whole - A(gone, who);
         A(at, who).x = A(from, who).x + A(along, who).x;
         A(at, who).y = A(from, who).y + A(along, who).y;
@@ -591,7 +609,9 @@ static void pass(u8 ticks) {
             A(clip, who) = 0;
             stirred = true;
         }
-        if (A(walk, who)) go_on(who, ticks);
+        /* On a way that leads up or down each step is of another size. */
+        u8 each = rough && A(along, who).y ? 1 : ticks;
+        for (u8 k = ticks; k && A(walk, who); k -= each) go_on(who, each);
     }
     for (u8 i = 0; i < s.speaking; i++) {
         Speech *p = &s.speech[i];
@@ -624,6 +644,7 @@ static void pass(u8 ticks) {
         if (s.fade == s.fade_goal) stirred = true;
     }
     if (!stirred) return;
+    rules_settle();
     if (s.ended) {
         stirred = false;
         pose();
@@ -631,7 +652,38 @@ static void pass(u8 ticks) {
         run();
     }
 }
-void rules_tick(void) { pass(1); }
+/* So many ticks from now on, `n` at most, nothing happens but at the end of the last one: they can go by at once. */
+static u8 quiet(u8 n) {
+    if (stirred || s.fade != s.fade_goal) return 1;
+    for (u8 i = 0; i < story[3]; i++) {
+        if (A(clip, i)) {
+            u16 left = A(clip_length, i) - A(clip_time, i);
+            if (A(clip_time, i) >= A(clip_length, i)) {
+                if (!A(clip_hold, i)) return 1;
+            } else if (left < n) n = (u8)left;
+        }
+        if (A(walk, i)) {
+            if (!A(far, i)) return 1;
+            /* They grow by less than a quarter meanwhile. */
+            u16 step = step_of(i);
+            if (A(along, i).y) step += step / 4;
+            u32 left = ((u32)A(far, i) << 8) - A(gone, i);
+            while (n > 1 && mul16(step, n) >= left) n >>= 1;
+        }
+    }
+    for (u8 i = 0; i < s.speaking; i++)
+        if (s.speech[i].left < n) n = (u8)s.speech[i].left;
+    for (u8 i = 0; i < THREADS; i++)
+        if (T(why, i) == Y_TIME && T(wait, i) && T(wait, i) < n) n = (u8)T(wait, i);
+    return n ? n : 1;
+}
+CLICK u8 rules_ticks(u8 n) {
+    if (n > 1) n = quiet(n);
+    rough = true;
+    pass(n);
+    rough = false;
+    return n;
+}
 
 /* Ticks until something can happen, if nobody clicks. */
 static u8 calm(void) {
@@ -1654,6 +1706,7 @@ CLICK u16 rules_hit(i16 x, i16 y) {
     u16 o = object_at(nr);
     for (u8 n = story[r + R_COUNT]; n; n--, nr++, o += 26) {
         i16 left = (i16)sw(o + O_X), top = (i16)sw(o + O_Y);
+        if (far_set[nr >> 3 & 7] >> (nr & 7) & 1) left += far_by;
         if (s.hidden[nr] || x < left || y < top) continue;
         i16 w = (i16)sw(o + O_W), h = (i16)sw(o + O_H);
         if (x >= left + w || y >= top + h) continue;

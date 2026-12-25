@@ -102,7 +102,14 @@ void rules_open(void);
 void rules_begin(uint64_t seed);
 /* After `s` was read from a saved game. */
 void rules_go_on(void);
-void rules_tick(void);
+/* Lets up to `n` ticks go by at once, as many as there are before something happens; gives how many it were. `at` of who walks may be
+   behind afterwards: `rules_settle` reckons it. */
+u8 rules_ticks(u8 n);
+void rules_settle(void);
+/* How far somebody goes in a tick; the way `along` is `far` << 8 long. As it was in the last one. */
+u16 rules_step(u8 who);
+/* Things that are not seen where they are: a bit for each object, and by how many dots of the PC they are more to the right. */
+extern u8 far_set[8], far_by;
 
 enum { I_GO, I_ACT, I_CHOOSE, I_NEXT, I_SKIP };
 bool rules_go(i16 x, i16 y);

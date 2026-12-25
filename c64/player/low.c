@@ -14,6 +14,27 @@ u8 voice[ACTORS], stamp[4];
 
 static u16 le(const u8 *at) { return at[0] | (u16)at[1] << 8; }
 
+/* The arrow in two sprites: itself, and a rim of black below everything. Its tip is the dot at 1, 1. */
+static const u8 arrow[11] = {0x80, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc, 0xfe, 0xf8, 0xd8, 0x8c, 0x0c};
+static IN_CLICKS void make_pointer(void) {
+    u8 *a = (u8 *)SPRITES + 24 * 64, *b = a + 64;
+    memset(a, 0, 128);
+    for (u8 r = 0; r < sizeof arrow; r++) {
+        u16 w = (u16)arrow[r] << 7, rim = w | w << 1 | w >> 1;
+        a[r * 3 + 3] = w >> 8;
+        a[r * 3 + 4] = (u8)w;
+        for (u8 k = 0; k < 3; k++) {
+            b[(r + k) * 3] |= rim >> 8;
+            b[(r + k) * 3 + 1] |= (u8)rim;
+        }
+    }
+    REG(0xcff8) = 24;
+    REG(0xcfff) = 25;
+    /* The same for the second screen, see scroll.s. */
+    memcpy((u8 *)SPRITES_B + 24 * 64, a, 128);
+    REG(0x8ff8) = 24 + 223;
+    REG(0x8fff) = 25 + 223;
+}
 static IN_TABLES void open_tables(u8 actors) {
     const u8 *h = (const u8 *)HEADS;
     lang_count = h[64] && h[64] <= 4 ? h[64] : 1;
@@ -38,6 +59,8 @@ LOW void low_open(void) {
     u8 actors = story[3];
     SEE(HOME);
     open_tables(actors);
+    SEE(CLICKS);
+    make_pointer();
     SHUT();
 }
 
@@ -86,13 +109,14 @@ LOW u16 part_ticks(u16 text, u8 part) {
 
 LOW void low_begin(u32 seed) { SEE(CLICKS); rules_begin(seed); SHUT(); }
 LOW void low_go_on(void) { SEE(CLICKS); rules_go_on(); SHUT(); }
-LOW void low_tick(void) { SEE(RULES); rules_tick(); SHUT(); }
+LOW u8 low_ticks(u8 n) { SEE(CLICKS); n = rules_ticks(n); SHUT(); return n; }
 LOW bool low_go(i16 x, i16 y) { SEE(CLICKS); bool r = rules_go(x, y); SHUT(); return r; }
 LOW bool low_act(u8 verb, u16 target, u16 with) { SEE(CLICKS); bool r = rules_act(verb, target, with); SHUT(); return r; }
 LOW bool low_choose(u8 n) { SEE(CLICKS); bool r = rules_choose(n); SHUT(); return r; }
 LOW bool low_next_line(void) { SEE(CLICKS); bool r = rules_next_line(); SHUT(); return r; }
 LOW bool low_skip(void) { SEE(CLICKS); bool r = rules_skip(); SHUT(); return r; }
 LOW u16 low_hit(i16 x, i16 y, bool hero) {
+    wide_far();
     SEE(CLICKS);
     u16 r = rules_hit(x, y);
     if (hero && rules_hit_hero(x, y, r)) r = (u16)ACTOR << 8 | s.hero;
@@ -120,7 +144,9 @@ static IN_CLICKS u16 next_thing(u16 thing, i16 left, i16 right, Spot *at) {
         if (++nr >= first + count) nr = first;
         if (s.hidden[nr]) continue;
         u16 o = object_at(nr);
-        i16 l = (i16)sw(o + O_X), t = (i16)sw(o + O_Y), e = l + (i16)sw(o + O_W);
+        i16 l = (i16)sw(o + O_X), t = (i16)sw(o + O_Y), e;
+        if (far_set[nr >> 3 & 7] >> (nr & 7) & 1) l += far_by;
+        e = l + (i16)sw(o + O_W);
         if (l < left) l = left;
         if (e > right) e = right;
         if (e - l < 4) continue;
@@ -148,6 +174,12 @@ static IN_TABLES void view(i16 left, i16 x) {
     const u8 *list = rooms + le(rooms + s.room * 2) + 2, *e = list + 1;
     i16 best = 0;
     u16 off = 0xffff;
+    v.wide = *list == 128;
+    if (v.wide) {
+        v.bank = *e;
+        v.left = left;
+        return;
+    }
     for (u8 n = *list; n; n--, e += 9) {
         i16 l = (i16)le(e), d = x - l - 160;
         if (d < 0) d = -d;
@@ -172,7 +204,7 @@ LOW View low_view(i16 left, i16 x) { SEE(HOME); view(left, x); SHUT(); return v;
 /* ---------- people ---------- */
 
 /* The clip that somebody showed last: it is looked for only when it changes. */
-static struct { u8 clip, facing; const u8 *at; } now[ACTORS];
+static struct { u8 clip, facing; const u8 *at; u16 round; } now[ACTORS];
 static IN_TABLES const u8 *find(const u8 *c, u8 clip, u8 facing) {
     for (; *c != 255; c += 8)
         if (*c == clip && c[1] == facing) return c;
@@ -181,6 +213,8 @@ static IN_TABLES const u8 *find(const u8 *c, u8 clip, u8 facing) {
 ASM u32 mul16(u16 a, u16 b);
 ASM u16 div32(u32 a, u16 b);
 static Cut cut;
+/* >> 16, which the compiler does bit by bit. */
+static u16 upper(u32 v) { return ((const u16 *)&v)[1]; }
 static IN_TABLES void person(u8 who) {
     u8 clip = A(shown, who), facing = A(facing, who);
     const u8 *c = now[who & 7].at;
@@ -192,14 +226,23 @@ static IN_TABLES void person(u8 who) {
         now[who & 7].clip = clip;
         now[who & 7].facing = facing;
         now[who & 7].at = c;
+        now[who & 7].round = 0;
     }
     cut.bank = 0;
     u8 count = c[2];
     if (*c != 255 && count) {
         u16 rate = le(c + 4), n;
-        if (clip == WALK) n = (u16)(mul16((u16)(A(stride, who) >> 4), rate) >> 20);
-        else n = (u16)(mul16(A(shown_time, who), rate) >> 16);
-        if (n >= count) n = c[3] ? n - div32(n, count) * count : count - 1;
+        if (clip == WALK) n = upper(mul16((u16)A(stride, who) >> 4 | upper(A(stride, who)) << 12, rate)) >> 4;
+        else n = upper(mul16(A(shown_time, who), rate));
+        if (n >= count) {
+            if (c[3]) {
+                /* Where this round began: they come one by one. */
+                u16 *round = &now[who & 7].round;
+                if (*round > n) *round = 0;
+                while (n - *round >= count) *round += count;
+                n -= *round;
+            } else n = count - 1;
+        }
         const u8 *o = people + le(c + 6) + n * 5;
         cut.bank = o[0];
         cut.at = le(o + 1);
@@ -213,7 +256,7 @@ LOW Cut low_person(u8 who) { SEE(HOME); person(who); SHUT(); return cut; }
 
 /* A flag: white where this is, on its field (red for Denmark, blue for the United Kingdom). Hires has two colours in a cell of 8 x 8,
    so the red of the Union Jack is drawn white: the cross and the saltire of white on blue. */
-static IN_TABLES bool flag_white(u8 flag, u8 x, u8 y) {
+static IN_CLICKS bool flag_white(u8 flag, u8 x, u8 y) {
     if (y == 3 || y == 4) return true;
     if (flag == FLAG_DK) return x == 7 || x == 8;
     if (x == 11 || x == 12) return true;
@@ -222,7 +265,7 @@ static IN_TABLES bool flag_white(u8 flag, u8 x, u8 y) {
     if (d2 < 0) d2 = -d2;
     return d1 <= 5 || d2 <= 5;
 }
-static IN_TABLES void flag_in(u8 flag, u8 *to) {
+static IN_CLICKS void flag_in(u8 flag, u8 *to) {
     for (u8 c = 0; c < 3; c++)
         for (u8 y = 0; y < 8; y++) {
             u8 b = 0;
@@ -231,4 +274,4 @@ static IN_TABLES void flag_in(u8 flag, u8 *to) {
             to[c * 8 + y] = b;
         }
 }
-LOW void low_flag(u8 flag, u8 *to) { SEE(HOME); flag_in(flag, to); SHUT(); }
+LOW void low_flag(u8 flag, u8 *to) { SEE(CLICKS); flag_in(flag, to); SHUT(); }

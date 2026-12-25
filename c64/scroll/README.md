@@ -1,5 +1,7 @@
 # A wide room that scrolls on the C64: a prototype
 
+**It is in the game now**: the quay of `story/first` scrolls, see "Rooms that scroll" in [docs/C64.md](../../docs/C64.md). What follows is the prototype as it was, with what was measured then.
+
 Steps 4 and 5 of [docs/work/C64-GRAPHICS.md](../../docs/work/C64-GRAPHICS.md). **It works, in multicolour bitmap, on PAL and NTSC**: the square of `story/xmas`, made two screens wide, moves dot by dot under the panel, with two people of six sprites and the pointer over it, and with a far layer of houses and stars at half speed. The character mode was therefore not needed, and was not built.
 
 Two things stand between this and the game. The game itself uses all of the processor's time already, and a wide room takes much of the cartridge. See "Into the game".

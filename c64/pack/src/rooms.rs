@@ -2,7 +2,7 @@
 //!
 //! What a room shows depends on the states of its objects. Objects with layers that cover much of the picture (a light that goes on) have a
 //! whole picture for each of their states; the layers of all others are lists of cells that are laid over it. A room wider than the
-//! screen has several such views side by side: moving it smoothly is beyond a bitmap of the C64.
+//! screen scrolls if it is drawn for the C64 (`scroll.rs`), else it has several such views side by side.
 
 use crate::{
     Bytes, Res, Told,
@@ -10,6 +10,7 @@ use crate::{
     choose::{Scheme, Settings},
     hand::{self, Hand, plain},
     look::{CELLS, COLUMNS, Cell, Dot, HIGH, View, WIDE},
+    scroll::{Scroll, Thing},
 };
 use adv_contract::{Layer, ObjectNow, Room, RoomKind, Scene, Stmt, Story};
 use adv_view::{
@@ -26,6 +27,10 @@ use std::{
 /// Every state, or any in which it can be seen at all.
 pub const ANY: u8 = 255;
 pub const SEEN: u8 = 254;
+/// In place of the number of pictures: the bank of what `scroll.rs` made comes next.
+pub const SCROLLS: u8 = 128;
+/// The widest room that scrolls, in dots of the PC: the player has room for the 21 columns of it.
+const WIDEST: i32 = 480;
 /// From one view of a room to the next.
 const STEP: i32 = 160;
 /// The same as in player/player.h.
@@ -49,6 +54,8 @@ pub struct RoomArt {
     /// The pictures that can be drawn for it.
     pub files: Vec<File>,
     pub pictures: Vec<Picture>,
+    /// It scrolls, and has no whole pictures.
+    pub scroll: Option<Scroll>,
     /// What there is to see: the room at the start, then each other state of each thing.
     pub shots: Vec<Shot>,
 }
@@ -97,8 +104,15 @@ pub struct Shot {
 }
 
 impl RoomArt {
+    /// So many things change in one picture of it.
+    pub fn changes(&self) -> usize {
+        self.pictures.iter().map(|p| p.parts.len()).chain(self.scroll.iter().map(Scroll::parts)).max().unwrap_or(0)
+    }
     /// What the player shows of the room, dot by dot.
     pub fn seen(&self, left: i32, states: &States) -> (Vec<u8>, Broken) {
+        if let Some(s) = &self.scroll {
+            return s.seen(left, states);
+        }
         let is = |o: &str| states.iter().find(|s| s.0 == o).map(|s| s.1.as_str());
         let fits = |p: &&Picture| {
             p.left == left && p.on.iter().all(|(o, s)| s.as_ref().is_none_or(|s| is(o).is_some_and(|now| s.is_empty() || now == s)))
@@ -192,6 +206,30 @@ impl Painter<'_> {
             }
         }
         View(out)
+    }
+    /// The room as one that scrolls, if it is wide enough and drawn for the C64.
+    fn scroll(&self, parts: &[Part], wide: i32) -> Option<Res<Scroll>> {
+        let base = self.hand.base.as_ref().filter(|_| wide > 320)?;
+        if wide % 8 != 0 {
+            return Some(Err("its width is no multiple of 8".into()));
+        }
+        if wide > WIDEST {
+            return Some(Err(format!("it is {wide} dots wide, and {WIDEST} are the most").into()));
+        }
+        let mut things = vec![];
+        for part in parts.iter().filter(|p| !p.in_base) {
+            let frames: Vec<_> = part.drawn.iter().filter_map(|d| self.hand.states.get(d).cloned()).collect();
+            if frames.is_empty() {
+                return Some(Err(format!("{} is not drawn for the C64", part.layer.file).into()));
+            }
+            let moves = part.layer.fps > 0.0 && frames.len() > 1;
+            let ticks = if moves { (50.0 / part.layer.fps).round().clamp(1.0, 255.0) as u8 } else { 0 };
+            let far = part.layer.drift != 1.0 && self.hand.far.is_some();
+            things.push(Thing { of: part.of.clone(), state: part.layer.state.clone(), ticks, far, frames });
+        }
+        // What stands still on the far layer moves with it, too.
+        let on_far = parts.iter().filter(|p| p.layer.drift != 1.0 && self.hand.far.is_some()).filter_map(|p| p.of.clone()).collect();
+        Some(Scroll::new(base, self.hand.far.as_ref(), &things, on_far))
     }
     fn state(&self, name: &str) -> Res<u8> {
         Names::nr(&self.names.states, name)
@@ -337,6 +375,17 @@ fn paint_room(story: &Story, names: &Names, art: &mut Art, assets: &Path, id: &s
     let settings = hand.settings;
     let mut p = Painter { story, names, art, id, room, hand };
     let parts = p.parts(&look);
+    match p.scroll(&parts, wide) {
+        Some(Ok(scroll)) => {
+            told.warnings.extend(scroll.warnings.iter().map(|w| format!("room {id}: {w}")));
+            let files = p.files(&parts);
+            let mut out = RoomArt { id: id.into(), look, wide, hand: true, settings, files, pictures: vec![], scroll: Some(scroll), shots: vec![] };
+            out.shots = shots(&mut p, &out, &parts, &[0, (wide - 320) / 16 * 8, wide - 320]);
+            return Ok(out);
+        }
+        Some(Err(e)) => told.warnings.push(format!("room {id} does not scroll and is shown as several screens: {e}")),
+        None => {}
+    }
     let lefts: Vec<i32> = (0..).map(|v| v * STEP).take_while(|l| l - STEP < wide - 320).map(|l| l.min(wide - 320)).collect();
     // Objects with a picture for each of their states, and the colours of the room in all states together.
     let nothing = |l: &Layer| plain_layer(&parts, l);
@@ -387,7 +436,7 @@ fn paint_room(story: &Story, names: &Names, art: &mut Art, assets: &Path, id: &s
         }
     }
     let mut out =
-        RoomArt { id: id.into(), look, wide, hand: p.hand.base.is_some(), settings, files: p.files(&parts), pictures, shots: vec![] };
+        RoomArt { id: id.into(), look, wide, hand: p.hand.base.is_some(), settings, files: p.files(&parts), pictures, scroll: None, shots: vec![] };
     out.shots = shots(&mut p, &out, &parts, &lefts);
     Ok(out)
 }
@@ -426,13 +475,13 @@ fn shots(p: &mut Painter, room: &RoomArt, parts: &[Part], lefts: &[i32]) -> Vec<
 }
 
 /// The table: for each room a word with the place of its list from the table's beginning; the list: width of the room, number of pictures, then for each its
-/// left edge, bank, and three pairs of an object and its state. The first that fits is shown.
+/// left edge, bank, and three pairs of an object and its state. The first that fits is shown. A room that scrolls: [`SCROLLS`] and a bank.
 ///
 /// Each picture has a bank of its own: dots of 720 cells; their first two colours; their third; the ground colour; the number of
 /// parts; for each part: object (255: none), state, pictures, ticks for each (0: it stands still), and where the list of the first picture lies
 /// ($8000 on; the others behind it, all of the same length); a list is the number of cells, then for each the cell, its 8 dots and 2 colours.
 pub fn make(names: &Names, all: &[RoomArt], banks: &mut Banks, told: &mut Told) -> Res<Vec<u8>> {
-    let parts = all.iter().flat_map(|r| &r.pictures).map(|p| p.parts.len()).max().unwrap_or(0);
+    let parts = all.iter().map(RoomArt::changes).max().unwrap_or(0);
     told.limit("things that change in one picture", parts, PARTS, "");
     let (pictures, free) = (all.iter().map(|r| r.pictures.len()).sum::<usize>(), banks.empty());
     if !told.limit("whole pictures of rooms", pictures, free, "") {
@@ -449,7 +498,12 @@ pub fn make(names: &Names, all: &[RoomArt], banks: &mut Banks, told: &mut Told) 
     for id in &names.rooms {
         let room = all.iter().find(|r| r.id == *id).ok_or_else(|| format!("room {id} has no picture"))?;
         let mut list = Bytes::default();
-        list.w(room.wide as u16).b(room.pictures.len() as u8);
+        if let Some(scroll) = &room.scroll {
+            let table = scroll.put(names, id, banks, told)?;
+            list.w(room.wide as u16).b(SCROLLS).b(table);
+        } else {
+            list.w(room.wide as u16).b(room.pictures.len() as u8);
+        }
         for picture in &room.pictures {
             let bytes = pack(names, id, picture)?;
             largest = largest.max(bytes.len());

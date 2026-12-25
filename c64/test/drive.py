@@ -133,6 +133,7 @@ class Vice:
         else:
             raise Fault("VICE does not answer")
         self.socket.settimeout(60)
+        self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.id = 0
 
     def close(self):
@@ -146,6 +147,9 @@ class Vice:
     def read(self, n):
         out = b""
         while len(out) < n:
+            # VICE sends an answer in pieces and waits 40 ms between them unless each is confirmed at once.
+            if hasattr(socket, "TCP_QUICKACK"):
+                self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_QUICKACK, 1)
             part = self.socket.recv(n - len(out))
             if not part:
                 raise Fault("VICE has ended")
@@ -232,7 +236,8 @@ class Player:
         self.ticks, self.pictures = self.word("ticks"), self.word("pictures")
         over = self.v.peek(self.at["over"], 10)
         self.what, self.nr, self.thing = over[6], over[7], over[8] | over[9] << 8
-        self.left = self.word("left")
+        self.wide = self.byte("wide")
+        self.left = self.byte("r_left") if self.wide else self.word("left")
 
     def wait(self, until, most, why):
         """Lets it run until something is true; `most` in ticks. A machine that stands still is noticed by the clock."""
@@ -271,7 +276,7 @@ class Player:
         x = self.word("mouse_x")
         y = self.byte("mouse_y")
         i = self.byte("pr_in")
-        for name, value in (("pr_kind", kind), ("pr_x", x & 255), ("pr_xh", x >> 8), ("pr_y", y)):
+        for name, value in (("pr_kind", kind), ("pr_x", x & 255), ("pr_xh", x >> 8), ("pr_y", y), ("pr_left", self.left & 255)):
             self.v.poke(self.at[name] + i, [value])
         self.v.poke(self.at["pr_in"], [(i + 1) & 7])
         before = self.pictures
@@ -287,7 +292,14 @@ class Player:
     def people(self):
         """How many of a hundred dots of each half of each person are on the screen as they should be: [[upper, lower], ...]. VICE's picture
         may lie a line too high, with everything in it."""
-        nx = self.v.peek(self.at["nx"], 35)
+        nx = bytearray(self.v.peek(self.at["nx"], 35))
+        self.sides = 0, 320
+        if self.wide:
+            # The interrupt has them move, and the border hides both sides on the way.
+            nx[0:6] = self.v.peek(self.at["r_x"], 6)
+            nx[8] = self.byte("r_xh")
+            if not self.byte("r_16") & 8:
+                self.sides = 7, 311
         w, rows, _ = self.v.picture()
         return max((self.fit(nx, w, rows, up) for up in (0, 1)), key=lambda have: sum(map(sum, have)))
 
@@ -309,7 +321,7 @@ class Player:
                         two = dots[k // 4] >> (6 - k % 4 * 2) & 3
                         at = (x + k % 12 * 2, y + k // 12)
                         # Sprites with a lower number lie before the others.
-                        if two and at not in seen and 0 <= at[0] < w and 0 <= at[1] < 144:
+                        if two and at not in seen and self.sides[0] <= at[0] < self.sides[1] and 0 <= at[1] < 144:
                             seen.add(at)
                             all_ += 1
                             good += rows[at[1]][at[0]] & 15 == colour[two]
@@ -350,9 +362,18 @@ class Player:
                 break
         self.wait(lambda: not self.s.busy(), 1500, "the hero to stand")
 
+    def shift(self, thing):
+        """So much more to the right are things of a far layer that lags behind when the room scrolls."""
+        far = 0
+        if self.wide and thing < 64:
+            far = self.v.peek(self.at["far_set"] + thing // 8, 1)[0] >> thing % 8 & 1
+        return (((self.left + 6) >> 2) - 1) * 2 if far else 0
+
     def act(self, verb, thing, item, dots):
+        of = dots
         for tries in range(8):
             self.look()
+            dots = [(x + self.shift(thing), y) for x, y in of]
             if thing >> 8 == 2:
                 a = self.s.at[thing & 255]
                 dots = [((a.x >> 4) + dx, (a.y >> 4) - dy) for dy in (30, 45, 20, 10, 55) for dx in (0, 6, -6)]

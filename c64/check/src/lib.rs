@@ -27,7 +27,8 @@ struct Told2 {
 unsafe extern "C" {
     fn rules_begin(seed: u64);
     fn rules_go_on();
-    fn rules_tick();
+    fn rules_settle();
+    fn rules_ticks(n: u8) -> u8;
     fn rules_go(x: i16, y: i16) -> bool;
     fn rules_act(verb: u8, target: u16, with: u16) -> bool;
     fn rules_choose(n: u8) -> bool;
@@ -109,6 +110,9 @@ pub struct Pair<'a> {
     /// See [`tape`]: ticks, inputs and sums.
     pub tape: Vec<u8>,
     waited: u8,
+    /// Ticks that the C is still behind.
+    owed: u8,
+    compared: u8,
     done: Vec<String>,
 }
 
@@ -133,12 +137,13 @@ impl<'a> Pair<'a> {
             story = b.packed.story.as_ptr();
             rules_begin(seed);
         }
-        let mut p = Pair { b, ami, _one: one, tape: vec![], waited: 0, done: vec![] };
+        let mut p = Pair { b, ami, _one: one, tape: vec![], waited: 0, owed: 0, compared: 0, done: vec![] };
         p.compare();
         p
     }
 
     pub fn moment(&mut self) -> Moment {
+        self.compare();
         let mut bytes = vec![0; SAVED];
         let n = self.ami.save(&mut bytes);
         bytes.truncate(n);
@@ -147,6 +152,7 @@ impl<'a> Pair<'a> {
         Moment(bytes, c)
     }
     pub fn back(&mut self, m: &Moment) {
+        self.owed = 0;
         assert!(self.ami.load(Story(&self.b.packed.story), Words(&self.b.packed.words), &m.0));
         // SAFETY: as above.
         unsafe {
@@ -158,6 +164,14 @@ impl<'a> Pair<'a> {
 
     /// Everything that is remembered, and what happened.
     fn compare(&mut self) -> u16 {
+        self.compared = self.compared.wrapping_add(1);
+        // SAFETY: as above.
+        unsafe {
+            while self.owed > 0 {
+                self.owed -= rules_ticks(self.owed);
+            }
+            rules_settle();
+        }
         let (mut a, mut c) = ([0; SAVED], [0; SAVED]);
         let n = self.ami.save(&mut a);
         // SAFETY: as above; what is written down is less than SAVED.
@@ -195,7 +209,8 @@ impl<'a> Pair<'a> {
     }
 
     /// What lies under the pointer, and what a click on it would do.
-    pub fn places(&self) {
+    pub fn places(&mut self) {
+        self.compare();
         for i in 0..150i32 {
             let (x, y) = ((i * 37 % 480) as i16, (i * 53 % 180) as i16);
             let thing = self.ami.hit(x, y);
@@ -210,9 +225,11 @@ impl<'a> Pair<'a> {
 
     pub fn tick(&mut self) {
         self.ami.tick();
-        // SAFETY: as above.
-        unsafe { rules_tick() };
-        self.compare();
+        // The player lets several go by at once if it can: now one, now two, and so on.
+        self.owed += 1;
+        if self.owed > self.compared % 7 {
+            self.compare();
+        }
         self.waited += 1;
         if self.waited == 200 {
             self.note(&[]);
@@ -228,6 +245,7 @@ impl<'a> Pair<'a> {
     }
 
     pub fn input(&mut self, input: Input) -> bool {
+        self.compare();
         self.done.push(format!("{input:?}"));
         let a = self.ami.input(input);
         let two = |v: u16| v.to_le_bytes();

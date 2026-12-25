@@ -7,7 +7,8 @@
 ; An interrupt comes so many lines before its event: with sprites on them, the way there takes nearly four.
 LEAD = 5
 
-.globl nx, nx_ready, ticks, mouse_x, mouse_y, pr_in, pr_out, pr_kind, pr_x, pr_xh, pr_y, held_key, light_pointer, show_pointer, is_pal
+.globl event, high, leave, lower, n_gx, n_dx, n_near, n_look, n_to, n_snap, n_move
+.globl nx, nx_ready, ticks, mouse_x, mouse_y, pr_in, pr_out, pr_kind, pr_x, pr_xh, pr_y, pr_left, held_key, light_pointer, show_pointer, is_pal
 
 ; What a picture consists of, see `Stage` in player.h.
 .section .bss.nx,"aw",@nobits
@@ -24,12 +25,24 @@ n_same:	.fill 1         ; the third colour that all people have
 n_ground: .fill 1
 n_line:	.fill 4         ; lines at which something happens; the last ones are the panel and the end
 n_what:	.fill 4         ; 0: lower half of the first, 2: of the second, 4: of both, 6: panel, 8: end
+; in a room that scrolls (scroll.s), for the hero and the other one: place, end of the way and what is added in each picture of the
+; screen, in 64ths of a dot; where their pictures begin, seen from there
+n_gx:	.fill 4
+n_end:	.fill 4
+n_v:	.fill 4
+n_dx:	.fill 2
+n_near:	.fill 1         ; which of them has the sprites 1 to 3
+n_look:	.fill 1         ; 1: the view goes to n_to and does not follow the hero
+n_to:	.fill 1
+n_snap:	.fill 1         ; they are there at once
+n_move:	.fill 1         ; 0: nothing of this is new
 l_line:	.fill 4
 l_what:	.fill 4
 pr_kind: .fill 8
 pr_x:	.fill 8
 pr_xh:	.fill 8
 pr_y:	.fill 8
+pr_left: .fill 8         ; the left edge of the room then
 
 .section .zp.irq,"aw",@nobits
 nx_ready: .fill 1
@@ -137,8 +150,8 @@ irq_begin:
 	sta $d019
 	cli
 	rts
-first_line: .byte 251, 251, 251, 251
-first_what: .byte 8, 8, 8, 8
+first_line: .byte 194, 251, 251, 251
+first_what: .byte 6, 8, 8, 8
 stub:
 	pha
 	txa
@@ -273,17 +286,39 @@ c3f:	lda #0
 wait:	rts                     ; 12 with the way here
 
 panel:
-	ldx #7
-1:	dex
-	bne 1b
+	; behind the last dot of the line, before the chip reads the next row: 57 to 66 steps after the line began
 	lda #$08                ; dots of two colours
+	ldx #$3c                ; and the panel is on the first screen
+	ldy #7
+1:	dey
+	bne 1b
+	nop
+	bit line
 	sta $d016
-	jmp next
+	stx $dd00
+	lda wide
+	beq 2f
+	inc event
+	ldx event
+	lda l_line,x
+	sec
+	sbc #LEAD
+	sta $d012
+	jmp w_step
+2:	jmp next
 
 ; ---------- below the panel: the next picture ----------
 end:
-	lda #$18                ; dots of four colours
+	lda wide
+	beq 2f
+	lda nx_ready            ; `step` has to see it first
+	cmp #2
+	bcs 1f
+	jmp .Lold
+2:	lda #$18                ; dots of four colours
 	sta $d016
+	lda #$3c
+	sta $dd00
 	lda nx_ready
 	bne 1f
 	jmp .Lold
@@ -299,6 +334,8 @@ end:
 	sta $d021
 	lda n_same
 	sta $d026
+	lda wide
+	bne .Lscrolls
 	lda n_xh
 	sta high
 	; where they are
@@ -314,6 +351,7 @@ end:
 	sta $d00a
 	lda n_x+5
 	sta $d00c
+.Lscrolls:
 	lda n_on
 	sta keep_on
 	lda n_y
@@ -328,24 +366,13 @@ end:
 	dex
 	bpl 2b
 	; the lower halves go into the program itself: there is no time to look them up
-	lda n_p2
-	sta p1a+1
-	sta p3a+1
-	lda n_p2+1
-	sta p1b+1
-	sta p3b+1
-	lda n_p2+2
-	sta p1c+1
-	sta p3c+1
-	lda n_p2+3
-	sta p2a+1
-	sta p3d+1
-	lda n_p2+4
-	sta p2b+1
-	sta p3e+1
-	lda n_p2+5
-	sta p2c+1
-	sta p3f+1
+	ldx #5
+2:	lda n_p2,x
+	sta keep_p2,x
+	dex
+	bpl 2b
+	lda #0
+	jsr lower
 	lda n_c2
 	sta c1a+1
 	sta c3a+1
@@ -375,7 +402,17 @@ end:
 	sta $d028,x
 	dex
 	bpl 3b
-	lda keep_y
+	lda wide
+	beq 2f
+	ldx #5                  ; on both screens
+3:	lda keep_p,x
+	clc
+	adc #223
+	sta $8ff9,x
+	dex
+	bpl 3b
+	jsr w_regs
+2:	lda keep_y
 	sta $d003
 	sta $d005
 	sta $d007
@@ -435,6 +472,48 @@ keep_on: .fill 1
 keep_y:	.fill 2
 keep_p:	.fill 6
 keep_c:	.fill 6
+keep_p2: .fill 6
+; The lower halves for the screen A: 0, or 1 for the second one, where the sprites have other numbers.
+lower:
+	tax
+	lda high_pointers,x
+	cmp p1a+4
+	beq 1f
+	sta p1a+4
+	sta p1b+4
+	sta p1c+4
+	sta p2a+4
+	sta p2b+4
+	sta p2c+4
+	sta p3a+4
+	sta p3b+4
+	sta p3c+4
+	sta p3d+4
+	sta p3e+4
+	sta p3f+4
+1:	lda more_pointers,x
+	sta .Lmore+1
+	ldy #5
+	ldx #25
+2:	lda keep_p2,y
+	clc
+.Lmore:	adc #0
+	sta p3a+1,x
+	cpy #3
+	bcc 3f
+	sta p2a+1-15,x
+	bcs 4f
+3:	sta p1a+1,x
+4:	dex
+	dex
+	dex
+	dex
+	dex
+	dey
+	bpl 2b
+	rts
+high_pointers: .byte $cf, $8f
+more_pointers: .byte 0, 223
 
 ; ---------- mouse in port 1, joystick in port 2, keys ----------
 input:
@@ -688,6 +767,8 @@ press:
 	sta pr_xh,y
 	lda mouse_y
 	sta pr_y,y
+	lda r_left
+	sta pr_left,y
 	rts
 1:	pla
 	rts

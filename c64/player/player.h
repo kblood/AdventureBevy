@@ -6,7 +6,7 @@
 
 #define REG(at) (*(volatile u8 *)(at))
 
-enum { SCREEN = 0xcc00, DOTS = 0xe000, COLOURS = 0xd800, SPRITES = 0xc000 };
+enum { SCREEN = 0xcc00, DOTS = 0xe000, COLOURS = 0xd800, SPRITES = 0xc000, SPRITES_B = 0xb7c0 };
 enum { LETTERS = 128, PARTS = 32, PEOPLE = 2, CELL_ROW = 320 };
 
 /* ---------- irq.s ---------- */
@@ -16,6 +16,9 @@ typedef struct {
     u8 x[6], y[2], xh, on;
     u8 p1[6], c1[6], p2[6], c2[6];
     u8 same, ground, line[4], what[4];
+    /* In a room that scrolls, for the hero and the other one, in 64ths of a dot: see scroll.s. */
+    i16 at[2], end[2], by[2];
+    u8 dx[2], near, look, to, snap, move;
 } Stage;
 extern Stage nx;
 #pragma clang diagnostic ignored "-Wignored-attributes"
@@ -23,7 +26,7 @@ extern Stage nx;
 ZP u8 nx_ready __attribute__((section(".zp"))), mouse_y __attribute__((section(".zp"))), pr_in __attribute__((section(".zp"))), pr_out __attribute__((section(".zp")));
 ZP u8 held_key __attribute__((section(".zp"))), light_pointer __attribute__((section(".zp"))), show_pointer __attribute__((section(".zp")));
 ZP u16 ticks __attribute__((section(".zp"))), mouse_x __attribute__((section(".zp")));
-extern u8 pr_kind[8], pr_x[8], pr_xh[8], pr_y[8];
+extern u8 pr_kind[8], pr_x[8], pr_xh[8], pr_y[8], pr_left[8];
 __attribute__((leaf)) void irq_begin(void);
 
 /* ---------- banks ---------- */
@@ -46,6 +49,8 @@ ZP u8 bank_now __attribute__((section(".zp")));
 
 #define ASM __attribute__((leaf))
 ASM void cart_copy(void *to, u8 bank, u16 at, u16 n);
+/* The six sprites of a person, 384 bytes, for both screens. */
+ASM void cart_people(u16 to, u8 bank, u16 at);
 /* Each byte looked up in a table, which must begin a page below $8000. */
 ASM void cart_mapped(void *to, u8 bank, u16 at, u16 n, const u8 *map);
 /* A list of cells of a room, see rooms.rs. */
@@ -65,7 +70,8 @@ extern u8 stamp[4];
 /* The rules, with the story in sight. */
 void low_begin(u32 seed);
 void low_go_on(void);
-void low_tick(void);
+/* As many of `n` ticks as can go by at once; gives how many. */
+u8 low_ticks(u8 n);
 bool low_go(i16 x, i16 y);
 bool low_act(u8 verb, u16 target, u16 with);
 bool low_choose(u8 n);
@@ -93,11 +99,30 @@ enum { NO_FLAG, FLAG_DK, FLAG_UK };
 void low_flag(u8 flag, u8 *to);
 
 /* The picture of the room that suits the states of its objects and somebody at `x`, seen from `left` by now. */
-typedef struct { u8 bank; i16 left; } View;
+typedef struct { u8 bank; i16 left; bool wide; } View;
 View low_view(i16 left, i16 x);
 typedef struct { u8 object, state, count, ticks; u16 at; } Part;
+
+/* ---------- wide.c, scroll.s ---------- */
+
+/* The room scrolls: the interrupt has both people and the view move. While `w_hold` is set, it leaves the screens to this program. */
+extern volatile u8 wide, w_hold, r_left;
+enum { NOWHERE = -32768 };
+/* Shows the room of this bank, seen from where `x` is in the middle; NOWHERE: from where it is seen now, and only if it looks different
+   by the states of its objects. Gives whether it was drawn. */
+bool low_wide(u8 bank, i16 x, Part *parts, u16 *longs);
+void wide_shut(void);
+u8 wide_parts(void);
+u8 wide_ground(void);
+void low_wide_colours(void);
+/* Which picture each part shows now. */
+void low_wide_patch(const Part *parts, const u16 *longs, const u8 *want);
 
 /* Which picture somebody shows; bank 0: none. */
 typedef struct { u8 bank; u16 at; i8 dx, dy; } Cut;
 Cut low_person(u8 who);
+/* `last`: up to when the rules have come; `still`: they stand still. */
+void low_wide_people(const u8 *who, const Cut *cuts, u16 last, bool still);
+/* Reckons how far the things of the far layer lie to the right of where the story has them: for `rules_hit` and the next thing. */
+void wide_far(void);
 #endif

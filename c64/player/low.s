@@ -54,6 +54,66 @@ cart_copy:
 	sta $de00
 	rts
 
+; void cart_people(u16 to, u8 bank, u16 at): 384 bytes at once to $C000 + to and to $B7C0 + to. A, X, __rc2, __rc3/4
+.section .text.cart_people,"ax",@progbits
+.globl cart_people
+cart_people:
+	sta .Lto+1
+	stx .Lto+2
+	ldy bank_now
+	sty back
+	lda __rc2
+	sta bank_now
+	sta $de00
+	ldx #0
+	clc
+.Lset:                          ; three times 128 bytes: X goes by 9, the length of one's code
+	lda __rc3
+	sta .Lcopy+1,x
+	eor #$80
+	sta __rc3
+	lda __rc4
+	sta .Lcopy+2,x
+	ldy __rc3
+	bmi 1f
+	inc __rc4
+1:	lda .Lto+1
+	sta .Lcopy+4,x
+	clc
+	adc #$c0
+	sta .Lcopy+7,x
+	lda .Lto+2
+	adc #$b7
+	sta .Lcopy+8,x
+	lda .Lto+2
+	ora #$c0
+	sta .Lcopy+5,x
+	lda .Lto+1
+	eor #$80
+	sta .Lto+1
+	bmi 2f
+	inc .Lto+2
+2:	txa
+	clc
+	adc #9
+	tax
+	cmp #27
+	bne .Lset
+	ldy #127
+.Lcopy:
+.rept 3
+	lda $ffff,y
+	sta $ffff,y
+	sta $ffff,y
+.endr
+	dey
+	bpl .Lcopy
+	lda back
+	sta bank_now
+	sta $de00
+	rts
+.Lto:	bit $ffff
+
 ; void cart_mapped(void *to, u8 bank, u16 at, u16 n, const u8 *map): the same with each byte looked up in a table of 256, which must lie in
 ; memory that is always there, at the beginning of a page. __rc7: unused; map: __rc8/9
 .section .text.cart_mapped,"ax",@progbits
@@ -68,6 +128,8 @@ cart_mapped:
 	stx to+1
 	ldx __rc9
 	stx .Lmap+2
+	ldy bank_now
+	sty back
 	sta bank_now
 	sta $de00
 	ldy #0
@@ -89,7 +151,7 @@ cart_mapped:
 	bne .Lgo
 	dec __rc6
 	bne .Lgo
-	lda #UI
+	lda back
 	sta bank_now
 	sta $de00
 	rts

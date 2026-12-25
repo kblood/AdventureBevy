@@ -57,6 +57,15 @@ impl Banks {
         self.0[nr].extend(bytes);
         Ok(Place { bank: nr as u8, at })
     }
+    /// Puts it at the beginning of a bank that nothing lies in; what comes later may lie behind it.
+    pub fn whole(&mut self, bytes: &[u8]) -> Res<Place> {
+        let nr = (HOME + 1..SAVES)
+            .find(|b| self.0[*b].is_empty())
+            .filter(|_| bytes.len() <= BANK)
+            .ok_or("the cartridge is full: there are more pictures, words and sounds than it holds")?;
+        self.0[nr].extend(bytes);
+        Ok(Place { bank: nr as u8, at: WINDOW })
+    }
     /// Puts something else where something was put.
     pub fn patch(&mut self, to: Place, bytes: &[u8]) {
         let at = (to.at - WINDOW) as usize;

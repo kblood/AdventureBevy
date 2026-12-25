@@ -5,9 +5,19 @@
 .section .text.mul16,"ax",@progbits
 .globl mul16
 mul16:
+	cpx #0
+	bne 1f
+	ldy __rc2               ; a < 256: the other way round
+	sta __rc2
+	tya
+	ldy __rc3
+	stx __rc3
+	sty __rc5
 	sta __rc4
+	jmp 2f
+1:	sta __rc4
 	stx __rc5
-	lda #0
+2:	lda #0
 	sta __rc6               ; result: __rc2, __rc3, __rc6, A; b leaves it to the right
 	ldy __rc3
 	beq .Lsmall
@@ -78,7 +88,22 @@ div32:
 	sta __rc6               ; the low half, from below the quotient comes in
 	stx __rc7
 	ldy #16
-	ldx __rc3
+	; below 256 * b the quotient has only 8 bits: the first 8 steps would only move the number
+	lda __rc3
+	bne 1f
+	cpx __rc4
+	lda __rc2
+	sbc __rc5
+	bcs 1f
+	lda __rc2
+	sta __rc3
+	stx __rc2
+	lda __rc6
+	sta __rc7
+	lda #0
+	sta __rc6
+	ldy #8
+1:	ldx __rc3
 .Lstep:
 	asl __rc6
 	rol __rc7

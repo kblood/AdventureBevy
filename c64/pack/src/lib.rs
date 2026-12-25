@@ -11,6 +11,7 @@ pub mod paint;
 pub mod people;
 pub mod preview;
 pub mod rooms;
+pub mod scroll;
 pub mod sheet;
 pub mod show;
 mod sounds;
