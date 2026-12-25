@@ -15,13 +15,13 @@ use std::{
     time::Duration,
 };
 
-type Res<T> = Result<T, String>;
+pub(crate) type Res<T> = Result<T, String>;
 
-fn at(path: &Path, e: impl std::fmt::Display) -> String {
+pub(crate) fn at(path: &Path, e: impl std::fmt::Display) -> String {
     format!("{}: {e}", path.display())
 }
 
-fn write(path: &Path, bytes: &[u8]) -> Res<()> {
+pub(crate) fn write(path: &Path, bytes: &[u8]) -> Res<()> {
     let folder = path.parent().unwrap_or(path);
     std::fs::create_dir_all(folder).map_err(|e| at(folder, e))?;
     std::fs::write(path, bytes).map_err(|e| at(path, e))
@@ -64,6 +64,8 @@ pub(crate) enum Pick {
     /// Pictures of somebody who moves.
     Figure,
     Icon,
+    /// A picture of a room for the Commodore 64.
+    C64,
     /// `sound` or `music`: for the name that was asked for, or new ones.
     Sounds(&'static str),
 }
@@ -77,6 +79,7 @@ impl Pick {
             Pick::NewIn => "Where to make the new game",
             Pick::Figure => "Pictures of this person: one sheet, or several files",
             Pick::Icon => "A picture for this item",
+            Pick::C64 => "A picture for the Commodore 64",
             Pick::Sounds("music") => "Music (WAV or OGG)",
             Pick::Sounds(_) => "Sounds (WAV or OGG)",
         }
@@ -93,7 +96,7 @@ pub(crate) struct Picker {
 fn dialog(kind: Pick) -> Vec<PathBuf> {
     let ask = rfd::FileDialog::new().set_title(kind.title());
     let found = match kind {
-        Pick::Picture | Pick::Icon => ask.add_filter("Pictures", &import::ENDINGS).pick_file(),
+        Pick::Picture | Pick::Icon | Pick::C64 => ask.add_filter("Pictures", &import::ENDINGS).pick_file(),
         Pick::Figure => {
             let endings: Vec<&str> = import::ENDINGS.into_iter().chain(["json"]).collect();
             return ask.add_filter("Pictures", &endings).pick_files().unwrap_or_default();
@@ -150,6 +153,7 @@ impl Editor {
             Pick::NewIn => self.new_in(&path),
             Pick::Figure => self.bring_figure(&list),
             Pick::Icon => self.bring_icon(&path),
+            Pick::C64 => self.bring_c64(&path),
             Pick::Sounds(word) => self.bring_sounds(&list, word),
         }
     }
@@ -249,13 +253,16 @@ pub enum Target {
 }
 
 /// Why the Windows folder is not in the panel as a button: CI builds the player, and the editor carries it beside itself.
-pub const WINDOWS_NOT_READY: &str = "The program for Windows did not come with this copy of the editor: the folder windows-player beside it is missing (CI builds it).";
+pub const WINDOWS_NOT_READY: &str =
+    "The program for Windows did not come with this copy of the editor: the folder windows-player beside it is missing (CI builds it).";
 
 /// Why the Linux folder is not in the panel as a button, on a system other than Linux.
-pub const LINUX_NOT_READY: &str = "The program for Linux did not come with this copy of the editor: the folder linux-player beside it is missing (CI builds it).";
+pub const LINUX_NOT_READY: &str =
+    "The program for Linux did not come with this copy of the editor: the folder linux-player beside it is missing (CI builds it).";
 
 /// What the panel says about the mark that makes a Linux program run; a copy from Windows cannot make it.
-pub const CHMOD: &str = "Built on Windows, the program cannot be marked to run on Linux. On Linux, first run chmod +x on the program in the folder.";
+pub const CHMOD: &str =
+    "Built on Windows, the program cannot be marked to run on Linux. On Linux, first run chmod +x on the program in the folder.";
 
 /// Why the DOS folder is not in the panel as a button: CI builds the packer and the player, and the editor carries them beside itself.
 pub const DOS_NOT_READY: &str = "The programs for DOS did not come with this copy of the editor: the folders dos-tools and dos-player beside it are missing (CI builds them). See docs/DOS.md.";
@@ -269,11 +276,11 @@ pub struct Said {
     pub text: String,
 }
 
-fn fault(text: impl Into<String>) -> Said {
+pub(crate) fn fault(text: impl Into<String>) -> Said {
     Said { weight: Weight::Fault, text: text.into() }
 }
 
-fn warning(text: impl Into<String>) -> Said {
+pub(crate) fn warning(text: impl Into<String>) -> Said {
     Said { weight: Weight::Warning, text: text.into() }
 }
 
@@ -283,6 +290,16 @@ pub struct Done {
     pub said: Vec<Said>,
     pub made: Option<PathBuf>,
     pub about: String,
+    /// How much is used of what there is a most of, where the packer tells it.
+    pub uses: Vec<Use>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Use {
+    pub what: String,
+    pub used: u64,
+    pub most: u64,
+    pub unit: String,
 }
 
 pub struct Build {
@@ -360,12 +377,18 @@ impl Job {
             let mine = project.files().iter().filter(move |(f, _)| matches!(f, File::Story(_)) == story);
             mine.map(|(f, b)| (f.name().to_owned(), b.to_vec())).collect::<Vec<_>>()
         };
+        // The editor does not show the translations, but the game has them.
+        let mut files = of(true);
+        let lang = project.folder.join("lang");
+        for name in files_in(&lang).unwrap_or_default().into_iter().filter(|n| n.ends_with(".txt")) {
+            files.extend(std::fs::read(lang.join(&name)).ok().map(|b| (format!("lang/{name}"), b)));
+        }
         Job {
             target,
             title: file_name(&project.story.title),
             name: project.folder.file_name().map_or("story".into(), |n| n.to_string_lossy().into_owned()),
             out: out.into(),
-            files: of(true),
+            files,
             assets: project.assets.clone(),
             over: of(false),
             program: program.into(),
@@ -397,8 +420,8 @@ impl Job {
         done.unwrap_or_else(|e| Done { said: e.lines().filter(|l| !l.trim().is_empty()).map(fault).collect(), ..Done::default() })
     }
 
-    /// Story and pictures as they are in the editor, saved or not.
-    fn stage(&self, story: &Path, assets: &Path, list: &mut Vec<PathBuf>) -> Res<()> {
+    /// Story and pictures as they are in the editor, saved or not. `want`: which pictures.
+    fn stage(&self, story: &Path, assets: &Path, want: &dyn Fn(&str) -> bool, list: &mut Vec<PathBuf>) -> Res<()> {
         let mut put = |path: PathBuf, bytes: &[u8]| {
             write(&path, bytes)?;
             list.push(path);
@@ -408,11 +431,11 @@ impl Job {
             put(story.join(name), bytes)?;
         }
         // One without a byte is to go when the project is saved.
-        for name in files_in(&self.assets)?.into_iter().filter(|n| !self.over.iter().any(|o| o.0 == *n)) {
+        for name in files_in(&self.assets)?.into_iter().filter(|n| want(n) && !self.over.iter().any(|o| o.0 == *n)) {
             let from = self.assets.join(&name);
             put(assets.join(&name), &std::fs::read(&from).map_err(|e| at(&from, e))?)?;
         }
-        self.over.iter().filter(|o| !o.1.is_empty()).try_for_each(|(name, bytes)| put(assets.join(name), bytes))
+        self.over.iter().filter(|o| !o.1.is_empty() && want(&o.0)).try_for_each(|(name, bytes)| put(assets.join(name), bytes))
     }
 
     /// A folder that runs by itself: the program for its system, the story, the pictures and the licences.
@@ -422,7 +445,7 @@ impl Job {
         clear(&place)?;
         let mut said = Vec::new();
         let mut list = Vec::new();
-        self.stage(&place.join("story").join(&self.name), &place.join("assets"), &mut list)?;
+        self.stage(&place.join("story").join(&self.name), &place.join("assets"), &|_| true, &mut list)?;
         let program = place.join(format!("{}{}", self.title, if windows { ".exe" } else { "" }));
         // Copied, not written. A copy keeps the right to run on Linux; one from Windows does not, so it is set here.
         std::fs::copy(&self.program, &program).map_err(|e| at(&program, e))?;
@@ -452,7 +475,7 @@ impl Job {
         let size: u64 = list.iter().filter_map(|p| Some(std::fs::metadata(p).ok()?.len())).sum();
         let start = if windows { format!("\"{}.exe\"", self.title) } else { format!("\"./{}\"", self.title) };
         let about = format!("{} files, {:.0} MB. Start {start} in the folder; give away the whole folder.", names.len(), size as f64 / 1e6);
-        Ok(Done { said, made: Some(place), about })
+        Ok(Done { said, made: Some(place), about, uses: Vec::new() })
     }
 
     /// A disk for the A500 and the A1200. The packer is a program of its own.
@@ -464,10 +487,19 @@ impl Job {
 
     /// Lays the game out for a packer in a folder that goes away again.
     fn with_packer(&self, name: &str, make: impl FnOnce(&Path) -> Res<Done>) -> Res<Done> {
-        let work = std::env::temp_dir().join(format!("adventure-{name}-{}", std::process::id()));
+        self.staged(name, &|_| true, |work| {
+            std::fs::create_dir_all(&self.out).map_err(|e| at(&self.out, e))?;
+            make(work)
+        })
+    }
+
+    /// The same with only some of the pictures; the place for what is built is not touched.
+    pub(crate) fn staged<T>(&self, name: &str, want: &dyn Fn(&str) -> bool, make: impl FnOnce(&Path) -> Res<T>) -> Res<T> {
+        let work = work_folder(name);
         let _ = std::fs::remove_dir_all(&work);
-        let made = self.stage(&work.join("story"), &work.join("assets"), &mut Vec::new());
-        let made = made.and_then(|()| std::fs::create_dir_all(&self.out).map_err(|e| at(&self.out, e))).and_then(|()| make(&work));
+        let folders = ["story", "assets"].map(|f| work.join(f));
+        let made = folders.iter().try_for_each(|f| std::fs::create_dir_all(f).map_err(|e| at(f, e)));
+        let made = made.and_then(|()| self.stage(&folders[0], &folders[1], want, &mut Vec::new())).and_then(|()| make(&work));
         let _ = std::fs::remove_dir_all(&work);
         made
     }
@@ -477,14 +509,33 @@ impl Job {
         let packer = c64_tool()
             .ok_or("The program for the Commodore 64 did not come with this copy of the editor (the folder c64-tools beside it)")?;
         self.with_packer("c64", |work| {
-            let (made, place) = (work.join("game.crt"), self.place());
-            let (told, bad) = run_packer(&packer, &[], work, &[("--out", &made)])?;
-            std::fs::copy(&made, &place).map_err(|e| at(&place, e))?;
-            let said = bad.lines().map(|l| warning(l.trim_start_matches("warning: "))).collect();
-            let banks = told.lines().find_map(|l| l.trim().strip_suffix(" banks used")).unwrap_or("?");
-            let about =
-                format!("{banks} of the 64 parts of the cartridge are used. Put it on an EasyFlash cartridge, or open it in an emulator.");
-            Ok(Done { said, made: Some(place), about })
+            let (made, place, report) = (work.join("game.crt"), self.place(), work.join("report.json"));
+            let ran = run_packer(&packer, &["build"], work, &[("--out", &made), ("--report", &report)]);
+            let told: serde_json::Value = std::fs::read(&report).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+            let list = |what: &str| told[what].as_array().cloned().unwrap_or_default();
+            let texts = |what: &str| list(what).iter().filter_map(|t| Some(t.as_str()?.to_owned())).collect::<Vec<_>>();
+            let word = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_owned();
+            let number = |v: &serde_json::Value| v.as_u64().unwrap_or_default();
+            let uses = list("limits");
+            let uses = uses.iter().map(|l| Use {
+                what: word(&l["what"]),
+                used: number(&l["used"]),
+                most: number(&l["most"]),
+                unit: word(&l["unit"]),
+            });
+            let mut done = Done { uses: uses.collect(), ..Done::default() };
+            if let Err(e) = ran {
+                // The report has it in parts, with the numbers; without one there is only what was printed.
+                let faults = texts("faults").join("\n");
+                let all = if faults.is_empty() { &e } else { &faults };
+                done.said = all.lines().filter(|l| !l.trim().is_empty()).map(fault).collect();
+            } else {
+                std::fs::copy(&made, &place).map_err(|e| at(&place, e))?;
+                done.made = Some(place);
+                done.about = "Put it on an EasyFlash cartridge, or open it in an emulator.".into();
+            }
+            done.said.extend(texts("warnings").into_iter().map(warning));
+            Ok(done)
         })
     }
 
@@ -505,7 +556,7 @@ impl Job {
                 sum.files,
                 sum.bytes as f64 / 1e6
             );
-            Ok(Done { said: Vec::new(), made: Some(place.clone()), about })
+            Ok(Done { made: Some(place.clone()), about, ..Done::default() })
         })
     }
 
@@ -539,7 +590,7 @@ impl Job {
                 list.len(),
                 size as f64 / 1e6
             );
-            Ok(Done { said, made: Some(place.clone()), about })
+            Ok(Done { said, made: Some(place.clone()), about, uses: Vec::new() })
         })
     }
 
@@ -572,11 +623,8 @@ impl Job {
                 said.extend(text.lines().filter_map(many_colours));
             }
         }
-        let places: Vec<PathBuf> = if made.len() == 1 {
-            vec![place]
-        } else {
-            (1..=made.len()).map(|d| self.out.join(format!("{}-{d}.adf", self.name))).collect()
-        };
+        let places: Vec<PathBuf> =
+            if made.len() == 1 { vec![place] } else { (1..=made.len()).map(|d| self.out.join(format!("{}-{d}.adf", self.name))).collect() };
         for (from, to) in made.iter().zip(&places) {
             std::fs::copy(from, to).map_err(|e| at(to, e))?;
         }
@@ -591,7 +639,7 @@ impl Job {
                 places.len()
             )));
         }
-        Ok(Done { said, made: places.first().cloned(), about })
+        Ok(Done { said, made: places.first().cloned(), about, uses: Vec::new() })
     }
 }
 
@@ -607,10 +655,15 @@ fn run_packer(packer: &Path, first: &[&str], work: &Path, more: &[(&str, &Path)]
     if out.status.success() { Ok((good.into_owned(), bad.into_owned())) } else { Err(plain(&bad)) }
 }
 
-/// Runs a program of the DOS build: when it fails, its error output is the fault, made readable.
+/// Runs a program of the DOS build.
 fn run_tool(program: &Path, args: Vec<OsString>) -> Res<()> {
+    run_program(program, args)
+}
+
+/// Runs a program: when it fails, its error output is the fault, made readable.
+pub(crate) fn run_program(program: &Path, args: impl IntoIterator<Item = OsString>) -> Res<()> {
     let mut command = Command::new(program);
-    command.args(&args).stdin(Stdio::null());
+    command.args(args).stdin(Stdio::null());
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // No console window.
     let out = command.output().map_err(|e| at(program, e))?;
@@ -633,7 +686,14 @@ fn many_colours(line: &str) -> Option<Said> {
 /// Rust's way to print a fault, made readable.
 fn plain(text: &str) -> String {
     let text = text.trim().trim_start_matches("Error: ").trim_matches('"').replace("\\n", "\n").replace("\\\"", "\"");
-    if text.is_empty() { "the packer for the Amiga stopped without a word".into() } else { text }
+    if text.is_empty() { "the packer stopped without a word".into() } else { text }
+}
+
+/// A folder for one piece of work, that no other has at the same time.
+pub(crate) fn work_folder(name: &str) -> PathBuf {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let nr = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    std::env::temp_dir().join(format!("adventure-{name}-{}-{nr}", std::process::id()))
 }
 
 /// Makes room for a new build: only what an earlier one has put there goes away.
@@ -715,6 +775,10 @@ impl Editor {
     }
 
     pub(crate) fn build_page(&mut self, ui: &mut Ui) {
+        if self.c64.open {
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.c64_page(ui));
+            return;
+        }
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.heading("Build the game");
             ui.label("As it is now in the editor, saved or not. What is built can be given away as it is.");
@@ -785,6 +849,14 @@ impl Editor {
                 if busy == Some(target) {
                     ui.spinner();
                 }
+                if target == Target::C64
+                    && ui
+                        .add_enabled(ready.is_ok(), egui::Button::new("Pictures ..."))
+                        .on_hover_text("How each room looks there, beside the PC; and pictures of your own for it")
+                        .clicked()
+                {
+                    self.c64.open = true;
+                }
             });
             ui.label(about);
             if let Err(why) = ready {
@@ -793,6 +865,27 @@ impl Editor {
             let Some((_, version, done)) = self.build.done.iter().find(|d| d.0 == target) else { return };
             for s in &done.said {
                 ui.colored_label(if s.weight == Weight::Fault { FAULT } else { WARNING }, &s.text);
+            }
+            if !done.uses.is_empty() {
+                egui::Grid::new(("uses", name)).num_columns(3).show(ui, |ui| {
+                    for u in &done.uses {
+                        let full = u.used > u.most;
+                        ui.label(&u.what);
+                        let part = u.used as f32 / u.most.max(1) as f32;
+                        ui.add(egui::ProgressBar::new(part.min(1.0)).desired_width(140.0).fill(if full {
+                            FAULT
+                        } else {
+                            GOOD.gamma_multiply(0.6)
+                        }));
+                        let text = format!("{} of {} {}", u.used, u.most, u.unit);
+                        if full {
+                            ui.colored_label(FAULT, text)
+                        } else {
+                            ui.label(text)
+                        };
+                        ui.end_row();
+                    }
+                });
             }
             if let Some(place) = &done.made {
                 ui.colored_label(GOOD, format!("Built: {}", place.display()));

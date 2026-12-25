@@ -183,7 +183,7 @@ fn paint(args: &[String]) -> Res<()> {
     );
     println!("ground colour: {}", paint::name(done.ground));
     if to.base.is_some() {
-        println!("{} cells differ from the base", done.other_than_base);
+        println!("{} cells differ from the base; {} more do so outside of the box, and were left out", done.other_than_base, done.outside);
     }
     println!("{} cells had more than four colours; {:.1} % of the dots got another one for it", done.squeezed.len(), done.changed);
     for s in &done.squeezed {

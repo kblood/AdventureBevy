@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+mod c64;
 mod cond;
 pub mod cut;
 mod dialogs;
@@ -138,6 +139,7 @@ pub struct Editor {
     trial: Option<run::Trial>,
     picker: Option<run::Picker>,
     build: run::Build,
+    c64: c64::C64,
     /// The folder in which the editor remembers things from one time to the next.
     own: Option<PathBuf>,
     home: home::Home,
@@ -216,6 +218,7 @@ impl Editor {
         let mut editor = Editor {
             art: Art::new(&project.assets),
             build: run::Build::new(&project),
+            c64: c64::C64::default(),
             put_aside: project.version,
             changed: (project.version, 0.0),
             own: None,
@@ -467,6 +470,9 @@ impl Editor {
                 self.sounds.into = None;
                 return self.bring_sounds(paths, "");
             }
+            if self.wants_c64() {
+                return self.bring_c64(first);
+            }
             match &self.sel {
                 Sel::Thing(id) if self.page == Page::Room && id.word == "actor" => self.bring_figure(paths),
                 Sel::Thing(id) if self.page == Page::Room && id.word == "item" => self.bring_icon(first),
@@ -510,6 +516,7 @@ impl Editor {
         self.refresh();
         self.trial_goes_on(ctx);
         self.build_goes_on(ctx);
+        self.c64_goes_on(ctx);
         self.put_aside();
 
         egui::Panel::top("top").show(ui, |ui| self.top(ui));

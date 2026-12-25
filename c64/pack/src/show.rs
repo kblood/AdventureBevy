@@ -25,6 +25,8 @@ use std::{collections::BTreeMap, path::Path};
 pub struct Report {
     /// The sixteen by number, as `colours` and `ground` have them.
     pub names: Vec<&'static str>,
+    /// Below this, something can hardly be made out: see [`ShotReport::clear`].
+    pub hard: f32,
     pub faults: Vec<String>,
     pub warnings: Vec<String>,
     pub rooms: Vec<RoomReport>,
@@ -203,7 +205,13 @@ impl<'a> Game<'a> {
         });
         let rooms = rooms.collect();
         self.told.warnings.append(&mut self.art.warnings);
-        Report { names: (0..16).map(paint::name).collect(), faults: self.told.faults.clone(), warnings: self.told.warnings.clone(), rooms }
+        Report {
+            names: (0..16).map(paint::name).collect(),
+            hard: HARD,
+            faults: self.told.faults.clone(),
+            warnings: self.told.warnings.clone(),
+            rooms,
+        }
     }
 }
 

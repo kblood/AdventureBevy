@@ -30,6 +30,7 @@ impl Editor {
                     "Choose a folder and press Build. For Windows you get a folder with a program that runs by itself; zip it to give it away.",
                     "For the Amiga you get one disk. Colours and memory are small there: what does not fit is told here.",
                     "For the Commodore 64 you get one cartridge. It has 16 colours and its own way of making sounds, so the game looks and sounds different there.",
+                    "Pictures ... beside it shows each room as it looks there. You can bring in a picture of your own for it: also a large painting, it is made to fit.",
                 ],
             ),
             Page::Logic => LOGIC,

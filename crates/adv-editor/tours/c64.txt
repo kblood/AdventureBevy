@@ -1,0 +1,16 @@
+# The pictures for the Commodore 64, on the Christmas story: a room as it looks there, one state of it, then the cartridge.
+room bakery
+page c64
+wheel "The whole room" 0
+shot c64-room
+press "ovn: lit"
+shot c64-state
+# A painting for the whole room: any picture will do, here the PC's own back wall (its oven is a layer of its own, so it is missing). It is made to fit.
+press "The whole room"
+import assets/rooms/bakery/bakery.png
+wheel "The whole room" 0
+shot c64-brought-in
+build c64
+press "< Build"
+wheel "Build the game" -600
+shot c64-built

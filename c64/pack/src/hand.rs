@@ -56,7 +56,7 @@ pub fn read(assets: &Path, look: &str, wide: usize) -> Res<Hand> {
         let pic = Pic::load(&file)?;
         if (pic.w as usize, pic.h as usize) != (wide, HIGH) {
             return Err(format!(
-                "{shown} has {} x {} dots, it must have {wide} x {HIGH} (`c64-pack paint` makes such a picture from any other)",
+                "{shown} has {} x {} dots, it must have {wide} x {HIGH} (bring it in once more on the C64 page of the editor, or with `c64-pack paint`)",
                 pic.w, pic.h
             )
             .into());

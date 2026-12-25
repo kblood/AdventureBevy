@@ -123,6 +123,12 @@ pub fn cartridge_told(story: &Story, assets: &Path, told: &mut Told) -> Res<Vec<
     made
 }
 fn put_together(story: &Story, assets: &Path, art: &mut Art, told: &mut Told) -> Res<Vec<u8>> {
+    // The checks for the Amiga would refuse it in words of the Amiga.
+    let space = story.rooms.iter().filter(|r| r.1.kind == adv_contract::RoomKind::Space);
+    told.faults.extend(space.map(|r| format!("room {}: it is a room in space (3D), and a C64 shows only flat rooms", r.0)));
+    if !told.faults.is_empty() {
+        return Err(told.faults.join("\n").into());
+    }
     let packed = ami_pack::story::pack(story, &ami_pack::story::told(story, art))?;
     ami_rules::fits(ami_contract::story::Story(&packed.story))?;
     if !told.limit("rules of the story", packed.story.len(), cart::HALF, "bytes") {

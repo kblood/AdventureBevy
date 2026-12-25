@@ -187,6 +187,14 @@ fn a_state_differs_from_its_base_only_where_it_may() {
     let done = paint::paint(&state, &to);
     let want = dots(&drawn(&[(Rect::new(30, 60, 30, 50), 6), (Rect::new(36, 64, 12, 16), 7)]));
     assert!(done.dots == want);
+    assert!((4..=9).contains(&done.outside), "{}", done.outside);
+    // A picture that has holes already comes out as it is, at any size.
+    let holed = paint::over(&done.dots, &hand::grid(&base).0);
+    let mut large = Pic::new(640, 576);
+    large.dots.iter_mut().enumerate().for_each(|(i, d)| *d = holed.at(i as i32 % 640 / 4, i as i32 / 640 / 4));
+    for pic in [&holed, &large] {
+        assert!(paint::paint(pic, &to).dots == done.dots);
+    }
     // The file has holes where nothing changes, and is right over its base only.
     let (base, over) = (hand::grid(&base).0, paint::over(&done.dots, &hand::grid(&base).0));
     assert_eq!(over.dots.iter().filter(|d| d[3] == 255).count(), 12 * 16);
@@ -202,7 +210,10 @@ fn a_game_that_does_not_fit_says_why_and_how_much() {
     assert!(told.faults.is_empty() && told.limits.iter().all(|l| l.used <= l.most), "{told:?}");
     assert!(told.limits.iter().any(|l| l.what == "the whole cartridge" && l.used > 6));
     // Each screen of this one is a picture that fills a bank.
-    story.rooms.get_mut("square").unwrap().width = 160.0 * 60.0;
+    let square = story.rooms.get_mut("square").unwrap();
+    square.width = 160.0 * 60.0;
+    // Any other than its own: that is drawn for the C64, as wide as one screen.
+    square.look = "none".into();
     let mut told = c64_pack::Told::default();
     assert!(c64_pack::cartridge_told(&story, &home().join("assets"), &mut told).is_err());
     assert!(told.faults[0].contains("square 59") && told.faults[0].contains("narrower"), "{:?}", told.faults);

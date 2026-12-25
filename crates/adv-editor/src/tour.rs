@@ -11,7 +11,7 @@
 //! wheel "Answers" -200         # turns the wheel over these words
 //! key enter                    # also ctrl+z, shift+left ...
 //! type "brass bell"
-//! page text                    # room logic map sounds text build
+//! page text                    # room logic map sounds text build, or c64: its pictures
 //! line quay.adv 12             # opens a file of the story
 //! import some/picture.png ...  # as if dropped on the window, all at once
 //! accept                       # what is asked for right now
@@ -79,7 +79,7 @@ impl Tour {
         if let Some(events) = self.waiting.pop_front() {
             return Ok(Next::Frame(events));
         }
-        if editor.is_building() {
+        if editor.is_building() || editor.c64.busy() {
             self.patience += 1;
             std::thread::sleep(std::time::Duration::from_millis(20));
             return if self.patience < 6000 { Ok(Next::Frame(Vec::new())) } else { Err(format!("{}: building takes too long", self.name)) };
@@ -114,6 +114,7 @@ impl Tour {
             ["page", "sounds"] => editor.page = Page::Sounds,
             ["page", "text"] => editor.page = Page::Text,
             ["page", "build"] => editor.page = Page::Build,
+            ["page", "c64"] => (editor.page, editor.c64.open) = (Page::Build, true),
             ["select", "figure"] => editor.sel = Sel::Figure,
             ["select", "outline", word @ ("walk" | "hole"), nr] => {
                 let word = if word == "walk" { "walk" } else { "hole" };

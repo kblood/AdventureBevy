@@ -62,6 +62,8 @@ pub struct File {
     pub of: Option<String>,
     pub state: Option<String>,
     pub there: bool,
+    /// The files that are taken for it, without `.png`, `_` as `-`.
+    pub drawn: Vec<String>,
 }
 /// One whole picture, with what changes in it.
 pub struct Picture {
@@ -250,7 +252,9 @@ impl Painter<'_> {
     }
     /// Every picture that can be drawn for this room: its base, what moves in it, and each state that an object is ever given.
     fn files(&self, parts: &[Part]) -> Vec<File> {
-        let mut out = vec![File { name: "base".into(), frames: 1, of: None, state: None, there: self.hand.base.is_some() }];
+        let there = self.hand.base.is_some();
+        let base = there.then(|| "base".to_owned());
+        let mut out = vec![File { name: "base".into(), frames: 1, of: None, state: None, there, drawn: base.into_iter().collect() }];
         for part in parts {
             let state = part.layer.state.clone();
             let name = match (&part.of, &state) {
@@ -264,6 +268,7 @@ impl Painter<'_> {
                 of: part.of.clone(),
                 state,
                 there: !part.drawn.is_empty(),
+                drawn: part.drawn.clone(),
             });
         }
         let mut given: Vec<(&String, &String)> = self.room.objects.iter().map(|(id, o)| (id, &o.state)).collect();
@@ -282,6 +287,7 @@ impl Painter<'_> {
                     of: Some(of.clone()),
                     state: Some(state.clone()),
                     there: false,
+                    drawn: vec![],
                 });
             }
         }
@@ -318,7 +324,7 @@ pub fn paint(story: &Story, names: &Names, art: &mut Art, assets: &Path, only: O
 fn paint_room(story: &Story, names: &Names, art: &mut Art, assets: &Path, id: &str, told: &mut Told) -> Res<RoomArt> {
     let room = &story.rooms[id];
     if room.kind == RoomKind::Space {
-        return Err("it is a room in space, and a C64 shows only flat rooms".into());
+        return Err("it is a room in space (3D), and a C64 shows only flat rooms".into());
     }
     let look = if room.look.is_empty() { id } else { &room.look }.to_owned();
     let wide = (room.width.round() as i32).max(320);

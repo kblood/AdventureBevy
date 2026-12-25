@@ -34,6 +34,8 @@ pub struct Painted {
     pub changed: f32,
     /// Cells that are not as in the base.
     pub other_than_base: usize,
+    /// Cells that are others than in the base where they may not be: they were left as they are there.
+    pub outside: usize,
     pub warnings: Vec<String>,
     #[serde(skip)]
     pub dots: Vec<u8>,
@@ -82,7 +84,7 @@ fn votes(pic: &Pic, inks: &Inks, wide: usize) -> Vec<Costs> {
         let (l, r, t, b) = (x as f32 * w, (x + 1) as f32 * w, y as f32 * h, (y + 1) as f32 * h);
         let mut share = [0.0f32; 16];
         for sy in t as i32..(b.ceil() as i32).min(pic.h) {
-            for sx in l as i32..(r.ceil() as i32).min(pic.w) {
+            for sx in (l as i32..(r.ceil() as i32).min(pic.w)).filter(|sx| pic.at(*sx, sy)[3] > 127) {
                 let part = (r.min(sx as f32 + 1.0) - l.max(sx as f32)).max(0.0) * (b.min(sy as f32 + 1.0) - t.max(sy as f32)).max(0.0);
                 share[is[(sy * pic.w + sx) as usize] as usize] += part / (w * h);
             }
@@ -90,6 +92,15 @@ fn votes(pic: &Pic, inks: &Inks, wide: usize) -> Vec<Costs> {
         out.push(std::array::from_fn(|c| (0..16).map(|k| share[k] * off[k][c]).sum()));
     }
     out
+}
+
+/// Dots of the C64 of which less than half is painted.
+fn holes(pic: &Pic, wide: usize) -> Vec<bool> {
+    if pic.dots.iter().all(|d| d[3] > 127) {
+        return vec![false; wide * HIGH];
+    }
+    let seen = smaller(pic, 0.0, 0.0, pic.w as f32 / wide as f32, pic.h as f32 / HIGH as f32, wide, HIGH);
+    seen.iter().map(|d| d.1 < 0.5).collect()
 }
 
 fn cheapest(c: &Costs) -> u8 {
@@ -122,17 +133,27 @@ fn colours(wide: usize, cell: usize, at: &dyn Fn(usize) -> Option<u8>, ground: u
 pub fn paint(pic: &Pic, to: &Options) -> Painted {
     let wide = to.wide;
     let inks = Inks::of(pic);
-    let costs: Vec<Costs> = match inks.list {
+    let holes = holes(pic, wide);
+    let mut costs: Vec<Costs> = match inks.list {
         Some(_) => votes(pic, &inks, wide),
         None => {
             let seen = smaller(pic, 0.0, 0.0, pic.w as f32 / wide as f32, pic.h as f32 / HIGH as f32, wide, HIGH);
-            let scheme = Scheme::new(&[Sheet { wide, dots: seen.iter().map(|d| Some(d.0)).collect() }], to.settings, false);
+            let scheme = Scheme::new(
+                &[Sheet { wide, dots: seen.iter().zip(&holes).map(|(d, h)| (!h).then_some(d.0)).collect() }],
+                to.settings,
+                false,
+            );
             let one = |(i, d): (usize, &(Lab, f32))| scheme.costs(d.0, (BAYER[i / wide % 4][i % wide % 4] + 0.5) / 16.0 - 0.5);
             let mut all: Vec<Option<Costs>> = seen.iter().enumerate().map(|d| Some(one(d))).collect();
             calm(&mut all, wide, CALM * (1.0 - to.settings.dots), &|_| false);
             all.into_iter().flatten().collect()
         }
     };
+    // Through a hole the base is seen.
+    for (i, cost) in costs.iter_mut().enumerate().filter(|c| holes[c.0]) {
+        let under = to.base.as_ref().and_then(|b| b.dots[i]).unwrap_or(0);
+        *cost = std::array::from_fn(|c| if c == under as usize { 0.0 } else { 1.0 });
+    }
     let count = wide.div_ceil(4) * 18;
     let cells: Vec<Vec<Costs>> = (0..count).map(|c| places(wide, c).map(|i| i.map_or([0.0; 16], |i| costs[i])).collect()).collect();
     let sum = |g: u8| cells.iter().map(|c| best(c, g).0).sum::<f32>();
@@ -152,20 +173,27 @@ pub fn paint(pic: &Pic, to: &Options) -> Painted {
         squeezed: vec![],
         changed: 0.0,
         other_than_base: 0,
+        outside: 0,
         dots: vec![],
     };
+    if to.base.is_none() && holes.contains(&true) {
+        out.warnings.push("the picture has holes; a base can have none, so they are black".into());
+    }
     let mut lost = 0;
     let across = wide.div_ceil(4);
     // Dots of each cell that are others than in the base, where they may be.
-    let differ = |c: usize| {
-        let Some(base) = &to.base else { return 0 };
-        let inside = to.only.is_none_or(|[x, y, w, h]| {
+    let inside = |c: usize| {
+        to.only.is_none_or(|[x, y, w, h]| {
             let (l, t) = ((c % across) as f32 * 8.0, (c / across) as f32 * 10.0);
             l < x + w && x < l + 8.0 && t < y + h && y < t + 10.0
-        });
-        if inside { places(wide, c).flatten().filter(|i| base.dots[*i] != Some(want[*i])).count() } else { 0 }
+        })
     };
-    let differ: Vec<usize> = (0..count).map(differ).collect();
+    let differ = |c: usize| to.base.as_ref().map_or(0, |b| places(wide, c).flatten().filter(|i| b.dots[*i] != Some(want[*i])).count());
+    let mut differ: Vec<usize> = (0..count).map(differ).collect();
+    for c in (0..count).filter(|c| !inside(*c)) {
+        out.outside += usize::from(differ[c] >= 4);
+        differ[c] = 0;
+    }
     for (c, cell) in cells.iter().enumerate() {
         let (column, row) = (c % across, c / across);
         if let Some(base) = &to.base {

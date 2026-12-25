@@ -18,10 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: rules }
+        with: { shared-key: rules, workspaces: ".\nc64" }
       - run: cargo rules-test --locked --no-fail-fast
       - run: cargo test -p adv-view --no-default-features --locked --no-fail-fast
-      - run: cargo test -p adv-editor --locked --no-fail-fast
+      # The editor shows and brings in pictures for the Commodore 64 with this program.
+      - run: (cd c64 && cargo build --release --locked -p c64-pack) && mkdir -p c64-tools && cp c64/target/release/c64-pack c64-tools/
+      - run: C64_TOOLS=1 cargo test -p adv-editor --locked --no-fail-fast
   # What the editor needs to make disks for the Amiga: GCC's as and ld are only used here, never shipped.
   amiga-tools:
     # Per run, not per branch: a later push of another lane must not cancel the tools that the Linux package waits for.
@@ -132,6 +134,7 @@ jobs:
           ls -l test-results/new/build
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/people.txt --out test-results
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/logic.txt --out test-results
+          timeout 200 ./target/release/AdventureBevy --edit story/xmas --shots crates/adv-editor/tours/c64.txt --out test-results/c64
           python3 crates/adv-editor/tours/wav.py test-results/raw
           timeout 200 ./target/release/AdventureBevy --edit story/first --shots crates/adv-editor/tours/sounds.txt --out test-results/sounds
           # The cartridge for the Commodore 64: its header (the CRT format starts with this text) and banks of its own.
