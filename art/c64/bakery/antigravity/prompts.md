@@ -5,21 +5,37 @@ All outputs are original artwork created for *Stjernen på Enebærtorvet* (`stor
 
 ## Palette & Format Notes
 
-- **Target C64 display**: `160 x 144` multicolour bitmap (`40 x 18` cells of `4 x 8` dots, `2:1` wide pixels = `320 x 144` screen area; `10:9` square-pixel aspect ratio).
-- **Canvas aspect ratio**: Nano Banana `generate_image` does not offer `10:9` directly, so outputs were generated at `1:1` (`1024 x 1024`, closest supported ratio) with the entire room width compressed uncropped from left shelf to right exit door. Scale directly to `160 x 144` (`10:9`) when converting.
-- **Exact C64 `COLOURS` table** (`c64/pack/src/look.rs`):
-  `#000000 #FFFFFF #68372B #70A4B2 #6F3D86 #588D43 #352879 #B8C76F #6F4F25 #433900 #9A6759 #444444 #6C6C6C #9AD284 #6C5EB5 #959595`
-- **Files**:
-  - `bakery-base.png` — Base room (`oven` cold, `cutters` full).
-  - `bakery-oven-lit.png` — Localized edit of `bakery-base.png`: fire lit inside the oven mouth + tight floor reflection immediately in front of the oven (`oven` state `lit`).
-  - `bakery-cutters-empty.png` — Localized edit of `bakery-base.png`: left 5-point star cookie cutter removed, leaving an empty yellow peg (`cutters` state `empty` in `story/xmas/bakery.adv` / `people.adv`).
+- **Target C64 display**: `160 x 144` multicolour bitmap (`40 x 18` cells of `4 x 8` dots, `2:1` wide pixels = `320 x 144` screen area; `10:9` square-pixel aspect ratio), per `docs/work/C64-ART-SPEC.md`.
+- **Canvas aspect ratio**: Nano Banana `generate_image` does not offer `10:9` directly, so raw paintings were generated at `1:1` (`1024 x 1024`, closest supported ratio) with the entire room width compressed uncropped from left shelf to right exit door, then scaled to `160 x 144` and snapped without dithering to the exact 16 Colodore `COLOURS` from `c64/pack/src/look.rs`.
+- **Exact C64 Colodore `COLOURS` table** (`c64/pack/src/look.rs` line 9):
+  `#000000 #FFFFFF #813338 #75CEC8 #8E3C97 #56AC4D #2E2C9B #EDF171 #8E5029 #553800 #C46C71 #4A4A4A #7B7B7B #A9FF9F #706DEB #B2B2B2`
+  (`#EDF171` used strictly for lantern light, oven fire, and floor fire glow—never walls or wood.)
+- **Delivered `160 x 144` PNGs** (`160/`):
+  - `160/bakery.png` — Base room (`oven` cold, `cutters` full).
+  - `160/oven-lit.png` — Edit of `160/bakery.png` for `oven` state `lit` (`x 34..63, y 64..124` changed).
+  - `160/cutters-empty.png` — Edit of `160/bakery.png` for `cutters` state `empty` (`x 105..112, y 58..73` changed).
+  All three use ground colour `0` (`#000000`) and pass `pwsh tools/c64check.ps1`.
 
-## Verification at 160x144 (before delivery)
+---
 
-Checked against `c64/pack/src/look.rs` (`COLOURS`) and `story/xmas/bakery.adv` hotspots (`oven`, `cutters`, `square_door`, `walk`):
-- Hotspots align cleanly at `160 x 144`: `oven` (`x 28..70, y 54..125`), `cutters` (`x 103..131, y 54..80`), `square_door` (`x 135..157, y 54..120`), and empty walkable floor band (`y 120..143`).
-- `bakery-oven-lit.png` major changes are confined to `x 22.7%..38.1%, y 46.1%..86.3%` (inside oven mouth and tight floor patch in front).
-- `bakery-cutters-empty.png` major changes are confined to `x 65.6%..70.6%, y 42.1%..51.8%` (the removed star cutter on the left peg).
+## Prompt 5 — Flat Colodore Pass (`bakery_c64_flat_v1`, source for `160/bakery.png`)
+
+**Input** — Prompt 2 output (`bakery_c64_clean_v1`).
+
+> Flatten the colours of the attached pixel-art bakery painting into pure flat C64 colour blocks, keeping the EXACT same composition, shapes, camera, and positions of every object and floor strip.
+>
+> CRITICAL CHANGES (flatten everything, no shading, no gradients, fix wall and oven colours):
+> 1. REMOVE ALL YELLOW FROM WALLS: Replace ALL yellow plaster on every wall panel with flat solid light grey (#B2B2B2) plaster (NO yellow on any wall!).
+> 2. REMOVE SHADING AND GRADIENTS EVERYWHERE: Every surface must be a clean, flat, uniform colour block with crisp hard edges — NO shading, NO highlights, NO gradients, NO speckles.
+> 3. OVEN: Make the stone oven body flat medium grey (#7B7B7B) with simple dark grey (#4A4A4A) block lines (NO purple, NO yellow, NO speckling). Make the brick arch and chimney flat brick red (#813338) with simple dark brown (#553800) mortar lines. Make the hearth shelf flat light grey (#B2B2B2). Keep the arched oven mouth solid pure black (#000000), and the ash hatch dark grey (#4A4A4A/#000000) with a flat #B2B2B2 or #8E5029 ring.
+> 4. WOOD, TIMBER, TABLE, SHELF, DOOR, FLOOR: Flatten all wood to solid ochre-brown (#8E5029) and dark brown (#553800) with clean #000000 or #553800 outlines (no gradient shading). Keep the bottom walkable floor (y 83%-100%) one completely flat solid #8E5029 ochre-brown strip.
+> 5. LANTERN: Keep bright lemon yellow (#EDF171) and white (#FFFFFF) ONLY inside the hanging lantern's glass core. Do NOT use #EDF171 anywhere else in this cold-oven base room.
+> 6. COOKIE CUTTERS BOARD: Flat brick-red (#813338) board, crisp pure white (#FFFFFF) outlines of the 5-point star (left), gingerbread man (middle), and circle (right) hanging on small #B2B2B2 pegs.
+> 7. WINDOW & DOUGH: Flat #2E2C9B blue sky, #75CEC8 cyan snow, #56AC4D green pines in window; flat #FFFFFF dough and flour on table.
+>
+> STRICTLY use ONLY these 16 C64 Colodore colours:
+> #000000, #FFFFFF, #813338, #75CEC8, #8E3C97, #56AC4D, #2E2C9B, #EDF171, #8E5029, #553800, #C46C71, #4A4A4A, #7B7B7B, #A9FF9F, #706DEB, #B2B2B2.
+> Aspect ratio 1:1 matching input layout, uncropped. No gradients, no shading, no dithering, no text, no people.
 
 ---
 
