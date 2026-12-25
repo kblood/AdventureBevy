@@ -18,10 +18,10 @@ item torch "flashlight" {
   on use { juno: "The beam is strong and steady. I can see into the feed room with this." }
 }
 
-item hook "hook lamp" {
+item hook "snake hook" {
   icon "hook"
-  on look { juno: "A hook lamp: a little snake wound round the handle, a lantern at the end. Made for calming a python, they say." }
-  on use { juno: "I wave the lantern. Nothing is bothered by it." }
+  on look { juno: "A snake hook. Ash wood, soft loop at the end, made for calming a python." }
+  on use { juno: "I wave it through the air. Nothing is bothered by it." }
 }
 
 item ladder "stepladder" {

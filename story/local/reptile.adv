@@ -47,15 +47,15 @@ room reptile "Reptile House" flat {
     on use with torch { juno: "She prefers the warm lamp to the bright torch. Her loss." }
   }
 
-  object snake_hook "hook lamp" {
-    area 288,50,24,58  stand 300,153 back  default look
-    on look { juno: "A hook lamp on its peg by the feed room door: a little snake wound round the arm, a lantern in its coils. Long enough, and gentle at the end." }
+  object snake_hook "snake hook" {
+    area 268,54,38,38  stand 287,153 back  default look
+    on look { juno: "A snake hook on its peg on the wall beside the feed room door. Ash wood, a soft loop at the end. Long enough, and gentle enough to calm a python." }
     on take {
       play juno take
       sound pickup
       hide snake_hook
       get hook
-      juno: "One hook lamp, with a snake to keep it company. Tonight it has other work."
+      juno: "One snake hook, for calming a snake. Tonight it has other work."
     }
     on use { juno: "It hangs within reach of my arm. I'll take it." }
   }

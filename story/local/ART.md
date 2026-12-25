@@ -48,13 +48,13 @@ hugs the silver coin instead — same pose, smaller prize.
 **Marigold** is also a picture layer (`assets/rooms/plaza/marigold.png`), high in
 the oak at 258,6,28,26, shown while her state is `high`.
 
-**The hook lamp** (the painted "snake hook" cutout): a little snake wound round
-the arm of a hook, a lantern in its coils, hanging on the wall right of the feed
-room door at 288,50,24,58. A picture layer (`assets/rooms/reptile/snake_hook.png`)
+**The snake hook** (the painted "snake hook" cutout): a pale ash-wood pole with
+a metal hook at the end, hanging from its peg on the wall right of the feed room
+door at 268,54,38,38. A picture layer (`assets/rooms/reptile/snake_hook.png`)
 while the object `snake_hook` is there; gone once Juno takes it.
 
 Item icons (assets/icons/, 16-20 px): `umbrella` (folded black), `coin` (silver
-fifty-pence), `torch` (small orange flashlight), `hook` (the hook lamp),
+fifty-pence), `torch` (small orange flashlight), `hook` (ash-wood snake hook),
 `ladder` (folded stepladder, side view), `seed` (tin with a sunflower on the label).
 
 ---
@@ -71,7 +71,7 @@ away with the object:
 | raccoon with the torch | plaza | `bandit.png` | 72,50 | `bandit` / `perched` |
 | Marigold in the oak | plaza | `marigold.png` | 258,6 | `marigold` / `high` |
 | Duchess on the cabinet | reptile | `duchess.png` | 140,19 | `duchess` / `coiled` |
-| the hook lamp on the wall | reptile | `snake_hook.png` | 288,50 | `snake_hook` |
+| the snake hook on the wall | reptile | `snake_hook.png` | 268,54 | `snake_hook` |
 
 ---
 
@@ -120,8 +120,9 @@ plaza. Along the left wall: the glass python tank with a rubber plant in it, and
 above it the heat lamp in a cone of light. Centre: a tall wooden cabinet; coiled
 along its top edge, Duchess the python (picture layer). Right of centre stands
 Cyrus (214,152) in front of the feed room door. Far right: the feed room door,
-padlocked, paint darker with neglect. On the right-hand wall the hook lamp hangs
-(picture layer). Floor: worn tiles, a folded cloth under the tank.
+padlocked, paint darker with neglect. On the wall right of the feed room door the
+snake hook hangs on its peg (picture layer). Floor: worn tiles, a folded cloth
+under the tank.
 
 Rectangles the script uses (measured on the painting):
 
@@ -132,7 +133,7 @@ Rectangles the script uses (measured on the painting):
 | object `pythontank` (glass tank, rubber plant inside) | 79,106,45,46 | 101,153 back |
 | object `cabinet` (tall cabinet) | 128,43,65,108 | 160,153 back |
 | object `duchess` (python picture layer on the cabinet top; hidden after rescue) | 140,19,44,24 | 160,153 back |
-| object `snake_hook` (the hook lamp picture layer on the east wall; hidden once taken) | 288,50,24,58 | 300,153 back |
+| object `snake_hook` (the snake hook picture layer on the wall right of the feed room door; hidden once taken) | 268,54,38,38 | 287,153 back |
 | object `feedroom` (feed room door, state locked → open) | 207,45,56,105 | 235,153 back |
 
 Cyrus (actor) at 214,152, facing left. The room is drawn with `scale 150:0.9 178:1.05`

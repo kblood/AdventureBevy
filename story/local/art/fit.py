@@ -3,7 +3,7 @@
 - art/cutouts/bandit.png   -> assets/rooms/plaza/bandit.png   (key out the teal background, fit 30x28)
 - art/cutouts/marigold.png -> assets/rooms/plaza/marigold.png (fit 28x26)
 - art/cutouts/duchess.png  -> assets/rooms/reptile/duchess.png (fit 44x24)
-- art/cutouts/snake_hook.png -> assets/rooms/reptile/snake_hook.png (fit 24x58)
+- art/cutouts/snake_hook.png -> assets/rooms/reptile/snake_hook.png (fit 38x38)
 - assets/actors/*/sheet.png: the green strip under the feet becomes transparent.
 
 Box filter, hard alpha kept (no smoothing across edges).
@@ -109,7 +109,7 @@ if __name__ == "__main__":
     cutout_job(os.path.join(CUT, "duchess.png"), os.path.join(ROOMS, "reptile", "duchess.png"),
                44, 24, label="duchess")
     cutout_job(os.path.join(CUT, "snake_hook.png"), os.path.join(ROOMS, "reptile", "snake_hook.png"),
-               24, 58, label="snake_hook")
+               38, 38, label="snake_hook")
     strip_job("juno", [(46, 68, 64)])
     strip_job("cyrus", [(65, 81, 71)])
     strip_job("wendell", [(19, 95, 87), (37, 99, 93)])
