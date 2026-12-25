@@ -20,7 +20,7 @@ expect has hook
 use duchess with hook
 expect duchess_caught and not has hook
 talk cyrus
-choose Thanks for unlocking the feed room
+choose Thanks for unlocking the feed cupboard
 choose Back to the snakes
 
 # --- back to the plaza: umbrella, coin, and one honest raccoon
@@ -35,7 +35,7 @@ use bandit with coin
 expect has torch and bandit_traded and not has coin
 talk wendell
 
-# --- the dark feed room, at last
+# --- the dark feed cupboard, at last
 click reptile_door
 expect juno in reptile
 use feedroom with torch

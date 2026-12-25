@@ -15,7 +15,7 @@ item coin "fifty-pence piece" {
 item torch "flashlight" {
   icon "torch"
   on look { juno: "My torch, bought back from Bandit with a fifty-pence coin. It is bright again." }
-  on use { juno: "The beam is strong and steady. I can see into the feed room with this." }
+  on use { juno: "The beam is strong and steady. I can see into the feed cupboard with this." }
 }
 
 item hook "snake hook" {

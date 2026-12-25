@@ -72,7 +72,7 @@ talk cyrus_first {
   option "What is Duchess doing up there?" once {
     cyrus: "Duchess. A reticulated python, four feet long."
     cyrus: "On Tuesday she climbed to the top of the cabinet. I told her to get down. That was Tuesday."
-    cyrus: "She lives up there now. The snake hook hangs on the peg by the feed room door, if your arm is long enough."
+    cyrus: "She lives up there now. The snake hook hangs on the peg by the feed cupboard, if your arm is long enough."
   }
   option "Have you seen Marigold?" once {
     cyrus: "Marigold? She is the story of the evening. She is in the great oak, by your fountain."
@@ -95,9 +95,9 @@ talk cyrus_first {
 }
 
 talk cyrus_after {
-  option "Thanks for unlocking the feed room." {
+  option "Thanks for unlocking the feed cupboard." {
     cyrus: "You are welcome. Mind the step, and mind the moths."
-    if not has ladder { cyrus: "The ladder is folded against the far wall. You will want a light to find it." }
+    if not has ladder { cyrus: "The ladder is standing in the dark of the cupboard. You will want a light to find it." }
     else { cyrus: "The ladder is in your satchel. Use the height well." }
   }
   option "Marigold. Any word?" once {
