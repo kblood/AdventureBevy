@@ -7,55 +7,57 @@ room aviary "The Great Aviary" flat {
   exit aviary_door "door to the plaza" {
     area 10,42,30,110  stand 26,153 back
     to plaza 300,158 front
-    on look { juno: "The latch, and it was never even touched. Marigold went out like a door with plans." }
-    on take { juno: "I would like to take the latch away, so somebody, somewhere, had to do one thing right." }
-    on use { juno: "It is a latch. It does latching. Someone else's night shift." }
+    on look { juno: "The latch on this door was never touched. That is how Marigold got out, and how I get back." }
+    on take { juno: "I would like to take the latch away, so somebody, somewhere, did one thing right." }
+    on use { juno: "It is a latch. It latches. Someone else's job." }
   }
 
   object window "aviary window" {
     area 48,38,92,66  stand 92,153 back  default look
     on look {
       if state marigold is high {
-        juno: "Through the glass: the plaza, the dry fountain, and a blue shape in the great oak, the size of a folded umbrella."
+        juno: "Through the glass: the plaza, the dry fountain, and a blue shape in the great oak, about the size of a folded umbrella."
       } else {
-        juno: "The plaza, quiet now. The great oak keeps its own counsel, and so does my shoulder, which is lighter by one macaw."
+        juno: "The plaza, quiet now. The great oak keeps its own counsel, and so does my shoulder."
       }
     }
-    on use { juno: "It does not open. At this height, and with this view, that is a kindness." }
-    on take { juno: "Nine panes, putty and all. The birds enjoy it. I shan't spoil their window." }
+    on use { juno: "It does not open. At this height, with this view, that is a kindness." }
+    on take { juno: "Nine panes, putty and all. The birds enjoy it. I won't spoil their window." }
     on use with seed { juno: "I tap the glass once. The plaza stays as it is, and the oak stays as it is." }
   }
 
   object perch "empty perch" {
     area 156,58,64,74  stand 186,153 back  default look
-    on look { juno: "Marigold's perch, empty. The swing still moves a little, though the air in here is still as a held breath." }
-    on use { juno: "I give the swing one push. It goes: good, familiar, and nobody home to enjoy it." }
-    on take { juno: "It is bolted, padded, and beloved. I admiringly leave it standing." }
-    on talk { juno: "Perch-less, swing-less, seed-less. It has had one bad week." }
+    on look {
+      if heard_seed { juno: "Marigold's perch, empty. The swing is still moving a little. No bird will sit here without seed." }
+      else { juno: "Marigold's perch, empty. The swing is still moving a little." }
+    }
+    on use { juno: "I give the swing one push. There is no one home to enjoy it." }
+    on take { juno: "It is bolted down and padded. I leave it standing." }
+    on talk { juno: "No bird, no seed tin in reach. It has been a bad week for this perch." }
   }
 
   object mirror "mirror and toys" {
     area 232,76,44,56  stand 252,153 back  default look
-    on look { juno: "A mirror, a bell on a string, and a rope perche. Marigold's television, and she is the only channel." }
-    on use { juno: "I ring the bell. It says 'ding' in the opinion of a bored parrot." }
+    on look { juno: "A mirror, a bell on a string, and a rope toy. Marigold's toys, and she is the only viewer." }
+    on use { juno: "I ring the bell. It says 'ding'. No one comes." }
     on take { juno: "The mirror would look fierce above Duchess's cabinet. Cyrus and I shall not speak of this." }
-    on use with seed { juno: "The mirror has never once been worth a seed. Marigold has." }
+    on use with seed { juno: "The mirror is not worth a seed. Marigold is." }
   }
 
   object seedshelf "seed shelf" {
     area 254,14,56,44  stand 280,153 back  default look
     on look {
-      if has seed { juno: "The top shelf, down to a dust outline where the tin stood. The tin is in my satchel, doing its job." }
-      else if heard_seed { juno: "A seed tin on the top shelf: 'Feldspar Fine - Sunflower, for the clever ones.' Sunflower seed: the one sentence Marigold understands. Cyrus said so, and Cyrus is never wrong about birds." }
-      else { juno: "A seed tin on the top shelf: 'Feldspar Fine - Sunflower, for the clever ones.' Out of reach of my arms and my politeness." }
+      if has seed { juno: "The top shelf, down to a dust outline where the tin stood. The tin is in my satchel." }
+      else { juno: "A seed tin on the top shelf: 'Feldspar Fine - Sunflower, for the clever ones.' It is far out of reach. I need a ladder." }
     }
     on take {
       if has seed { juno: "I have the tin. The shelf can keep the dust." }
       else if has ladder { call fetch_seed }
-      else { juno: "Out of reach. I would need to stand on something that respects height." }
+      else { juno: "The tin is out of reach. I need to stand on something, like a stepladder." }
     }
     on use with ladder {
-      if has seed { juno: "The ladder has done its climb. The shelf has done its falling. Everybody goes home." }
+      if has seed { juno: "The ladder has done its climb. Everybody goes home." }
       else { call fetch_seed }
     }
   }
@@ -65,13 +67,13 @@ room aviary "The Great Aviary" flat {
 
 script fetch_seed {
   if has seed {
-    juno: "The tin is in my satchel already. Greedy, even by warden standards."
+    juno: "The tin is already in my satchel."
     return
   }
   cutscene {
     play juno low
     sound pickup
     get seed
-    juno: "Sunflower seed, for the clever ones. I would like to file that with her, in person."
+    juno: "Sunflower seed, for the clever ones. Time to take it home to her."
   }
 }

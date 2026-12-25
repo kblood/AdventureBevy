@@ -6,8 +6,8 @@ room plaza "Zoo Plaza" flat {
   exit reptile_door "reptile house door" {
     area 10,42,30,110  stand 26,153 back
     to reptile 282,158 front
-    on look { juno: "Cyrus is in there with the snakes. The snakes are in there with Cyrus." }
-    on take { juno: "I'd like to see the morning papers: 'Door goes missing from zoo.'" }
+    on look { juno: "The reptile house. Cyrus is in there with the snakes." }
+    on take { juno: "I would like to see the morning papers: 'Door goes missing from zoo.'" }
   }
 
   exit aviary_gate "aviary gate" {
@@ -17,23 +17,24 @@ room plaza "Zoo Plaza" flat {
       if state marigold is close { call go_home }
       else { put juno in aviary at 40,160 front }
     }
-    on look { juno: "The aviary gate, standing open. It was never latched. Marigold went out like a door with plans." }
-    on take { juno: "Hinges older than me. I'll leave the gate to its vocation." }
+    on look { juno: "The aviary gate stands wide open. Nobody latched it. Marigold walked right out." }
+    on take { juno: "The hinges are older than me. I'll leave the gate alone." }
   }
 
   object noticeboard "noticeboard" {
     area 50,48,42,44  stand 70,153 back  default look
     on look { juno: "'Fernwood Zoo. Founded 1962. Please do not feed the staff.'"
-      juno: "'In case of escape: hyacinth macaws return for sunflower seed. Do not chase. They are faster, and right.'" }
-    on take { juno: "The whole board? It would look so lonely on the wall." }
-    on talk { juno: "It has listened to more zoo gossip than I have, and says nothing." }
+      juno: "'In case of escape: hyacinth macaws come back for sunflower seed. Do not chase them. They are faster than you.'"
+    }
+    on take { juno: "The whole board? It would look lonely on my wall." }
+    on talk { juno: "It has heard more zoo gossip than I have, and it says nothing." }
   }
 
   object gatestand "umbrella stand" {
     area 100,102,20,50  stand 110,153 back  state full  default look
     on look {
-      if state gatestand is full { juno: "A stand of sad, dry umbrellas. Every one of them the wrong colour for tonight." }
-      else { juno: "An empty stand. The one umbrella it had is doing my washing for me." }
+      if state gatestand is full { juno: "A stand of sad, dry umbrellas. I can reach the one on top." }
+      else { juno: "The empty stand. I have its one umbrella with me." }
     }
     on take {
       if state gatestand is full {
@@ -41,26 +42,26 @@ room plaza "Zoo Plaza" flat {
         state gatestand to empty
         sound pickup
         get umbrella
-        juno: "One umbrella. For a dry night. Fate was showing off."
-      } else { juno: "I've taken the only one. The stand can keep the change." }
+        juno: "One umbrella from the stand. Just right for reaching into the fountain."
+      } else { juno: "The stand is empty. I already have its umbrella." }
     }
-    on use with coin { juno: "An umbrella machine? I'd like to see it buy the zoo." }
+    on use with coin { juno: "An umbrella that takes coins? I would like to see it buy the zoo." }
   }
 
   object fountain "dry fountain" {
     area 128,84,72,66  stand 160,156 back  default look
-    on look { juno: "Drained for cleaning, see the sign. At the bottom, among the gone leaves: something bright." }
-    on use { juno: "I lean over the edge. My arm is good, but the coins have had sixty years to settle." }
+    on look { juno: "'DRAINED FOR CLEANING', says the sign. Something bright lies among the dead leaves at the bottom." }
+    on use { juno: "I lean over the edge. It is too deep for my arm. I need something long, like an umbrella." }
     on take { juno: "I could take the fountain. It might even fit in the aviary, if I turned it sideways." }
     on use with umbrella {
-      if bandit_traded { juno: "The bright thing is in my pocket now. The umbrella has done its duty and more." }
+      if bandit_traded { juno: "I already have the coin. The umbrella has done its duty." }
       else {
         cutscene {
           play juno low
           sound splash
           wait 0.3
           get coin
-          juno: "A fifty-pence piece, fished out of sixty years of leaves. Somebody's wish is about to come true."
+          juno: "A fifty-pence coin, fished out of the leaves. A shiny thing. Perfect for trading."
         }
       }
     }
@@ -69,39 +70,39 @@ room plaza "Zoo Plaza" flat {
   object bandit "raccoon on the noticeboard" {
     area 56,32,30,22  stand 70,153 back  look "bandit" state perched  default look
     on look {
-      if bandit_traded { juno: "Bandit the raccoon, weighing my coin in both paws, entirely satisfied with the deal." }
-      else { juno: "Bandit the raccoon, up the noticeboard with his stolen torch, checking it over like a pawnbroker." }
+      if bandit_traded { juno: "Bandit the raccoon sits on the noticeboard, weighing my coin in both paws. He is satisfied." }
+      else { juno: "Bandit the raccoon sits on the noticeboard, hugging my stolen torch. He checks it over like a pawnbroker." }
     }
     on use {
       sound raccoon
-      juno: "I hold out a hand. Bandit shows me his teeth, which is raccoon for 'next time'."
+      juno: "I hold out a hand. Bandit shows me his teeth. That means no."
     }
-    on take { juno: "I take hold of Bandit. Bandit takes hold of the noticeboard. We leave it at that." }
+    on take { juno: "I grab for Bandit. Bandit grabs the noticeboard. We leave it at that." }
     on talk {
       sound raccoon
-      juno: "I offer him a deal. He laughs, which is a terrible thing to hear from a raccoon."
+      juno: "I offer Bandit a deal. He laughs. That is a terrible thing to hear from a raccoon."
     }
     on use with coin {
-      if bandit_traded { juno: "He has the coin. I had the torch. The deal was struck and both sides are smug." }
+      if bandit_traded { juno: "He has my coin, and I had his torch. The deal is done." }
       else {
         cutscene {
           set bandit_traded to yes
           sound raccoon
           lose coin
           get torch
-          juno: "He drops the torch the moment the coin hits his paws. Raccoons are honest traders. Mostly."
+          juno: "Bandit drops the torch the moment the coin lands in his paws. Raccoons are honest traders. Mostly."
         }
       }
     }
-    on use with umbrella { juno: "He would steal it, wear it once, and tear it out of spite." }
-    on use with seed { juno: "Tempting. He'd take it, and then demand a second handful for the insult." }
+    on use with umbrella { juno: "He would steal the umbrella, use it once, and tear it out of spite." }
+    on use with seed { juno: "He would take the seed, then ask for a second handful for the insult." }
   }
 
   object oak "the great oak" {
     area 244,4,52,140  stand 270,153 back  default look
-    on look { juno: "The great oak by the fountain. Older than the zoo, and it has never once been asked to close." }
-    on take { juno: "It is rooted. So is the job, tonight." }
-    on use with ladder { juno: "Leaning a ladder at an oak is how ladders end up in oaks." }
+    on look { juno: "The great oak by the fountain. Older than the zoo, and much higher than Marigold is tall." }
+    on take { juno: "It is rooted in the ground. So is my shift, tonight." }
+    on use with ladder { juno: "Climbing the oak after her would take all night. She comes down for seed, not for footsteps." }
   }
 
   object marigold "Marigold" {
@@ -109,16 +110,16 @@ room plaza "Zoo Plaza" flat {
     on look {
       if state marigold is high {
         set heard_seed to yes
-        juno: "Marigold, high in the oak, calling for home in the voice of a very small opera singer."
-        juno: "She will not come down for shouting. She will not come down for me. She comes down for sunflower seed."
+        juno: "Marigold, high up in the oak, calling for home. She sounds angry."
+        juno: "I will not shout at her, and I cannot climb that high. Cyrus told me: she comes down for sunflower seed."
       } else {
-        juno: "Marigold, on my shoulder, weighing my resolve with both paws. She is heavier than she looks, and surer."
+        juno: "Marigold is on my shoulder, gripping with both feet. She is heavier than she looks."
       }
     }
-    on take { juno: "I can't take a wild-in-mood macaw. I can only be what she wants me to be." }
+    on take { juno: "I can't pick up a wild macaw. I can only be what she wants me to be." }
     on use with ladder {
       if state marigold is high {
-        juno: "Up the oak after her would take all night, and end with me in the leaves. She comes down for seed, not for footsteps."
+        juno: "Up the oak after her would take all night. She comes down for seed, not for footsteps."
       } else { juno: "She is on my shoulder. The ladder has carried me enough." }
     }
     on use with seed { call marigold_down }
@@ -126,9 +127,9 @@ room plaza "Zoo Plaza" flat {
 
   object guarddesk "guard desk" {
     area 208,104,52,48  stand 226,153 back  default look
-    on look { juno: "Wendell's desk. A radio dead since dusk, and a logbook open at 'Nothing to report.' He meant it." }
-    on take { juno: "It has wheels, and one of them has a mind of its own. Not tonight." }
-    on talk { juno: "I lean close. Sixty years of snoring could not have been rehearsed, only lived." }
+    on look { juno: "Wendell's desk. The radio has been dead since dusk, and the logbook is open at 'Nothing to report.'" }
+    on take { juno: "One of its wheels has a mind of its own. Not tonight." }
+    on talk { juno: "I lean close. Sixty years of snoring. Nobody could rehearse that." }
     on use with seed { juno: "The logbook has had enough excitement for one night." }
   }
 
@@ -137,7 +138,7 @@ room plaza "Zoo Plaza" flat {
 
 script marigold_down {
   if state marigold is not high {
-    juno: "She is already on my shoulder. I am already carrying her, and most of my dignity."
+    juno: "She is already on my shoulder. I am carrying her, and most of my dignity."
     return
   }
   cutscene {
@@ -149,8 +150,8 @@ script marigold_down {
     lose seed
     state marigold to close
     wait 0.4
-    juno: "One handful of seed, and Marigold decides that the oak has been overpriced."
-    juno: "She lands on my shoulder like a verdict. Right. Home, then."
+    juno: "One handful of seed, and Marigold decides the oak has been overpriced."
+    juno: "She lands on my shoulder. Right. Home, then."
   }
 }
 
@@ -165,10 +166,10 @@ script go_home {
     face juno back
     sound macaw
     wait 0.5
-    juno: "There you are. The clever one, home."
+    juno: "There you are. The clever one. Home."
     wendell: "Fnnnh. Was that... an earthquake? Or the snack machine?"
-    juno: "Neither, Wendell. Just the last tenant, checking in."
-    wendell: "...Mm. Five. Six. Keys. All present." 
+    juno: "Neither, Wendell. Just our last tenant, checking in."
+    wendell: "...Mm. Five. Six. Keys. All present."
     juno: "All present. That's the whole job, isn't it."
     music morning
     wait 1

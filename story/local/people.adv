@@ -3,112 +3,113 @@ actor juno "Juno Hale" {
   look "juno"  color "8fd08a"  speed 60  default look
   on look {
     turns {
-      { juno: "Juno Hale, night warden. High-vis by day, torch by night, and currently the only staff on the payroll who is awake." }
-      { juno: "Juno Hale. One satchel, one umbrella, one raccoon's worth of grudges." }
+      { juno: "Juno Hale, night warden. The only member of staff still awake." }
+      { juno: "Juno Hale. One satchel, one umbrella, and a raccoon to buy my torch back." }
     }
   }
-  on use { juno: "I am in working order. There is grit in my left boot, which is my own idea." }
-  on talk { juno: "I know what I would say to myself, and I would only argue." }
-  on take { juno: "I have been carrying myself since six this morning. Let us both sit." }
-  on use with seed { juno: "If I eat this seed, the evening ends very quietly, and very hungry." }
-  on use with coin { juno: "My wish, if I ever made one, is for a quiet shift. It keeps landing on edges." }
+  on use { juno: "I am working fine. There is grit in my left boot, and that stays." }
+  on talk { juno: "If I told myself what I am thinking, we would only argue." }
+  on take { juno: "I have been on my feet since six this morning. I will not take myself home." }
+  on use with seed { juno: "If I eat that seed, the evening ends quietly, and hungry." }
+  on use with coin { juno: "My wish would be a quiet shift. It lands on its edge, like the coin." }
 }
 
 actor cyrus "Cyrus Pike" {
   look "cyrus"  color "e0b878"  speed 45  default talk
   on look {
-    if duchess_caught { juno: "Cyrus Pike, keeper of scales. Twenty-two years, and tonight his ceiling is empty. He looks ten years lighter." }
-    else { juno: "Cyrus Pike, keeper of scales. Cardigan, torch on a strap, and a snake he has stopped pretending to see." }
+    if duchess_caught { juno: "Cyrus Pike, keeper of scales. His python is safe, and he looks ten years lighter." }
+    else { juno: "Cyrus Pike, keeper of scales. Cardigan, torch on a strap, and a snake on the ceiling he is trying not to see." }
   }
-  on use { juno: "He would file a complaint about that, politely, in writing." }
-  on take { juno: "He is part of the reptile house. The estate would have questions." }
+  on use { juno: "He would file a polite complaint about that." }
+  on take { juno: "He works here. I cannot take him home." }
   on talk {
     call cyrus_greet
     if duchess_caught { talk cyrus_after }
     else { talk cyrus_first }
   }
-  on use with seed { cyrus: "Snacks? I have been eating sandwiches since 1962. Duchess has eaten better than me for years." }
-  on use with torch { cyrus: "Mind if I borrow it? No? Good. It is your night, warden." }
-  on use with coin { cyrus: "If you pay me, I shall want a receipt, and then I shall have to tell someone. I am too old for that." }
+  on use with seed { cyrus: "Snacks? I have brought sandwiches of my own. Duchess eats better than I do." }
+  on use with torch { cyrus: "Lend me your torch? ...No? Good. It is your night, warden." }
+  on use with coin { cyrus: "Pay me and I have to write a receipt, then tell someone. I am too old for that." }
 }
 
 actor wendell "Wendell Cross" {
   look "wendell"  color "a9b4e8"  speed 45  default look
   on look {
     turns {
-      { juno: "Wendell Cross, night security. Asleep at his desk with the care of a man who has nothing to guard but his nap." }
-      { juno: "Wendell, out cold. The keyring on his belt keeps time with his snoring. It is the only thing on this plaza that does." }
+      { juno: "Wendell Cross, night security. Fast asleep at his desk, chin on his chest." }
+      { juno: "Wendell is out cold. His keyring jingles when he snores. He does not wake." }
     }
   }
-  on use { juno: "He would not wake for a fire, a raise, or the zoo closing. Tonight he has the rare distinction of being skipped." }
+  on use { juno: "He would not wake for a fire, a raise, or the zoo closing." }
   on talk {
     turns {
-      { wendell: "Five... six... keys... all... accounted for..." }
-      { wendell: "Mm. ...No thieves. ...No macaws. ...Go on then." }
-      { wendell: "Zzzt. ...The reptiles are fine. They never lock anything..." }
+      { wendell: "Five... six... all the keys... accounted for..." }
+      { wendell: "Mm. ...No thieves. ...No escaped birds. ...Go on then." }
+      { wendell: "Zzzt. ...Nothing has escaped. Nothing is locked tonight. ...Zzz." }
     }
   }
-  on take { juno: "He weighs like a furniture shop, and he is exactly where he has always been. I'll take the hint and leave him." }
+  on take { juno: "He weighs as much as a wardrobe, and he is asleep. I will leave him to it." }
   on use with seed {
     sound snore
     wendell: "...Sandwich...? Five... six... sandwich..."
-    juno: "He has chosen his last meal and his head is in it."
+    juno: "Even asleep, he thinks about food."
   }
-  on use with coin { juno: "If I put a coin on his desk he would count it, find it missing, and blame the raccoon. In his sleep." }
+  on use with coin { juno: "A coin on his desk? He would count it in his sleep and blame the raccoon." }
 }
 
 script cyrus_greet {
   if met_cyrus { return }
   cutscene {
     set met_cyrus to yes
-    cyrus: "The reptile house at midnight. Bring a torch, or optimism."
-    juno: "I've brought neither, but the optimism is louder."
-    cyrus: "Cyrus Pike. Twenty-two years of scales. You're the new night warden."
-    juno: "Juno Hale. And if you'll pardon me saying so, you have a snake on your ceiling."
+    cyrus: "The reptile house at midnight. You'll want a torch."
+    juno: "I don't have one. Somebody stole it."
+    cyrus: "Cyrus Pike. Twenty-two years with the scales. You must be the new night warden."
+    juno: "Juno Hale. And you have a four-foot python on top of your cabinet."
   }
 }
 
 talk cyrus_first {
   option "What is Duchess doing up there?" once {
-    cyrus: "Duchess. Reticulated python. Four feet, no manners."
-    cyrus: "Tuesday she moved to the top of the cabinet. I said one night. That was Tuesday."
-    cyrus: "She lives there now. Pays no rent, raises no voice, and the hook is on the peg beside her if you've the arm for it."
+    cyrus: "Duchess. A reticulated python, four feet long."
+    cyrus: "On Tuesday she climbed to the top of the cabinet. I told her to get down. That was Tuesday."
+    cyrus: "She lives up there now. The snake hook hangs on the peg beside the cabinet, if your arm is long enough."
   }
   option "Have you seen Marigold?" once {
-    cyrus: "Marigold. Aye, she's the evening's whole headline. Up the great oak by your fountain, I'd say."
-    cyrus: "Listen: she will not come down for shouting, and she will not come down for strangers. Seed. Sunflower seed. She takes nothing else, and she knows it."
+    cyrus: "Marigold? She is the story of the evening. She is in the great oak, by your fountain."
+    cyrus: "Listen. She will not come down for shouting, and she will not come down for strangers."
+    cyrus: "She comes down for seed. Sunflower seed. She takes nothing else, and she knows it."
     set heard_seed to yes
   }
   option "Bandit has my torch." if not bandit_traded once {
-    cyrus: "Bandit? Then you're in for a trade, not a fight. He's honest about shiny things. Give him shiny, take back torch."
-    cyrus: "That's how you buy a car in this zoo, for what it's worth."
+    cyrus: "Bandit the raccoon has it? Then don't fight him. Trade him something shiny, and he gives it back."
+    cyrus: "That is how you buy anything in this zoo, for what it is worth."
   }
-  option "Wendell has heard nothing all night, I suppose?" once {
-    cyrus: "Wendell hears one thing all night, and it is himself. He has been sounding the alarm for forty years and never once raised it."
-    juno: "He counts the keys in his sleep."
-    cyrus: "Five, six, and a bolt. He'll have them all accounted for by dawn. That's my warden."
+  option "Has Wendell seen anything?" once {
+    cyrus: "Wendell has seen one thing all night, and it is himself. He counts keys in his sleep."
+    cyrus: "Five, six, and all accounted for. He never wakes, though. Not for a thief, not for a macaw."
   }
   option "I'll leave you to it." silent {
-    cyrus: "Mind the tank lid on the way out. It bites. Metaphorically. Mostly."
+    cyrus: "Mind the python tank on your way out. It is empty, but it has a lid."
     end talk
   }
 }
 
 talk cyrus_after {
-  option "Tell me about the feed room." {
-    cyrus: "I've unlocked it for you. Ladder's in there, folded against the wall, if you need height."
-    cyrus: "It's dark as a snake's opinion in there. Take a light, or take your time."
+  option "Thanks for unlocking the feed room." {
+    cyrus: "You are welcome. Mind the step, and mind the moths."
+    if not has ladder { cyrus: "The ladder is folded against the far wall. You will want a light to find it." }
+    else { cyrus: "The ladder is in your satchel. Use the height well." }
   }
   option "Marigold. Any word?" once {
-    cyrus: "Up the great oak, same as an hour ago. And the same answer as always: seed, child. Sunflower seed."
-    cyrus: "She's the clever one of the family. Never forget which one that makes her."
+    cyrus: "Still up the great oak, same as an hour ago."
+    cyrus: "And the same answer as always: sunflower seed. She is the clever one of the family. Never let her forget it."
     set heard_seed to yes
   }
   option "How is Duchess enjoying the ceiling?" once {
-    cyrus: "Glorious. She has her dot, her view, and no one to mop. I'll miss her, and I'll sleep tonight. Both are true."
+    cyrus: "Glorious. She has her spot, her view, and nobody to tidy up. I will miss her, and I will sleep tonight. Both are true."
   }
   option "Back to the snakes." silent {
-    cyrus: "They're not going anywhere. Unlike some headline birds."
+    cyrus: "They are not going anywhere. Unlike some headline birds."
     end talk
   }
 }

@@ -1,37 +1,37 @@
 # What fits in a warden's satchel
 item umbrella "zoo umbrella" {
   icon "umbrella"
-  on look { juno: "A zoo umbrella, black, faithful, rarely used. Tonight it is a fishing rod with ambitions." }
-  on use { juno: "I open it once, indoors, to make a point. The point was: it works." }
+  on look { juno: "The zoo's black umbrella. Good for rain, and tonight for reaching into the fountain." }
+  on use { juno: "I open it once, indoors. It works. Nobody asked it to." }
 }
 
 item coin "fifty-pence piece" {
   icon "coin"
-  on look { juno: "A fifty-pence piece, fished from sixty years of leaves. It was somebody's wish. Now it is a bribe." }
-  on use { juno: "I flip it. Heads, I wake Wendell. Tails, I don't. It lands on the edge, which is very like tonight." }
-  on use with seed { juno: "One wish, one handful. Bandit would want both, and he would be right." }
+  on look { juno: "A fifty-pence coin from the bottom of the fountain. Sixty years old, at least." }
+  on use { juno: "Heads, I wake Wendell. Tails, I don't. It always lands on its edge, like everything tonight." }
+  on use with seed { juno: "A coin and a tin of seed. Bandit might take both, if he liked me." }
 }
 
 item torch "flashlight" {
   icon "torch"
-  on look { juno: "My torch, reclaimed from a raccoon. Bandit rates it four paws out of five; one off for the interest." }
-  on use { juno: "I check the beam. Strong and steady. The night, briefly, is on my side." }
+  on look { juno: "My torch, bought back from Bandit with a fifty-pence coin. It is bright again." }
+  on use { juno: "The beam is strong and steady. I can see into the feed room with this." }
 }
 
 item hook "snake hook" {
   icon "hook"
-  on look { juno: "A snake hook: ash wood, a soft loop at the end. Made for calming. Tonight, calming is a rumour." }
-  on use { juno: "I wave it gently at the air. The air, which has had worse, waves back." }
+  on look { juno: "A snake hook. Ash wood, soft loop at the end, made for calming a python." }
+  on use { juno: "I wave it through the air. Nothing is bothered by it." }
 }
 
 item ladder "stepladder" {
   icon "ladder"
-  on look { juno: "A stepladder, folded. Heavy enough to be honest, tall enough to matter. The feed room's best employee." }
-  on use { juno: "I open it, check the step, and it says nothing, which is how you know it is good." }
+  on look { juno: "The zoo's stepladder, folded up. Heavy, but tall enough to reach high shelves." }
+  on use { juno: "I open it and check the steps. Solid. Good enough to climb." }
 }
 
 item seed "tin of sunflower seed" {
   icon "seed"
-  on look { juno: "'Feldspar Fine - Sunflower, for the clever ones.' The one sentence Marigold understands, in any language." }
-  on use { juno: "I shake the tin once. Somewhere out by the fountain, a macaw hears it as applause." }
+  on look { juno: "'Feldspar Fine - Sunflower, for the clever ones.' Sunflower seed: the only thing that brings Marigold down." }
+  on use { juno: "I shake the tin once. Somewhere out in the plaza, Marigold pricks up her ears." }
 }

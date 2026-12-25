@@ -20,7 +20,7 @@ expect has hook
 use duchess with hook
 expect duchess_caught and not has hook
 talk cyrus
-choose Tell me about the feed room
+choose Thanks for unlocking the feed room
 choose Back to the snakes
 
 # --- back to the plaza: umbrella, coin, and one honest raccoon
