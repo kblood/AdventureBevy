@@ -13,8 +13,8 @@ import art
 
 HERE = pathlib.Path(__file__).resolve().parent
 BANK = 0x4000
-SPRITES, PLAIN, FAR, FIRST_CODE = 2, 3, 4, 5
-SCREEN_AT, COLOUR_AT = 0xAD00, 0xB2A0
+SPRITES, FIRST = 2, 3
+PARTS = 7
 CAMERAS = art.COLS - 39
 
 
@@ -28,16 +28,112 @@ def modal(pictures):
     return out
 
 
-def program(old, new, buffer):
-    """6502 code that makes `new` of `old`: lda #, then sta for each place with this value."""
-    base = 0xA000 if buffer else 0xE000
+def program(old, new, base, cell=8):
+    """6502 code that makes `new` of `old`: lda #, then sta for each place with this value. `cell` bytes lie behind each other."""
+    old, new = old.reshape(art.ROWS, 40, cell), new.reshape(art.ROWS, 40, cell)
     out = b""
     where = old != new
     for value in np.unique(new[where]):
         out += bytes([0xA9, value])
         for r, c, i in np.argwhere(where & (new == value)):
-            out += bytes([0x8D]) + int(base + r * 320 + c * 8 + i).to_bytes(2, "little")
+            out += bytes([0x8D]) + int(base + (r * 40 + c) * cell + i).to_bytes(2, "little")
     return out + b"\x60"
+
+
+def copies(cells, source, stride, base):
+    """6502 code in at most PARTS parts that copies these cells of 8 bytes: runs of them, cut into pieces of 16, 8, 4, 2 and 1 cells; pieces
+    of the same size share a loop."""
+    pieces = {16: [], 8: [], 4: [], 2: [], 1: []}
+    for r in range(art.ROWS):
+        c = 0
+        while c < 40:
+            if not cells[r, c]:
+                c += 1
+                continue
+            size = next(n for n in pieces if c + n <= 40 and cells[r, c : c + n].all())
+            pieces[size].append((source + r * stride + c * 8, base + r * 320 + c * 8))
+            c += size
+    loops = []
+    for size, some in pieces.items():
+        most = {16: 3, 8: 6, 4: 12}.get(size, 20)
+        for i in range(0, len(some), most):
+            body = b"".join(b"\xbd" + a.to_bytes(2, "little") + b"\x9d" + b.to_bytes(2, "little") for a, b in some[i : i + most])
+            loops.append((size * 8 * (9 * len(body) // 6 + 5), bytes([0xA2, size * 8 - 1]) + body + bytes([0xCA, 0x10, 253 - len(body)])))
+    whole, done, parts = sum(n for n, _ in loops), 0, [b""] * PARTS
+    for n, code in loops:
+        parts[min(PARTS - 1, int((done + n / 2) * PARTS / whole))] += code
+        done += n
+    return [p + b"\x60" for p in parts if p]
+
+
+def run(code, memory, rom):
+    """Does what these programs do, as a check; how many steps of the processor it takes, without what the chip steals."""
+    at = steps = a = 0
+    while True:
+        op, where = code[at], int.from_bytes(code[at + 1 : at + 3], "little")
+        if op == 0x60:
+            assert at == len(code) - 1
+            return steps + 6
+        if op == 0xA9:
+            a, at, steps = code[at + 1], at + 2, steps + 2
+        elif op == 0x8D:
+            memory[where] = a
+            at, steps = at + 3, steps + 4
+        else:
+            assert op == 0xA2
+            n, at, pairs = code[at + 1] + 1, at + 2, 0
+            while code[at] == 0xBD:
+                a, b = (int.from_bytes(code[at + i : at + i + 2], "little") for i in (1, 4))
+                assert code[at + 3] == 0x9D and a + n <= 0xC000
+                memory[b : b + n] = rom[a : a + n]
+                steps += 9 * n + max(0, (a & 255) + n - 256)
+                at, pairs = at + 6, pairs + 1
+            assert code[at : at + 2] == b"\xca\x10" and at + 3 + code[at + 2] - 256 == at - 6 * pairs
+            at, steps = at + 3, steps + 5 * n + 1
+
+
+def slabs(dots, states, first):
+    """Banks with the dots of some columns each, and the programs that bring one of these columns into its bitmap. dots: 18 x 80 x 8;
+    states[c]: all that the bitmap may hold when column c was in it. The last results: steps for each column, and bytes of programs."""
+    for per in range(16, 0, -1):
+        stride, banks, at = (39 + per) * 8, [], {"bank": [], "dots": [], "lists": []}
+        steps, size = [], 0
+        for begin in range(0, CAMERAS, per):
+            part = np.zeros((art.ROWS, 39 + per, 8), np.uint8)
+            some = dots[:, begin : begin + 39 + per]
+            part[:, : some.shape[1]] = some
+            mine = range(begin, min(begin + per, CAMERAS))
+            lists, code = b"", b""
+            code_at = 0x8000 + part.size + 32 * len(mine)
+            for c in mine:
+                new, base = dots[:, c : c + 40], 0xA000 if c & 1 else 0xE000
+                at["bank"].append(first + len(banks))
+                at["dots"].append(0x8000 + (c - begin) * 8)
+                at["lists"].append(0x8000 + part.size + 32 * (c - begin))
+                for old in (c - 2, c + 2):
+                    # Whatever it holds, a mixture of both columns too: afterwards it is column c.
+                    may = [new, *states[c], *(states[old] if 0 <= old < CAMERAS else [])]
+                    parts = copies(np.any([(m != new).any(-1) for m in may], axis=0), at["dots"][-1], stride, base)
+                    for p in parts:
+                        lists += (code_at + len(code) & 0xFFFF).to_bytes(2, "little")
+                        code += p
+                    lists += bytes(16 - 2 * len(parts))
+                    memory = np.zeros(0x10000, np.uint8)
+                    rom = np.concatenate([memory[:0x8000], part.flatten(), memory[:BANK]])
+                    mixture = np.random.default_rng(c).integers(0, len(may), new.shape)
+                    memory[base : base + new.size] = np.choose(mixture, may).flatten()
+                    if 0 <= old < CAMERAS:
+                        steps.append([run(p, memory, rom) for p in parts])
+                    else:
+                        [run(p, memory, rom) for p in parts]
+                    assert (memory[base : base + new.size] == new.flatten()).all()
+            size += len(lists) + len(code)
+            banks.append(part.tobytes() + lists + code)
+            if len(banks[-1]) > BANK:
+                break
+        else:
+            return banks, stride, at, steps, size
+    raise AssertionError("one column does not fit into a bank")
 
 
 def crt(banks):
@@ -62,21 +158,32 @@ def main(mos, out, look):
     two, third = room.colours()
     pictures = [room.bytes(n) for n in range(2 * CAMERAS)]
     middle = modal(pictures)
-    whole = lambda dots: dots.tobytes().ljust(SCREEN_AT - 0x8000, b"\xff") + two.tobytes() + third.tobytes()
 
-    # The far layer: for each column of the camera four programs.
-    codes, tail, at, bank_of, sizes = [], b"", [], [], []
+    # Two pictures of the room: without the far layer's movement, and one over which the far layer is written.
+    see = lambda p, c: p[:, c : c + 40]
+    plain, stride, plain_at, plain_steps, plain_size = slabs(pictures[0], [[see(pictures[0], c)] for c in range(CAMERAS)], FIRST)
+    every = [[see(middle, c), see(pictures[2 * c], c), see(pictures[2 * c + 1], c)] for c in range(CAMERAS)]
+    bare, far_stride, far_at, far_steps, far_size = slabs(middle, every, FIRST + len(plain))
+    assert stride == far_stride
+
+    # For each column eight programs: see scroll.s.
+    first = FIRST + len(plain) + len(bare)
+    codes, tail, at, bank_of, sizes = [], b"", [], [], np.zeros((CAMERAS, 8), int)
     for c in range(CAMERAS):
-        see = lambda p: p[:, c : c + 40]
-        a, b = see(pictures[2 * c]), see(pictures[2 * c + 1])
-        for old, new in ((see(middle), a), (see(middle), b), (a, b), (b, a)):
-            code = program(old, new, c & 1)
+        a, b, m = every[c][1], every[c][2], every[c][0]
+        dots_at, screen = (0xA000, 0x8C00) if c & 1 else (0xE000, 0xCC00)
+        near = lambda p, d: see(p, c + d if 0 <= c + d < CAMERAS else c)
+        for i, code in enumerate((
+            program(m, a, dots_at), program(m, b, dots_at), program(a, b, dots_at), program(b, a, dots_at),
+            program(near(two, -2), see(two, c), screen, 1), program(near(two, 2), see(two, c), screen, 1),
+            program(near(third, -1), see(third, c), 0xD800, 1), program(near(third, 1), see(third, c), 0xD800, 1),
+        )):  # fmt: skip
             if len(tail) + len(code) > BANK:
                 codes.append(tail)
                 tail = b""
             at.append(0x8000 + len(tail))
-            bank_of.append(FIRST_CODE + len(codes))
-            sizes.append(len(code))
+            bank_of.append(first + len(codes))
+            sizes[c, i] = len(code)
             tail += code
     codes.append(tail)
 
@@ -104,17 +211,24 @@ def main(mos, out, look):
             b[(r + k) * 3 + 1] |= rim & 255
     pointer_at = 0x8000 + len(home)
     home += bytes(a + b)
+    colours_at = 0x8000 + len(home)
+    home += two.tobytes() + third.tobytes()
 
     # The numbers end at column 28 of rows 3 to 6 of the panel, thus in rows 21 to 24 of the screen.
     inc = {
-        "ROOM_PLAIN": PLAIN, "ROOM_FAR": FAR, "SPRITES_IN": SPRITES, "SCREEN_AT": SCREEN_AT, "COLOUR_AT": COLOUR_AT, "COLUMNS": art.COLS,
+        "SPRITES_IN": SPRITES, "SCREEN_AT": colours_at, "COLOUR_AT": colours_at + two.size, "COLUMNS": art.COLS, "STRIDE": stride, "PROGRAMS": len(at),
         "PANEL_AT": 0x8000, "PANEL_COLOURS": panel_colours, "AKSEL_AT": pose_at[18], "POINTER_AT": pointer_at,
         "PANEL_NUMBERS": 0xE000 + 21 * 320 + 30 * 8,
     }  # fmt: skip
     (out / "gen.inc").write_text("".join(f"{k} = {v}\n" for k, v in inc.items()))
     six = lambda p: [p[i * 64 + 63] for i in range(6)]
     (out / "gen.s").write_text(
-        lines("far_at", "short", at) + lines("far_bank", "byte", bank_of)
+        lines("prog_bank", "byte", bank_of) + lines("prog_lo", "byte", [p & 255 for p in at]) + lines("prog_hi", "byte", [p >> 8 for p in at])
+        + "".join(
+            lines(f"{name}_bank", "byte", t["bank"])
+            + "".join(lines(f"{name}_{k}_lo", "byte", [p & 255 for p in t[k]]) + lines(f"{name}_{k}_hi", "byte", [p >> 8 for p in t[k]]) for k in ("dots", "lists"))
+            for name, t in (("plain", plain_at), ("far", far_at))
+        )
         + lines("pose_lo", "byte", [p & 255 for p in pose_at]) + lines("pose_hi", "byte", [p >> 8 for p in pose_at])
         + lines("pose_dx", "byte", [p[1][0] & 255 for p in poses]) + lines("aksel_dx", "byte", [p[1][0] & 255 for p in others])
         + lines("pose_colours", "byte", [c for p in poses + others for c in six(p[0])]) + lines("digits", "byte", art.digits()[:10].flatten())
@@ -129,7 +243,8 @@ def main(mos, out, look):
     raw = (out / "scroll.raw").read_bytes()
     assert len(raw) == 0x2000 + 0x6000, len(raw)
     boot, memory = raw[:0x2000], raw[0x2000:]
-    banks = [memory[:0x2000] + boot, memory[0x2000:], home, whole(pictures[0]), whole(middle), *codes]
+    assert max(map(len, [home, *codes])) <= BANK
+    banks = [memory[:0x2000] + boot, memory[0x2000:], home, *plain, *bare, *codes]
     image = crt(banks)
     (out / "scroll.crt").write_bytes(image)
 
@@ -137,8 +252,14 @@ def main(mos, out, look):
         out / "expect.npz", seen=np.stack([room.seen(n) for n in range(2 * CAMERAS)]), panel=dots, panel_ink=colours >> 4,
         poses=np.stack([p[0] for p in poses + others]), dx=[p[1][0] for p in poses + others],
     )  # fmt: skip
-    print(f"program {ends['__low_end'] - 0x800} bytes and {ends['__high_end'] - 0xC700} at $C700; {len(banks)} banks, {len(image)} bytes")
-    print(f"far layer: {sum(sizes)} bytes of programs, the longest {max(sizes)}; {len(room.clash)} of {art.ROWS * art.COLS} cells lack one of its colours")
+    print(f"program {ends['__low_end'] - 0x800} bytes; {len(banks)} banks, {len(image)} bytes; {len(plain)} banks of dots, {stride // 8 - 39} columns in each")
+    for name, steps, size in ("without far layer", plain_steps, plain_size), ("with it", far_steps, far_size):
+        all_of = [sum(s) for s in steps]
+        print(f"dots {name}: {size} bytes of programs, {np.mean(all_of):.0f} steps a column, at most {max(all_of)}, a part at most {max(map(max, steps))}")
+    for i, name in (0, "far layer, written over"), (2, "far layer, moved"), (4, "screen"), (6, "colour RAM"):
+        part = sizes[:, i : i + 2]
+        print(f"{name}: {part.sum()} bytes, a program {part.mean():.0f}, at most {part.max()}")
+    print(f"{len(room.clash)} of {art.ROWS * art.COLS} cells lack one of the far layer's colours")
     if look:
         art.show(room.seen(0), out / "room-left.png")
         art.show(room.seen(81), out / "room-right.png")

@@ -2,23 +2,26 @@
 ;
 ; Two bitmaps: A in the chip's bank 3 (dots $E000, colours $CC00; the panel is there too), B in bank 2 (dots $A000, colours $8C00, behind the
 ; cartridge's window: what is written there goes into the memory). Even columns of the room are shown from A, odd ones from B. While one
-; is moved by the chip dot by dot, the other gets the picture for the next column. Colour RAM exists once: it is written when the
-; beam has left the room.
+; is moved by the chip dot by dot, the other gets the picture for the next column. Colour RAM exists once: what changes in it is written
+; when the beam has left the room.
 ;
-; Interrupts (lines of the screen): 128 the work for the next picture begins, 153 and 164 people get their lower halves, 194 panel, 251 end.
-; The work runs in the first of them with interrupts allowed; the main program has what is left, and counts it.
+; All that is written comes from programs that make.py puts into the cartridge, for each column and both ways: they touch only what changes.
+;
+; Interrupts (lines of the screen): 153 and 164 people get their lower halves, 170 the work, 194 panel, 251 end. The work has two levels:
+; `step` decides about the next picture, in every picture, and changes what is seen. Below it, and interrupted by it, `builder` fills
+; the other bitmap. The main program has what is left, and counts it.
 
 .include "gen.inc"              ; banks of the cartridge, from make.py
 
-LINE_WORK  = 128
+LINE_WORK  = 170
 LINE_AKSEL = 153                ; last line of the upper three sprites of Aksel
 LINE_HERO  = 164
 LINE_PANEL = 194
 LINE_END   = 251
 LEAD       = 5
-BAND_END   = 164                ; the far layer is seen in 14 rows of cells: from this line on the beam has left it
 LAST       = 327
-MID        = 152                ; the hero's place on the screen while the room moves
+MID        = 152                ; the middle of the screen
+FREE       = 8                  ; so far beyond it the hero walks before the room follows: after a turn there is time for the other bitmap
 EDGE       = 31                 ; sprites' x of the first dot seen in 38 columns
 POINTER    = 24                 ; number of its two sprites, behind those of the people
 BLOCK_B    = 223                ; number of the first sprite in bank 2 ($B7C0)
@@ -26,12 +29,12 @@ STATS      = $6f00
 LOG        = $7000              ; two bytes for each of the last 1024 pictures
 
 .section .zp,"aw",@nobits
-.globl ev, busy, again, hold, ready, late, miss, cam, col, front, dirp, demo, dir, speed, far, even, frame, hx, build
-.globl s_cam, s_n, s_far, step_frames, idle, idle_seen, worst_mid, worst_col, worst_end, worst_build, mid_late, mouse_x, mouse_y, is_pal, stat_nr
+.globl ev, busy, below, hold, ready, late, miss, cam, col, front, dirp, demo, dir, speed, far, even, frame, hx, build
+.globl s_cam, s_n, s_far, step_frames, idle, idle_seen, worst_mid, worst_col, worst_end, worst_build, overrun, mouse_x, mouse_y, is_pal, stat_nr
 .globl s_buf, n
 ev:	.fill 1
-busy:	.fill 1         ; the work is not done yet
-again:	.fill 1         ; a new picture's work is due
+busy:	.fill 1         ; `step` is at work
+below:	.fill 1         ; `builder` is at work
 hold:	.fill 1         ; no work at all
 ready:	.fill 1         ; the next picture's registers
 late:	.fill 2         ; pictures in which the room had to wait for its other bitmap
@@ -52,23 +55,31 @@ far:	.fill 1         ; 1: the far layer moves
 even:	.fill 1         ; which places the room may take: $fe or $ff
 frame:	.fill 2
 hx:	.fill 3         ; the hero's place, with a 256th
-build:	.fill 1         ; what the other bitmap needs next: 0 nothing, 1 to 4 see build_some
+build:	.fill 1         ; the other bitmap is not done yet
+part:	.fill 1         ; the next part of it
+job:	.fill 1         ; changes with each new order
 have_c:	.fill 1         ; the column for which it is, or will be
 have_n:	.fill 1
-pos:	.fill 1
-quota:	.fill 1         ; parts of it that may still be done in this picture
+have_way: .fill 1       ; 0 when the room moves to the right, 1 to the left
+b_c:	.fill 1         ; the same, as `builder` began with it
+b_n:	.fill 1
+b_way:	.fill 1
+b_job:	.fill 1
+quota:	.fill 1         ; parts that may still be done in this picture
 mid:	.fill 1         ; the far layer moves in the bitmap that is seen: 1 there, 2 back
 flip:	.fill 1
-code_buf: .fill 1       ; the bitmap that the copier writes to now
 bank_now: .fill 1
-o:	.fill 2
+u:	.fill 2         ; of `builder`
+ub:	.fill 1
+go:	.fill 2
 t:	.fill 2
 t2:	.fill 2
-from:	.fill 2
-to:	.fill 2
+to:	.fill 2         ; of the main program
+src:	.fill 2
+rows:	.fill 1
 pose:	.fill 1         ; of the hero, as it is seen
 pose_new: .fill 1       ; as it is copied
-pose_todo: .fill 1      ; parts of 64 bytes
+pose_todo: .fill 1      ; parts of 192 bytes
 hero_set: .fill 1
 face:	.fill 1         ; 0 right, 1 left
 walked:	.fill 2
@@ -85,7 +96,7 @@ worst_col: .fill 2      ; steps of the processor for the colour RAM, all that co
 worst_mid: .fill 2
 worst_end: .fill 1      ; line in which the colour RAM was ready, 256 and more: from 0 on
 worst_build: .fill 1    ; pictures from the beginning of a bitmap to its end
-mid_late: .fill 1
+overrun: .fill 1        ; pictures whose `step` was not done when the next one began
 mouse_x: .fill 2
 mouse_y: .fill 1
 is_pal:	.fill 1
@@ -163,213 +174,120 @@ done:
 .section .vectors,"a",@progbits
 	.short reset, reset, reset
 
-; ---------- the copier ----------
-.section .high,"awx",@progbits
-; Both of 64 columns of bytes at once: 90 pairs. X: the last column, Y: how many.
-.globl copy_dots, copy_screen, col_top, col_bottom
-copy_dots:
-.set p,0
-.rept 2
-.set k,0
-.rept 5
-.set r,p
-.rept 9
-	lda $8000,x
-	sta $e000+r*320+k*64,x
-.set r,r+2
-.endr
-.set k,k+1
-.endr
-.set p,p+1
-.endr
-	dex
-	bmi 1f
-	dey
-	beq 1f
-	jmp copy_dots
-1:	rts
-.macro ROWS_OF to, first, count
-.set r,\first
-.rept \count
-	lda $8000,x
-	sta \to+r*40,x
-.set r,r+1
-.endr
-.endm
-; X: the last column, Y: how many
-copy_screen:
-	ROWS_OF $cc00, 0, 18
-	dex
-	bmi 1f
-	dey
-	beq 1f
-	jmp copy_screen
-1:	rts
-; All 40 columns, in two halves: the upper one may change earlier.
-col_top:
-	ROWS_OF $d800, 0, 9
-	dex
-	bpl col_top
-	rts
-col_bottom:
-	ROWS_OF $d800, 9, 9
-	dex
-	bpl col_bottom
-	rts
-high_end:
-
 .text
-; ---------- patches of the copier ----------
-; Where the dots of column A begin.
-patch_dots:
-	ldx #0
-	stx o+1
+; ---------- programs of the cartridge ----------
+; X: column, A: 0, 1: writes the far layer over the bare room, at either place; 2, 3: moves it from one place to the other, 3: back;
+; 4, 5: the screen's colours for this column, from two columns before or behind; 6, 7: colour RAM, from one column before or behind.
+; Twice, as `step` interrupts `builder`.
+.macro RUN at, bank
+	sta \bank
+	lda #0
+	sta \at+1
+	txa
 	asl
 	asl
-	rol o+1
+	rol \at+1
 	asl
-	rol o+1
-	sta o
-.set p,0
-.rept 2
-.set k,0
-.rept 5
+	rol \at+1
+	ora \bank                ; 8 programs for each column
 	clc
-	lda o
-	adc #<($8000+p*640+k*64)
-	tay
-	lda o+1
-	adc #>($8000+p*640+k*64)
-.set i,0
-.rept 9
-	sty copy_dots+(p*5+k)*54+i*6+1
-	sta copy_dots+(p*5+k)*54+i*6+2
-	adc #5                  ; two rows of 640 bytes
-.set i,i+1
-.endr
-.set k,k+1
-.endr
-.set p,p+1
-.endr
-	rts
-; The other bitmap: $E000 and $A000, $CC00 and $8C00 differ in one bit.
-patch_to:
-.set i,0
-.rept 90
-	lda copy_dots+i*6+5
-	eor #$40
-	sta copy_dots+i*6+5
-.set i,i+1
-.endr
-.set i,0
-.rept 18
-	lda copy_screen+i*6+5
-	eor #$40
-	sta copy_screen+i*6+5
-.set i,i+1
-.endr
-	rts
-.macro PATCH_ROWS code, rows
-.set i,0
-.rept \rows
-	sta \code+i*6+1
-	sty \code+i*6+2
-	adc #80
-	bcc 1f
-	iny
+	adc #<prog_bank
+	sta \at
+	lda \at+1
+	adc #>prog_bank
+	sta \at+1
+	ldy #0
+	lda (\at),y
+	sta \bank
+	; PROGRAMS bytes behind the banks the lower halves of the addresses, as far behind these the upper ones
+	jsr behind_\at
+	pha
+	jsr behind_\at
+	sta \at+1
+	pla
+	sta \at
+	lda \bank
+	sta bank_now
+	sta $de00
+	jmp (\at)
+behind_\at:
 	clc
-1:
-.set i,i+1
-.endr
+	lda \at
+	adc #<PROGRAMS
+	sta \at
+	lda \at+1
+	adc #>PROGRAMS
+	sta \at+1
+	lda (\at),y
+	rts
 .endm
-; A: column
-patch_screen:
-	clc
-	adc #<SCREEN_AT
-	ldy #>SCREEN_AT
-	bcc 1f
-	iny
-	clc
-1:
-	PATCH_ROWS copy_screen, 18
-	rts
-patch_colour:
-	clc
-	adc #<COLOUR_AT
-	ldy #>COLOUR_AT
-	bcc 1f
-	iny
-	clc
-1:
-	PATCH_ROWS col_top, 9
-	PATCH_ROWS col_bottom, 9
-	rts
-
-see_room:
-	ldx #ROOM_PLAIN
-	lda far
-	beq 1f
-	ldx #ROOM_FAR
-1:	stx bank_now
-	stx $de00
-	rts
+run:
+	RUN t, t2
+run_below:
+	RUN u, ub
 
 ; ---------- the other bitmap, in parts ----------
-build_some:
-	lda build
-	cmp #2
-	beq .Ldots
-	bcs .Lmore
-	; 1: the copier's addresses
-	lda have_c
-	and #1
-	cmp code_buf
+builder:
+	lda quota
+	beq 2f
+	dec quota
+	lda pose_todo
 	beq 1f
-	sta code_buf
-	jsr patch_to
-1:	lda have_c
-	jsr patch_dots
+	jsr pose_some
+	jmp builder
+1:	lda build
+	beq 2f
+	jsr build_some
+	jmp builder
+2:	rts
+
+build_some:
+	php
+	sei                     ; the order may change at any moment
 	lda have_c
-	jsr patch_screen
-	lda #63
-	sta pos
-	inc build
-	rts
-.Ldots:	; 2: dots, a 64th
-	jsr see_room
-	ldx pos
-	ldy #1
-	jsr copy_dots
-	stx pos
-	txa
-	bpl 1f
-	lda #39
-	sta pos
-	inc build
-1:	rts
-.Lmore:
-	cmp #4
-	beq .Lfar
-	; 3: colours, a fifth
-	jsr see_room
-	ldx pos
-	ldy #8
-	jsr copy_screen
-	stx pos
-	txa
-	bpl 1b
-	inc build
-	lda far
-	beq .Lready
-	rts
-.Lfar:	; 4: the far layer
+	sta b_c
 	lda have_n
-	sec
-	sbc have_c
-	sbc have_c              ; 0 or 1; the subtraction before leaves the carry set
-	ldx have_c
-	jsr run_far
-.Lready:
+	sta b_n
+	lda have_way
+	sta b_way
+	lda job
+	sta b_job
+	lda part
+	inc part
+	plp
+	asl
+	pha
+	jsr dots_of
+	lda b_way               ; for each way 16 bytes: the addresses of at most 7 parts, then 0
+	beq 1f
+	lda #16
+1:	sta ub
+	pla
+	ora ub
+	tay
+	lda (u),y
+	sta go
+	iny
+	lda (u),y
+	beq .Llast
+	sta go+1
+	jmp (go)
+.Llast:
+	lda b_way
+	ora #4
+	ldx b_c
+	jsr run_below
+	lda far
+	beq 1f
+	lda b_n
+	and #1
+	ldx b_c
+	jsr run_below
+1:	php
+	sei
+	lda job
+	cmp b_job
+	bne 1f                  ; meanwhile something else is wanted
 	lda #0
 	sta build
 	lda frame
@@ -378,118 +296,30 @@ build_some:
 	cmp worst_build
 	bcc 1f
 	sta worst_build
-1:	rts
+1:	plp
+	rts
 
-; Runs a program of the cartridge that writes the far layer. X: column, A: 0, 1: all of it, at either place; 2, 3: from one place to
-; the other, 3: back.
-run_far:
-	asl
-	sta t
-	lda #0
-	sta t+1
-	txa
-	asl
-	asl
-	rol t+1
-	asl
-	rol t+1                 ; 8 bytes for each column
-	ora t
-	clc
-	adc #<far_at
-	sta t
-	lda t+1
-	adc #>far_at
-	sta t+1
-	ldy #1
-	lda (t),y
-	pha
-	and #$3f
-	ora #$80
-	sta .Lrun+2
-	pla
-	; the bank: the top bits of the address and of a table of its own
-	dey
-	lda (t),y
-	sta .Lrun+1
-	lda t
-	sec
-	sbc #<far_at
-	sta t
-	lda t+1
-	sbc #>far_at
-	lsr
-	ror t
-	clc
-	adc #>far_bank
-	sta t+1
-	lda t
-	adc #<far_bank
-	sta t
-	bcc 1f
-	inc t+1
-1:	lda (t),y
-	sta bank_now
+; The bank with the dots for column b_c, and in `u` the list of its programs.
+dots_of:
+	ldx b_c
+	lda far
+	beq 1f
+	lda far_lists_lo,x
+	sta u
+	lda far_lists_hi,x
+	sta u+1
+	lda far_bank,x
+	jmp 2f
+1:	lda plain_lists_lo,x
+	sta u
+	lda plain_lists_hi,x
+	sta u+1
+	lda plain_bank,x
+2:	sta bank_now
 	sta $de00
-.Lrun:	jmp $8000
+	rts
 
 ; ---------- the work for one picture ----------
-work:
-	lda again
-	beq 1f
-	lda #0
-	sta again
-	jsr step
-1:	lda mid
-	beq 3f
-	lda $d011
-	bmi 2f
-	lda $d012
-	cmp #BAND_END
-	bcs 2f
-	cmp #LINE_WORK
-	bcs 3f                  ; the beam is still in the far layer
-	inc mid_late
-2:	jsr move_far
-	jmp work
-3:	lda build
-	beq 4f
-	lda quota
-	beq 4f
-	dec quota
-	jsr build_some
-	jmp work
-4:	lda mid
-	bne work
-	lda pose_todo
-	beq 5f
-	jsr pose_some
-	jmp work
-5:	sei
-	lda again
-	bne 6f
-	rts
-6:	cli
-	jmp work
-
-move_far:
-	jsr start_clock
-	ldx col
-	lda mid
-	clc
-	adc #1
-	jsr run_far
-	lda #0
-	sta mid
-	jsr stop_clock
-	cpx worst_mid+1
-	bcc 1f
-	bne 2f
-	cmp worst_mid
-	bcc 1f
-2:	stx worst_mid+1
-	sta worst_mid
-1:	rts
-
 ; The time since start_clock in steps of the processor: A, X. CIA 2 counts down.
 start_clock:
 	jsr read_clock
@@ -529,10 +359,11 @@ step:
 	sta idle_go
 1:	jsr input
 	jsr walk
-	; the room follows the hero, at most two dots in a picture
+	; the room follows the hero, at most two dots in a picture, and only the way that he walks
+	ldx face
 	sec
 	lda hx+1
-	sbc #MID
+	sbc behind,x
 	sta target
 	lda hx+2
 	sbc #0
@@ -558,6 +389,9 @@ step:
 	lda target+1
 	sbc cam+1
 	bmi .Lleft
+	ldx face
+	bne .Lsame
+	cmp #0
 	bne .Lright2
 	tya
 	beq .Lsame
@@ -576,8 +410,13 @@ step:
 	sta dirp
 	bne .Lmoved
 .Lleft:
+	ldx face
+	beq .Lsame
+	cmp #$ff
+	bne 3f
 	cpy #$fe
 	bcs 1f
+3:
 	ldy #$fe
 1:	tya
 	clc
@@ -619,6 +458,7 @@ step:
 	ldx n
 	stx have_n
 	sta n
+	inc job
 	lda frame
 	tax
 	sec
@@ -672,21 +512,20 @@ step:
 	sta ready
 	lda flip
 	beq .Lkeep
-	jsr start_clock
-	lda col
-	jsr patch_colour
-	jsr see_room
-	ldx #39
-	jsr col_top
-1:	lda $d011
+1:	lda $d011               ; the chip reads the colours of the last row in line 187
 	bmi 2f
 	lda $d012
-	cmp #188                ; the chip has read the colours of the last row
+	cmp #188
 	bcs 2f
 	cmp #100
 	bcs 1b
-2:	ldx #39
-	jsr col_bottom
+2:	jsr start_clock
+	ldx col
+	lda dirp
+	asl                     ; 6 to the right, 7 to the left
+	lda #3
+	rol
+	jsr run
 	lda $d011
 	asl
 	lda $d012
@@ -708,19 +547,23 @@ step:
 1:	stx worst_col+1
 	sta worst_col
 .Lkeep:
-	; what the other bitmap should have: the next column of this way
+	lda mid
+	beq 1f
+	jsr move_far
+1:	; what the other bitmap should have: the next column of this way
 	ldx speed
 	lda quotas,x
 	sta quota
+	ldy face
 	lda col
 	clc
-	adc dirp
+	adc ways,y
 	cmp #COLUMNS-39
 	bcs .Lnone              ; also for 255
 	tax
 	asl
-	bit dirp
-	bpl 1f
+	cpy #0
+	beq 1f
 	ora #1
 1:	cpx have_c
 	bne 2f
@@ -730,13 +573,40 @@ step:
 	beq .Lnone
 2:	stx have_c
 	sta have_n
+	lda face
+	sta have_way
+	lda #0
+	sta part
+	inc job
 	lda #1
 	sta build
 	lda frame
 	sta build_from
 .Lnone:
 	rts
-quotas:	.byte 5, 11, 15, 18, 255
+quotas:	.byte 1, 2, 2, 3, 255    ; for the speeds; each of the 8 parts must come before the next column
+ways:	.byte 1, 255
+behind:	.byte MID+FREE, MID-FREE
+
+; The beam has left the far layer, and comes back to it in the next picture.
+move_far:
+	jsr start_clock
+	ldx col
+	lda mid
+	clc
+	adc #1
+	jsr run
+	lda #0
+	sta mid
+	jsr stop_clock
+	cpx worst_mid+1
+	bcc 1f
+	bne 2f
+	cmp worst_mid
+	bcc 1f
+2:	stx worst_mid+1
+	sta worst_mid
+1:	rts
 
 ; ---------- the hero ----------
 walk:
@@ -821,7 +691,7 @@ walk:
 	cmp pose
 	beq 1f
 	sta pose_new
-	lda #6
+	lda #2
 	sta pose_todo
 1:	rts
 walk_nr: .byte 0
@@ -829,37 +699,34 @@ walk_nr: .byte 0
 pace_lo: .byte 128, 0, 51, 128, 0
 pace_hi: .byte 0, 1, 1, 1, 2
 
-; 64 bytes of the hero's new picture into the set that is not seen, for both banks of the chip.
+; Half of the hero's new picture into the set that is not seen, for both banks of the chip.
 pose_some:
 	lda #SPRITES_IN
 	sta bank_now
 	sta $de00
-	dec pose_todo
+	ldx pose_todo
+	dex
+	lda part_lo,x
+	sta u
 	lda #0
-	sta t
-	lda pose_todo
-	lsr
-	ror t
-	lsr
-	ror t
-	sta t+1                 ; 64 * part
+	sta u+1
 	ldx pose_new
 	clc
 	lda pose_lo,x
-	adc t
+	adc u
 	sta .Lp+1
 	lda pose_hi,x
-	adc t+1
+	adc u+1
 	sta .Lp+2
 	; the set that is not seen: 0 or 384
 	lda hero_set
 	eor #1
 	tax
 	clc
-	lda t
+	lda u
 	adc set_lo,x
 	sta .Lq+1
-	lda t+1
+	lda u+1
 	adc set_hi,x
 	ora #$c0
 	sta .Lq+2
@@ -872,20 +739,25 @@ pose_some:
 	tya
 	adc #$b7
 	sta .Lr+2
-	ldy #63
+	ldy #0
 .Lp:	lda $8000,y
 .Lq:	sta $c000,y
 .Lr:	sta $b7c0,y
-	dey
-	bpl .Lp
-	lda pose_todo
+	iny
+	cpy #192
+	bne .Lp
+	php
+	sei                     ; `step` may order the next one at any moment
+	dec pose_todo
 	bne 1f
 	lda pose_new
 	sta pose
 	lda hero_set
 	eor #1
 	sta hero_set
-1:	rts
+1:	plp
+	rts
+part_lo: .byte 0, 192
 set_lo:	.byte 0, 128
 set_hi:	.byte 0, 1
 
@@ -1058,7 +930,7 @@ irq:
 	lda ev_at+1,x
 	sta .Lj+2
 .Lj:	jmp $ffff
-ev_at:	.short e_work, e_aksel, e_hero, e_panel, e_end
+ev_at:	.short e_aksel, e_hero, e_work, e_panel, e_end
 nmi:	rti
 leave:
 	pla
@@ -1069,22 +941,31 @@ leave:
 	rti
 
 e_work:
-	lda #LINE_AKSEL-LEAD
+	lda #LINE_PANEL-LEAD
 	sta $d012
 	lda hold
 	bne leave
-	inc again
 	lda busy
-	bne leave
-	inc busy
+	beq 1f
+	inc overrun
+	jmp leave
+1:	inc busy
 	lda bank_now
 	pha
 	cli
-	jsr work                ; comes back with interrupts off
-	pla
+	jsr step
+	sei
+	dec busy
+	lda below
+	bne 1f                  ; it goes on where it was
+	inc below
+	cli
+	jsr builder
+	sei
+	dec below
+1:	pla
 	sta bank_now
 	sta $de00
-	dec busy
 	jmp leave
 
 ; The next sprites' lines are set while the upper ones are still drawn; numbers in the last line of these, then colours.
@@ -1112,7 +993,7 @@ a6:	lda #0
 	sta $d02d
 	jmp leave
 e_hero:
-	lda #LINE_PANEL-LEAD
+	lda #LINE_WORK
 	sta $d012
 	lda #LINE_HERO
 	sta $d003
@@ -1153,7 +1034,7 @@ e_panel:
 	jmp leave
 
 e_end:
-	lda #LINE_WORK
+	lda #LINE_AKSEL-LEAD
 	sta $d012
 	lda #0
 	sta ev
@@ -1554,19 +1435,6 @@ begin:
 	inx
 	cpx #$fe
 	bne 1b
-	ldx #0                  ; the copier to its place
-1:	lda $6300,x
-	sta $c700,x
-	lda $6400,x
-	sta $c800,x
-	lda $6500,x
-	sta $c900,x
-	lda $6600,x
-	sta $ca00,x
-	lda $6700,x
-	sta $cb00,x
-	inx
-	bne 1b
 	ldx #chip_end-chip-2
 1:	ldy chip,x
 	lda chip+1,x
@@ -1645,8 +1513,6 @@ begin:
 	bcs 2f
 1:	lda #0                  ; 60 dots a second: one in a picture
 	sta pace_lo+2
-	lda quotas+1
-	sta quotas+2
 2:	jsr draw_all
 	jsr stage
 	inc ready
@@ -1722,6 +1588,7 @@ count:	; 98 steps
 other_far:
 	inc hold
 1:	lda busy
+	ora below
 	bne 1b
 	lda want_far
 	sta far
@@ -1736,7 +1603,7 @@ other_far:
 	dec hold
 	rts
 
-; The bitmap of the place where the room is, and its colours, without hurry.
+; Both bitmaps for the place where the room is, and its colours, without hurry.
 draw_all:
 	lda cam
 	and even
@@ -1747,25 +1614,151 @@ draw_all:
 	ror
 	lsr
 	sta n
-	sta have_n
+	sta b_n
 	lsr
 	sta col
-	sta have_c
+	sta b_c
 	and #1
 	sta front
-	lda #1
+	jsr draw_one
+	; the other one: the next column, or the last one. From now on it always has a neighbour, or parts of both.
+	ldx col
+	inx
+	cpx #COLUMNS-39
+	bcc 1f
+	dex
+	dex
+1:	stx b_c
+	stx have_c
+	txa
+	asl
+	sta b_n
+	sta have_n
+	jsr draw_one
+	lda #0
 	sta build
-1:	jsr build_some
-	lda build
-	bne 1b
 	sta mid
+	inc job
+	; colour RAM
 	lda col
-	jsr patch_colour
-	jsr see_room
-	ldx #39
-	jsr col_top
-	ldx #39
-	jmp col_bottom
+	ldx #>COLOUR_AT
+	ldy #<COLOUR_AT
+	jsr place_colours
+	lda #$00
+	sta to
+	lda #$d8
+	sta to+1
+	jmp copy_colours
+
+; Column b_c in its bitmap, the far layer at b_n.
+draw_one:
+	jsr dots_of
+	ldx b_c
+	lda far
+	beq 1f
+	lda far_dots_lo,x
+	ldy far_dots_hi,x
+	jmp 2f
+1:	lda plain_dots_lo,x
+	ldy plain_dots_hi,x
+2:	sta src
+	sty src+1
+	jsr which
+	and #$e0
+	sta to+1
+	lda #0
+	sta to
+	lda #18
+	sta rows
+3:	ldy #0
+1:	lda (src),y
+	sta (to),y
+	iny
+	bne 1b
+	inc src+1
+	inc to+1
+2:	lda (src),y
+	sta (to),y
+	iny
+	cpy #64
+	bne 2b
+	clc
+	lda src
+	adc #<(STRIDE-256)
+	sta src
+	lda src+1
+	adc #>(STRIDE-256)
+	sta src+1
+	clc
+	lda to
+	adc #64
+	sta to
+	bcc 5f
+	inc to+1
+5:	dec rows
+	bne 3b
+	lda b_c
+	ldx #>SCREEN_AT
+	ldy #<SCREEN_AT
+	jsr place_colours
+	jsr which
+	and #$cc
+	sta to+1
+	lda #0
+	sta to
+	jsr copy_colours
+	lda far
+	beq 6f
+	lda b_n
+	and #1
+	ldx b_c
+	jmp run_below
+6:	rts
+; For the upper halves of addresses in the bitmap of b_c: $E000 and $A000, $CC00 and $8C00 differ in one bit.
+which:
+	lda b_c
+	lsr
+	lda #$ff
+	bcc 1f
+	lda #$bf
+1:	rts
+; `src`: X, Y and A more
+place_colours:
+	sty src
+	stx src+1
+	clc
+	adc src
+	sta src
+	bcc 1f
+	inc src+1
+1:	rts
+; 18 rows of 40 out of rows of the whole room
+copy_colours:
+	lda #SPRITES_IN
+	sta bank_now
+	sta $de00
+	lda #18
+	sta rows
+1:	ldy #39
+2:	lda (src),y
+	sta (to),y
+	dey
+	bpl 2b
+	clc
+	lda src
+	adc #COLUMNS
+	sta src
+	bcc 3f
+	inc src+1
+	clc
+3:	lda to
+	adc #40
+	sta to
+	bcc 4f
+	inc to+1
+4:	dec rows
+	bne 1b
+	rts
 
 ; Dots and colours of the panel, its first row for the other bank too; bank 2 of the cartridge begins with them.
 draw_panel:
@@ -1817,7 +1810,7 @@ load_people:
 	sta $de00
 	lda #16
 	sta pose_new
-	lda #6
+	lda #2
 	sta pose_todo
 1:	jsr pose_some
 	lda pose_todo
@@ -1876,8 +1869,8 @@ tell:
 	sta num
 	lda late+1
 	sta num+1
-	lda #<(PANEL_NUMBERS+320+80)
-	ldx #>(PANEL_NUMBERS+320+80)
+	lda #<(PANEL_NUMBERS+640)
+	ldx #>(PANEL_NUMBERS+640)
 	ldy #4
 	jsr number
 	lda idle_seen
@@ -1886,8 +1879,8 @@ tell:
 	sta num+1
 	jsr by_ten              ; hundredths
 	jsr by_ten
-	lda #<(PANEL_NUMBERS+640)
-	ldx #>(PANEL_NUMBERS+640)
+	lda #<(PANEL_NUMBERS+960)
+	ldx #>(PANEL_NUMBERS+960)
 	ldy #3
 number:	; `num` in Y places that end to the left of A, X
 	sta to

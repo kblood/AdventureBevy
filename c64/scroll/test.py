@@ -1,13 +1,15 @@
 """Plays scroll.crt in VICE and measures: python test.py FOLDER pal|ntsc OUT
 
-FOLDER is what make.py wrote. No window, no sound; the emulator is driven as in ../test/drive.py.
-1. Laps through the room at every speed, with and without the far layer, as fast as VICE can: is every step of the same size, what time is left?
-2. Turns at any moment.
-3. In real time, a stop in every picture: the whole screen, dot by dot, must be what art.py says. OUT gets some of them, and a film."""
+FOLDER is what make.py wrote. No window, no sound; the emulator is driven as in ../test/drive.py. These run at the same time, each in a
+VICE of its own, with and without the far layer:
+1. Laps through the room at every speed, as fast as VICE can: is every step of the same size, what time is left?
+2. Turns at any moment: does the room wait?
+3. In real time, a stop in every picture, with turns: the whole screen, dot by dot, must be what art.py says. OUT gets some of them, and a film."""
 
 import json
 import pathlib
 import struct
+import subprocess
 import sys
 import time
 from collections import Counter
@@ -26,7 +28,6 @@ SPEEDS = ("0.5", "1.0", "60 a second", "1.5", "2.0")
 RATE = 50.125 if tv == "pal" else 59.826
 CYCLES = 312 * 63 if tv == "pal" else 263 * 65
 LOG, STATS = 0x7000, 0x6F00
-failed = []
 
 
 class Machine(Vice):
@@ -43,12 +44,17 @@ class Machine(Vice):
         since = time.time()
         while not true():
             if time.time() - since > most:
-                raise Fault(f"waited for {why}: " + ", ".join(f"{n} {self.byte(n)}" for n in ("ev", "busy", "hold", "build", "frame", "dir", "miss")) + f", registers {self.registers()}")
+                raise Fault(f"waited for {why}: " + ", ".join(f"{n} {self.byte(n)}" for n in ("ev", "busy", "below", "hold", "build", "frame", "dir", "miss")) + f", registers {self.registers()}")
             self.go()
             time.sleep(0.01)
 
     def stop_at(self, address):
         self.ask(0x12, struct.pack("<HHBBBB", address, address, 1, 1, 4, 0))
+
+    def set_far(self, far):
+        if self.byte("far") != far:
+            self.set("want_far", far)
+            self.until(lambda: self.byte("far") == far and self.byte("hold") == 0, "the other picture")
 
     def next_stop(self):
         self.go()
@@ -70,12 +76,10 @@ def lap(v, speed, far):
     """There and back; from the left end."""
     v.set("dir", 255)
     v.until(lambda: v.byte("dir") == 0, "the left end")
-    if v.peek(at["want_far"], 1)[0] != far:
-        v.set("want_far", far)
-        v.until(lambda: v.byte("far") == far and v.byte("hold") == 0, "the other picture")
+    v.set_far(far)
     v.set("speed", speed)
     v.set("late", 0, 0)
-    for name in ("miss", "worst_end", "worst_build", "mid_late"):
+    for name in ("miss", "worst_end", "worst_build", "overrun"):
         v.set(name, 0)
     v.set("worst_mid", 0, 0)
     v.set("worst_col", 0, 0)
@@ -106,13 +110,14 @@ def lap(v, speed, far):
     r = {
         "speed": SPEEDS[speed], "far": far, "steps": dict(sorted(steps.items())), "late": v.word("late"), "missed": v.byte("miss"),
         "pictures_per_column": [min(map(min, columns)), max(map(max, columns))], "bitmap_ready_after": v.byte("worst_build"),
-        "colour_ram_cycles": v.word("worst_col"), "colour_ram_end": v.byte("worst_end"), "far_cycles": v.word("worst_mid"), "far_late": v.byte("mid_late"),
+        "colour_ram_cycles": v.word("worst_col"), "colour_ram_end": v.byte("worst_end"), "far_cycles": v.word("worst_mid"), "work_late": v.byte("overrun"),
         "free_percent": [min(free, default=0) / 100, max(free, default=0) / 100],
     }  # fmt: skip
     return r
 
 
 def turns(v, speed, far):
+    v.set_far(far)
     rng = np.random.default_rng(5)
     v.set("dir", 255)
     v.until(lambda: v.byte("dir") == 0, "the left end")
@@ -172,12 +177,29 @@ def screen(v):
     return cam, n, want
 
 
+def standing(v, far):
+    v.set_far(far)
+    v.set("demo", 0)
+    v.set("dir", 0)
+    begin = v.byte("stat_nr")
+    v.until(lambda: (v.byte("stat_nr") - begin) & 255 >= 4, "numbers")
+    v.set("demo", 1)
+    return v.word("idle_seen") / 100
+
+
 def pictures(v, far, speed, count, film):
     """A stop in each picture, below the room, before anything of the next one."""
+    name = f"far{far}-speed{speed}"
+    rng = np.random.default_rng(7)
+    # A long way, then turns after a few pictures each.
+    turn, at_picture = set(), count // 2
+    while at_picture < count:
+        turn.add(at_picture)
+        at_picture += int(rng.integers(6, 40))
+    way = 1
     v.set("dir", 255)
     v.until(lambda: v.byte("dir") == 0, "the left end")
-    v.set("want_far", far)
-    v.until(lambda: v.byte("far") == far and v.byte("hold") == 0, "the other picture")
+    v.set_far(far)
     v.set("speed", speed)
     v.set("demo_way", 1)
     v.set("demo_wait", 1)
@@ -190,9 +212,11 @@ def pictures(v, far, speed, count, film):
     known = np.ones((200, 320), bool)
     known[168:, 208:240] = False
     prior = screen(v)
+    v.next_stop()
     for i in range(count):
-        if i == count // 2:
-            v.set("dir", 255)
+        if i in turn:
+            way = 256 - way
+            v.set("dir", way)
         now = screen(v)
         w, rows, palette = v.picture()
         have = np.frombuffer(b"".join(rows), np.uint8).reshape(len(rows), w) & 15
@@ -206,22 +230,22 @@ def pictures(v, far, speed, count, film):
             ys, xs = np.nonzero(wrong)
             bad.append({"picture": i, "cam": cam, "n": n, "dots": len(ys), "rows": [int(ys.min()) + up, int(ys.max()) + up], "columns": [int(xs.min()), int(xs.max())]})
             if len(bad) <= 4:
-                for name, dots in ("have", have), ("want", want):
-                    save(dots, palette, out / f"wrong-{far}-{len(bad)}-{name}.png")
+                for which, dots in ("have", have), ("want", want):
+                    save(dots, palette, out / f"wrong-{name}-{len(bad)}-{which}.png")
         else:
             good += 1
         if i % film == 0:
             frames.append(image(have, palette))
         if i in (0, count // 4, count // 2 - 1):
-            save(have, palette, out / f"far{far}-{cam:03}.png")
+            save(have, palette, out / f"{name}-{cam:03}.png")
         prior = now
         v.next_stop()
-    frames[0].save(out / f"far{far}.gif", save_all=True, append_images=frames[1:], duration=max(20, round(1000 * film / RATE / 10) * 10), loop=0)
-    return {"far": far, "speed": SPEEDS[speed], "pictures": count, "right_in_every_dot": good, "wrong": bad[:6]}
+    frames[0].save(out / f"{name}.gif", save_all=True, append_images=frames[1:], duration=max(20, round(1000 * film / RATE / 10) * 10), loop=0)
+    return {"far": far, "speed": SPEEDS[speed], "turns": len(turn), "pictures": count, "right_in_every_dot": good, "wrong": bad[:6]}
 
 
 def image(dots, palette):
-    im = Image.fromarray(np.ascontiguousarray(dots), "P")
+    im = Image.fromarray(np.ascontiguousarray(dots)).convert("L")
     im.putpalette(b"".join(bytes(c) for c in palette[:16]))
     return im
 
@@ -231,45 +255,60 @@ def save(dots, palette, path):
     im.resize((im.width * 2, im.height * 2), Image.Resampling.NEAREST).save(path)
 
 
-def check(ok, what):
-    if not ok:
-        failed.append(what)
+def part(kind, far):
+    """One of the parts: its results, and what is wrong."""
+    failed = []
+
+    def check(ok, what):
+        if not ok:
+            failed.append(f"{what}, far layer {far}")
+
+    v, found = start(("+sound", "+warp" if kind.startswith("pictures") else "-warp")), []
+    try:
+        if kind == "laps":
+            found.append({"far": far, "standing_free_percent": standing(v, far)})
+            for speed in range(5):
+                r = lap(v, speed, far)
+                found.append(r)
+                check(r["late"] == r["missed"] == r["work_late"] == 0 and len(r["steps"]) <= 2, f"not even: speed {r['speed']}")
+        elif kind == "turns":
+            for speed in range(5):
+                r = turns(v, speed, far)
+                found.append(r)
+                check(speed > 3 or r["that_waited"] == 0, f"the room waits after a turn: speed {r['speed']}")
+        else:
+            r = pictures(v, far, int(kind[-1]), 240, 2)
+            found.append(r)
+            check(not r["wrong"], f"the screen is wrong at speed {r['speed']}")
+    except Fault as e:
+        failed.append(f"{kind}, far layer {far}: {e}")
+    finally:
+        v.close()
+    return found, failed
 
 
 def main():
+    if len(sys.argv) > 4:
+        found, failed = part(sys.argv[4], int(sys.argv[5]))
+        print(json.dumps({"found": found, "failed": failed}))
+        return
     roms(folder)
-    result = {"tv": tv, "laps": [], "turns": [], "pictures": []}
-    try:
-        v = start(("+sound", "-warp"))
-        try:
-            stand = v.word("idle_seen") / 100
-            print("standing, time left:", stand, flush=True)
-            result["standing"] = stand
-            for far in (1, 0):
-                for speed in range(5):
-                    r = lap(v, speed, far)
-                    result["laps"].append(r)
-                    print(json.dumps(r), flush=True)
-                    if speed < 4:
-                        check(r["late"] == 0 and r["missed"] == 0 and r["far_late"] == 0, f"not even: speed {r['speed']}, far layer {far}")
-            for speed in (2, 4):
-                r = turns(v, speed, 1)
-                result["turns"].append(r)
-                print(json.dumps(r), flush=True)
-        finally:
-            v.close()
-        v = start(("+sound", "+warp"))
-        try:
-            for far in (1, 0):
-                r = pictures(v, far, 2, 240, 2)
-                result["pictures"].append(r)
-                print(json.dumps(r), flush=True)
-                check(not r["wrong"], f"the screen is wrong, far layer {far}")
-                v.ask(0x13, struct.pack("<I", 1 if far else 2))  # the stop is taken away
-        finally:
-            v.close()
-    except Fault as e:
-        failed.append(str(e))
+    parts = [(kind, far) for kind in ("pictures2", "pictures4", "laps", "turns") for far in (1, 0)]
+    running, result, failed = [], {"tv": tv}, []
+    for kind, far in parts:
+        running.append(subprocess.Popen([sys.executable, __file__, *sys.argv[1:4], kind, str(far)], stdout=subprocess.PIPE, text=True))
+        time.sleep(1.5)  # xvfb-run looks for a free number, and two at once find the same
+    for (kind, far), p in zip(parts, running):
+        told = p.communicate()[0]
+        if p.returncode:
+            failed.append(f"{kind}, far layer {far}: the test itself broke")
+            continue
+        r = json.loads(told.splitlines()[-1])
+        result.setdefault(kind, []).extend(r["found"])
+        failed += r["failed"]
+        for one in r["found"]:
+            print(kind, json.dumps(one), flush=True)
+    result["faults"] = failed
     (out / "result.json").write_text(json.dumps(result, indent=1))
     for f in failed:
         print("FAULT", f)
