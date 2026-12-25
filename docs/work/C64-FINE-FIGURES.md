@@ -86,7 +86,24 @@ What there is now, looking right (`dx` and distances in dots; everyone not named
 
 ## Measured in VICE
 
-@@MEASURED@@
+`c64/test/fine.py` in the job `people`: pairs of the cast in all pictures by chance, up to 25 lines apart, at the edges, with the pointer over
+them, in four steps of the light, and in the quay while the interrupt moves them. 5355 pictures, PAL and NTSC, every dot as the packer says.
+
+| | steps in the interrupt, first line of the room to the panel (a line has 63, NTSC 65) |
+|---|---|
+| two people, no changes (the figures before) | 520 to 1010, 8 to 16 lines |
+| two changes on the screen (Ida and anybody, Nell and Odile) | 1390 to 1950, 22 to 30 lines |
+| four changes (Nell and Barnaby, the worst) | 1430 to 2370, 22 to 37 lines |
+
+- So a loose change costs about 400 steps and not 300: most of it is waiting for the line with nothing else to do.
+- A colour is written 21 to 36 steps after the beginning of its line, so there are at least 27 left in it.
+- New lines are worked out by the main program, not in the interrupt: mostly 2700 to 6000 steps with the interrupts that come in between,
+  the worst seen 15704. It happens when a height, a set or the light changes.
+- Pictures a second while something happens: the first game 26.2 (PAL) and 27.1 (NTSC), before 29.7 and 29.5; the Christmas game 28 to 28.6,
+  before 30.6 to 31.6. The scrolling itself is one step in each picture of the screen as before.
+- **Light grey dots.** The later kind of the VIC (8565, in the C64C) shows one light grey dot where it is drawing with a colour in the moment
+  that is written. At the waist the beam is over the people, so now and then a single one can be seen there; the test counts them and does not
+  call them wrong. The old figures changed their colours there too, so they must have had them as well (not measured).
 
 ## Drawing
 

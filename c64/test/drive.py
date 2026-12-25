@@ -493,9 +493,11 @@ class Player:
         raise Fault("the thing can not be found")
 
     def row(self, what):
-        raw = self.v.peek(self.at["rows"], 24 * 7)
-        rows = [(raw[i * 7 + 4], raw[i * 7 + 6]) for i in range(self.byte("row_count"))]
+        # A page has its number a little before it has its rows.
+        self.wait(lambda: self.byte("row_count"), 600, "the rows")
         for _ in range(4):
+            raw = self.v.peek(self.at["rows"], 24 * 7)
+            rows = [(raw[i * 7 + 4], raw[i * 7 + 6]) for i in range(self.byte("row_count"))]
             first = self.byte("row_first")
             end = min(first + 6, len(rows))
             while end < len(rows) and end > first + 1 and rows[end][0]:
