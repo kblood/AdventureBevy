@@ -60,10 +60,21 @@ shot 09-plaza-later
 click reptile_door
 expect juno in reptile
 wait 4
+# the door stands open, and the stepladder is in the gap. Shot 08 above shows the same doorway
+# from the moment of the unlock; here it is on its own, with nobody talking, because while a
+# talk's option list is open the room is drawn only in the top part of the window.
+shot 10a-reptile-door-open
 use feedroom with torch
 take feedroom
 expect has ladder
 shot 10-reptile-satchel-ladder
+# the ladder is gone from the gap; the door is still open
+look feedroom
+skip
+wait 1
+go 150 170
+wait 4
+shot 10b-reptile-door-emptied
 click door
 expect juno in plaza
 wait 4
@@ -83,7 +94,10 @@ look seedshelf
 skip
 use seedshelf with ladder
 expect has seed
+# the stepladder stands against the wall under the shelf, and stays
+wait 1
 shot 12-aviary-satchel-seed
+shot 12b-aviary-ladder-standing
 click aviary_door
 expect juno in plaza
 wait 4

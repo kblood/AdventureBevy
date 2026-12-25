@@ -20,11 +20,11 @@ above it that it depends on; the dependencies are written with each step.
 | 7 | any time | through the Reptile House arch into the reptile house | reptile | music `quiet` | — |
 | 8 | first talk with Cyrus | `talk cyrus`: he tells her about Duchess on the cabinet, the hook on the peg, Marigold and the seed, Bandit and Wendell | reptile | `met_cyrus` = yes, `heard_seed` = yes | — |
 | 9 | any time | `take snake_hook`: the hook comes off its peg | reptile | `snake_hook` hidden, Juno has `hook` | — |
-| 10 | any time | `use duchess with hook` → `catch_duchess` | reptile | `hook` gone, `duchess` coiled → caught and hidden, `duchess_caught` = yes, `pythontank` open → **snake** (she is seen in her tank), `feedroom` locked → **open** | 9 |
+| 10 | any time | `use duchess with hook` → `catch_duchess` | reptile | `hook` gone, `duchess` coiled → caught and hidden, `duchess_caught` = yes, `pythontank` open → **snake** (she is seen in her tank), `feedroom` locked → **open** (the door stands ajar, the dark and its shelves behind it, and the stepladder in the gap) | 9 |
 | 11 | after 10 | `talk cyrus` now runs `cyrus_after`: the feed room is open, the ladder is in it | reptile | — | 10 |
-| 12 | any time | `use feedroom with torch`, then `take feedroom` → `fetch_ladder` | reptile | Juno has `ladder` | 6 (torch) and 10 (unlocked) |
+| 12 | any time | `use feedroom with torch`, then `take feedroom` → `fetch_ladder` | reptile | Juno has `ladder`; `feedroom` open → **emptied**, so the stepladder is gone from the gap and the door stays open | 6 (torch) and 10 (unlocked) |
 | 13 | any time | through the aviary gate into the aviary | aviary | music `warm` | — |
-| 14 | any time | `use seedshelf with ladder` → `fetch_seed`: the tin comes down | aviary | Juno has `seed` | 12 |
+| 14 | any time | `use seedshelf with ladder` → `fetch_seed`: the tin comes down | aviary | Juno has `seed`; `seedshelf` high → **climbed**, so the stepladder stands under the board and stays | 12 |
 | 15 | any time | out of the aviary door into the plaza | plaza | — | — |
 | 16 | any time | `use marigold with seed` → `marigold_down`: one handful and she lands on Juno's shoulder | plaza | `seed` gone, `marigold` high → **close** | 14, and 3 for the player to know |
 | 17 | the end | `click aviary_gate` while Marigold is close → `go_home`: home to her perch, Wendell half wakes, `music morning`, fade out, `end story` | aviary | the story ends | 16, 13 |
@@ -43,7 +43,12 @@ above it that it depends on; the dependencies are written with each step.
 - `cyrus_first` runs only while `duchess_caught` is `no`, so nobody is told the
   snake is on the cabinet after she is in her tank; `cyrus_after` replaces it.
 - The torch is used in the feed room only; after the ladder is taken no line asks
-  for it again. `look feedroom` says what is in the dark with and without it.
+  for it again. `look feedroom` says what is in the dark with and without it, and
+  what the doorway holds before and after the ladder is carried out: `locked`,
+  `open`, `emptied`.
+- The seed shelf is `high` until the tin is taken down and `climbed` after. Nobody
+  can be told the ladder would reach the shelf before they have the ladder: the
+  `if has ladder` branch of `look seedshelf` is what says it.
 
 ## Loose claims in the words
 

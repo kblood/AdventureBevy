@@ -12,6 +12,19 @@
       "state": null,
       "frames": 1,
       "fps": 1.0
+    },
+    {
+      "file": "ladder_stood.png",
+      "at": [
+        264,
+        106
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "seedshelf",
+      "state": "climbed",
+      "frames": 1,
+      "fps": 1.0
     }
   ]
 }

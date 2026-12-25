@@ -90,9 +90,11 @@ fifty-pence), `torch` (small orange flashlight), `hook` (ash-wood snake hook),
 ## Picture layers (room.json)
 
 The big cutouts in `art/cutouts/` were trimmed, scaled (box filter) and saved
-beside each room's painting; `story/local/art/fit.py` does this. They are layers
-in each `room.json` with `of` (and `state` where the object has one), so they go
-away with the object:
+beside each room's painting; `story/local/art/fit.py` does this. The three pictures
+that are *drawn* rather than painted — the open feed room door and the two
+stepladders — are built by `story/local/art/props.py`, from the room pictures and
+from the palette taken out of them. They are layers in each `room.json` with `of`
+(and `state` where the object has one), so they go away with the object:
 
 | layer | room | file | at | of / state |
 |---|---|---|---|---|
@@ -101,6 +103,41 @@ away with the object:
 | Duchess on the cabinet | reptile | `duchess.png` | 148,30 | `duchess` / `coiled` |
 | Duchess coiled in her tank | reptile | `duchess_tank.png` | 81,135 | `pythontank` / `snake` |
 | the snake hook on the wall | reptile | `snake_hook.png` | 264,50 | `snake_hook` |
+| the feed room door stood open | reptile | `feedroom_open.png` | 206,44 | `feedroom` / `open` **and** `emptied` |
+| the stepladder in the gap | reptile | `ladder_in_dark.png` | 220,84 | `feedroom` / `open` |
+| the stepladder under the seed shelf | aviary | `ladder_stood.png` | 264,106 | `seedshelf` / `climbed` |
+
+`feedroom_open.png` is listed twice, once for each of the two states the door can be
+in after Cyrus has the key. `hide` works on a whole object, so the ladder cannot be
+removed with it while the door stays: the state moves from `open` to `emptied` and
+the ladder layer simply stops matching.
+
+### The feed room door, measured on `reptile.png`
+
+The frame runs **x 206..261, y 44..148** — 56 x 105 — and that is exactly the
+object's `area` and exactly the rectangle `feedroom_open.png` covers, so picture,
+area and click box are the same 56 x 105. Inside the frame the leaf is
+**x 212..255, y 49..147** (44 x 99): the jamb is 6 px at each side, the head 5 px at
+the top, the threshold the last row. The padlock and its hasp are at **x 215..220,
+y 101..111**, on the leaf's left, so the hinges are on the right and the leaf swings
+in on the right — which is why the sliver of open leaf in the picture stands at the
+right of the gap.
+
+In the open picture the frame stays as painted, the leaf and the padlock go, the gap
+is the dark of the feed room (from (9,10,26) at the head to (23,26,51) at the floor,
+a little lighter along the jambs where the reptile house's light comes in), with two
+shelves of sacks and tins low down in it.
+
+### The stepladders are placeholders
+
+`assets/icons/ladder.png` is a 20x20 inventory glyph: 100 lit pixels in 1 px
+strokes, 11 px wide. Scaled up it is a pale zigzag and not a ladder, so the two
+ladders are drawn flat by `art/props.py` — an A-frame seen from the side, a front
+view of this size reads as scaffolding. They are **1.2 m by the rule in
+`../AUTHORING.md`**, at each room's own scale: 39.5 px to the metre in the aviary
+(22 x 47) and 52.5 in the reptile house (29 x 63). A hand-drawn cutout is wanted to
+replace them; the request is in `art/requests.json`. Until then they are flat
+colour with a 1 px edge, which is flatter than the painting around them.
 
 ---
 
@@ -135,7 +172,7 @@ little towards the front line (y 178):
 | room | door (measured on the painting) | door height | `scale` | person at back / front |
 |---|---|---|---|---|
 | plaza | the Reptile House arch | y 62..131 | 68 px | `150:0.72 178:0.81` | 58 / 65 px |
-| reptile | the feed room door | y 44..149 | 105 px | `150:1.12 178:1.25` | 90 / 100 px |
+| reptile | the feed room door | y 44..148 | 105 px | `150:1.12 178:1.25` | 90 / 100 px |
 | aviary | the door to the plaza | y 69..147 | 78 px | `150:0.83 178:0.93` | 66 / 74 px |
 
 The reptile house entrance door (y 29..163, 134 px) is deliberately far taller
@@ -195,10 +232,14 @@ padlocked, paint darker with neglect. On the wall right of the feed room door th
 snake hook hangs on its peg (picture layer). Floor: worn tiles, a folded cloth
 under the tank.
 
-What changes with the story is only in layers, never in the painting: before the
-catch Duchess lies on the cabinet top and the tank is empty; after it the cabinet
-top is bare and she is coiled on the floor of the tank (`duchess_tank.png`, at
-81,135, over the state `snake` of `pythontank`), the lid off as it is painted.
+What changes with the story is in layers, never in the painting: before the catch
+Duchess lies on the cabinet top and the tank is empty; after it the cabinet top is
+bare and she is coiled on the floor of the tank (`duchess_tank.png`, at 81,135, over
+the state `snake` of `pythontank`), the lid off as it is painted. The feed room door
+is the other one: the painting keeps its closed leaf and its padlock for ever, and
+`feedroom_open.png` at 206,44 covers that whole rectangle when the state is `open`
+or `emptied`, so the padlock goes with the leaf and the gap shows the dark, the
+shelves, and the stepladder until it is carried out.
 
 Rectangles the script uses (measured on the painting):
 
@@ -210,7 +251,7 @@ Rectangles the script uses (measured on the painting):
 | object `cabinet` (tall cabinet; empty on top after the rescue) | 128,43,66,106 | 160,153 back |
 | object `duchess` (python picture layer on the cabinet top; hidden after the rescue, when she goes into her tank) | 148,30,24,13 | 160,153 back |
 | object `snake_hook` (the snake hook picture layer on the wall right of the feed room door; hidden once taken) | 264,50,44,44 | 285,153 back |
-| object `feedroom` (feed room door, state locked → open) | 205,44,60,105 | 235,153 back |
+| object `feedroom` (feed room door; state `locked` → `open` when Cyrus unlocks it → `emptied` when the ladder is carried out. The area is the door exactly as painted, and the open picture covers the same rectangle) | 206,44,56,105 | 235,153 back |
 
 Cyrus (actor) at 198,152, facing left. The room is drawn with `scale 150:1.12 178:1.25`
 (people a little smaller at the back line, larger at the front): the feed room door
@@ -241,7 +282,7 @@ Rectangles the script uses (measured on the painting):
 | object `window` (arched window onto the plaza) | 77,43,73,97 | 112,153 back |
 | object `perch` (empty perch and swing) | 152,64,45,85 | 178,153 back |
 | object `mirror` (mirror, bell and rope toys on their shelf) | 206,68,46,68 | 232,153 back |
-| object `seedshelf` (high wall shelf, board bare in the painting) | 272,42,44,22 | 296,153 back |
+| object `seedshelf` (high wall shelf, board bare in the painting; state `high` → `climbed` when the tin is taken down, which is what puts the stepladder under it) | 272,42,44,22 | 296,153 back |
 
 `scale 150:0.83 178:0.93`: the door to the plaza is 78 px tall, between the plaza
 arch and the reptile house door.

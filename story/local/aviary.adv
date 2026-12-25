@@ -46,19 +46,30 @@ room aviary "The Great Aviary" flat {
     on use with seed { juno: "The mirror is not worth a seed. Marigold is." }
   }
 
+  # The shelf is high on the wall, its board at y 42..64; the floor is at y 150, so the tin is
+  # 2.2 m up and out of reach. The ladder stands on the floor under it once it is climbed.
   object seedshelf "seed shelf" {
-    area 272,42,44,22  stand 296,153 back  default look
+    area 272,42,44,22  stand 296,153 back  state high  default look
     on look {
-      if has seed { juno: "The shelf, bare now where the tin stood. The tin is in my satchel." }
-      else { juno: "The seed shelf, high on the wall. The tin belongs on that board: 'Feldspar Fine - Sunflower, for the clever ones.' From down here it is out of reach. I need a ladder." }
+      if state seedshelf is climbed {
+        juno: "The shelf, and the stepladder standing under it where I left it. The board is bare where the tin stood; the tin is in my satchel."
+      } else if has seed {
+        juno: "The shelf, bare now where the tin stood. The tin is in my satchel."
+      } else if has ladder {
+        juno: "The seed shelf, high on the wall. The tin belongs on that board: 'Feldspar Fine - Sunflower, for the clever ones.' It is above my reach, but my stepladder would stand right under it. Use the ladder on the shelf."
+      } else {
+        juno: "The seed shelf, high on the wall. The tin belongs on that board: 'Feldspar Fine - Sunflower, for the clever ones.' From down here it is out of reach. I need a ladder."
+      }
     }
     on take {
-      if has seed { juno: "I have the tin. The shelf can keep the dust." }
+      if state seedshelf is climbed { juno: "I have the tin. The shelf can keep the dust." }
+      else if has seed { juno: "I have the tin. The shelf can keep the dust." }
       else if has ladder { call fetch_seed }
       else { juno: "The tin is out of reach. I need to stand on something, like a stepladder." }
     }
     on use with ladder {
-      if has seed { juno: "The ladder has done its climb. Everybody goes home." }
+      if state seedshelf is climbed { juno: "The ladder has done its climb. Everybody goes home." }
+      else if has seed { juno: "The ladder has done its climb. Everybody goes home." }
       else { call fetch_seed }
     }
   }
@@ -72,9 +83,12 @@ script fetch_seed {
     return
   }
   cutscene {
+    # The ladder is set up against the wall under the shelf, and stays there: a layer of the shelf
+    # in the state `climbed`.
+    state seedshelf to climbed
     play juno low
     sound pickup
     get seed
-    juno: "Sunflower seed, for the clever ones. Time to take it home to her."
+    juno: "Up the ladder, one hand on the board, and the tin comes down. Sunflower seed, for the clever ones."
   }
 }

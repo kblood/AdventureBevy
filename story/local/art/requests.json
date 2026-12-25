@@ -44,6 +44,10 @@
     {
       "name": "snake_hook",
       "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One long snake hook, whole, seen from the front, standing vertically, pale ash-wood shaft, small grip in the middle, soft rounded loop at the lower end."
+    },
+    {
+      "name": "stepladder",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted cool night palette, warm lamp highlights. One aluminium stepladder, whole, seen from the side, standing open as an A-frame: a wide top plate, a front leg and a rear leg meeting at the top, three steps between them, rubber feet on the floor, nothing leaning on it, plain metal, no lettering."
     }
   ],
   "icons": [

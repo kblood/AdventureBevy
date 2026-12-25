@@ -43,13 +43,23 @@ standing figure for each of them. What is lost is only the picture of the action
 | Duchess | caught → in her tank | the layer `reptile/duchess_tank.png` (`of pythontank`, state `snake`) appears on the floor of the glass, the lid off as it is painted | `catch_duchess`, `state pythontank to snake` |
 | the snake hook | on its peg → in the satchel | the layer `reptile/snake_hook.png` (`of snake_hook`) goes away | `take snake_hook` |
 | the umbrella stand | full → empty | **no picture change.** The painting keeps its umbrella; the words say the stand is empty | `take gatestand` |
-| the feed room door | locked → open | **no picture change.** The padlock is still painted; Cyrus says he has unlocked it | `catch_duchess` |
-| the seed shelf | the tin on it → bare | **no picture change.** The painting shows the board bare from the start; the words say the tin belongs there | `fetch_seed` |
+| **the feed room door** | `locked` → `open` | the painted leaf and padlock are covered by `reptile/feedroom_open.png` (`of feedroom`, state `open`): the door stands ajar on its hinges, the gap is dark, and the shelves and sacks are in it | `catch_duchess`, `state feedroom to open` |
+| **the stepladder in the feed room** | in the gap → carried out | the layer `reptile/ladder_in_dark.png` (`of feedroom`, state `open`) stops showing, and the door itself stays open because the state moves to `emptied`, which has its own copy of the same picture | `fetch_ladder`, `state feedroom to emptied` |
+| **the seed shelf** | `high` → `climbed` | the layer `aviary/ladder_stood.png` (`of seedshelf`, state `climbed`) appears: a stepladder standing against the wall under the board, and it stays there | `fetch_seed`, `state seedshelf to climbed` |
 
 A thing that leaves the story either disappears from the picture or moves to a
 place where it is still visible: Duchess is caught and goes into her tank, she does
 not vanish. Marigold goes from the oak to Juno's shoulder, which is words only —
 she is a layer in the oak and nothing on the shoulder.
+
+The three pictures that are not painted — the open door and the two stepladders —
+are drawn by `art/props.py`, and the stepladders are placeholders for a cutout that
+is wanted (`art/requests.json`). `assets/icons/ladder.png` is a 20x20 inventory
+glyph and cannot be scaled up into a room picture.
+
+Note for whoever takes pictures of the story: while a talk's option list is open the
+room is drawn only in the top part of the window, so a `shot` straight after a
+`choose` comes out short at the bottom. Take those pictures where nobody is talking.
 
 ## Timing
 
