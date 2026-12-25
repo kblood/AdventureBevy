@@ -118,7 +118,7 @@ class Stage:
     def check(self, people, what):
         """`people`: the pictures, places and numbers of the nearer one and the other one."""
         # What is on the screen, and not what the program is about to show.
-        nx = self.v.peek(self.at["keep_y"], 2)
+        nx = self.v.ram(self.at["keep_y"], 2)
         dim = self.v.peek(self.at["dim"], 16)
         want = {}
         for i, (nr, picture, x, y) in reversed(list(enumerate(people))):

@@ -56,6 +56,7 @@ def look(v, at, room, left, half, rects):
     for half in halves[1] + halves[0]:
         people.update(half)
     v.people += len(people)
+    v.told = f"heights {list(keep['y'])}, places {xs}, colours {list(keep['c'])} {lower}, changes {changes_of(v, at['l_line'])}"
     w, rows, colours = v.picture()
     a, b = (7, 311) if half else (0, 320)
     best = None
@@ -72,7 +73,7 @@ def look(v, at, room, left, half, rects):
                 if line[x] & 15 == c or (x, y) not in people and line[x] & 15 in [r.get((column * 4 + k, y), c) for r in rects]:
                     continue
                 if not any(q[0] <= x < q[1] for q in hidden):
-                    wrong.append((x, y, line[x] & 15, c))
+                    wrong.append((x, y, line[x] & 15, c, (x, y) in people))
         if best is None or len(wrong) < len(best):
             best = wrong
     return best, (w, rows, colours)
@@ -137,7 +138,7 @@ def main():
                 if wrong and not stale:
                     faults.append(f"on the way to {to}, picture {frames}, seen from {left}: {len(wrong)} dots are wrong: {wrong[:4]}")
                     state = {n: p.byte(n) for n in ("w_left", "w_col", "w_phase", "b_col", "b_job", "w_stale", "step_busy", "build_busy", "r_16", "r_dd")}
-                    faults[-1] += f", {state}, before that from {before}"
+                    faults[-1] += f", {v.told}, {state}, before that from {before}"
                     if len(faults) < 6:
                         (out / f"fault-{len(faults)}.png").write_bytes(png(*picture))
             made = (p.word("pictures") - pictures) & 0xFFFF
@@ -149,7 +150,7 @@ def main():
     finally:
         v.close()
     print(f"{seen} pictures looked at with {v.people // max(seen, 1)} dots of people in each, {len(faults)} faults")
-    print("\n".join(faults[:12]))
+    print("\n".join(faults[:6]))
     sys.exit(bool(faults))
 
 

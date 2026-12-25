@@ -170,6 +170,16 @@ class Vice:
     def peek(self, at, n):
         return self.ask(1, struct.pack("<BHHBH", 0, at, at + n - 1, 0, 0))[2:]
 
+    def ram(self, at, n):
+        """What is in the memory even where the program has something else in sight now."""
+        if not hasattr(self, "ram_nr"):
+            b, i, banks = self.ask(0x82), 2, {}
+            while i < len(b):
+                banks[b[i + 4 : i + 4 + b[i + 3]].decode()] = b[i + 1] | b[i + 2] << 8
+                i += b[i] + 1
+            self.ram_nr = banks["ram"]
+        return self.ask(1, struct.pack("<BHHBH", 0, at, at + n - 1, 0, self.ram_nr))[2:]
+
     def poke(self, at, data):
         self.ask(2, struct.pack("<BHHBH", 0, at, at + len(data) - 1, 0, 0) + bytes(data))
 
