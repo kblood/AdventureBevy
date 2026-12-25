@@ -58,10 +58,10 @@ What there is now, looking right (`dx` and distances in dots; everyone not named
 | | changes in a picture | cells with other places: `dx` [hires, first, second] |
 |---|---|---|
 | Ida | 2: second white → green, may 6 to 12, must 16 to 18; second green → orange, may 30 or 31, must 36 or 37 | 24: -12 [0, 4, 0] |
-| Nell | 2: first green → yellow, may 6 to 8, must 10 to 12 (cell 41: 7 to 11, 97 and 153: 3 or 4 to 10 or 11); first yellow → dark grey, 28 to 31. Low cells 40, 41, 96, 97, 152, 153: only the first change, 40, 96 and 152 at 16 or 17 to 19 or 20 | 9, 24, 121, 136: -12 [0, 0, 4]; 16: -12 [2, 0, 0]; 20: -12 [0, 0, 2]; 48: -14 [2, 0, 4]; 65: -16 [2, 4, 0]; 80: -16 [4, 4, 0]; 104, 160: -14 [2, 4, 0] |
+| Nell | 2: first green → yellow, may 3 to 8, must 10 to 12 (cells 40, 96, 152: may 16 or 17, must 20); first yellow → dark grey, 28 to 31. In the low cells 40, 41, 96, 97, 152, 153 the second change is first yellow → orange (the boots), may 26 to 34, must 35 to 37, and the dark grey is the second sprite in the lower half | 9, 24, 121, 136: -12 [0, 0, 4]; 16: -12 [2, 0, 0]; 20, 40: -12 [0, 0, 2]; 48: -14 [2, 0, 4]; 65: -16 [2, 4, 0]; 80: -16 [4, 4, 0]; 104, 160: -14 [2, 4, 0] |
 | Barnaby | 2: second dark grey → light grey, 3 to 6 (cell 1: 4 to 7); second light grey → orange, 24 to 36 | all: -14 [0, 0, 4] |
 | Aksel | none | 8: -12 [0, 0, 4] |
-| Mrs Lund | none | 8, 16: -12 [0, 4, 0] |
+| Mrs Lund | none | 8: -12 [0, 4, 0]; 16: -12 [2, 4, 0] |
 | Odile | none | 9, 17: -12 [0, 0, 4]; 16: -12 [2, 0, 6] |
 
 ## What the player must do

@@ -22,8 +22,8 @@ cell 0
 ....rrrrrrrr#wwwwwww....
 ..wwrrrrrrrr#wwwwwww....
 ..wwrrrrrrrr#wwwwwww....
-....wwwwwwww#wwwwwwwll..
-..ww##ssssss#wwwwwwwll..
+....##ssssss#wwwwwwwww..
+..ww##ssssss#wwwwwwwww..
 ..ww##ssssss#wwwwwwwll..
 ....##ssssss#wwwwwwwll..
 ....##ssssss#wwwwwwwll..
@@ -53,10 +53,11 @@ cell 8 = 0
 17@18 rrrr
 18@18 rr
 cell 16 = 0
-12@24 rrrr
-13@22 rrrrrr
+11@24 rrrr
+12@22 #r#rrr
+13@22 rrr#rr
 14@22 rrrrrr
-15@22 ssssss
-16@20 r#ss
+15@20 ssssss
+16@18 rrss
 17@18 rrrr
 18@18 rr
