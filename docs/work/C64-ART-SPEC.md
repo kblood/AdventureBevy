@@ -4,9 +4,14 @@ For whoever paints a room, model or person. A picture is accepted only when `too
 
 ## The file
 
-- One PNG per room state, **exactly 160 x 144 pixels**, one pixel per dot. Not a larger painting.
+- **One pixel per dot, 144 high, and as wide as the room is in dots**: half the PC width, so 160 for one screen and 240 for the
+  quay. Not a larger painting.
+- A room goes into `assets/rooms/<room>/c64/`: `base.png` (the whole picture, no holes) and one PNG per state that looks
+  different from the base, named like the PC layer (`oven-lit.png`, `tree-star.png`) or `<object>-<state>.png`.
+- **State pictures have the same size and are transparent everywhere except what changes.** The packer lays them over the base,
+  several at once: an opaque one would wipe out the others.
 - On the screen **every dot is twice as wide as it is high**: the picture shows as 320 x 144. A circle is painted half as wide.
-- No transparency, no anti-aliasing, no gradients, no dithering, no soft edges.
+- No half transparency, no anti-aliasing, no gradients, no dithering, no soft edges.
 
 ## The colours
 
@@ -47,23 +52,19 @@ and never let four different things meet in one block.
   one plain colour.
 - No people and no text in the room.
 
-## Places in the bakery (`story/xmas`), in dots of the 160 x 144 picture
+## Places
 
-| thing | x | y | states |
-|---|---|---|---|
-| oven | 28 to 69 | 54 to 124 | cold, lit |
-| cookie cutters on a board | 103 to 130 | 54 to 79 | full, one hook empty (the star gone) |
-| door to the square | 135 to 156 | 54 to 119 | |
-| floor where people walk | 4 to 155 | 120 to 142 | |
-
-A state picture is the base picture with only the named area changed.
+Take them from the room's `.adv` file in `story/<game>/`: `area x,y,width,height` and `walk` are in PC pixels; in dots, halve x
+and width and take four fifths of y and height. The PC layers of the room and where they lie are in `assets/rooms/<room>/room.json`.
+Every object with an `area` must be recognisable at its place, and every state that looks different on the PC must look
+different here.
 
 ## Check before you deliver
 
 ```
-pwsh tools/c64check.ps1 art/c64/bakery/<painter>/160/bakery.png
+pwsh tools/c64check.ps1 assets/rooms/<room>/c64/*.png
 ```
 
-It reports size, colours that are not allowed and blocks that break the rule, and writes `<name>-check.png` beside the input:
+It reports size, colours that are not allowed and blocks that break the rule, and writes a `…-check.png` in the temporary folder (the path is printed):
 the picture as it shows (dots twice as wide), with broken blocks framed in magenta. **Look at that picture.** Deliver only when
 it says `PASS` and every thing in the table above can still be told apart.
