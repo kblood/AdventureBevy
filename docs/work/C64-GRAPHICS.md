@@ -22,13 +22,16 @@ The sheets are made with a cartridge of commit 039751a:
 
 ## What is left: art
 
-Found on the sheets and with the frames of `look` (`<room>-things.png`). All pictures pass the cell check.
+State of commit 401afa0. Found on the sheets and with the frames of `look` (`<room>-things.png`). All pictures pass the cell check.
 
 | Where | What |
 |---|---|
 | quay, `cat`, `fed_cat` | **can not be told from the crates**: orange on orange, asleep and eating. It is a thing the player must find |
+| quay, `cat-eating.png` | still has white dots of the gulls that were there before the base was painted anew |
+| quay, gannets | four small white strokes on a line since the last revision: seen, but hardly birds |
 | quay, `mooring_post` | painted left of where it can be clicked (area x 319 to 332; the post is at 306 to 319): a click on the post says "dark water". Paint it some 12 PC dots (6 C64 dots) to the right |
 | lamproom, `gallery-door-lit.png` | missing; the PC's picture is converted there and looks out of place |
+| square, `base.png` | a grey wedge in the bottom left corner of the snow |
 | square, lit tree | only a few lamps are lit; the glow on the snow is missing |
 | quay, lit lighthouse | 12 dots change: easily missed |
 | shed, `stove-off.png` | used by nothing: the story never puts the stove out |
