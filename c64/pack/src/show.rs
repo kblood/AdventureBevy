@@ -13,6 +13,7 @@ use crate::{
 use adv_contract::Story;
 use adv_view::{
     art::Art,
+    flat,
     pixels::{Pic, Rect, ink},
 };
 use ami_pack::story::Names;
@@ -54,7 +55,7 @@ pub struct ShotReport {
     /// The object and state that differ from the start of the game.
     pub other: Option<(String, String)>,
     pub broken: Vec<Broken>,
-    /// Of each object that is seen: how much of its lines is left, from 0 to 1; below [`HARD`] it can hardly be told from what is around it.
+    /// Of each object that is seen: how much of its shapes is left, from 0 to 1; below [`HARD`] it can hardly be told from what is around it.
     pub clear: BTreeMap<String, f32>,
     /// How much of what changes is seen to change.
     pub change: Option<f32>,
@@ -69,7 +70,7 @@ pub struct Broken {
     pub colours: Vec<u8>,
 }
 /// See [`ShotReport::clear`].
-pub const HARD: f32 = 0.5;
+pub const HARD: f32 = 0.65;
 
 /// A line is where two dots side by side differ that much.
 const LINE: f32 = 0.11;
@@ -86,24 +87,33 @@ impl Seen {
         let all = look::palette();
         Seen { pc: View::new(pc).labs(), c64: c64.iter().map(|c| all[*c as usize & 15]).collect() }
     }
-    /// How many of the lines that the PC has in this box are there on the C64, at most one dot aside.
+    /// How much of the shapes that the PC has in this box are there on the C64, window by window: 1 is all, 0 nothing.
     fn clear(&self, area: &Rect) -> Option<f32> {
-        let (l, r) = ((area.x / 2 - 1).max(0) as usize, ((area.x + area.w) / 2 + 1).clamp(0, WIDE as i32 - 1) as usize);
+        const SIDE: usize = 7;
         let k = HIGH as f32 / adv_view::HIGH as f32;
-        let (t, b) = (((area.y as f32 * k) as i32 - 1).max(0) as usize, (((area.y + area.h) as f32 * k) as usize + 1).min(HIGH - 1));
-        let line = |of: &[[f32; 3]], i: usize, step: usize| far(of[i], of[i + step]);
+        let (l, r) = ((area.x / 2 - 1).max(0) as usize, ((area.x + area.w) / 2 + 1).clamp(0, WIDE as i32) as usize);
+        let (t, b) = (((area.y as f32 * k) as i32 - 1).max(0) as usize, (((area.y + area.h) as f32 * k) as usize + 1).min(HIGH));
         let (mut all, mut kept) = (0.0, 0.0);
-        for (y, x) in (t..b).flat_map(|y| (l..r).map(move |x| (y, x))) {
-            for step in [1, WIDE] {
-                let much = line(&self.pc, y * WIDE + x, step);
-                if much < LINE {
-                    continue;
-                }
-                let near = (y.max(1) - 1..=y + 1)
-                    .flat_map(|y| (x.max(1) - 1..=x + 1).map(move |x| (y, x)))
-                    .filter(|(y, x)| *y < HIGH - 1 && *x < WIDE - 1);
+        for (y, x) in (t..b.saturating_sub(SIDE - 1).max(t + 1))
+            .step_by(2)
+            .flat_map(|y| (l..r.saturating_sub(SIDE - 1).max(l + 1)).step_by(2).map(move |x| (y, x)))
+        {
+            let dots: Vec<usize> = (y..(y + SIDE).min(b)).flat_map(|y| (x..(x + SIDE).min(r)).map(move |x| y * WIDE + x)).collect();
+            let n = dots.len() as f32;
+            let middle = |of: &[[f32; 3]]| -> [f32; 3] { std::array::from_fn(|c| dots.iter().map(|i| of[*i][c]).sum::<f32>() / n) };
+            let (ma, mb) = (middle(&self.pc), middle(&self.c64));
+            let (mut aa, mut bb, mut ab) = (0.0f32, 0.0f32, 0.0f32);
+            for (i, c) in dots.iter().flat_map(|i| (0..3).map(move |c| (*i, c))) {
+                let (a, b) = (self.pc[i][c] - ma[c], self.c64[i][c] - mb[c]);
+                aa += a * a;
+                bb += b * b;
+                ab += a * b;
+            }
+            // Where the PC shows an even area there is nothing to lose.
+            let much = (aa / n).sqrt();
+            if much > 0.02 {
                 all += much;
-                kept += if near.into_iter().any(|(y, x)| line(&self.c64, y * WIDE + x, step) > LINE * 0.7) { much } else { 0.0 };
+                kept += much * ab.max(0.0) / (aa * bb).sqrt().max(1e-6);
             }
         }
         (all > 0.0).then(|| kept / all)
@@ -116,12 +126,13 @@ impl Seen {
 }
 
 /// The boxes of the things that are seen in this shot, in dots of the PC's picture.
-fn areas(story: &Story, room: &str, shot: &Shot) -> Vec<(String, Rect)> {
+fn areas(story: &Story, room: &str, shot: &Shot, drifts: &BTreeMap<String, f32>) -> Vec<(String, Rect)> {
     let is = |id: &str| shot.states.iter().any(|s| s.0 == id);
     let mut out = vec![];
     for (id, o) in story.rooms[room].objects.iter().filter(|o| is(o.0)) {
         let (l, t, r, b) = (o.area.x, o.area.y, o.area.x + o.area.w, o.area.y + o.area.h);
-        let (l, r) = ((l - shot.left as f32).max(0.0), (r - shot.left as f32).min(adv_view::WIDE as f32));
+        let gone = shot.left as f32 * drifts.get(id).copied().unwrap_or(1.0);
+        let (l, r) = ((l - gone).max(0.0), (r - gone).min(adv_view::WIDE as f32));
         if r - l > 4.0 && b > t {
             out.push((id.clone(), Rect::new(l as i32, t as i32, (r - l) as i32, (b - t) as i32)));
         }
@@ -147,11 +158,14 @@ impl<'a> Game<'a> {
 
     fn report(&mut self, all: &[RoomArt], old: Option<&Console>) -> Report {
         let rooms = all.iter().map(|room| {
+            let layers = &self.art.backdrop(&room.look).layers;
+            let drifts = layers.iter().filter(|l| l.0.drift != 1.0);
+            let drifts = drifts.filter_map(|l| Some((flat::owner(&l.0, &self.story.rooms[&room.id])?.clone(), l.0.drift))).collect();
             let mut first: Option<(i32, Seen)> = None;
             let mut shots = vec![];
             for shot in &room.shots {
                 let seen = Seen::new(&shot.pc, &shot.c64);
-                let boxes = areas(self.story, &room.id, shot);
+                let boxes = areas(self.story, &room.id, shot, &drifts);
                 let measure = |s: &Seen| boxes.iter().filter_map(|(id, r)| Some((id.clone(), s.clear(r)?))).collect::<BTreeMap<_, _>>();
                 let change = first.as_ref().filter(|f| f.0 == shot.left && shot.other.is_some()).and_then(|f| seen.change(&f.1));
                 let before =
@@ -249,7 +263,7 @@ fn hard(shot: &ShotReport) -> String {
         if names.is_empty() { "nothing".into() } else { names.join(", ") }
     };
     let before = shot.before.as_ref().map(|b| format!("; before: {}", list(b))).unwrap_or_default();
-    format!("lines lost of: {}{before}", list(&shot.clear))
+    format!("hard to make out: {}{before}", list(&shot.clear))
 }
 
 /// Somebody from the front, from behind, from the side and walking.

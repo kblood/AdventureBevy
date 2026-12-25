@@ -4,15 +4,20 @@ use crate::{
     Bytes, Res, Told,
     cart::{Banks, Place},
     choose::Scheme,
+    hand::grid,
     look,
 };
 use adv_contract::Story;
 use adv_view::{
     art::{Art, Figure, frame, read_sheet},
-    pixels::Pic,
+    pixels::{Pic, ink},
 };
 use ami_pack::{pictures::acts, story::Names};
-use std::{collections::HashMap, path::Path, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    path::Path,
+    sync::Arc,
+};
 
 /// A folder `c64` beside an actor's pictures (`actors/<folder>/c64`), with its own `sheet.json` and `sheet.png`, is used for the C64 in
 /// place of them: drawn by hand, as the rooms are not. Nothing else is read from it.
@@ -22,7 +27,9 @@ fn hand_made(assets: &Path, name: &str) -> Res<Option<Figure>> {
         return Ok(None);
     }
     let sheet = read_sheet(&std::fs::read(dir.join("sheet.json"))?).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let pic = Pic::load(&dir.join("sheet.png"))?;
+    let mut pic = Pic::load(&dir.join("sheet.png"))?;
+    let grid = grid(&pic).0;
+    pic.dots.iter_mut().zip(grid.dots).for_each(|(d, c)| *d = c.map_or([0; 4], |c| ink(look::COLOURS[c as usize & 15])));
     Ok(Some(Figure { pic, sheet, ..Figure::default() }))
 }
 
@@ -33,12 +40,15 @@ pub struct Person {
     pub hand: bool,
     scheme: Option<Scheme>,
     can: u16,
+    /// By the number of the picture.
+    habits: BTreeMap<u32, look::Habit>,
 }
 impl Person {
     pub fn new(story: &Story, art: &mut Art, assets: &Path, actor: &str) -> Res<Person> {
         let made = art.figure(story, actor);
         let hand = hand_made(assets, &made.name)?;
-        let mut out = Person { hand: hand.is_some(), figure: hand.map_or(made, Arc::new), scheme: None, can: u16::MAX };
+        let mut out =
+            Person { hand: hand.is_some(), figure: hand.map_or(made, Arc::new), scheme: None, can: u16::MAX, habits: BTreeMap::new() };
         let mut all: Vec<u32> = out.figure.sheet.clips.values().flat_map(|c| c.frames.iter().copied()).collect();
         all.sort_unstable();
         all.dedup();
@@ -47,6 +57,17 @@ impl Person {
         out.scheme = (!out.hand).then(|| look::dress(&pictures));
         let first: Vec<_> = all.iter().map(|n| out.sprites(*n, false).0).collect();
         out.can = look::usual(&first);
+        let mut views: BTreeMap<&str, BTreeSet<u32>> = BTreeMap::new();
+        for (name, clip) in &out.figure.sheet.clips {
+            views.entry(name.rsplit('_').next().unwrap_or_default()).or_default().extend(&clip.frames);
+        }
+        let mut habits = BTreeMap::new();
+        for frames in views.values().filter(|_| !out.hand) {
+            let some: Vec<_> = all.iter().zip(&pictures).filter(|(n, _)| frames.contains(n)).map(|p| p.1).collect();
+            let habit = look::habit(&some, out.scheme.as_ref(), out.can);
+            habits.extend(frames.iter().map(|n| (*n, habit)));
+        }
+        out.habits = habits;
         Ok(out)
     }
     /// One picture of the sheet, and where the foot is in it.
@@ -59,7 +80,7 @@ impl Person {
     }
     pub fn sprites(&self, nr: u32, mirror: bool) -> ([u8; look::FRAME], (i8, i8)) {
         let (pic, foot) = self.picture(nr, mirror);
-        look::person(&pic, foot, self.scheme.as_ref(), self.can)
+        look::person(&pic, foot, self.scheme.as_ref(), self.can, self.habits.get(&nr).copied())
     }
 }
 

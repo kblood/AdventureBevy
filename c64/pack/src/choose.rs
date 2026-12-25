@@ -30,6 +30,8 @@ impl Settings {
 }
 
 const GROUPS: usize = 24;
+/// Rows of dots that a person's head takes.
+pub const HEAD: usize = 12;
 /// Hues weigh more than light when colours are put into groups.
 const WEIGHT: Lab = [1.0, 1.6, 1.6];
 
@@ -61,13 +63,14 @@ impl Judge {
     pub fn new(set: Settings, skin: bool) -> Judge {
         let all = palette();
         let mut hues = all.map(hue);
-        // Red and rose are seen as red, orange and brown as wood, whatever the measure says.
-        for (c, h) in [(2, 17.0), (10, 15.0), (8, 52.0), (9, 60.0)] {
+        // Red and rose are seen as red, orange and brown as wood, yellow as gold, whatever the measure says.
+        for (c, h) in [(2, 17.0), (10, 15.0), (8, 52.0), (9, 60.0), (7, 90.0)] {
             hues[c] = h;
         }
         Judge { all, hues, light: set.light, skin }
     }
-    pub fn costs(&self, c: Lab) -> Costs {
+    /// `face`: it is seen where a person has the head.
+    pub fn costs(&self, c: Lab, face: bool) -> Costs {
         let (l, much, h) = (c[0], chroma(c), hue(c));
         let toe = 0.13 - 0.1 * self.light;
         let light = ((l - toe) / (1.0 - toe)).clamp(0.0, 1.0).powf(1.15 - 0.5 * self.light);
@@ -78,6 +81,13 @@ impl Judge {
         if (270.0..345.0).contains(&h) {
             is *= 1.0 - 0.8 * ramp(h, 291.0, 299.0);
         }
+        // A night that is blue has to be so, however dark it is.
+        let blue = (245.0..293.0).contains(&h) && much > 0.045;
+        let dark = match (blue, self.skin) {
+            (true, _) => (0.16, 0.3),
+            (_, true) => (0.2, 0.34),
+            _ => (0.28, 0.42),
+        };
         let mut out = [0.0; 16];
         for (p, out) in out.iter_mut().enumerate() {
             let its = chroma(self.all[p]);
@@ -85,7 +95,7 @@ impl Judge {
             if p == 0 {
                 e += 0.1 * is * ramp(l, 0.2, 0.4) + 0.06 * ramp(much, 0.07, 0.1);
             } else if its < 0.02 {
-                e += 0.1 * is * ramp(l, 0.28, 0.42);
+                e += 0.1 * is * ramp(l, dark.0, dark.1);
             } else {
                 let off = ((h - self.hues[p] + 180.0).rem_euclid(360.0) - 180.0).abs();
                 e += 0.12 * (off / 60.0).min(1.6).powi(2) * (is + 0.15).min(1.0) + (1.0 - is) * its * its * 1.5;
@@ -97,10 +107,25 @@ impl Judge {
             if p == 2 || p == 10 {
                 e += 0.03 * ramp(0.1 - much, 0.0, 0.04);
             }
+            // The only green there is.
+            if p == 5 && green && (l > 0.4 || !self.skin) {
+                e *= 1.0 - 0.5 * is;
+            }
+            // Rose is no gold.
+            if p == 10 {
+                e += 0.06 * is * ramp(h, 42.0, 56.0) * if h < 120.0 { 1.0 } else { 0.0 };
+            }
             *out = e;
         }
-        if self.skin && (30.0..85.0).contains(&h) && (0.6..0.93).contains(&l) && (0.05..0.115).contains(&much) {
+        if self.skin && face && (30.0..85.0).contains(&h) && (0.6..0.93).contains(&l) && (0.05..0.134).contains(&much) {
             out[10] = out[10].min(0.002);
+            out[7] += 0.04;
+        } else if self.skin && face && (30.0..58.0).contains(&h) && l > 0.54 && l < 0.7 {
+            // The shaded side of a face.
+            out[10] = out[10].min(0.012);
+        } else if self.skin && (60.0..95.0).contains(&h) && l > 0.62 && much > 0.11 {
+            // A yellow coat.
+            out[7] = out[7].min(0.01);
         }
         out
     }
@@ -124,7 +149,7 @@ pub struct Scheme {
     pub to: Vec<u8>,
     costs: Vec<Costs>,
     judge: Judge,
-    mix: f32,
+    pub mix: f32,
 }
 
 impl Scheme {
@@ -133,12 +158,14 @@ impl Scheme {
         let middles = groups(sheets);
         let n = middles.len();
         // Who lies beside whom, and how often.
-        let (mut beside, mut area) = (vec![vec![0.0f32; n]; n], vec![0.0f32; n]);
+        let (mut beside, mut area, mut head) = (vec![vec![0.0f32; n]; n], vec![0.0f32; n], vec![0.0f32; n]);
         for s in sheets {
             let is: Vec<Option<usize>> = s.dots.iter().map(|d| d.map(|d| nearest(&middles, d))).collect();
+            let top = is.iter().position(Option::is_some).unwrap_or(0) / s.wide;
             for (i, a) in is.iter().enumerate() {
                 let Some(a) = *a else { continue };
                 area[a] += 1.0;
+                head[a] += f32::from(i / s.wide < top + HEAD);
                 let right = ((i + 1) % s.wide != 0).then(|| is.get(i + 1)).flatten();
                 for b in [right, is.get(i + s.wide)].into_iter().flatten().flatten().filter(|b| **b != a) {
                     beside[a][*b] += 1.0;
@@ -146,8 +173,9 @@ impl Scheme {
                 }
             }
         }
-        let single: Vec<Costs> = middles.iter().map(|m| judge.costs(*m)).collect();
-        let to = assign(&middles, &single, &beside, &area);
+        let single: Vec<Costs> = (0..n).map(|i| judge.costs(middles[i], head[i] > 0.4 * area[i])).collect();
+        // People are small: what counts is that a coat is one coat.
+        let to = assign(&middles, &single, &beside, &area, if skin { 0.3 } else { 0.7 });
         let far = between();
         // In a cell without room for the colour that was meant: one that is like it, and like the original.
         let costs = to.iter().zip(&single).map(|(t, s)| std::array::from_fn(|p| far[*t as usize][p] + 0.15 * s[p])).collect();
@@ -161,10 +189,46 @@ impl Scheme {
         if self.mix <= 0.0 {
             return flat;
         }
-        let own = self.judge.costs([(l[0] + pattern * 0.22 * self.mix).clamp(0.0, 1.0), l[1], l[2]]);
+        let own = self.judge.costs([(l[0] + pattern * 0.22 * self.mix).clamp(0.0, 1.0), l[1], l[2]], false);
         std::array::from_fn(|p| flat[p] * (1.0 - self.mix) + own[p] * self.mix)
     }
 }
+
+/// Dots that stand alone in a colour that is not far from the others around them become like those: a picture of 160 x 144 dots has no
+/// room for them. Lines stay. `None` has no colour; `fixed` says which dots keep theirs.
+pub fn calm(dots: &mut [Option<Costs>], wide: usize, much: f32, fixed: &dyn Fn(usize) -> bool) {
+    let cheapest = |c: &Costs| (0..16).min_by(|a, b| c[*a].total_cmp(&c[*b])).unwrap_or(0);
+    let mut is: Vec<Option<usize>> = dots.iter().map(|d| d.as_ref().map(cheapest)).collect();
+    let first = is.clone();
+    for _ in 0..3 {
+        let before = is.clone();
+        for (i, d) in dots.iter().enumerate() {
+            let Some(d) = d.as_ref().filter(|_| !fixed(i)) else { continue };
+            let (x, y) = ((i % wide) as i32, (i / wide) as i32);
+            let mut near = [0.0f32; 16];
+            for (dx, dy) in (-1..2).flat_map(|dy| (-1..2).map(move |dx| (dx, dy))).filter(|d| *d != (0, 0)) {
+                let (nx, ny) = (x + dx, y + dy);
+                if !(0..wide as i32).contains(&nx) || ny < 0 {
+                    continue;
+                }
+                if let Some(c) = before.get(ny as usize * wide + nx as usize).copied().flatten() {
+                    near[c] += if dx == 0 || dy == 0 { 1.0 } else { 0.5 };
+                }
+            }
+            is[i] = (0..16).min_by(|a, b| (d[*a] - much * near[*a]).total_cmp(&(d[*b] - much * near[*b])));
+        }
+    }
+    for ((d, is), first) in dots.iter_mut().zip(is).zip(first) {
+        let (Some(d), Some(is)) = (d, is) else { continue };
+        if Some(is) != first {
+            // It wants what the others have, and then what is like it.
+            let (own, far) = (*d, between()[is]);
+            *d = std::array::from_fn(|p| far[p] + 0.15 * own[p]);
+        }
+    }
+}
+/// How strongly dots follow the ones around them, see [`calm`].
+pub const CALM: f32 = 0.008;
 
 fn nearest(middles: &[Lab], l: Lab) -> usize {
     let w = weighed(l);
@@ -207,8 +271,7 @@ fn groups(sheets: &[Sheet]) -> Vec<Lab> {
 }
 
 /// Gives each group its colour: near by itself, and different from what lies beside it as far as the originals differ.
-fn assign(middles: &[Lab], single: &[Costs], beside: &[Vec<f32>], area: &[f32]) -> Vec<u8> {
-    const APART: f32 = 0.7;
+fn assign(middles: &[Lab], single: &[Costs], beside: &[Vec<f32>], area: &[f32], apart: f32) -> Vec<u8> {
     let n = middles.len();
     let all = palette();
     let off = between().map(|r| r.map(f32::sqrt));
@@ -223,7 +286,7 @@ fn assign(middles: &[Lab], single: &[Costs], beside: &[Vec<f32>], area: &[f32]) 
     let mut lost = vec![[[0.0f32; 16]; 16]; n * n];
     for (i, j) in (0..n).flat_map(|i| (0..n).map(move |j| (i, j))).filter(|(i, j)| beside[*i][*j] > 0.0) {
         for (p, q) in (0..16).flat_map(|p| (0..16).map(move |q| (p, q))) {
-            lost[i * n + j][p][q] = APART * beside[i][j] * pair(i, j, p, q);
+            lost[i * n + j][p][q] = apart * beside[i][j] * pair(i, j, p, q);
         }
     }
     let mut dice = 1u32;

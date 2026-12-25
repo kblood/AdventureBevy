@@ -19,6 +19,9 @@ c64-pack paint PICTURE --out FILE.png [--wide 160] [--light 0.5] [--dots 0] [--b
     turns any picture into one for assets/rooms/<room>/c64: 160 x 144 dots, sixteen colours, four in a cell. With --base it is another
     state of that finished picture, and differs from it only in the box of --only, in dots of the PC
 
+c64-pack check PICTURE ...
+    says whether pictures can be used dot for dot; writes <picture>-check.png with the cells that have too many colours
+
 c64-pack sheet --out FILE.png [--old FILE.crt] [--story FOLDER] [--assets FOLDER] [--report FILE.json]
     each room, state and person: PC, C64 before (the cartridge --old), C64 now; and what can hardly be told apart
 
@@ -44,6 +47,7 @@ fn run() -> Res<()> {
         "paint" => paint(&args),
         "look" => look(&args),
         "sheet" => sheet(&args),
+        "check" => check(&args),
         "side" => side(&args),
         "help" => {
             println!("{HELP}");
@@ -161,7 +165,11 @@ fn paint(args: &[String]) -> Res<()> {
     done.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
     println!(
         "{}",
-        if done.sixteen { "painted in the sixteen colours: each dot took the one it has most of" } else { "colours were chosen for it" }
+        if done.inks.list.is_some() {
+            "painted in the sixteen colours: each dot took the one it has most of"
+        } else {
+            "colours were chosen for it"
+        }
     );
     println!("ground colour: {}", paint::name(done.ground));
     if to.base.is_some() {
@@ -212,11 +220,42 @@ fn say(told: &c64_pack::show::Report) {
             all.iter().map(|(o, c)| format!("{o} {:.0}", c * 100.0)).collect::<Vec<_>>().join(", ")
         };
         let change = shot.change.map(|c| format!("; {:.0} % of the change is seen", c * 100.0)).unwrap_or_default();
-        println!("{}: {} broken cells{change}; lines left, in %: {}", shot.name, shot.broken.len(), list(&shot.clear));
+        println!("{}: {} broken cells{change}; shapes left, in %: {}", shot.name, shot.broken.len(), list(&shot.clear));
         if let Some(b) = &shot.before {
             println!("    before: {}", list(b));
         }
     }
+}
+
+fn check(files: &[String]) -> Res<()> {
+    let mut bad = 0;
+    for file in files {
+        let path = Path::new(file);
+        let pic = Pic::load(path)?;
+        let wide = if (160..=640).contains(&pic.w) && pic.h as usize == c64_pack::look::HIGH { pic.w as usize } else { 160 };
+        let (ground, faults, broken) = paint::check(&pic, wide);
+        if faults.is_empty() {
+            println!("PASS {file}: ground colour {}", paint::name(ground));
+            continue;
+        }
+        bad += 1;
+        println!("FAIL {file}: {}", faults.join("; "));
+        for s in &broken {
+            println!(
+                "    dots {}, {}: {}",
+                s.column * 4,
+                s.row * 8,
+                s.colours.iter().map(|c| paint::name(*c)).collect::<Vec<_>>().join(", ")
+            );
+        }
+        if !broken.is_empty() {
+            let dots: Vec<u8> = hand::grid(&pic).0.dots.iter().map(|d| d.unwrap_or(0)).collect();
+            let mut view = sheet::fill(&sheet::shown(&dots, wide), wide as i32 * 8, pic.h * 4);
+            sheet::mark(&mut view, broken.iter().map(|s| (s.column, s.row)), wide.div_ceil(4));
+            view.save(&path.with_file_name(format!("{}-check.png", path.file_stem().unwrap_or_default().to_string_lossy())))?;
+        }
+    }
+    if bad > 0 { Err(format!("{bad} of {} pictures are not for the C64", files.len()).into()) } else { Ok(()) }
 }
 
 fn side(args: &[String]) -> Res<()> {

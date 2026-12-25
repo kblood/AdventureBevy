@@ -3,7 +3,7 @@
 use crate::{
     Res,
     choose::Settings,
-    look::{HIGH, known},
+    look::{HIGH, Inks},
 };
 use adv_view::pixels::Pic;
 use std::{collections::BTreeMap, path::Path};
@@ -28,18 +28,12 @@ pub fn plain(name: &str) -> String {
     name.to_lowercase().replace(['_', ' '], "-")
 }
 
-/// Reads one picture dot for dot. The second: dots that are none of the sixteen colours.
-pub fn grid(pic: &Pic) -> (Grid, usize) {
-    let mut wrong = 0;
-    let mut seen: std::collections::HashMap<[u8; 3], (u8, bool)> = Default::default();
-    let dots = pic.dots.iter().map(|d| {
-        (d[3] > 127).then(|| {
-            let (c, exact) = *seen.entry([d[0], d[1], d[2]]).or_insert_with(|| known([d[0], d[1], d[2]]));
-            wrong += usize::from(!exact);
-            c
-        })
-    });
-    (Grid { wide: pic.w as usize, dots: dots.collect() }, wrong)
+/// Reads one picture dot for dot, and says what colours it has.
+pub fn grid(pic: &Pic) -> (Grid, Inks) {
+    let inks = Inks::of(pic);
+    let mut seen: std::collections::HashMap<[u8; 3], u8> = Default::default();
+    let dots = pic.dots.iter().map(|d| (d[3] > 127).then(|| *seen.entry([d[0], d[1], d[2]]).or_insert_with_key(|rgb| inks.nr(*rgb).0)));
+    (Grid { wide: pic.w as usize, dots: dots.collect() }, inks)
 }
 
 /// `wide`: width of the room in dots of the C64.
@@ -67,9 +61,9 @@ pub fn read(assets: &Path, look: &str, wide: usize) -> Res<Hand> {
             )
             .into());
         }
-        let (grid, wrong) = grid(&pic);
-        if wrong > 0 {
-            out.warnings.push(format!("{shown}: {wrong} dots are none of the sixteen colours, the nearest ones were taken"));
+        let (grid, inks) = grid(&pic);
+        if let Some(told) = inks.told() {
+            out.warnings.push(format!("{shown}: {told}"));
         }
         if name == "base" {
             if grid.dots.iter().any(Option::is_none) {

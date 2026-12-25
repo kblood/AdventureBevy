@@ -1,6 +1,6 @@
 //! Pictures within the limits of the C64's sixteen colours.
 
-use crate::choose::{Scheme, Settings, Sheet, between};
+use crate::choose::{CALM, HEAD, Scheme, Settings, Sheet, between, calm};
 use adv_view::pixels::Pic;
 use std::collections::HashMap;
 
@@ -14,8 +14,8 @@ pub const VICE: [u32; 16] = [
     0x000000, 0xffffff, 0xaf3c58, 0x7ef3d6, 0xaa40f5, 0x62d532, 0x2c3dec, 0xffff46, 0xb7631e, 0x775300, 0xee7b95, 0x626262, 0x949494,
     0xb7ff86, 0x7385ff, 0xcdcdcd,
 ];
-/// In these the pictures are shown: the player's window, not a wish.
-pub const SHOWN: [u32; 16] = VICE;
+/// In these all pictures are shown, painted and compared: the ones of the build, whatever a painting was made in.
+pub const SHOWN: [u32; 16] = COLOURS;
 /// The older measure of the same signal (Pepto, 2001), which many drawing programs have.
 pub const PEPTO: [u32; 16] = [
     0x000000, 0xffffff, 0x68372b, 0x70a4b2, 0x6f3d86, 0x588d43, 0x352879, 0xb8c76f, 0x6f4f25, 0x433900, 0x9a6759, 0x444444, 0x6c6c6c,
@@ -52,18 +52,74 @@ pub fn palette() -> [Lab; 16] {
         std::array::from_fn(|k| (a[k] + b[k]) / 2.0)
     })
 }
-/// Which of the sixteen a colour is, in any of the three lists; if it is in none, the nearest one, and `false`.
-pub fn known(rgb: [u8; 3]) -> (u8, bool) {
-    known_lab(lab(rgb.map(f32::from)))
+/// In what colours a picture is painted.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Inks {
+    /// `build` is [`COLOURS`]; `pepto` and `vice` are other lists of the same sixteen, whose dots are taken by their number; without
+    /// one the picture is painted in colours that no C64 has.
+    pub list: Option<&'static str>,
+    /// Of 100 dots, how many have exactly a colour of that list, or of the build's if there is none.
+    pub exact: f32,
+    /// How many different colours there are.
+    pub shades: usize,
+    #[serde(skip)]
+    pub colours: [u32; 16],
 }
-fn known_lab(l: Lab) -> (u8, bool) {
-    let far = |c: u32| {
-        let o = lab(parts(c));
-        (0..3).map(|i| (o[i] - l[i]).powi(2)).sum::<f32>()
-    };
-    let all = [COLOURS, PEPTO, VICE].into_iter().flat_map(|p| (0..16).map(move |i| (i as u8, p[i])));
-    let (c, off) = all.map(|(i, c)| (i, far(c))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or_default();
-    (c, off < 0.0003)
+impl Inks {
+    pub fn of(pic: &Pic) -> Inks {
+        let mut count: HashMap<[u8; 3], usize> = HashMap::new();
+        pic.dots.iter().filter(|d| d[3] > 127).for_each(|d| *count.entry([d[0], d[1], d[2]]).or_default() += 1);
+        let all = count.values().sum::<usize>().max(1) as f32;
+        let lists = [("build", COLOURS), ("pepto", PEPTO), ("vice", VICE)];
+        let exact = |l: &[u32; 16]| l.iter().filter_map(|c| count.get(&parts(*c).map(|v| v as u8))).sum::<usize>() as f32 / all;
+        let labs = lists.map(|l| l.1.map(|c| lab(parts(c))));
+        let mut near = [0.0; 3];
+        for (rgb, n) in &count {
+            let l = lab(rgb.map(f32::from));
+            near.iter_mut()
+                .zip(&labs)
+                .filter(|(_, list)| list.iter().any(|c| far(*c, l) < 0.0016))
+                .for_each(|(s, _)| *s += *n as f32 / all);
+        }
+        // Black and white are in all of them, so the one with the most dots counts and the first of equals.
+        let best = (0..3).rev().max_by(|a, b| (exact(&lists[*a].1) + near[*a]).total_cmp(&(exact(&lists[*b].1) + near[*b]))).unwrap_or(0);
+        let is = if near[best] >= 0.6 { best } else { 0 };
+        Inks {
+            list: (near[best] >= 0.6).then_some(lists[is].0),
+            exact: exact(&lists[is].1) * 100.0,
+            shades: count.len(),
+            colours: lists[is].1,
+        }
+    }
+    /// In the colours of the build and no others.
+    pub fn right(&self) -> bool {
+        self.list == Some("build") && self.exact > 99.999
+    }
+    /// What a painter has to know about it.
+    pub fn told(&self) -> Option<String> {
+        let rest = format!("{} colours, {:.1} % of the dots exactly", self.shades, self.exact);
+        match self.list {
+            _ if self.right() => None,
+            Some("build") => Some(format!("not all of it is in the sixteen colours of the build ({rest}); the nearest ones were taken")),
+            Some(other) => Some(format!(
+                "it is not in the colours of the build but in those of `{other}` ({rest}); they were taken by their number, so the C64 build shows it in other shades than the file"
+            )),
+            None => Some(format!(
+                "it is not in the sixteen colours of the C64 ({rest} in the build's); the C64 build looks different from the file"
+            )),
+        }
+    }
+    /// The number of a colour, and whether it is exactly that one.
+    pub fn nr(&self, rgb: [u8; 3]) -> (u8, bool) {
+        let l = lab(rgb.map(f32::from));
+        let off = |c: &u8| far(lab(parts(self.colours[*c as usize])), l);
+        let c = (0..16u8).min_by(|a, b| off(a).total_cmp(&off(b))).unwrap_or(0);
+        (c, parts(self.colours[c as usize]).map(|v| v as u8) == rgb)
+    }
+}
+/// The nearest of the build's colours.
+fn known_lab(l: Lab) -> u8 {
+    (0..16u8).min_by(|a, b| far(lab(parts(COLOURS[*a as usize])), l).total_cmp(&far(lab(parts(COLOURS[*b as usize])), l))).unwrap_or(0)
 }
 
 /// How badly each of the 16 colours suits a dot.
@@ -154,13 +210,19 @@ impl View {
     pub fn differs(&self, other: &View) -> Vec<usize> {
         (0..CELLS).filter(|c| View::dots(*c).any(|(x, y)| !same(&self.0[y * WIDE + x], &other.0[y * WIDE + x]))).collect()
     }
-    fn costs(&self, cell: usize, scheme: &Scheme) -> Vec<Costs> {
+    /// What each of the sixteen costs for each dot.
+    pub fn costs(&self, scheme: &Scheme) -> Vec<Costs> {
         let exact = between();
-        let one = |(x, y): (usize, usize)| match self.0[y * WIDE + x] {
-            Dot::Seen(l) => scheme.costs(l, (BAYER[y % 4][x % 4] + 0.5) / 16.0 - 0.5),
-            Dot::Is(c) => exact[c as usize],
+        let one = |(i, d): (usize, &Dot)| match d {
+            Dot::Seen(l) => Some(scheme.costs(*l, (BAYER[i / WIDE % 4][i % WIDE % 4] + 0.5) / 16.0 - 0.5)),
+            Dot::Is(c) => Some(exact[*c as usize]),
         };
-        View::dots(cell).map(one).collect()
+        let mut out: Vec<Option<Costs>> = self.0.iter().enumerate().map(one).collect();
+        calm(&mut out, WIDE, CALM * (1.0 - scheme.mix), &|i| matches!(self.0[i], Dot::Is(_)));
+        out.into_iter().flatten().collect()
+    }
+    fn part(costs: &[Costs], cell: usize) -> Vec<Costs> {
+        View::dots(cell).map(|(x, y)| costs[y * WIDE + x]).collect()
     }
     /// The colours drawn by hand in a cell, if they are more than it can have beside the ground colour.
     pub fn broken(&self, cell: usize, ground: u8) -> Option<Vec<u8>> {
@@ -175,14 +237,14 @@ impl View {
         (all.len() > 3).then_some(all)
     }
     /// The ground colour with which the whole comes out best; first of all, with which the fewest cells of `drawn` break.
-    pub fn ground(&self, scheme: &Scheme, drawn: &[&View]) -> u8 {
-        let cells: Vec<Vec<Costs>> = (0..CELLS).map(|c| self.costs(c, scheme)).collect();
+    pub fn ground(costs: &[Costs], drawn: &[&View]) -> u8 {
+        let cells: Vec<Vec<Costs>> = (0..CELLS).map(|c| View::part(costs, c)).collect();
         let sum = |g: u8| cells.iter().map(|c| best(c, g).0).sum::<f32>();
         let broken = |g: u8| drawn.iter().map(|v| (0..CELLS).filter(|c| v.broken(*c, g).is_some()).count()).sum::<usize>();
         (0..16).map(|g| (broken(g), sum(g), g)).min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))).unwrap_or_default().2
     }
-    pub fn cell(&self, cell: usize, scheme: &Scheme, ground: u8) -> Cell {
-        Cell::new(&self.costs(cell, scheme), ground)
+    pub fn cell(costs: &[Costs], cell: usize, ground: u8) -> Cell {
+        Cell::new(&View::part(costs, cell), ground)
     }
 }
 fn same(a: &Dot, b: &Dot) -> bool {
@@ -289,25 +351,61 @@ fn cut(pic: &Pic, foot: (f32, f32)) -> Option<(Vec<Option<Lab>>, f32, i32)> {
     Some((dots, left, seen.y + seen.h))
 }
 
-/// One picture of a person. `foot`: the point between the feet in `pic`. Gives the sprites and where their left top corner lies, seen from
-/// the foot, in dots of the C64's screen (320 x 200). `can`: a bit for each colour that may be used.
-pub fn person(pic: &Pic, foot: (f32, f32), scheme: Option<&Scheme>, can: u16) -> ([u8; FRAME], (i8, i8)) {
-    let (w, h) = PERSON;
-    let mut out = [0; FRAME];
-    let Some((dots, left, low)) = cut(pic, foot) else { return (out, (0, 0)) };
+/// What each of the sixteen costs for each dot of a person.
+fn worn(dots: Vec<Option<Lab>>, scheme: Option<&Scheme>) -> Vec<Option<Costs>> {
     let exact = between();
     let costs = |l: Lab| match scheme {
         Some(s) => s.costs(l, 0.0),
-        None => exact[known_lab(l).0 as usize],
+        None => exact[known_lab(l) as usize],
     };
-    let dots: Vec<Option<Costs>> = dots.into_iter().map(|d| d.map(costs)).collect();
+    let mut dots: Vec<Option<Costs>> = dots.into_iter().map(|d| d.map(costs)).collect();
+    if scheme.is_some() {
+        calm(&mut dots, PERSON.0, CALM, &|_| false);
+        // People are known by their heads.
+        let top = dots.iter().position(Option::is_some).unwrap_or(0) / PERSON.0;
+        dots[top * PERSON.0..].iter_mut().take(HEAD * PERSON.0).flatten().for_each(|c| c.iter_mut().for_each(|c| *c *= 2.5));
+    }
+    dots
+}
+/// For the upper and the lower half of a person: the colour of the two sprites side by side and that of the one over them.
+pub type Habit = [[u8; 2]; 2];
+/// With which colours pictures of one person, all seen from the same side, come out best together. A picture leaves them only for a good
+/// reason, so that nobody's coat changes its colour at every step.
+pub fn habit(pictures: &[&(Pic, (f32, f32))], scheme: Option<&Scheme>, can: u16) -> Habit {
+    let all: Vec<Vec<Option<Costs>>> = pictures.iter().filter_map(|(pic, foot)| Some(worn(cut(pic, *foot)?.0, scheme))).collect();
+    let sum = |band: usize, own: usize, over: usize| {
+        let half = PERSON.0 * PERSON.1 / 2;
+        let mut sum = 0.0;
+        for (i, c) in all.iter().flat_map(|p| p[band * half..][..half].iter().enumerate()) {
+            let Some(c) = c else { continue };
+            let under = c[SHARED[0] as usize].min(c[SHARED[1] as usize]).min(c[own]);
+            sum += if (6..18).contains(&(i % PERSON.0)) { under.min(c[over]) } else { under };
+        }
+        sum
+    };
+    [0, 1].map(|band| {
+        let pairs = (0..256).map(|i| (i / 16, i % 16)).filter(|(a, b)| can >> a & can >> b & 1 == 1);
+        pairs.map(|(a, b)| (sum(band, a, b), [a as u8, b as u8])).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap_or_default().1
+    })
+}
+
+/// One picture of a person. `foot`: the point between the feet in `pic`. Gives the sprites and where their left top corner lies, seen from
+/// the foot, in dots of the C64's screen (320 x 200). `can`: a bit for each colour that may be used.
+pub fn person(pic: &Pic, foot: (f32, f32), scheme: Option<&Scheme>, can: u16, habit: Option<Habit>) -> ([u8; FRAME], (i8, i8)) {
+    /// What it costs a sprite to have another colour than usual.
+    const CHANGE: f32 = 0.5;
+    let (w, h) = PERSON;
+    let mut out = [0; FRAME];
+    let Some((dots, left, low)) = cut(pic, foot) else { return (out, (0, 0)) };
+    let dots = worn(dots, scheme);
     let middle = 6..18;
     for band in 0..2 {
         let at = |x: usize, y: usize| dots[(band * 21 + y) * w + x].as_ref();
+        let other = |which: usize, c: usize| if habit.is_some_and(|h| h[band][which] as usize != c) { CHANGE } else { 0.0 };
         // Over the middle of both sprites lies one more, of a single colour: for face, hair and cap.
         let half = |side: usize, over: usize| {
             let try_own = |own: usize| {
-                let mut sum = 0.0;
+                let mut sum = other(0, own);
                 for (y, x) in (0..21).flat_map(|y| (side * 12..side * 12 + 12).map(move |x| (y, x))) {
                     let Some(c) = at(x, y) else { continue };
                     let under = c[SHARED[0] as usize].min(c[SHARED[1] as usize]).min(c[own]);
@@ -320,7 +418,7 @@ pub fn person(pic: &Pic, foot: (f32, f32), scheme: Option<&Scheme>, can: u16) ->
         let whole = (0..16)
             .filter(|c| can >> c & 1 == 1)
             .map(|over| (half(0, over), half(1, over), over))
-            .min_by(|a, b| (a.0.0 + a.1.0).total_cmp(&(b.0.0 + b.1.0)));
+            .min_by(|a, b| (a.0.0 + a.1.0 + other(1, a.2)).total_cmp(&(b.0.0 + b.1.0 + other(1, b.2))));
         let Some((l, r, over)) = whole else { continue };
         let base = band * 192;
         for (y, x) in (0..21).flat_map(|y| (0..w).map(move |x| (y, x))) {

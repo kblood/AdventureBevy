@@ -1,9 +1,9 @@
 //! Any picture as one of 160 x 144 dots within the limits of a cell: what `c64-pack paint` does.
 
 use crate::{
-    choose::{Scheme, Settings, Sheet, between},
+    choose::{CALM, Scheme, Settings, Sheet, between, calm},
     hand::Grid,
-    look::{BAYER, COLOURS, Cell, Costs, HIGH, Lab, PEPTO, VICE, best, far, lab, parts, smaller},
+    look::{BAYER, COLOURS, Cell, Costs, HIGH, Inks, Lab, best, smaller},
 };
 use adv_view::pixels::Pic;
 use serde::Serialize;
@@ -24,8 +24,8 @@ pub struct Painted {
     pub wide: usize,
     pub high: usize,
     pub ground: u8,
-    /// The picture is painted in the sixteen colours: each dot has the one that most of it has. Else colours were chosen for it.
-    pub sixteen: bool,
+    /// What it is painted in. In a list of the sixteen colours each dot has the one that most of it has, else colours were chosen for it.
+    pub inks: Inks,
     /// Width by height of what was given.
     pub shape: f32,
     /// Cells that have more colours than they may: column, row, the colours. They were made to fit.
@@ -69,25 +69,12 @@ pub fn name(colour: u8) -> &'static str {
     NAMES[colour as usize & 15]
 }
 
-/// The list of the sixteen colours that a picture is painted in, if it is.
-fn painted_in(pic: &Pic) -> Option<[Lab; 16]> {
-    let step = (pic.dots.len() / 40_000).max(1);
-    let some: Vec<Lab> = pic.dots.iter().step_by(step).map(|d| lab([d[0] as f32, d[1] as f32, d[2] as f32])).collect();
-    let lists = [COLOURS, PEPTO, VICE].map(|l| l.map(|c| lab(parts(c))));
-    let near = |l: &[Lab; 16]| some.iter().filter(|s| l.iter().any(|c| far(*c, **s) < 0.0016)).count();
-    lists.into_iter().max_by_key(near).filter(|l| near(l) * 10 >= some.len() * 6)
-}
-
 /// For each dot what each of the sixteen costs there.
-fn votes(pic: &Pic, list: &[Lab; 16], wide: usize) -> Vec<Costs> {
+fn votes(pic: &Pic, inks: &Inks, wide: usize) -> Vec<Costs> {
     let off = between().map(|r| r.map(f32::sqrt));
     let is: Vec<u8> = {
         let mut known = std::collections::HashMap::new();
-        let near = |d: &[u8; 4]| {
-            let l = lab([d[0] as f32, d[1] as f32, d[2] as f32]);
-            (0..16u8).min_by(|a, b| far(list[*a as usize], l).total_cmp(&far(list[*b as usize], l))).unwrap_or(0)
-        };
-        pic.dots.iter().map(|d| *known.entry(*d).or_insert_with(|| near(d))).collect()
+        pic.dots.iter().map(|d| *known.entry(*d).or_insert_with(|| inks.nr([d[0], d[1], d[2]]).0)).collect()
     };
     let (w, h) = (pic.w as f32 / wide as f32, pic.h as f32 / HIGH as f32);
     let mut out = Vec::with_capacity(wide * HIGH);
@@ -130,14 +117,16 @@ fn colours(wide: usize, cell: usize, at: &dyn Fn(usize) -> Option<u8>, ground: u
 
 pub fn paint(pic: &Pic, to: &Options) -> Painted {
     let wide = to.wide;
-    let list = painted_in(pic);
-    let costs: Vec<Costs> = match &list {
-        Some(list) => votes(pic, list, wide),
+    let inks = Inks::of(pic);
+    let costs: Vec<Costs> = match inks.list {
+        Some(_) => votes(pic, &inks, wide),
         None => {
             let seen = smaller(pic, 0.0, 0.0, pic.w as f32 / wide as f32, pic.h as f32 / HIGH as f32, wide, HIGH);
             let scheme = Scheme::new(&[Sheet { wide, dots: seen.iter().map(|d| Some(d.0)).collect() }], to.settings, false);
             let one = |(i, d): (usize, &(Lab, f32))| scheme.costs(d.0, (BAYER[i / wide % 4][i % wide % 4] + 0.5) / 16.0 - 0.5);
-            seen.iter().enumerate().map(one).collect()
+            let mut all: Vec<Option<Costs>> = seen.iter().enumerate().map(|d| Some(one(d))).collect();
+            calm(&mut all, wide, CALM * (1.0 - to.settings.dots), &|_| false);
+            all.into_iter().flatten().collect()
         }
     };
     let count = wide.div_ceil(4) * 18;
@@ -153,12 +142,12 @@ pub fn paint(pic: &Pic, to: &Options) -> Painted {
         wide,
         high: HIGH,
         ground,
-        sixteen: list.is_some(),
+        warnings: inks.told().into_iter().collect(),
+        inks,
         shape: pic.w as f32 / pic.h.max(1) as f32,
         squeezed: vec![],
         changed: 0.0,
         other_than_base: 0,
-        warnings: vec![],
         dots: vec![],
     };
     let mut lost = 0;
@@ -214,6 +203,32 @@ pub fn paint(pic: &Pic, to: &Options) -> Painted {
         ));
     }
     out
+}
+
+/// What is wrong with a picture that was drawn for the C64, dot for dot: docs/work/C64-ART-SPEC.md. Gives its ground colour, the faults,
+/// and the cells with too many colours.
+pub fn check(pic: &Pic, wide: usize) -> (u8, Vec<String>, Vec<Squeezed>) {
+    if (pic.w as usize, pic.h as usize) != (wide, HIGH) {
+        return (0, vec![format!("it has {} x {} dots, it must have {wide} x {HIGH}", pic.w, pic.h)], vec![]);
+    }
+    let (grid, inks) = crate::hand::grid(pic);
+    let mut faults: Vec<String> = inks.told().into_iter().collect();
+    if grid.dots.iter().any(Option::is_none) {
+        faults.push("it has holes".into());
+    }
+    let ground = ground_of(&grid);
+    let across = wide.div_ceil(4);
+    let broken = (0..across * 18).map(|c| Squeezed {
+        column: c % across,
+        row: c / across,
+        colours: colours(wide, c, &|i| grid.dots[i], ground),
+        dots: 0,
+    });
+    let broken: Vec<Squeezed> = broken.filter(|s| s.colours.len() > 3).collect();
+    if !broken.is_empty() {
+        faults.push(format!("{} cells have more than three colours beside the ground colour, {}", broken.len(), name(ground)));
+    }
+    (ground, faults, broken)
 }
 
 /// The dots as a picture that `c64/` takes: the sixteen colours as they are in [`COLOURS`].

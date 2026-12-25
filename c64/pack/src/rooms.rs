@@ -493,7 +493,8 @@ fn picture(
     }
     let mut drawn: Vec<&View> = vec![&bare];
     drawn.extend(all.iter().flat_map(|s| &s.frames));
-    let ground = bare.ground(scheme, &drawn);
+    let bare_costs = bare.costs(scheme);
+    let ground = View::ground(&bare_costs, &drawn);
     let wrong =
         |v: &View, cells: &mut dyn Iterator<Item = usize>| -> Broken { cells.filter_map(|c| Some((c, v.broken(c, ground)?))).collect() };
     let called = |of: &Option<String>| of.clone().unwrap_or("something of the room".into());
@@ -511,7 +512,10 @@ fn picture(
                 ));
             }
         }
-        let frame = |v: &View| (s.cells.iter().map(|c| (*c, v.cell(*c, scheme, ground))).collect(), wrong(v, &mut s.cells.iter().copied()));
+        let frame = |v: &View| {
+            let costs = v.costs(scheme);
+            (s.cells.iter().map(|c| (*c, View::cell(&costs, *c, ground))).collect(), wrong(v, &mut s.cells.iter().copied()))
+        };
         made.push(PartArt {
             of: s.part.of.clone(),
             state: s.part.layer.state.clone(),
@@ -519,7 +523,7 @@ fn picture(
             frames: s.frames.iter().map(frame).collect(),
         });
     }
-    let cells = (0..CELLS).map(|c| bare.cell(c, scheme, ground)).collect();
+    let cells = (0..CELLS).map(|c| View::cell(&bare_costs, c, ground)).collect();
     Picture { left, on: on.to_vec(), ground, cells, broken: wrong(&bare, &mut (0..CELLS)), parts: made }
 }
 
