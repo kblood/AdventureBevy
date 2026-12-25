@@ -27,15 +27,33 @@ pub type Res<T> = Result<T, Box<dyn std::error::Error>>;
 pub const PLAYER: &[u8] = include_bytes!("../../player.bin");
 
 /// What became of it, for whoever asked.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize)]
 pub struct Told {
     /// Bytes by what they are for.
     pub sizes: Vec<(String, usize)>,
     pub warnings: Vec<String>,
     /// Why there can be no cartridge.
     pub faults: Vec<String>,
+    /// What there is a most of, as far as the packer came.
+    pub limits: Vec<Limit>,
     /// In the order of the player's table; the last sound is that for things that are taken. A silent one has no length.
+    #[serde(skip)]
     pub sounds: Vec<Sound>,
+}
+/// So much of something is used, and so much there can be.
+#[derive(Debug, serde::Serialize)]
+pub struct Limit {
+    pub what: &'static str,
+    pub used: usize,
+    pub most: usize,
+    pub unit: &'static str,
+}
+impl Told {
+    /// Notes how much is used, and says whether it fits.
+    pub(crate) fn limit(&mut self, what: &'static str, used: usize, most: usize, unit: &'static str) -> bool {
+        self.limits.push(Limit { what, used, most, unit });
+        used <= most
+    }
 }
 #[derive(Debug)]
 pub struct Sound {
@@ -89,36 +107,50 @@ pub fn read_story(folder: &Path) -> Res<adv_contract::Story> {
 
 /// The whole cartridge as a `.crt` file.
 pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
-    let mut art = Art::new(assets);
     let mut told = Told::default();
-    let packed = ami_pack::story::pack(story, &ami_pack::story::told(story, &mut art))?;
+    Ok((cartridge_told(story, assets, &mut told)?, told))
+}
+/// The same, and `told` has what is known when there can be none, too.
+pub fn cartridge_told(story: &Story, assets: &Path, told: &mut Told) -> Res<Vec<u8>> {
+    let mut art = Art::new(assets);
+    let made = put_together(story, assets, &mut art, told);
+    told.warnings.append(&mut art.warnings);
+    if let Err(e) = &made
+        && told.faults.is_empty()
+    {
+        told.faults.push(e.to_string());
+    }
+    made
+}
+fn put_together(story: &Story, assets: &Path, art: &mut Art, told: &mut Told) -> Res<Vec<u8>> {
+    let packed = ami_pack::story::pack(story, &ami_pack::story::told(story, art))?;
     ami_rules::fits(ami_contract::story::Story(&packed.story))?;
-    if packed.story.len() > cart::HALF {
+    if !told.limit("rules of the story", packed.story.len(), cart::HALF, "bytes") {
         return Err(
             format!("the story is too long for a C64: its rules take {} bytes, {} are the most", packed.story.len(), cart::HALF).into()
         );
     }
     told.sizes.push(("rules of the story".into(), packed.story.len()));
     let mut banks = Banks::new(PLAYER, &packed.story)?;
-    if story.actors.len() > 8 {
-        return Err("more than 8 people".into());
+    if !told.limit("people", story.actors.len(), 8, "") {
+        return Err(format!("the game has {} people, a C64 can have 8 at most", story.actors.len()).into());
     }
     // The letters of the translations come after those of the files, so that the letters of the files keep their numbers.
     let mut codes = packed.codes.0.clone();
     let plans = language::plan(story, &packed, &mut codes)?;
-    if plans.len() > 3 {
-        return Err("more than four languages on a C64".into());
+    if !told.limit("languages", plans.len() + 1, 4, "") {
+        return Err(format!("the game has {} languages, a C64 can have 4 at most", plans.len() + 1).into());
     }
 
     // The home bank: the tables that the player looks at all the time, and at its end where those are.
-    let words = words::make(story, &packed, &codes, &mut banks, &mut told)?;
-    let people = people::make(story, &packed.names, &mut art, &mut banks, &mut told, assets)?;
-    let painted = rooms::paint(story, &packed.names, &mut art, assets, None, &mut told);
+    let words = words::make(story, &packed, &codes, &mut banks, told)?;
+    let people = people::make(story, &packed.names, art, &mut banks, told, assets)?;
+    let painted = rooms::paint(story, &packed.names, art, assets, None, told);
     if !told.faults.is_empty() {
         return Err(told.faults.join("\n").into());
     }
-    let rooms = rooms::make(&packed.names, &painted, &mut banks, &mut told)?;
-    let sounds = sounds::make(&packed.names, assets, &mut banks, &mut told)?;
+    let rooms = rooms::make(&packed.names, &painted, &mut banks, told)?;
+    let sounds = sounds::make(&packed.names, assets, &mut banks, told)?;
     let mut home = vec![];
     let mut heads = Bytes::default();
     for table in [&words.index, &words.letters, &people, &rooms, &sounds] {
@@ -127,14 +159,14 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
     }
     // The language of the files first, then the others: where each one's index lies, and its code.
     let mut langs = vec![(story.source_language().to_owned(), cart::WINDOW)];
-    for (code, index) in language::place(&plans, &words.places, &mut banks, &mut told)? {
+    for (code, index) in language::place(&plans, &words.places, &mut banks, told)? {
         if code.len() != 2 {
             return Err(format!("the language `{code}` needs a code of two letters on a C64").into());
         }
         langs.push((code, cart::WINDOW + home.len() as u16));
         home.extend(index);
     }
-    if home.len() > cart::HALF - cart::HEADS {
+    if !told.limit("tables of texts, people and rooms", home.len(), cart::HALF - cart::HEADS, "bytes") {
         return Err(format!(
             "too many texts, people and rooms for a C64: their tables take {} bytes, {} are the most",
             home.len(),
@@ -161,6 +193,6 @@ pub fn cartridge(story: &Story, assets: &Path) -> Res<(Vec<u8>, Told)> {
     home.extend(&heads.0);
     banks.tables(&home);
     told.sizes.push(("banks used".into(), banks.used()));
-    told.warnings.append(&mut art.warnings);
-    Ok((banks.crt(&story.title), told))
+    told.limit("the whole cartridge", banks.used(), cart::SAVES, "banks of 16 KB");
+    Ok(banks.crt(&story.title))
 }

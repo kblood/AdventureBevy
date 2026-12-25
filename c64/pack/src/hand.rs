@@ -74,6 +74,12 @@ pub fn read(assets: &Path, look: &str, wide: usize) -> Res<Hand> {
             out.states.insert(plain(&name), grid);
         }
     }
+    // A state that covers everything means what it changes: else it would hide the states of other things.
+    if let Some(base) = &out.base {
+        for state in out.states.values_mut().filter(|s| s.dots.iter().all(Option::is_some)) {
+            state.dots.iter_mut().zip(&base.dots).filter(|(d, b)| d == b).for_each(|(d, _)| *d = None);
+        }
+    }
     if out.base.is_none() && !out.states.is_empty() {
         out.warnings.push(format!("rooms/{look}/c64 has no base.png, so its other pictures are not used"));
         out.states.clear();

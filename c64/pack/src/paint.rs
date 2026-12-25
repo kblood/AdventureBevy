@@ -98,8 +98,12 @@ fn cheapest(c: &Costs) -> u8 {
 
 /// The ground colour with which the fewest cells of a finished picture break the rule.
 pub fn ground_of(grid: &Grid) -> u8 {
-    let breaks = |g: u8| (0..grid.wide.div_ceil(4) * 18).filter(|c| colours(grid.wide, *c, &|i| grid.dots[i], g).len() > 3).count();
-    let has = |g: u8| grid.dots.iter().filter(|d| **d == Some(g)).count();
+    ground_for(&[grid])
+}
+fn ground_for(all: &[&Grid]) -> u8 {
+    let bad = |p: &Grid, g: u8| (0..p.wide.div_ceil(4) * 18).filter(|c| colours(p.wide, *c, &|i| p.dots[i], g).len() > 3).count();
+    let breaks = |g: u8| all.iter().map(|p| bad(p, g)).sum::<usize>();
+    let has = |g: u8| all.iter().flat_map(|p| &p.dots).filter(|d| **d == Some(g)).count();
     (0..16u8).min_by_key(|g| (breaks(*g), usize::MAX - has(*g))).unwrap_or(0)
 }
 fn places(wide: usize, cell: usize) -> impl Iterator<Item = Option<usize>> {
@@ -206,17 +210,24 @@ pub fn paint(pic: &Pic, to: &Options) -> Painted {
 }
 
 /// What is wrong with a picture that was drawn for the C64, dot for dot: docs/work/C64-ART-SPEC.md. Gives its ground colour, the faults,
-/// and the cells with too many colours.
-pub fn check(pic: &Pic, wide: usize) -> (u8, Vec<String>, Vec<Squeezed>) {
+/// and the cells with too many colours. `base`: this one is a state of a room, and where it has holes the base is seen; both have one ground
+/// colour.
+pub fn check(pic: &Pic, wide: usize, base: Option<&Grid>) -> (u8, Vec<String>, Vec<Squeezed>) {
     if (pic.w as usize, pic.h as usize) != (wide, HIGH) {
         return (0, vec![format!("it has {} x {} dots, it must have {wide} x {HIGH}", pic.w, pic.h)], vec![]);
     }
-    let (grid, inks) = crate::hand::grid(pic);
+    let (mut grid, inks) = crate::hand::grid(pic);
     let mut faults: Vec<String> = inks.told().into_iter().collect();
-    if grid.dots.iter().any(Option::is_none) {
-        faults.push("it has holes".into());
+    if pic.dots.iter().any(|d| !matches!(d[3], 0 | 255)) {
+        faults.push("some dots are half transparent".into());
     }
-    let ground = ground_of(&grid);
+    if let Some(base) = base.filter(|b| b.dots.len() == grid.dots.len()) {
+        grid.dots.iter_mut().zip(&base.dots).for_each(|(d, b)| *d = d.or(*b));
+    }
+    if grid.dots.iter().any(Option::is_none) {
+        faults.push("it has holes, and only a state of a room can have them, with its base.png beside it".into());
+    }
+    let ground = ground_for(&base.into_iter().chain([&grid]).collect::<Vec<_>>());
     let across = wide.div_ceil(4);
     let broken = (0..across * 18).map(|c| Squeezed {
         column: c % across,
@@ -231,6 +242,12 @@ pub fn check(pic: &Pic, wide: usize) -> (u8, Vec<String>, Vec<Squeezed>) {
     (ground, faults, broken)
 }
 
+/// Only what is other than in the base, and holes elsewhere: a picture of a state for `c64/`.
+pub fn over(dots: &[u8], base: &Grid) -> Pic {
+    let mut pic = picture(dots, base.wide);
+    pic.dots.iter_mut().zip(dots.iter().zip(&base.dots)).filter(|(_, (d, b))| Some(**d) == **b).for_each(|(p, _)| *p = [0; 4]);
+    pic
+}
 /// The dots as a picture that `c64/` takes: the sixteen colours as they are in [`COLOURS`].
 pub fn picture(dots: &[u8], wide: usize) -> Pic {
     let mut pic = Pic::new(wide as i32, (dots.len() / wide.max(1)) as i32);

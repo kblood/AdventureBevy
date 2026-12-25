@@ -422,8 +422,19 @@ fn shots(p: &mut Painter, room: &RoomArt, parts: &[Part], lefts: &[i32]) -> Vec<
 /// parts; for each part: object (255: none), state, pictures, ticks for each (0: it stands still), and where the list of the first picture lies
 /// ($8000 on; the others behind it, all of the same length); a list is the number of cells, then for each the cell, its 8 dots and 2 colours.
 pub fn make(names: &Names, all: &[RoomArt], banks: &mut Banks, told: &mut Told) -> Res<Vec<u8>> {
+    let parts = all.iter().flat_map(|r| &r.pictures).map(|p| p.parts.len()).max().unwrap_or(0);
+    told.limit("things that change in one picture", parts, PARTS, "");
+    let (pictures, free) = (all.iter().map(|r| r.pictures.len()).sum::<usize>(), banks.empty());
+    if !told.limit("whole pictures of rooms", pictures, free, "") {
+        let each = all.iter().map(|r| format!("{} {}", r.id, r.pictures.len())).collect::<Vec<_>>().join(", ");
+        return Err(format!(
+            "the rooms need {pictures} whole pictures ({each}), and the cartridge has room for {free}. A room needs one for each screen that it is wide, times the states of what covers much of it: make rooms narrower, or what changes smaller"
+        )
+        .into());
+    }
     let mut heads = Bytes::default();
     let mut rest = Bytes::default();
+    let mut largest = 0;
     let base = names.rooms.len() * 2;
     for id in &names.rooms {
         let room = all.iter().find(|r| r.id == *id).ok_or_else(|| format!("room {id} has no picture"))?;
@@ -431,6 +442,7 @@ pub fn make(names: &Names, all: &[RoomArt], banks: &mut Banks, told: &mut Told) 
         list.w(room.wide as u16).b(room.pictures.len() as u8);
         for picture in &room.pictures {
             let bytes = pack(names, id, picture)?;
+            largest = largest.max(bytes.len());
             told.sizes.push((format!("{id} from {}, {:?}", picture.left, picture.on), bytes.len()));
             let place = banks.put(&{
                 let mut b = bytes;
@@ -451,6 +463,7 @@ pub fn make(names: &Names, all: &[RoomArt], banks: &mut Banks, told: &mut Told) 
         heads.w((base + rest.0.len()) as u16);
         rest.all(&list.0);
     }
+    told.limit("the largest picture with what changes in it", largest, crate::cart::BANK, "bytes");
     Ok([heads.0, rest.0].concat())
 }
 
@@ -537,7 +550,7 @@ fn pack(names: &Names, id: &str, picture: &Picture) -> Res<Vec<u8>> {
     let mut heads = Bytes::default();
     let mut lists: Vec<Vec<u8>> = vec![];
     if picture.parts.len() > PARTS {
-        return Err(format!("room {id}: {} things change in the picture, {PARTS} are the most", picture.parts.len()).into());
+        return Err(format!("room {id}: {} things change in the picture, a C64 can have {PARTS} at most", picture.parts.len()).into());
     }
     for part in &picture.parts {
         let of = part.of.as_ref().map_or(Ok(ANY), |o| Names::nr(&names.objects, o))?;

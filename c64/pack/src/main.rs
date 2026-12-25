@@ -4,7 +4,7 @@ use c64_pack::{Res, hand, paint, sheet};
 use std::path::{Path, PathBuf};
 
 const HELP: &str = "c64-pack [build] [--story FOLDER] [--assets FOLDER] [--out FILE.crt] [--look FOLDER] [--report FILE.json]
-    makes the cartridge
+    makes the cartridge; the report says how much is used of what there is a most of, and what is wrong when there can be none
     for tests: --orders FILE writes the walkthrough for test/drive.py, --walk FILE is the one to play (`set language` in it chooses the
     language), --more FILE is what else to do on the way, --names FILE writes the sounds for test/hear.py
 
@@ -17,10 +17,11 @@ c64-pack look --crt FILE.crt --to FOLDER [--story FOLDER]
 c64-pack paint PICTURE --out FILE.png [--wide 160] [--light 0.5] [--dots 0] [--base FILE.png [--only X,Y,W,H]] [--marked FILE.png]
                [--report FILE.json]
     turns any picture into one for assets/rooms/<room>/c64: 160 x 144 dots, sixteen colours, four in a cell. With --base it is another
-    state of that finished picture, and differs from it only in the box of --only, in dots of the PC
+    state of that finished picture: it differs only in the box of --only, in dots of the PC, and has holes where it does not
 
 c64-pack check PICTURE ...
-    says whether pictures can be used dot for dot; writes <picture>-check.png with the cells that have too many colours
+    says whether pictures can be used dot for dot. One that is not called base.png is a state of the room when base.png lies beside it.
+    Writes each as the C64 shows it, with the cells that have too many colours marked, into the folder for temporary files
 
 c64-pack sheet --out FILE.png [--old FILE.crt] [--story FOLDER] [--assets FOLDER] [--report FILE.json]
     each room, state and person: PC, C64 before (the cartridge --old), C64 now; and what can hardly be told apart
@@ -98,11 +99,16 @@ fn home() -> PathBuf {
 }
 
 fn build(args: &[String]) -> Res<()> {
-    let args = Args::read(args, &["--story", "--assets", "--out", "--more", "--look", "--names", "--orders", "--walk"])?;
+    let args = Args::read(args, &["--story", "--assets", "--out", "--more", "--look", "--names", "--orders", "--walk", "--report"])?;
     let folder = args.story();
     let out = args.path("--out").unwrap_or("story.crt".into());
-    let story = c64_pack::read_story(&folder)?;
-    let (crt, told) = c64_pack::cartridge(&story, &args.assets())?;
+    let mut told = c64_pack::Told::default();
+    let made = c64_pack::read_story(&folder).inspect_err(|e| told.faults.push(e.to_string()));
+    let made = made.and_then(|story| Ok((c64_pack::cartridge_told(&story, &args.assets(), &mut told)?, story)));
+    if let Some(file) = args.path("--report") {
+        write(&file, serde_json::to_vec_pretty(&told)?)?;
+    }
+    let (crt, story) = made?;
     told.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
     told.sizes.iter().for_each(|(what, n)| println!("{n:7} {what}"));
     write(&out, &crt)?;
@@ -152,7 +158,11 @@ fn paint(args: &[String]) -> Res<()> {
         }
     }
     let done = paint::paint(&Pic::load(Path::new(from))?, &to);
-    paint::picture(&done.dots, done.wide).save(&args.must("--out")?)?;
+    let pic = match &to.base {
+        Some(base) => paint::over(&done.dots, base),
+        None => paint::picture(&done.dots, done.wide),
+    };
+    pic.save(&args.must("--out")?)?;
     if let Some(file) = args.path("--marked") {
         let mut pic = sheet::shown(&done.dots, done.wide);
         pic = sheet::fill(&pic, done.wide as i32 * 8, done.high as i32 * 4);
@@ -233,13 +243,28 @@ fn check(files: &[String]) -> Res<()> {
         let path = Path::new(file);
         let pic = Pic::load(path)?;
         let wide = if (160..=640).contains(&pic.w) && pic.h as usize == c64_pack::look::HIGH { pic.w as usize } else { 160 };
-        let (ground, faults, broken) = paint::check(&pic, wide);
+        let beside = path.with_file_name("base.png");
+        let base = (path != beside && beside.is_file()).then(|| Pic::load(&beside)).transpose()?.map(|p| hand::grid(&p).0);
+        let base = base.filter(|b| b.dots.len() == pic.dots.len());
+        let (ground, faults, broken) = paint::check(&pic, wide, base.as_ref());
+        let mut seen = String::new();
+        if (pic.w as usize, pic.h as usize) == (wide, c64_pack::look::HIGH) {
+            let dots = hand::grid(&pic).0.dots.into_iter().enumerate();
+            let dots: Vec<u8> = dots.map(|(i, d)| d.or(base.as_ref().and_then(|b| b.dots[i])).unwrap_or(0)).collect();
+            let mut view = sheet::fill(&sheet::shown(&dots, wide), wide as i32 * 8, pic.h * 4);
+            sheet::mark(&mut view, broken.iter().map(|s| (s.column, s.row)), wide.div_ceil(4));
+            let named = |p: Option<&std::ffi::OsStr>| p.unwrap_or_default().to_string_lossy().into_owned();
+            let room = path.ancestors().nth(2).map(|p| named(p.file_name())).unwrap_or_default();
+            let to = std::env::temp_dir().join(format!("c64-check-{room}-{}.png", named(path.file_stem())));
+            view.save(&to)?;
+            seen = format!("; look at {}", to.display());
+        }
         if faults.is_empty() {
-            println!("PASS {file}: ground colour {}", paint::name(ground));
+            println!("PASS {file}: ground colour {}{seen}", paint::name(ground));
             continue;
         }
         bad += 1;
-        println!("FAIL {file}: {}", faults.join("; "));
+        println!("FAIL {file}: {}{seen}", faults.join("; "));
         for s in &broken {
             println!(
                 "    dots {}, {}: {}",
@@ -247,12 +272,6 @@ fn check(files: &[String]) -> Res<()> {
                 s.row * 8,
                 s.colours.iter().map(|c| paint::name(*c)).collect::<Vec<_>>().join(", ")
             );
-        }
-        if !broken.is_empty() {
-            let dots: Vec<u8> = hand::grid(&pic).0.dots.iter().map(|d| d.unwrap_or(0)).collect();
-            let mut view = sheet::fill(&sheet::shown(&dots, wide), wide as i32 * 8, pic.h * 4);
-            sheet::mark(&mut view, broken.iter().map(|s| (s.column, s.row)), wide.div_ceil(4));
-            view.save(&path.with_file_name(format!("{}-check.png", path.file_stem().unwrap_or_default().to_string_lossy())))?;
         }
     }
     if bad > 0 { Err(format!("{bad} of {} pictures are not for the C64", files.len()).into()) } else { Ok(()) }

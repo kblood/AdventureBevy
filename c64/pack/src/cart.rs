@@ -50,8 +50,9 @@ impl Banks {
     }
     /// Puts it into the first bank that has room for all of it.
     pub fn put(&mut self, bytes: &[u8]) -> Res<Place> {
-        let nr =
-            (HOME + 1..SAVES).find(|b| self.0[*b].len() + bytes.len() <= BANK).ok_or("more pictures and words than a cartridge holds")?;
+        let nr = (HOME + 1..SAVES)
+            .find(|b| self.0[*b].len() + bytes.len() <= BANK)
+            .ok_or("the cartridge is full: there are more pictures, words and sounds than it holds")?;
         let at = WINDOW + self.0[nr].len() as u16;
         self.0[nr].extend(bytes);
         Ok(Place { bank: nr as u8, at })
@@ -60,6 +61,10 @@ impl Banks {
     pub fn patch(&mut self, to: Place, bytes: &[u8]) {
         let at = (to.at - WINDOW) as usize;
         self.0[to.bank as usize][at..at + bytes.len()].copy_from_slice(bytes);
+    }
+    /// How many are left that nothing lies in.
+    pub fn empty(&self) -> usize {
+        self.0.iter().filter(|b| b.is_empty()).count()
     }
     pub fn used(&self) -> usize {
         self.0.iter().filter(|b| !b.is_empty()).count()

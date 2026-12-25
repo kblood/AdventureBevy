@@ -109,7 +109,7 @@ fn a_cell_with_too_many_colours_is_told_with_its_place() {
     // Beside the wall and the black, in the cell at 40, 40: three more.
     let wrong =
         drawn(&[(Rect::new(40, 40, 1, 2), 2), (Rect::new(41, 40, 1, 2), 5), (Rect::new(42, 40, 1, 2), 6), (Rect::new(43, 40, 1, 2), 0)]);
-    let (_, faults, broken) = paint::check(&wrong, WIDE);
+    let (_, faults, broken) = paint::check(&wrong, WIDE, None);
     assert_eq!((faults.len(), broken.len()), (1, 1), "{faults:?}");
     let assets = bakery("broken", &[("base.png", &wrong)]);
     let story = c64_pack::read_story(&home().join("story/xmas")).unwrap();
@@ -150,7 +150,7 @@ fn a_painting_of_any_size_becomes_one_that_passes() {
     let done = paint::paint(&pic, &options());
     assert_eq!(done.inks.list, None);
     assert!(done.warnings.iter().any(|w| w.contains("not in the sixteen colours")), "{:?}", done.warnings);
-    let (_, faults, _) = paint::check(&paint::picture(&done.dots, done.wide), WIDE);
+    let (_, faults, _) = paint::check(&paint::picture(&done.dots, done.wide), WIDE, None);
     assert!(faults.is_empty(), "{faults:?}");
 }
 fn options() -> paint::Options {
@@ -185,5 +185,27 @@ fn a_state_differs_from_its_base_only_where_it_may() {
     let state = drawn(&[(Rect::new(30, 60, 30, 50), 6), (Rect::new(36, 64, 12, 16), 7), (Rect::new(120, 40, 12, 16), 2)]);
     let to = paint::Options { base: Some(hand::grid(&base).0), only: Some([56.0, 70.0, 64.0, 60.0]), ..options() };
     let done = paint::paint(&state, &to);
-    assert!(done.dots == dots(&drawn(&[(Rect::new(30, 60, 30, 50), 6), (Rect::new(36, 64, 12, 16), 7)])));
+    let want = dots(&drawn(&[(Rect::new(30, 60, 30, 50), 6), (Rect::new(36, 64, 12, 16), 7)]));
+    assert!(done.dots == want);
+    // The file has holes where nothing changes, and is right over its base only.
+    let (base, over) = (hand::grid(&base).0, paint::over(&done.dots, &hand::grid(&base).0));
+    assert_eq!(over.dots.iter().filter(|d| d[3] == 255).count(), 12 * 16);
+    assert!(paint::check(&over, WIDE, Some(&base)).1.is_empty());
+    assert!(paint::check(&over, WIDE, None).1[0].contains("holes"));
+}
+
+#[test]
+fn a_game_that_does_not_fit_says_why_and_how_much() {
+    let mut story = c64_pack::read_story(&home().join("story/xmas")).unwrap();
+    let mut told = c64_pack::Told::default();
+    c64_pack::cartridge_told(&story, &home().join("assets"), &mut told).unwrap();
+    assert!(told.faults.is_empty() && told.limits.iter().all(|l| l.used <= l.most), "{told:?}");
+    assert!(told.limits.iter().any(|l| l.what == "the whole cartridge" && l.used > 6));
+    // Each screen of this one is a picture that fills a bank.
+    story.rooms.get_mut("square").unwrap().width = 160.0 * 60.0;
+    let mut told = c64_pack::Told::default();
+    assert!(c64_pack::cartridge_told(&story, &home().join("assets"), &mut told).is_err());
+    assert!(told.faults[0].contains("square 59") && told.faults[0].contains("narrower"), "{:?}", told.faults);
+    let full = told.limits.iter().find(|l| l.used > l.most).unwrap();
+    assert_eq!((full.what, full.used), ("whole pictures of rooms", 61));
 }
