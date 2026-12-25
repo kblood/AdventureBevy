@@ -4,8 +4,10 @@ use crate::{
     Bytes, Res, Told,
     cart::{Banks, Place},
     choose::Scheme,
+    fine::{self, CHANGES},
     hand::grid,
-    look, preview,
+    look::{self, FINE, PERSON, Sprites},
+    preview,
 };
 use adv_contract::{Sheet, Story};
 use adv_view::{
@@ -20,28 +22,42 @@ use std::{
 };
 
 /// A folder `c64` beside an actor's pictures (`actors/<folder>/c64`), with its own `sheet.json` and `sheet.png`, is used for the C64 in
-/// place of them: drawn by hand. Nothing else is read from it. Cells of 24 x 42 are the six sprites themselves and are taken dot for dot
-/// (docs/work/C64-FIGURE-SPEC.md); others are made smaller as the PC's pictures are.
-fn hand_made(assets: &Path, name: &str) -> Res<Option<Figure>> {
+/// place of them: drawn by hand. Nothing else is read from it. Cells of 48 x 42 (fine, with their zones) and of
+/// 24 x 42 (wide dots) are the six sprites themselves and are taken dot for dot (docs/work/C64-FIGURE-SPEC.md); others are made smaller as
+/// the PC's pictures are. Gives the zones too.
+fn hand_made(assets: &Path, name: &str) -> Res<Option<(Figure, BTreeMap<u32, Vec<fine::Zone>>)>> {
     let dir = assets.join("actors").join(name).join("c64");
     if !dir.join("sheet.json").is_file() {
         return Ok(None);
     }
-    let sheet = read_sheet(&std::fs::read(dir.join("sheet.json"))?).map_err(|e| format!("{}: {e}", dir.display()))?;
-    if is_exact(&sheet) && sheet.foot != FOOT {
-        return Err(format!("{}: with cells of 24 x 42 `foot` must be [12, 42]", dir.display()).into());
+    let json = std::fs::read(dir.join("sheet.json"))?;
+    let sheet = read_sheet(&json).map_err(|e| format!("{}: {e}", dir.display()))?;
+    if is_exact(&sheet) && sheet.foot != foot(&sheet) {
+        return Err(format!("{}: with cells of {} x {} `foot` must be {:?}", dir.display(), sheet.w, sheet.h, foot(&sheet)).into());
     }
+    let zones = fine::zones(&json).map_err(|e| format!("{}: {e}", dir.display()))?;
     let mut pic = Pic::load(&dir.join("sheet.png"))?;
     let grid = grid(&pic).0;
     pic.dots.iter_mut().zip(grid.dots).for_each(|(d, c)| *d = c.map_or([0; 4], |c| ink(look::COLOURS[c as usize & 15])));
-    Ok(Some(Figure { pic, sheet, ..Figure::default() }))
+    Ok(Some((Figure { pic, sheet, ..Figure::default() }, zones)))
 }
 
-/// Where the foot is in a cell that is drawn dot for dot: between the middle dots, below the last line.
-pub const FOOT: [f32; 2] = [12.0, 42.0];
+/// Where the foot must be in a cell that is drawn dot for dot: between the middle dots, below the last line.
+pub fn foot(sheet: &Sheet) -> [f32; 2] {
+    [sheet.w as f32 / 2.0, PERSON.1 as f32]
+}
 /// Its cells are the sprites, dot for dot.
 pub fn is_exact(sheet: &Sheet) -> bool {
-    (sheet.w as usize, sheet.h as usize) == look::PERSON
+    is_fine(sheet) || (sheet.w as usize, sheet.h as usize) == PERSON
+}
+/// The same in single dots.
+pub fn is_fine(sheet: &Sheet) -> bool {
+    (sheet.w as usize, sheet.h as usize) == FINE
+}
+/// The dots of a cell drawn dot for dot, 48 in a line.
+pub fn single(dots: &[Option<u8>]) -> Vec<Option<u8>> {
+    let each = FINE.0 * FINE.1 / dots.len().max(1);
+    dots.iter().flat_map(|d| std::iter::repeat_n(*d, each)).collect()
 }
 /// One cell of a sheet drawn dot for dot.
 pub fn cell(pic: &Pic) -> Vec<Option<u8>> {
@@ -59,12 +75,25 @@ pub struct Person {
     can: u16,
     /// By the number of the picture.
     habits: BTreeMap<u32, look::Habit>,
+    /// Those drawn in single dots, by the number of the picture and whether it is the mirrored one.
+    fine: BTreeMap<(u32, bool), Sprites>,
 }
 impl Person {
     pub fn new(story: &Story, art: &mut Art, assets: &Path, actor: &str) -> Res<Person> {
         let made = art.figure(story, actor);
-        let hand = hand_made(assets, &made.name)?;
-        Ok(Person::dressed(hand.is_some(), hand.map_or(made, Arc::new)))
+        let Some((figure, zones)) = hand_made(assets, &made.name)? else { return Ok(Person::dressed(false, made)) };
+        let mut out = Person::dressed(true, Arc::new(figure));
+        if !is_fine(&out.figure.sheet) {
+            return Ok(out);
+        }
+        let all: BTreeSet<u32> = out.figure.sheet.clips.values().flat_map(|c| c.frames.iter().copied()).collect();
+        for (nr, mirror) in all.into_iter().flat_map(|n| [(n, false), (n, true)]) {
+            let zones = zones.get(&nr).ok_or_else(|| format!("{actor}: the sheet for the C64 has no zones for frame {nr} in `fine`"))?;
+            let made = fine::sprites(&cell(&out.picture(nr, mirror).0), zones);
+            let made = made.map_err(|e| format!("{actor}: frame {nr} of the sheet for the C64: {}", e.join("; ")))?;
+            out.fine.insert((nr, mirror), made);
+        }
+        Ok(out)
     }
     /// The PC's pictures converted, whether or not there are others for the C64.
     pub fn converted(story: &Story, art: &mut Art, actor: &str) -> Person {
@@ -72,7 +101,7 @@ impl Person {
     }
     fn dressed(hand: bool, figure: Arc<Figure>) -> Person {
         let exact = hand && is_exact(&figure.sheet);
-        let mut out = Person { hand, exact, figure, scheme: None, can: u16::MAX, habits: BTreeMap::new() };
+        let mut out = Person { hand, exact, figure, scheme: None, can: u16::MAX, habits: BTreeMap::new(), fine: BTreeMap::new() };
         if exact {
             return out;
         }
@@ -82,7 +111,7 @@ impl Person {
         let pictures: Vec<_> = all.iter().map(|n| out.picture(*n, false)).collect();
         // Pictures by hand have their colours.
         out.scheme = (!out.hand).then(|| look::dress(&pictures));
-        let first: Vec<_> = all.iter().map(|n| out.sprites(*n, false).0).collect();
+        let first: Vec<_> = all.iter().map(|n| out.sprites(*n, false).dots).collect();
         out.can = look::usual(&first);
         let mut views: BTreeMap<&str, BTreeSet<u32>> = BTreeMap::new();
         for (name, clip) in &out.figure.sheet.clips {
@@ -105,19 +134,26 @@ impl Person {
         pic.stretch(&self.figure.pic, r, 0.0, 0.0, r.w as f32, r.h as f32, mirror);
         (pic, (if mirror { r.w as f32 - sheet.foot[0] } else { sheet.foot[0] }, sheet.foot[1]))
     }
-    pub fn sprites(&self, nr: u32, mirror: bool) -> ([u8; look::FRAME], (i8, i8)) {
+    pub fn sprites(&self, nr: u32, mirror: bool) -> Sprites {
+        if let Some(made) = self.fine.get(&(nr, mirror)) {
+            return made.clone();
+        }
         let (pic, foot) = self.picture(nr, mirror);
         if self.exact {
-            return (look::exact(&cell(&pic)), (-(look::PERSON.0 as i8), -(look::PERSON.1 as i8)));
+            return look::exact(&cell(&pic));
         }
         look::person(&pic, foot, self.scheme.as_ref(), self.can, self.habits.get(&nr).copied())
     }
 }
 
+/// Bytes that the order has for a picture.
+pub const ENTRY: usize = 5 + CHANGES * 3;
+
 /// For each actor a word: where their clips are, from the beginning of this table; then the clips, ended by 255, then the order of the
 /// pictures. A clip: its number, facing (front, back, left, right), pictures, whether it goes round, rate (pictures a tick, or for
 /// `walk` one dot of the way, in 1/65536), where its order begins. The order has for each picture its bank, address, and where its corner
-/// lies, seen from the foot.
+/// lies, seen from the foot; then two changes of colour, each the first line that may have it, the last that may be without it, and sprite
+/// and colour. 255: no change.
 pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told: &mut Told, assets: &Path) -> Res<Vec<u8>> {
     let mut heads = Bytes::default();
     let mut rest = Bytes::default();
@@ -128,13 +164,13 @@ pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told
         let sheet = &who.figure.sheet;
         if who.hand && !who.exact {
             told.warnings.push(format!(
-                "{actor}: the sheet for the C64 has cells of {} x {}, not 24 x 42, so it is made smaller by machine",
+                "{actor}: the sheet for the C64 has cells of {} x {}, not 48 x 42 or 24 x 42, so it is made smaller by machine",
                 sheet.w, sheet.h
             ));
         }
         if who.exact {
             let all: BTreeSet<u32> = sheet.clips.values().flat_map(|c| c.frames.iter().copied()).collect();
-            let wrong = all.iter().filter(|n| preview::person(&who.sprites(**n, false).0) != cell(&who.picture(**n, false).0));
+            let wrong = all.iter().filter(|n| preview::person(&who.sprites(**n, false)) != single(&cell(&who.picture(**n, false).0)));
             let wrong: Vec<String> = wrong.map(u32::to_string).collect();
             if !wrong.is_empty() {
                 told.warnings.push(format!(
@@ -166,7 +202,7 @@ pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told
                     order.0.len(),
                 ));
                 for n in &c.frames {
-                    let (dots, corner) = who.sprites(*n, *mirror);
+                    let Sprites { dots, corner, changes } = who.sprites(*n, *mirror);
                     let place = match known.get(&dots[..]) {
                         Some(p) => *p,
                         None => {
@@ -178,6 +214,12 @@ pub fn make(story: &Story, names: &Names, art: &mut Art, banks: &mut Banks, told
                         }
                     };
                     order.at(place).b(corner.0 as u8).b(corner.1 as u8);
+                    for i in 0..CHANGES {
+                        match changes.get(i) {
+                            Some(c) => order.b(c.may).b(c.must).b(c.sprite << 4 | c.colour),
+                            None => order.b(255).b(255).b(0),
+                        };
+                    }
                 }
             }
         }

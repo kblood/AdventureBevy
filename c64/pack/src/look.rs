@@ -1,6 +1,9 @@
 //! Pictures within the limits of the C64's sixteen colours.
 
-use crate::choose::{CALM, HEAD, Scheme, Settings, Sheet, between, calm};
+use crate::{
+    choose::{CALM, HEAD, Scheme, Settings, Sheet, between, calm},
+    fine::Change,
+};
 use adv_view::pixels::Pic;
 use std::collections::HashMap;
 
@@ -320,13 +323,33 @@ pub fn ink(rgb: u32) -> u8 {
 pub const SHARED: [u8; 2] = [0, 10];
 /// Size of a person: two sprites wide and two high, in dots twice as wide as high.
 pub const PERSON: (usize, usize) = (24, 42);
-/// Bytes of one picture of a person: 6 sprites. The colour of each is in its last byte.
+/// The same in single dots.
+pub const FINE: (usize, usize) = (48, 42);
+/// Bytes of one picture of a person: for the upper and the lower half a hires sprite and the two multicolour ones behind it. The low
+/// four bits of the last byte of each are its colour, in the upper half the high ones how far right of the picture's corner the sprite
+/// and the one below it lie, in pairs of dots.
 pub const FRAME: usize = 6 * 64;
+
+/// A picture of a person as the chip gets it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sprites {
+    pub dots: [u8; FRAME],
+    /// Where the left top corner lies, seen from the foot, in dots of the C64's screen (320 x 200).
+    pub corner: (i8, i8),
+    pub changes: Vec<Change>,
+}
+impl Sprites {
+    const NONE: Sprites = Sprites { dots: [0; FRAME], corner: (0, 0), changes: vec![] };
+}
 
 /// Of the pictures of one person: the colours that at least every twelfth of them has. A colour that only comes up now and then flickers.
 pub fn usual(pictures: &[[u8; FRAME]]) -> u16 {
     // The sprites' own colour is the pair of bits 10.
-    let has = |p: &[u8; FRAME], c: u8| p.chunks(64).any(|s| s[63] == c && s[..63].iter().any(|b| b & 0xaa & !(b << 1) != 0));
+    let has = |p: &[u8; FRAME], c: u8| {
+        // All bits of the hires sprite are of its colour.
+        let seen = |i: usize, b: &u8| if i.is_multiple_of(3) { *b != 0 } else { b & 0xaa & !(b << 1) != 0 };
+        p.chunks(64).enumerate().any(|(i, s)| s[63] & 15 == c && s[..63].iter().any(|b| seen(i, b)))
+    };
     let often = |c: &u8| pictures.iter().filter(|p| has(p, *c)).count() * 12 >= pictures.len();
     (0..16).filter(often).fold(0, |all, c| all | 1 << c)
 }
@@ -389,20 +412,21 @@ pub fn habit(pictures: &[&(Pic, (f32, f32))], scheme: Option<&Scheme>, can: u16)
     })
 }
 
-/// One picture of a person. `foot`: the point between the feet in `pic`. Gives the sprites and where their left top corner lies, seen from
-/// the foot, in dots of the C64's screen (320 x 200). `can`: a bit for each colour that may be used.
-pub fn person(pic: &Pic, foot: (f32, f32), scheme: Option<&Scheme>, can: u16, habit: Option<Habit>) -> ([u8; FRAME], (i8, i8)) {
-    let Some((dots, left, low)) = cut(pic, foot) else { return ([0; FRAME], (0, 0)) };
+/// One picture of a person. `foot`: the point between the feet in `pic`. `can`: a bit for each colour that may be used.
+pub fn person(pic: &Pic, foot: (f32, f32), scheme: Option<&Scheme>, can: u16, habit: Option<Habit>) -> Sprites {
+    let Some((dots, left, low)) = cut(pic, foot) else { return Sprites::NONE };
     let dy = (low as f32 - foot.1) * 0.8 - PERSON.1 as f32;
-    (six(&worn(dots, scheme), can, habit), ((left - foot.0) as i8, dy.round() as i8))
+    Sprites { dots: six(&worn(dots, scheme), can, habit), corner: ((left - foot.0) as i8, dy.round() as i8), changes: vec![] }
 }
 /// One picture drawn dot for dot, 24 x 42, as the sprites show it: the same, if it keeps the rules of docs/work/C64-FIGURE-SPEC.md, else
 /// the nearest that they can.
-pub fn exact(dots: &[Option<u8>]) -> [u8; FRAME] {
+pub fn exact(dots: &[Option<u8>]) -> Sprites {
     let costs = between();
-    six(&dots.iter().map(|d| d.map(|c| costs[c as usize & 15])).collect::<Vec<_>>(), u16::MAX, None)
+    let dots = six(&dots.iter().map(|d| d.map(|c| costs[c as usize & 15])).collect::<Vec<_>>(), u16::MAX, None);
+    Sprites { dots, corner: (-(PERSON.0 as i8), -(PERSON.1 as i8)), changes: vec![] }
 }
-/// The colours of the six sprites with which these 24 x 42 dots come out best, and their bytes.
+/// The colours of the six sprites with which these 24 x 42 dots come out best, and their bytes: the multicolour ones side by side, the
+/// hires one with dots of double width over the middle.
 fn six(dots: &[Option<Costs>], can: u16, habit: Option<Habit>) -> [u8; FRAME] {
     /// What it costs a sprite to have another colour than usual.
     const CHANGE: f32 = 0.5;
@@ -439,10 +463,12 @@ fn six(dots: &[Option<Costs>], can: u16, habit: Option<Habit>) -> [u8; FRAME] {
             let mut put = |sprite: usize, x: usize, bits: u8| out[base + sprite * 64 + y * 3 + x / 4] |= bits << (6 - 2 * (x % 4));
             put(1 + x / 12, x % 12, nr as u8 + 1);
             if middle.contains(&x) && c[over] < c[three[nr]] {
-                put(0, x - 6, 2);
+                put(0, x - 6, 3);
             }
         }
-        [over, l.1, r.1].into_iter().enumerate().for_each(|(i, c)| out[base + i * 64 + 63] = c as u8);
+        // 12 dots from the corner, none, 24.
+        let far = if band == 0 { [6, 0, 12] } else { [0; 3] };
+        [over, l.1, r.1].into_iter().enumerate().for_each(|(i, c)| out[base + i * 64 + 63] = far[i] << 4 | c as u8);
     }
     out
 }

@@ -206,7 +206,6 @@ static void draw_parts(void) {
 /* What each of the two buffers of a place holds. */
 static u8 slot_bank[PEOPLE][2], slot_nr[PEOPLE];
 static u16 slot_at[PEOPLE][2];
-static const u8 split_event[2] = {0, 2};
 
 static void hide(u8 i) {
     nx.y[i] = 0;
@@ -236,11 +235,10 @@ static void place(u8 i, u8 k, u8 who, const Cut *c) {
     i16 x = 0, y = y_is[k] + c->dy + 50;
     /* In a room that scrolls, the interrupt knows better. */
     if (!wide) x = ((A(at, who).x + 8) >> 4) - left + c->dx + 24;
-    /* The lower half must not begin in a line in which the chip needs the time for itself. */
-    if (((y + 21) & 7) == 3) y--;
-    static const u8 dx[3] = {12, 0, 24};
     for (u8 n = 0; n < 3; n++) {
-        i16 at = x + dx[n];
+        u8 far = dots[n * 64 + 63] >> 3 & 30;
+        i16 at = x + far;
+        nx.apart[k * 3 + n] = far;
         if (at < 0 || at > 343) at = 0;
         nx.x[o + n] = (u8)at;
         if (at > 255) nx.xh |= 2 << (o + n);
@@ -284,31 +282,9 @@ static void draw_people(void) {
     if (level == 4) nx.on = nx.y[0] = nx.y[1] = 0;
     nx.near = near;
     if (wide) low_wide_people(who, cuts, last, page);
-    /* Both in lines that are too near to each other: the same line then. */
-    if (nx.y[0] && nx.y[1]) {
-        i8 d = nx.y[1] - nx.y[0];
-        if (d > -4 && d < 4) nx.y[1] = nx.y[0];
-    }
-    u8 n = 0;
-    if (nx.y[0] && nx.y[0] == nx.y[1]) {
-        nx.line[0] = nx.y[0] + 21;
-        nx.what[0] = 4;
-        n = 1;
-    } else {
-        u8 first = nx.y[1] && (!nx.y[0] || nx.y[1] < nx.y[0]);
-        for (u8 k = 0; k < 2; k++) {
-            u8 i = k ^ first;
-            if (!nx.y[i]) continue;
-            nx.line[n] = nx.y[i] + 21;
-            nx.what[n++] = split_event[i];
-        }
-    }
-    nx.line[n] = 194;
-    nx.what[n++] = 6;
-    for (; n < 4; n++) {
-        nx.line[n] = 251;
-        nx.what[n] = 8;
-    }
+    const Cut *seen[PEOPLE] = {&cuts[near], &cuts[near ^ 1]};
+    low_lines(seen);
+    for (u8 i = 0; i < 8; i++) nx.col[i] = dim[nx.col[i]];
     nx.ground = dim[ground];
     nx.same = dim[ROSE];
     nx_ready = 1;
@@ -969,7 +945,7 @@ static void enter(void) {
             memset(part_shown, NO, sizeof part_shown);
             wait_picture();
             nx.move = 0;
-            for (u8 i = 0; i < 6; i++) nx.c1[i] = nx.c2[i] = BLACK;
+            for (u8 i = 0; i < 6; i++) nx.c1[i] = nx.c2[i] = nx.col[i] = BLACK;
             nx.ground = dim[ground];
             nx.same = dim[ROSE];
             if (level == 4) nx.on = 0;
@@ -1052,7 +1028,7 @@ static void pass(void) {
 
 int main(void) {
     static const u8 chip[][2] = {
-        {0x11, 0}, {0x20, 0}, {0x21, 0}, {0x15, 0}, {0x17, 0}, {0x1b, 0}, {0x1c, 0x7e}, {0x1d, 0}, {0x25, 0}, {0x2e, 0},
+        {0x11, 0}, {0x20, 0}, {0x21, 0}, {0x15, 0}, {0x17, 0}, {0x1b, 0}, {0x1c, 0x6c}, {0x1d, 0}, {0x25, 0}, {0x2e, 0},
     };
     for (u8 i = 0; i < SIZE(chip); i++) REG(0xd000 + chip[i][0]) = chip[i][1];
     memset((u8 *)SCREEN, 0, 1000);

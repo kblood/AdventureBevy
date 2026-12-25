@@ -40,6 +40,7 @@ g_end:	.fill 4
 g_v:	.fill 4
 s_x:	.fill 4         ; where they are seen
 g_dx:	.fill 2
+g_apart: .fill 6
 g_time:	.fill 2         ; the main program must say something new before that
 g_near:	.fill 1
 g_look:	.fill 1         ; 1: the view goes to
@@ -384,6 +385,11 @@ step:
 	sta g_dx
 	lda n_dx+1
 	sta g_dx+1
+	ldx #5
+5:	lda n_apart,x
+	sta g_apart,x
+	dex
+	bpl 5b
 	lda n_near
 	sta g_near
 	lda n_look
@@ -523,10 +529,14 @@ sprites:
 	sta a1
 	bcc 3f
 	inc a1+1
-3:	ldx #0
+3:	txa                     ; three for each
+	beq 8f
+	ldx #3
+8:	lda #3
+	sta a_n
 4:	clc
 	lda a1
-	adc apart,x
+	adc g_apart,x
 	tay
 	lda a1+1
 	adc #0
@@ -535,25 +545,22 @@ sprites:
 	bne 6f
 	cpy #88                 ; right of the screen
 	bcs 6f
-	stx a_n
-	tya
-	ldx a_k
-	sta t_x,x
+	sty t1
+	ldy a_k
 	lda t_xh
-	ora ninth,x
+	ora ninth,y
 	sta t_xh
-	ldx a_n
-	bcc 7f
+	lda t1
+	bcc 9f
 6:	ldy #0
 5:	tya
 	ldy a_k
-	sta t_x,y
-7:	inc a_k
+9:	sta t_x,y
+	inc a_k
 	inx
-	cpx #3
+	dec a_n
 	bne 4b
 	rts
-apart:	.byte 12, 0, 24
 ninth:	.byte 2, 4, 8, 16, 32, 64
 
 ; Where to look from: the hero stays within 8 dots of the middle, and it goes by at most 2 dots at once.

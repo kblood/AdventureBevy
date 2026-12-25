@@ -1,13 +1,14 @@
 ; Everything that must happen at its time (most of it lies behind the cartridge's window): the light and colours by lines of the screen, people out of two rows of sprites, pointer, mouse,
 ; joystick, keys, ticks, sound. The main program hands over a whole picture at once in `nx` and waits until `nx_ready` is 0 again.
 ;
-; Interrupts come at some lines of the picture, in the order of `l_line`: people whose upper half ends get their lower half, at the end of the
-; room begins the panel, below the panel everything for the next picture is set.
+; Interrupts come at some lines of the picture, in the order of `l_line`: people whose upper half ends get their lower half, a sprite gets
+; another colour on the way down, at the end of the room begins the panel, below the panel everything for the next picture is set.
+; lines.c works out when each of them comes, by how long they take here.
 
 ; An interrupt comes so many lines before its event: with sprites on them, the way there takes nearly four.
 LEAD = 5
 
-.globl event, high, leave, lower, n_gx, n_dx, n_near, n_look, n_to, n_snap, n_move
+.globl event, high, leave, lower, n_gx, n_dx, n_apart, n_near, n_look, n_to, n_snap, n_move
 .globl nx, nx_ready, ticks, mouse_x, mouse_y, pr_in, pr_out, pr_kind, pr_x, pr_xh, pr_y, pr_left, held_key, light_pointer, show_pointer, is_pal
 
 ; What a picture consists of, see `Stage` in player.h.
@@ -23,21 +24,27 @@ n_p2:	.fill 6         ; and of the lower halves
 n_c2:	.fill 6
 n_same:	.fill 1         ; the third colour that all people have
 n_ground: .fill 1
-n_line:	.fill 4         ; lines at which something happens; the last ones are the panel and the end
-n_what:	.fill 4         ; 0: lower half of the first, 2: of the second, 4: of both, 6: panel, 8: end
+n_line:	.fill 8         ; lines at which something happens; the last ones are the panel and the end
+n_what:	.fill 8         ; 0: lower half of the first, 2: of the second, 4: of both, 6: panel, 8: end, 10: another colour. 128 more: so
+	; soon after the one before that there is no time to ask whether there is time to leave
+n_reg:	.fill 8         ; for another colour: which register of the chip
+n_col:	.fill 8         ; and the colour
 ; in a room that scrolls (scroll.s), for the hero and the other one: place, end of the way and what is added in each picture of the
 ; screen, in 64ths of a dot; where their pictures begin, seen from there
 n_gx:	.fill 4
 n_end:	.fill 4
 n_v:	.fill 4
 n_dx:	.fill 2
+n_apart: .fill 6        ; and how far from there each sprite lies
 n_near:	.fill 1         ; which of them has the sprites 1 to 3
 n_look:	.fill 1         ; 1: the view goes to n_to and does not follow the hero
 n_to:	.fill 1
 n_snap:	.fill 1         ; they are there at once
 n_move:	.fill 1         ; 0: nothing of this is new
-l_line:	.fill 4
-l_what:	.fill 4
+l_line:	.fill 8
+l_what:	.fill 8
+l_reg:	.fill 8
+l_col:	.fill 8
 pr_kind: .fill 8
 pr_x:	.fill 8
 pr_xh:	.fill 8
@@ -122,7 +129,7 @@ irq_begin:
 	bcc 4f
 	inx
 4:	stx is_pal
-	ldx #3
+	ldx #1                  ; nothing looks behind the end
 5:	lda first_line,x
 	sta l_line,x
 	lda first_what,x
@@ -150,8 +157,8 @@ irq_begin:
 	sta $d019
 	cli
 	rts
-first_line: .byte 194, 251, 251, 251
-first_what: .byte 6, 8, 8, 8
+first_line: .byte 194, 251
+first_what: .byte 6, 8
 stub:
 	pha
 	txa
@@ -185,34 +192,38 @@ come:
 	lda #1
 	sta $d019
 	ldx event
-again:
 	ldy l_what,x
-	lda jumps,y
-	sta .Lgo+1
-	lda jumps+1,y
-	sta .Lgo+2
+; X: the event, Y: what it is
+again:
+	cpy #6
+	beq .Lpanel
+	cpy #8
+	bne near
+	jmp end                 ; its line is the first that will do, and it takes many
+.Lpanel:
 	lda l_line,x
 	sta line
-	cpy #6
-	bcs 1f
-	; the sprites are seen once more from here on: their upper halves have begun, so their place may change before those end
-	cpy #2
-	beq 2f
-	sta $d003
-	sta $d005
-	sta $d007
-	cpy #0
-	beq 1f
-2:	sta $d009
-	sta $d00b
-	sta $d00d
 1:	lda $d012
 	cmp line
 	bcc 1b
-.Lgo:	jmp $ffff
+	jmp panel
+
+; Another colour: on this line, or on the next one if the chip takes this one for itself.
+colour:
+	lda l_line,x
+1:	cmp $d012
+	beq 2f
+	bcs 1b
+2:	ldy l_reg,x
+	lda l_col,x
+	sta $d000,y
+coloured:                       ; test/fine.py looks at the clock here
+; X: the event that is done
 next:
-	inc event
-	ldx event
+	inx
+	ldy l_what,x
+	bmi near
+	stx event
 	lda l_line,x
 	sec
 	sbc #LEAD
@@ -224,7 +235,46 @@ next:
 	sbc #LEAD
 	sta $d012
 	jmp leave
-jumps:	.short first, second, both, panel, end
+; The shortest way: lines.c counts on it.
+near:
+	tya
+	asl
+	cmp #20
+	beq colour
+	; the sprites are seen once more from here on: their upper halves have begun, so their place may change before those end
+	cmp #4
+	beq 2f
+	bcs 4f
+	lda l_line,x
+	sta line
+	sta $d003
+	sta $d005
+	sta $d007
+1:	lda $d012
+	cmp line
+	bcc 1b
+	jmp first
+2:	lda l_line,x
+	sta line
+	sta $d009
+	sta $d00b
+	sta $d00d
+3:	lda $d012
+	cmp line
+	bcc 3b
+	jmp second
+4:	lda l_line,x
+	sta line
+	sta $d003
+	sta $d005
+	sta $d007
+	sta $d009
+	sta $d00b
+	sta $d00d
+5:	lda $d012
+	cmp line
+	bcc 5b
+	jmp both
 
 ; The colours can only follow when the last line of the upper half is drawn.
 first:
@@ -296,11 +346,11 @@ panel:
 	bit line
 	sta $d016
 	stx $dd00
+	ldx event
 	lda wide
 	beq 2f
 	inc event
-	ldx event
-	lda l_line,x
+	lda l_line+1,x
 	sec
 	sbc #LEAD
 	sta $d012
@@ -323,13 +373,18 @@ end:
 	bne 1f
 	jmp .Lold
 1:
-	ldx #3
-1:	lda n_line,x
+	ldx #255
+1:	inx
+	lda n_line,x
 	sta l_line,x
+	lda n_reg,x
+	sta l_reg,x
+	lda n_col,x
+	sta l_col,x
 	lda n_what,x
 	sta l_what,x
-	dex
-	bpl 1b
+	cmp #8                  ; the end is the last one
+	bne 1b
 	lda n_ground
 	sta $d021
 	lda n_same

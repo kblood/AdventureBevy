@@ -2,7 +2,7 @@
 
 use crate::{
     Res,
-    look::{HIGH, PERSON, SHOWN, WIDE},
+    look::{FINE, HIGH, SHOWN, WIDE},
 };
 use adv_view::{
     letters::{self, Face},
@@ -38,10 +38,10 @@ pub fn fill(pic: &Pic, w: i32, h: i32) -> Pic {
     }
     out
 }
-/// A person laid over it, each dot that many wide and high.
+/// A person of 48 x 42 dots laid over it, each dot that many wide and high.
 pub fn stand(to: &mut Pic, dots: &[Option<u8>], x: i32, y: i32, wide: i32, high: i32) {
     for (i, c) in dots.iter().enumerate().filter_map(|(i, c)| Some((i as i32, (*c)?))) {
-        let across = PERSON.0 as i32;
+        let across = FINE.0 as i32;
         to.rect(Rect::new(x + i % across * wide, y + i / across * high, wide, high), ink(SHOWN[c as usize & 15]));
     }
 }

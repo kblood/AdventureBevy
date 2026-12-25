@@ -195,6 +195,79 @@ class Vice:
         return w, [dots[(top + y) * wide + left : (top + y) * wide + left + w] for y in range(h)], colours
 
 
+class Stops(Vice):
+    """It can stand still at some addresses."""
+
+    def __init__(self, *args, **more):
+        super().__init__(*args, **more)
+        self.nrs = []
+
+    def stop_at(self, *addresses):
+        for a in addresses:
+            self.nrs.append(self.ask(0x12, struct.pack("<HHBBBB", a, a, 1, 1, 4, 0))[:4])
+
+    def no_stop(self):
+        for nr in self.nrs:
+            self.ask(0x13, nr)
+        self.nrs = []
+
+    def next_stop(self):
+        self.go()
+        while True:
+            _, _, size, kind, _, _ = struct.unpack("<BBIBBI", self.read(12))
+            self.read(size)
+            if kind == 0x62:
+                # Where the program lies in memory, the cartridge has something else while it is seen.
+                if self.peek(1, 1)[0] & 3 == 1:
+                    return
+                self.go()
+
+    def clock(self):
+        """Where it stands: address, line of the screen, and step in that line."""
+        if not hasattr(self, "names"):
+            b, i, self.names = self.ask(0x83, b"\0"), 2, {}
+            while i < len(b):
+                self.names[b[i + 4 : i + 4 + b[i + 3]].decode()] = b[i + 1]
+                i += b[i] + 1
+        b = self.ask(0x31, b"\0")
+        found = {b[i + 1]: b[i + 2] | b[i + 3] << 8 for i in range(2, len(b) - 3, 4)}
+        return tuple(found[self.names[n]] for n in ("PC", "LIN", "CYC"))
+
+
+def dressed(v, xs, ys, on, pictures, colours, lowers, lower_colours, shared, changes):
+    """What the chip makes of the sprites 1 to 6: for the nearer person and the other one the dots of the upper and the lower half, by
+    place in the room as a picture of VICE has it, with their colours. `changes`: line of the screen, register from $D000 on, colour."""
+    out = []
+    for i in range(2):
+        halves = [{}, {}]
+        for half, sprite in ((h, s) for h in (0, 1) if on >> (1 + i * 3) & 1 for s in (2, 1, 0)):
+            n = i * 3 + sprite
+            data = v.peek(0xC000 + (pictures, lowers)[half][n] * 64, 63)
+            for row in range(21):
+                line = ys[i] + 1 + half * 21 + row
+                own = (colours, lower_colours)[half][n] & 15
+                for at, register, colour in changes:
+                    # Those of the upper half are over when the lower one gets its own.
+                    if register == 0x28 + n and at <= line and at > ys[i] + half * 21:
+                        own = colour & 15
+                bits = int.from_bytes(data[row * 3 : row * 3 + 3], "big")
+                for x in range(24):
+                    if sprite == 0:
+                        c = own if bits >> 23 - x & 1 else None
+                    else:
+                        c = (None, shared[0] & 15, own, shared[1] & 15)[bits >> 22 - x // 2 * 2 & 3]
+                    if c is not None:
+                        halves[half][xs[n] - 24 + x, line - 51] = c
+        out.append(halves)
+    return out
+
+
+def changes_of(v, address):
+    """The changes of colour in a list of lines, kinds, registers and colours, eight of each."""
+    b = v.peek(address, 32)
+    return [(b[i], b[16 + i], b[24 + i]) for i in range(list(b[8:16]).index(8)) if b[8 + i] & 127 == 10]
+
+
 def come_up(vice, at):
     """Waits until the player is in memory and shows its first page."""
     since = time.time()
@@ -301,32 +374,21 @@ class Player:
             if not self.byte("r_16") & 8:
                 self.sides = 7, 311
         w, rows, _ = self.v.picture()
-        return max((self.fit(nx, w, rows, up) for up in (0, 1)), key=lambda have: sum(map(sum, have)))
+        xs = [nx[n] + (nx[8] >> (n + 1) & 1) * 256 for n in range(6)]
+        people = dressed(self.v, xs, nx[6:8], nx[9], nx[10:16], nx[16:22], nx[22:28], nx[28:34], self.v.peek(0xD025, 2), changes_of(self.v, self.at["nx"] + 36))
+        return max((self.fit(people, nx[9], rows, up) for up in (0, 1)), key=lambda have: sum(map(sum, have)))
 
-    def fit(self, nx, w, rows, up):
-        same = [c & 15 for c in self.v.peek(0xD025, 2)]
+    def fit(self, people, on, rows, up):
         out = []
-        for i in range(2):
-            if not nx[9] >> (1 + i * 3) & 1:
+        for i, halves in enumerate(people):
+            if not on >> (1 + i * 3) & 1:
                 continue
-            halves = []
-            for p, c, y in (10, 16, nx[6 + i] - 50 - up), (22, 28, nx[6 + i] - 29 - up):
-                good = all_ = 0
-                seen = set()
-                for n in range(i * 3, i * 3 + 3):
-                    x = nx[n] + (nx[8] >> (n + 1) & 1) * 256 - 24
-                    dots = self.v.peek(0xC000 + nx[p + n] * 64, 63)
-                    colour = {1: same[0], 2: nx[c + n] & 15, 3: same[1]}
-                    for k in range(63 * 4):
-                        two = dots[k // 4] >> (6 - k % 4 * 2) & 3
-                        at = (x + k % 12 * 2, y + k // 12)
-                        # Sprites with a lower number lie before the others.
-                        if two and at not in seen and self.sides[0] <= at[0] < self.sides[1] and 0 <= at[1] < 144:
-                            seen.add(at)
-                            all_ += 1
-                            good += rows[at[1]][at[0]] & 15 == colour[two]
-                halves.append(100 * good // max(all_, 1) if all_ > 20 else 100)
-            out.append(halves)
+            have = []
+            for half in halves:
+                dots = [(x, y - up, c) for (x, y), c in half.items() if self.sides[0] <= x < self.sides[1] and up <= y < 144 + up]
+                good = sum(rows[y][x] & 15 == c for x, y, c in dots)
+                have.append(100 * good // max(len(dots), 1) if len(dots) > 20 else 100)
+            out.append(have)
         return out
 
     def seen(self):

@@ -1,5 +1,6 @@
 """Walks to and fro in the first room of the finished cartridge, which scrolls, and looks at every single picture of the screen: each
-dot of the room must be what the packer says for that column and that place of the far layer, and the room must go on in each picture.
+dot of the room must be what the packer says for that column and that place of the far layer, each dot of the people what their sprites and
+their colours say, and the room must go on in each picture.
 
     python scroll.py <story.crt> <player.sym> <columns of c64-pack --columns> <pal|ntsc> <folder for pictures> [every nth picture]
 
@@ -10,30 +11,9 @@ import struct
 import sys
 import time
 
-from drive import Fault, Player, Vice, come_up, png, roms
+from drive import Fault, Player, Stops, changes_of, come_up, dressed, png, roms
 
 WIDE, HIGH = 160, 144
-
-
-class Stops(Vice):
-    """It can stand still at an address."""
-
-    def stop_at(self, address):
-        self.nr = struct.unpack("<I", self.ask(0x12, struct.pack("<HHBBBB", address, address, 1, 1, 4, 0))[:4])[0]
-
-    def no_stop(self):
-        self.ask(0x13, struct.pack("<I", self.nr))
-
-    def next_stop(self):
-        self.go()
-        while True:
-            _, _, size, kind, _, _ = struct.unpack("<BBIBBI", self.read(12))
-            self.read(size)
-            if kind == 0x62:
-                # Where the program lies in memory, the cartridge has something else while it is seen.
-                if self.peek(1, 1)[0] & 3 == 1:
-                    return
-                self.go()
 
 
 class Room:
@@ -66,10 +46,16 @@ def look(v, at, room, left, half, rects):
     column, phase, right = cam >> 3, cam >> 2 & 1, 7 - (cam & 7)
     want = room.rows(v.variant, column, phase)
     io = v.peek(0xD000, 0x11)
-    boxes = []
-    for i in range(8):
-        x, y = io[i * 2] + (io[16] >> i & 1) * 256 - 24, io[i * 2 + 1] - 50
-        boxes.append((x, x + 24, y - 21 if i in range(1, 7) else y, y + 21))
+    xs = [io[i * 2] + (io[16] >> i & 1) * 256 for i in range(8)]
+    # The pointer hides what is behind it.
+    boxes = [(xs[i] - 24, xs[i], io[i * 2 + 1] - 50, io[i * 2 + 1] - 29) for i in (0, 7)]
+    keep = {n: v.peek(at["keep_" + n], k) for n, k in (("on", 1), ("y", 2), ("p", 6), ("c", 6), ("p2", 6))}
+    lower = [v.peek(at[f"c3{n}"] + 1, 1)[0] for n in "abcdef"]
+    people = {}
+    halves = dressed(v, xs[1:7], keep["y"], keep["on"][0], keep["p"], keep["c"], keep["p2"], lower, v.peek(0xD025, 2), changes_of(v, at["l_line"]))
+    for half in halves[1] + halves[0]:
+        people.update(half)
+    v.people += len(people)
     w, rows, colours = v.picture()
     a, b = (7, 311) if half else (0, 320)
     best = None
@@ -82,8 +68,10 @@ def look(v, at, room, left, half, rects):
                 k = (x - right) >> 1
                 if not 0 <= k < WIDE:
                     continue
-                c = dots[k]
-                if line[x] & 15 != c and line[x] & 15 not in [r.get((column * 4 + k, y), c) for r in rects] and not any(q[0] <= x < q[1] for q in hidden):
+                c = people.get((x, y), dots[k])
+                if line[x] & 15 == c or (x, y) not in people and line[x] & 15 in [r.get((column * 4 + k, y), c) for r in rects]:
+                    continue
+                if not any(q[0] <= x < q[1] for q in hidden):
                     wrong.append((x, y, line[x] & 15, c))
         if best is None or len(wrong) < len(best):
             best = wrong
@@ -101,7 +89,7 @@ def main():
     roms(folder)
     room = Room(columns)
     v = Stops(pathlib.Path(crt).absolute(), folder, system=f"-{tv}")
-    faults, seen = [], 0
+    faults, seen, v.people = [], 0, 0
     try:
         come_up(v, at)
         p = Player(v, at, out)
@@ -160,7 +148,7 @@ def main():
             v.no_stop()
     finally:
         v.close()
-    print(f"{seen} pictures looked at, {len(faults)} faults")
+    print(f"{seen} pictures looked at with {v.people // max(seen, 1)} dots of people in each, {len(faults)} faults")
     print("\n".join(faults[:12]))
     sys.exit(bool(faults))
 

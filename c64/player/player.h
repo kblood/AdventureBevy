@@ -15,10 +15,10 @@ enum { LETTERS = 128, PARTS = 32, PEOPLE = 2, CELL_ROW = 320 };
 typedef struct {
     u8 x[6], y[2], xh, on;
     u8 p1[6], c1[6], p2[6], c2[6];
-    u8 same, ground, line[4], what[4];
+    u8 same, ground, line[8], what[8], reg[8], col[8];
     /* In a room that scrolls, for the hero and the other one, in 64ths of a dot: see scroll.s. */
     i16 at[2], end[2], by[2];
-    u8 dx[2], near, look, to, snap, move;
+    u8 dx[2], apart[6], near, look, to, snap, move;
 } Stage;
 extern Stage nx;
 #pragma clang diagnostic ignored "-Wignored-attributes"
@@ -118,9 +118,13 @@ void low_wide_colours(void);
 /* Which picture each part shows now. */
 void low_wide_patch(const Part *parts, const u16 *longs, const u8 *want);
 
-/* Which picture somebody shows; bank 0: none. */
-typedef struct { u8 bank; u16 at; i8 dx, dy; } Cut;
+/* Which picture somebody shows; bank 0: none. `more`: two changes of colour, each the first line of the picture that may have it (255:
+   there is none), the last that may be without it, and sprite and colour. As the cartridge has it. */
+typedef struct { u8 bank; u16 at; i8 dx, dy; u8 more[6]; } Cut;
 Cut low_person(u8 who);
+/* The lines at which something happens in the next picture, for people at the heights in `nx.y`: those are changed by a line or a few if
+   there would be no time. Their pictures, the nearer one first. The colours are those of a bright room. */
+void low_lines(const Cut *const *cuts);
 /* `last`: up to when the rules have come; `still`: they stand still. */
 void low_wide_people(const u8 *who, const Cut *cuts, u16 last, bool still);
 /* Reckons how far the things of the far layer lie to the right of where the story has them: for `rules_hit` and the next thing. */

@@ -2,8 +2,10 @@
 
 use crate::{
     Res,
+    fine::Change,
     cart::{BANK, HALF, HEADS, HOME},
-    look::{self, CELLS, COLUMNS, FRAME, HIGH, PERSON, WIDE},
+    look::{self, CELLS, COLUMNS, FINE, HIGH, Sprites, WIDE},
+    people::ENTRY,
     rooms::{ANY, SCROLLS, SEEN, States},
     scroll, sheet,
 };
@@ -14,7 +16,7 @@ use std::path::Path;
 
 pub struct Console(Vec<u8>);
 /// Its number, facing and pictures.
-pub type Clip = (u8, u8, Vec<[u8; FRAME]>);
+pub type Clip = (u8, u8, Vec<Sprites>);
 /// Its bank, left edge, and the objects and states for which it is there.
 type Whole = (usize, i32, [(u8, u8); 3]);
 
@@ -165,16 +167,48 @@ impl Console {
         }
         Some(out)
     }
+    /// All pictures of all people as the chip should show them, for `test/fine.py`: how many people; for each their name and number of clips;
+    /// for each clip its number, facing, number of pictures, whether it goes round, rate; and for each picture 48 x 42 colours, 255 is none.
+    pub fn people(&self, names: &Names) -> Vec<u8> {
+        let people = self.head(2);
+        let mut out = vec![names.actors.len() as u8];
+        for (nr, actor) in names.actors.iter().enumerate() {
+            let clips = self.clips(nr);
+            out.push(actor.len() as u8);
+            out.extend(actor.bytes());
+            out.push(clips.len() as u8);
+            let mut head = people + self.w(HOME, people + nr * 2);
+            for (_, _, pictures) in &clips {
+                out.extend((0..6).map(|i| self.b(HOME, head + i) as u8));
+                head += 8;
+                out.extend(pictures.iter().flat_map(person).map(|d| d.unwrap_or(255)));
+            }
+        }
+        out
+    }
     /// All that a person does.
     pub fn clips(&self, actor: usize) -> Vec<Clip> {
         let people = self.head(2);
         let mut clip = people + self.w(HOME, people + actor * 2);
+        // Cartridges from before the colours could change have less to say of a picture: the order of a clip begins where the last one ends.
+        let old = self.b(HOME, clip + 8) != 255 && self.w(HOME, clip + 14).wrapping_sub(self.w(HOME, clip + 6)) == self.b(HOME, clip + 2) * 5;
+        let size = if old { 5 } else { ENTRY };
         let mut out = vec![];
         while self.b(HOME, clip) != 255 && out.len() < 255 {
             let first = people + self.w(HOME, clip + 6);
             let picture = |i: usize| {
-                let (bank, dots) = (self.b(HOME, first + i * 5), self.w(HOME, first + i * 5 + 1));
-                std::array::from_fn(|b| self.b(bank, dots + b) as u8)
+                let entry = first + i * size;
+                let b = |i: usize| self.b(HOME, entry + i) as u8;
+                let (bank, from) = (self.b(HOME, entry), self.w(HOME, entry + 1));
+                let mut dots = std::array::from_fn(|b| self.b(bank, from + b) as u8);
+                if old {
+                    // The third sprite was multicolour too, and the places were always the same.
+                    [0..63, 192..255].into_iter().flatten().for_each(|i| dots[i] |= dots[i] >> 1 & 0x55);
+                    (dots[63], dots[191]) = (dots[63] | 0x60, dots[191] | 0xc0);
+                }
+                let change = |i: usize| Change { sprite: b(i + 2) >> 4, colour: b(i + 2) & 15, may: b(i), must: b(i + 1) };
+                let changes = if old { vec![] } else { [5, 8].map(change).into_iter().filter(|c| c.may != 255).collect() };
+                Sprites { dots, corner: (b(3) as i8, b(4) as i8), changes }
             };
             out.push((self.b(HOME, clip) as u8, self.b(HOME, clip + 1) as u8, (0..self.b(HOME, clip + 2)).map(picture).collect()));
             clip += 8;
@@ -281,16 +315,28 @@ impl Wide<'_> {
     }
 }
 
-/// The dots of the sprites of a person, 24 x 42.
-pub fn person(sprites: &[u8; FRAME]) -> Vec<Option<u8>> {
-    let mut out = vec![None; PERSON.0 * PERSON.1];
-    for sprite in [1, 2, 0, 4, 5, 3] {
-        let data = &sprites[sprite * 64..][..64];
-        for (y, x) in (0..21).flat_map(|y| (0..12).map(move |x| (y, x))) {
-            let colour = [None, Some(look::SHARED[0]), Some(data[63] & 15), Some(look::SHARED[1])]
-                [(data[y * 3 + x / 4] >> (6 - 2 * (x % 4)) & 3) as usize];
-            if colour.is_some() {
-                out[(sprite / 3 * 21 + y) * PERSON.0 + [6, 0, 12][sprite % 3] + x] = colour;
+/// What the chip shows of a person, 48 x 42 single dots with the foot in the middle below them.
+pub fn person(sprites: &Sprites) -> Vec<Option<u8>> {
+    moved(sprites, sprites.corner.0 as i32 + FINE.0 as i32 / 2)
+}
+/// The same with the corner at this dot of the 48, wherever the foot is then.
+pub fn moved(sprites: &Sprites, corner: i32) -> Vec<Option<u8>> {
+    let mut out = vec![None; FINE.0 * FINE.1];
+    for (half, who) in [0, 1].into_iter().flat_map(|half| [2, 1, 0].map(|who| (half, who))) {
+        let data = &sprites.dots[(half * 3 + who) * 64..][..64];
+        let left = corner + (sprites.dots[who * 64 + 63] >> 4) as i32 * 2;
+        for (y, x) in (0..21).flat_map(|y| (0..24).map(move |x| (y, x))) {
+            let line = half * 21 + y;
+            let new = sprites.changes.iter().rfind(|c| c.sprite as usize == who && (half * 21..=line).contains(&(c.may as usize)));
+            let own = new.map_or(data[63] & 15, |c| c.colour);
+            let bits = data[y * 3 + x / 8];
+            let colour = match who {
+                0 => (bits >> (7 - x % 8) & 1 == 1).then_some(own),
+                _ => [None, Some(look::SHARED[0]), Some(own), Some(look::SHARED[1])][(bits >> (6 - x % 8 / 2 * 2) & 3) as usize],
+            };
+            let x = left + x as i32;
+            if colour.is_some() && (0..FINE.0 as i32).contains(&x) {
+                out[line * FINE.0 + x as usize] = colour;
             }
         }
     }
@@ -331,7 +377,7 @@ pub fn write(story: &Story, crt: &[u8], to: &Path) -> Res<()> {
         pic.fill(ink(0x304050));
         for (y, (_, _, frames)) in clips.iter().enumerate() {
             for (x, frame) in frames.iter().enumerate().take(8) {
-                sheet::stand(&mut pic, &person(frame), x as i32 * 64, y as i32 * 48, 2, 1);
+                sheet::stand(&mut pic, &person(frame), x as i32 * 64, y as i32 * 48, 1, 1);
             }
         }
         pic.enlarged(2).save(&to.join(format!("{actor}.png")))?;

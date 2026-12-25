@@ -4,6 +4,7 @@
 pub mod cart;
 pub mod choose;
 pub mod figure;
+pub mod fine;
 pub mod hand;
 mod language;
 pub mod look;

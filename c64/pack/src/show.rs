@@ -3,7 +3,7 @@
 use crate::{
     Res, Told,
     choose::Settings,
-    look::{self, COLUMNS, HIGH, PERSON, View, WIDE},
+    look::{self, COLUMNS, FINE, HIGH, View, WIDE},
     paint,
     people::Person,
     preview::{self, Clip, Console},
@@ -313,18 +313,18 @@ fn poses(who: &Person, names: &Names, old: Option<Vec<Clip>>) -> Vec<Option<Pic>
         let middle = wide * i as i32 + wide / 2;
         let (pic, foot) = who.picture(*nr, false);
         let k = K as f32;
-        // Drawn dot for dot, a dot is as wide as two of the PC's.
-        let (kx, ky) = if who.exact { (k * 2.0, k * 1.25) } else { (k, k) };
+        // Drawn dot for dot, all 48 single dots of a cell are as wide as those of the PC.
+        let (kx, ky) = if who.exact { (k * 48.0 / sheet.w as f32, k * 1.25) } else { (k, k) };
         let (x, y) = (middle as f32 - foot.0 * kx, floor as f32 - foot.1 * ky);
         pc.stretch(&pic, pic.whole(), x, y, pic.w as f32 * kx, pic.h as f32 * ky, false);
         // Three dots of these are as high as 3.75 of the PC's.
-        let stand = |to: &mut Pic, sprites: &[u8; look::FRAME]| {
-            let mut small = Pic::new(PERSON.0 as i32 * 2, PERSON.1 as i32);
-            sheet::stand(&mut small, &preview::person(sprites), 0, 0, 2, 1);
+        let stand = |to: &mut Pic, sprites: &look::Sprites| {
+            let mut small = Pic::new(FINE.0 as i32, FINE.1 as i32);
+            sheet::stand(&mut small, &preview::person(sprites), 0, 0, 1, 1);
             let (w, h) = (small.w as f32 * k, small.h as f32 * k * 1.25);
             to.stretch(&small, small.whole(), middle as f32 - w / 2.0, floor as f32 - h, w, h, false);
         };
-        stand(&mut now, &who.sprites(*nr, false).0);
+        stand(&mut now, &who.sprites(*nr, false));
         let clip = names.clips.iter().position(|c| *c == clip).map(|c| c as u8);
         if let Some(f) = old.iter().flatten().find(|c| Some(c.0) == clip && c.1 == facing).and_then(|c| c.2.first()) {
             stand(&mut before, f);

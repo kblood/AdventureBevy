@@ -5,7 +5,7 @@ use adv_view::{
     pixels::{Pic, ink},
 };
 use c64_pack::{
-    figure,
+    figure, fine,
     look::{self, COLOURS},
     people::{self, Person},
     preview,
@@ -16,6 +16,12 @@ fn home() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 type Dots = Vec<Option<u8>>;
+fn mirrored(dots: &Dots) -> Dots {
+    dots.chunks(dots.len() / 42).flat_map(|r| r.iter().rev().copied()).collect()
+}
+fn shown(dots: &Dots) -> Dots {
+    preview::person(&look::exact(dots))
+}
 
 /// Dots by chance that keep the rules: L, M and R for each half.
 fn drawn(dice: &mut u32, three: [[u8; 3]; 2]) -> Dots {
@@ -42,9 +48,8 @@ fn what_keeps_the_rules_is_shown_dot_for_dot() {
     for n in 0..60u8 {
         let c = |k: u8| ((n as u32 * k as u32 + k as u32) % 16) as u8;
         let dots = drawn(&mut dice, [[c(3), c(5), c(7)], [c(9), c(11), c(13)]]);
-        assert!(preview::person(&look::exact(&dots)) == dots);
-        let mirrored: Dots = dots.chunks(24).flat_map(|r| r.iter().rev().copied()).collect();
-        assert!(preview::person(&look::exact(&mirrored)) == mirrored);
+        assert!(shown(&dots) == people::single(&dots));
+        assert!(shown(&mirrored(&dots)) == people::single(&mirrored(&dots)));
         assert!(figure::check(JSON, &pic(&dots), None).faults.is_empty());
     }
 }
@@ -102,11 +107,56 @@ fn a_sheet_beside_the_pictures_is_taken_for_the_c64_alone() {
         assert!(who.exact, "{actor}");
         for clip in who.figure.sheet.clips.values() {
             for nr in &clip.frames {
-                let (sprites, corner) = who.sprites(*nr, false);
-                assert!(preview::person(&sprites) == people::cell(&who.picture(*nr, false).0));
-                assert_eq!(corner, (-24, -42));
+                let sprites = who.sprites(*nr, false);
+                assert!(preview::person(&sprites) == people::single(&people::cell(&who.picture(*nr, false).0)));
+                assert_eq!(sprites.corner, (-24, -42));
             }
         }
     }
     std::fs::remove_dir_all(to).unwrap();
+}
+
+/// The cast in single dots, drawn by art/c64/people/fine/fine.py: every cell comes out as it is drawn, both ways round.
+#[test]
+fn the_fine_cast_is_shown_dot_for_dot() {
+    for name in ["ida", "nell", "barnaby", "aksel", "lund", "odile"] {
+        let folder = home().join("art/c64/people/fine").join(name);
+        let (json, pic) = (std::fs::read(folder.join("sheet.json")).unwrap(), Pic::load(&folder.join("sheet.png")).unwrap());
+        let told = figure::check(&json, &pic, None);
+        assert!(told.faults.is_empty(), "{name}: {:?}", told.faults);
+        let whole = people::cell(&pic);
+        for (nr, zones) in fine::zones(&json).unwrap() {
+            let (x0, y0) = (nr as usize % 8 * 48, nr as usize / 8 * 42);
+            let dots: Dots = (0..48 * 42).map(|i| whole[(y0 + i / 48) * pic.w as usize + x0 + i % 48]).collect();
+            for dots in [mirrored(&dots), dots] {
+                let made = fine::sprites(&dots, &zones).unwrap();
+                assert!(preview::person(&made) == dots, "{name} {nr}");
+                let lines = |c: &fine::Change| c.must - c.may >= fine::SLACK && c.may / 21 == c.must / 21;
+                assert!(made.changes.len() <= fine::CHANGES && made.changes.iter().all(lines), "{name} {nr}: {:?}", made.changes);
+            }
+        }
+    }
+}
+#[test]
+fn what_single_dots_can_not_show_is_named() {
+    let zones = [[0, 2, 5, 9], [10, 2, 7, 9]];
+    let with = |set: &[(usize, usize, u8)]| {
+        let mut dots: Dots = vec![None; 48 * 42];
+        set.iter().for_each(|(x, y, c)| dots[y * 48 + x] = Some(*c));
+        fine::sprites(&dots, &zones).map_err(|e| e.join("; "))
+    };
+    // One hires dot over a pair whose other half is seen, and a colour that changes in time.
+    let good = with(&[(20, 3, 9), (21, 3, 2), (20, 4, 5), (21, 4, 5), (20, 12, 7), (21, 12, 7)]).unwrap();
+    assert_eq!(good.changes, [fine::Change { sprite: 2, colour: 7, may: 5, must: 12 }]);
+    for (set, word) in [
+        (&[(20, 3, 2), (21, 3, 5)][..], "line 3, dots 20 and 21"),
+        (&[(20, 3, 2)], "belong together"),
+        (&[(20, 3, 7), (21, 3, 7)], "yellow is no colour of that line"),
+        (&[(0, 3, 9), (25, 3, 9)], "hires sprite would reach from dot 0 to 25"),
+        (&[(20, 9, 5), (21, 9, 5), (20, 10, 7), (21, 10, 7)], "at least 3 lines"),
+    ] {
+        let told = with(set).unwrap_err();
+        assert!(told.contains(word), "{told}");
+    }
+    assert!(fine::zones(br#"{"fine":{"0":[[0,2,5,2]]}}"#).is_err() && fine::zones(br#"{"fine":{"0":[[3,2,5,9]]}}"#).is_err());
 }

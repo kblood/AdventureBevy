@@ -243,11 +243,7 @@ static IN_TABLES void person(u8 who) {
                 n -= *round;
             } else n = count - 1;
         }
-        const u8 *o = people + le(c + 6) + n * 5;
-        cut.bank = o[0];
-        cut.at = le(o + 1);
-        cut.dx = (i8)o[3];
-        cut.dy = (i8)o[4];
+        memcpy(&cut, people + le(c + 6) + n * sizeof cut, sizeof cut);
     }
 }
 LOW Cut low_person(u8 who) { SEE(HOME); person(who); SHUT(); return cut; }
