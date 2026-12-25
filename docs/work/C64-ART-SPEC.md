@@ -9,7 +9,7 @@ For whoever paints a room, model or person. A picture is accepted only when `too
 - A room goes into `assets/rooms/<room>/c64/`: `base.png` (the whole picture, no holes) and one PNG per state that looks
   different from the base, named like the PC layer (`oven-lit.png`, `tree-star.png`) or `<object>-<state>.png`.
 - **State pictures have the same size and are transparent everywhere except what changes.** The packer lays them over the base,
-  several at once: an opaque one would wipe out the others.
+  several at once: an opaque one would wipe out the others (the packer takes a state without any hole as "what differs from the base", but do not rely on it).
 - On the screen **every dot is twice as wide as it is high**: the picture shows as 320 x 144. A circle is painted half as wide.
 - No half transparency, no anti-aliasing, no gradients, no dithering, no soft edges.
 
@@ -59,11 +59,20 @@ and width and take four fifths of y and height. The PC layers of the room and wh
 Every object with an `area` must be recognisable at its place, and every state that looks different on the PC must look
 different here.
 
+The far layers of a wide room lag behind on the PC as the view moves. The C64's picture is one piece: paint such a thing where
+the `area` in the `.adv` file says.
+
 ## Check before you deliver
 
 ```
 pwsh tools/c64check.ps1 assets/rooms/<room>/c64/*.png
+c64-pack check assets/rooms/<room>/c64/*.png                      the same check by the program that makes the cartridge
+c64-pack look --story story/<game> --room <room> --to <folder>    the room as the cartridge shows it, in each state
 ```
+
+`look` writes `<room>-things.png` too: the frames of everything that can be clicked, over the picture. **Each thing must lie in its
+frame**; what lies outside can not be clicked. It also says how many dots each state changes (a state that changes only some ten
+dots is easily missed), which files are used by nothing, and which states have no picture of their own yet.
 
 It reports size, colours that are not allowed and blocks that break the rule, and writes a `…-check.png` in the temporary folder (the path is printed):
 the picture as it shows (dots twice as wide), with broken blocks framed in magenta. **Look at that picture.** Deliver only when

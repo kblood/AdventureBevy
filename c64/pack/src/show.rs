@@ -51,16 +51,21 @@ pub struct RoomReport {
 }
 #[derive(Serialize)]
 pub struct ShotReport {
-    /// `<name>-pc.png`, `<name>-c64.png` and `<name>-marked.png` lie beside the report.
+    /// `<name>-pc.png`, `<name>-c64.png`, `<name>-marked.png` and `<name>-things.png` lie beside the report.
     pub name: String,
     pub left: i32,
     /// The object and state that differ from the start of the game.
     pub other: Option<(String, String)>,
     pub broken: Vec<Broken>,
     /// Of each object that is seen: how much of its shapes is left, from 0 to 1; below [`HARD`] it can hardly be told from what is around it.
+    /// Empty when the room is drawn for the C64: its shapes are others on purpose.
     pub clear: BTreeMap<String, f32>,
     /// How much of what changes is seen to change.
     pub change: Option<f32>,
+    /// How many dots of the C64's picture change.
+    pub dots: Option<usize>,
+    /// Where each object that is seen can be clicked: x, y, width, height in this picture, in dots of the PC (320 x 180).
+    pub things: BTreeMap<String, [i32; 4]>,
     /// The same as `clear`, of the cartridge that was given to compare with.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub before: Option<BTreeMap<String, f32>>,
@@ -83,11 +88,12 @@ fn far(a: [f32; 3], b: [f32; 3]) -> f32 {
 struct Seen {
     pc: Vec<[f32; 3]>,
     c64: Vec<[f32; 3]>,
+    dots: Vec<u8>,
 }
 impl Seen {
     fn new(pc: &Pic, c64: &[u8]) -> Seen {
         let all = look::palette();
-        Seen { pc: View::new(pc).labs(), c64: c64.iter().map(|c| all[*c as usize & 15]).collect() }
+        Seen { pc: View::new(pc).labs(), c64: c64.iter().map(|c| all[*c as usize & 15]).collect(), dots: c64.to_vec() }
     }
     /// How much of the shapes that the PC has in this box are there on the C64, window by window: 1 is all, 0 nothing.
     fn clear(&self, area: &Rect) -> Option<f32> {
@@ -161,7 +167,8 @@ impl<'a> Game<'a> {
     fn report(&mut self, all: &[RoomArt], old: Option<&Console>) -> Report {
         let rooms = all.iter().map(|room| {
             let layers = &self.art.backdrop(&room.look).layers;
-            let drifts = layers.iter().filter(|l| l.0.drift != 1.0);
+            // A picture drawn for the C64 is one layer, so nothing in it drifts.
+            let drifts = layers.iter().filter(|l| l.0.drift != 1.0 && !room.hand);
             let drifts = drifts.filter_map(|l| Some((flat::owner(&l.0, &self.story.rooms[&room.id])?.clone(), l.0.drift))).collect();
             let mut first: Option<(i32, Seen)> = None;
             let mut shots = vec![];
@@ -169,7 +176,9 @@ impl<'a> Game<'a> {
                 let seen = Seen::new(&shot.pc, &shot.c64);
                 let boxes = areas(self.story, &room.id, shot, &drifts);
                 let measure = |s: &Seen| boxes.iter().filter_map(|(id, r)| Some((id.clone(), s.clear(r)?))).collect::<BTreeMap<_, _>>();
-                let change = first.as_ref().filter(|f| f.0 == shot.left && shot.other.is_some()).and_then(|f| seen.change(&f.1));
+                let first_is = first.as_ref().filter(|f| f.0 == shot.left && shot.other.is_some());
+                let change = first_is.filter(|_| !room.hand).and_then(|f| seen.change(&f.1));
+                let dots = first_is.map(|f| seen.dots.iter().zip(&f.1.dots).filter(|(a, b)| a != b).count());
                 let before =
                     old.and_then(|o| o.room(&self.names, &room.id, shot.left, &shot.states)).map(|c| measure(&Seen::new(&shot.pc, &c)));
                 let broken = shot
@@ -182,8 +191,10 @@ impl<'a> Game<'a> {
                     left: shot.left,
                     other: shot.other.clone(),
                     broken,
-                    clear: measure(&seen),
+                    clear: if room.hand { BTreeMap::new() } else { measure(&seen) },
                     change,
+                    dots,
+                    things: boxes.iter().map(|(id, r)| (id.clone(), [r.x, r.y, r.w, r.h])).collect(),
                     before,
                 });
                 if shot.other.is_none() {
@@ -232,6 +243,11 @@ pub fn look(story: &Story, assets: &Path, only: Option<&str>, to: &Path) -> Res<
         pic.save(&file("marked"))?;
     }
     let report = game.report(&rooms, None);
+    for (shot, told) in rooms.iter().flat_map(|r| &r.shots).zip(report.rooms.iter().flat_map(|r| &r.shots)) {
+        let mut pic = sheet::fill(&sheet::shown(&shot.c64, WIDE), BOX.0, BOX.1);
+        sheet::name(&mut pic, &told.things);
+        pic.save(&to.join(format!("{}-things.png", shot.name)))?;
+    }
     std::fs::write(to.join("report.json"), serde_json::to_vec_pretty(&report)?)?;
     Ok(report)
 }
@@ -253,7 +269,7 @@ pub fn sheet(story: &Story, assets: &Path, old: Option<&[u8]>, only: Option<&str
             if let Some(o) = &old {
                 pics.insert(1, o.room(&game.names, &room.id, shot.left, &shot.states).and_then(|d| c64(&d)));
             }
-            out.rows.push((shot.name.clone(), pics, vec![hard(told)]));
+            out.rows.push((shot.name.clone(), pics, vec![hard(told, room.hand)]));
         }
     }
     if only.is_none() {
@@ -265,7 +281,10 @@ pub fn sheet(story: &Story, assets: &Path, old: Option<&[u8]>, only: Option<&str
     Ok((out.picture(), report))
 }
 
-fn hard(shot: &ShotReport) -> String {
+fn hard(shot: &ShotReport, hand: bool) -> String {
+    if hand {
+        return format!("drawn for the C64{}", shot.dots.map(|d| format!("; {d} dots change")).unwrap_or_default());
+    }
     let list = |all: &BTreeMap<String, f32>| {
         let names: Vec<&str> = all.iter().filter(|c| *c.1 < HARD).map(|c| c.0.as_str()).collect();
         if names.is_empty() { "nothing".into() } else { names.join(", ") }

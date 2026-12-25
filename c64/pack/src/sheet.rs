@@ -57,6 +57,23 @@ pub fn mark(pic: &mut Pic, cells: impl Iterator<Item = (usize, usize)>, across: 
         }
     }
 }
+/// Frames round the things that can be clicked, with their names. The boxes are in dots of the PC.
+pub fn name(pic: &mut Pic, things: &std::collections::BTreeMap<String, [i32; 4]>) {
+    let (kx, ky) = (pic.w as f32 / adv_view::WIDE as f32, pic.h as f32 / adv_view::HIGH as f32);
+    let at = |v: i32, k: f32| (v as f32 * k) as i32;
+    for [x, y, w, h] in things.values() {
+        let r = Rect::new(at(*x, kx), at(*y, ky), at(*w, kx), at(*h, ky));
+        pic.frame(r, ink(0xff00ff));
+        pic.frame(Rect::new(r.x + 1, r.y + 1, r.w - 2, r.h - 2), ink(0xffffff));
+    }
+    for (id, [x, y, ..]) in things {
+        let (x, y) = (at(*x, kx) + 4, at(*y, ky) + 4);
+        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+            letters::write(pic, Face::Big, x + dx, y + dy, id, ink(0));
+        }
+        letters::write(pic, Face::Big, x, y, id, ink(0xffffff));
+    }
+}
 
 /// A name, the files (`-`: none), and what is said below them.
 pub type Row = (String, Vec<std::path::PathBuf>, Vec<String>);

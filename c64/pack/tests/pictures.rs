@@ -125,6 +125,9 @@ fn a_cell_with_too_many_colours_is_told_with_its_place() {
     let read: serde_json::Value = serde_json::from_slice(&std::fs::read(to.join("report.json")).unwrap()).unwrap();
     assert_eq!(read["rooms"][0]["shots"][0]["broken"][0]["column"], 10);
     assert!(read["rooms"][0]["files"].as_array().unwrap().iter().any(|f| f["name"] == "cutters-empty" && f["there"] == false));
+    // The PC's shapes say nothing about a drawn room; how much a state changes does, and where things can be clicked.
+    assert!(shot.clear.is_empty() && shot.dots.is_none() && shot.things.contains_key("oven"));
+    assert!(to.join("bakery-things.png").is_file());
     std::fs::remove_dir_all(assets).unwrap();
 }
 

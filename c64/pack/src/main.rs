@@ -230,8 +230,10 @@ fn say(told: &c64_pack::show::Report) {
             all.iter().map(|(o, c)| format!("{o} {:.0}", c * 100.0)).collect::<Vec<_>>().join(", ")
         };
         let change = shot.change.map(|c| format!("; {:.0} % of the change is seen", c * 100.0)).unwrap_or_default();
-        println!("{}: {} broken cells{change}; shapes left, in %: {}", shot.name, shot.broken.len(), list(&shot.clear));
-        if let Some(b) = &shot.before {
+        let dots = shot.dots.map(|d| format!("; {d} dots change")).unwrap_or_default();
+        let shapes = if shot.clear.is_empty() { String::new() } else { format!("; shapes left, in %: {}", list(&shot.clear)) };
+        println!("{}: {} broken cells{dots}{change}{shapes}", shot.name, shot.broken.len());
+        if let Some(b) = shot.before.as_ref().filter(|_| !shot.clear.is_empty()) {
             println!("    before: {}", list(b));
         }
     }

@@ -212,6 +212,10 @@ impl Painter<'_> {
             if pic.is_none() || !(of.is_some() || (layer.of.is_none() && layer.frames > 1 && layer.fps > 0.0)) {
                 continue;
             }
+            // The story never gives it that state.
+            if of.is_some() && layer.state.as_ref().is_some_and(|s| self.state(s).is_err()) {
+                continue;
+            }
             let stem = plain(layer.file.rsplit('/').next().unwrap_or_default().trim_end_matches(".png"));
             let thing = |o: &str| plain(&layer.state.as_ref().map_or(o.to_owned(), |s| format!("{o}-{s}")));
             let mut names = vec![stem];
@@ -246,7 +250,7 @@ impl Painter<'_> {
             }
         }
         for name in self.hand.states.keys().filter(|n| !used.contains(*n)) {
-            self.art.warnings.push(format!("rooms/{look}/c64/{name}.png belongs to nothing that changes in room {}", self.id));
+            self.art.warnings.push(format!("rooms/{look}/c64/{name}.png is not used: nothing in room {} has that name, or the story never gives it that state", self.id));
         }
         parts
     }
@@ -493,10 +497,6 @@ fn picture(
     }
     let mut all: Vec<Seen> = vec![];
     for part in parts.iter().filter(|p| !is_large(p)) {
-        // The story never gives it that state.
-        if part.of.is_some() && part.layer.state.as_ref().is_some_and(|s| p.state(s).is_err()) {
-            continue;
-        }
         let mut now = states.clone();
         now.extend(part.of.iter().map(|o| (o.clone(), part.layer.state.clone().unwrap_or_default())));
         let with = |l: &Layer| ground_has(l) || same(l, &part.layer);

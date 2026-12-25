@@ -1,6 +1,51 @@
 # Plan: own graphics, scrolling and parallax on the Commodore 64
 
-Status: **plan only, nothing built.** Written 2026-12-24. How the C64 version works today: [C64.md](../C64.md).
+Status 2026-12-25: **steps 1 and 2 are done**, in the packer and in the editor. All six rooms of both games are drawn for the C64
+(Gemini, in the style the user picked). Step 4 has a prototype (`c64/scroll/`, another lane). Steps 3 and 5 are not begun. How the
+C64 version works: [C64.md](../C64.md).
+
+## Done
+
+- `c64-pack --look` no longer panics on a cartridge with two languages.
+- The automatic conversion chooses the main colours of the whole room, uses hardly any dot pattern, and lifts the light less.
+- `assets/rooms/<room>/c64/*.png` is taken dot for dot; cells with too many colours are named and marked.
+- `c64-pack paint` makes any painting fit, `check` says whether one does, `look` shows every room and state with where things can be
+  clicked, `sheet` makes the comparison (PC, C64 as released, C64 new) and `build --report` says how full a cartridge is. All of them
+  write a report for programs.
+- The editor has a page for these pictures, and bars for how full the cartridge is ([EDITOR.md](../EDITOR.md)). Its builds now carry
+  the translations in `lang/` too, for every target.
+- `first` is 254,512 bytes (17 of 56 banks), `xmas` 188,848 (13 banks); before the drawn rooms 303,760 and 213,472.
+
+The sheets are made with a cartridge of commit 039751a:
+
+    c64-pack sheet --story story/xmas --old old-xmas.crt --out test-results/c64-new-xmas.png
+
+## What is left: art
+
+Found on the sheets and with the frames of `look` (`<room>-things.png`). All pictures pass the cell check.
+
+| Where | What |
+|---|---|
+| quay, `cat`, `fed_cat` | **can not be told from the crates**: orange on orange, asleep and eating. It is a thing the player must find |
+| quay, `mooring_post` | painted left of where it can be clicked (area x 319 to 332; the post is at 306 to 319): a click on the post says "dark water". Paint it some 12 PC dots (6 C64 dots) to the right |
+| lamproom, `gallery-door-lit.png` | missing; the PC's picture is converted there and looks out of place |
+| square, lit tree | only a few lamps are lit; the glow on the snow is missing |
+| quay, lit lighthouse | 12 dots change: easily missed |
+| shed, `stove-off.png` | used by nothing: the story never puts the stove out |
+| bakery, `cutters-empty` | reads well, but the PC shows nothing there: only the C64 has it |
+| shed, `trapdoor`; bell, chair, lantern of the keeper | a few dots larger than, or beside, where they can be clicked; harmless |
+
+**People** are still converted, and are now the weakest part beside the drawn rooms: Barnaby has lost his beard, Nell's face and
+hat are blotches, Ida's face is as red as her scarf, Odile's hair is only seen from behind. They need drawn sheets
+(`assets/actors/<name>/c64`, see C64.md).
+
+## What is left: program
+
+- In a wide room that is converted (not drawn), a thing on a far layer that lags behind (`drift`) is clicked beside where it is seen
+  in the second view. Both games have drawn wide rooms, where it is right; a new game could meet it.
+- The editor shows and edits no translations; it only takes them along.
+
+# The plan
 
 It covers **both games**, `story/first` and `story/xmas`: every step is done and compared for both.
 

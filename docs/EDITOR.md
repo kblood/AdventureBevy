@@ -103,7 +103,7 @@ Makes a game to give away, as the story is now, into the folder named there.
 | Windows | a folder with the program, the story and its pictures. Built on any system: the program for Windows comes beside the editor, in the folder `windows-player` (CI builds it; the Linux package carries it). Give away the whole folder with its licence files |
 | Linux | the same for Linux, from the folder `linux-player` (or the editor's own program on Linux). Built on any system. **Built on Windows, the program is not marked to run: on Linux, run `chmod +x` on it once, in its folder, before you start it.** The panel says so too |
 | Amiga | disk files (ADF, 880 KB each; one or more, as the story needs) for the A500 with 1 MB and the A1200. Flat rooms only. Needs the folder `amiga-tools` beside the program; it is in the Windows build. The A500 has 32 colours a room, and all must fit on 880 KB: the panel says what is wrong. A story that fits one disk gets one. When it needs more, the panel says that changing disks while the game runs is not yet proven: the split test of the Amiga lane still fails |
-| Commodore 64 | a cartridge (CRT for an EasyFlash). Flat rooms only, 16 colours. Needs the folder `c64-tools`, which is in the Windows build too. The panel says which things hide each other there. It refuses the same story things as the Amiga, see below |
+| Commodore 64 | a cartridge (CRT for an EasyFlash). Flat rooms only, 16 colours. Needs the folder `c64-tools`, which is in the Windows build too. The panel says which things hide each other there, and shows as bars how full the cartridge is: rules, texts, people, pictures, banks. `Pictures ...` opens the page described below. It refuses the same story things as the Amiga, see below |
 | Web | a folder for any web server, also under a sub-address. Needs the folder `web-player` beside the program (CI builds it into the Windows build). Open the address in a browser with WebGL 2; serve it compressed, the player is large |
 | DOS | not ready: the DOS packer does not yet write a story, and the editor does not fetch the DOS player. The panel says so, and nothing is written |
 | Amiga hard disk (HDF) | not ready: the hard disk image still fails its emulator test in CI, so the panel says so and nothing is written |
@@ -116,12 +116,24 @@ Each build's files are checked by CI (the `pictures`, `windows` and `linux-packa
 - a room in space (3D): `room X is one in space, the Amiga knows only dots` (checked: `story/space` is refused by both packers; `story/first` is not);
 - at most 4 people besides the hero in one room; at most 16 options in one talk;
 - `+` on texts: `texts can not be put together on the Amiga`;
-- the Commodore 64 also: at most 8 people, the story's rules and the texts, people and rooms must fit its banks, at most 32 changes to a room's picture, and a room may not have too many layers that cover much of it.
+- the Commodore 64 also: at most 8 people, the story's rules and the texts, people and rooms must fit its banks, at most 32 changes to a room's picture, and a room may not have too many layers that cover much of it. Each of these messages says how much there is and how much there can be. A room in space is refused in words of its own.
 
-Some of these messages are hard to read, and the editor shows them as the packers word them: `the Amiga knows only dots` (it says Amiga for a cartridge too), `... is too far away` (no limit given), `a text of N letters is too long` (no limit given), `more than 8 people` (no count given). Those texts belong to the Amiga and the Commodore 64 lanes.
+Some of these messages are hard to read, and the editor shows them as the packers word them: `the Amiga knows only dots`, `... is too far away` (no limit given), `a text of N letters is too long` (no limit given). Those texts belong to the Amiga and the Commodore 64 lanes.
 
 Your own sounds go along everywhere. The Amiga gets smaller copies: a sound may take 12 seconds there, music 16; what is longer is
 reported and stops the build. The C64's chip plays its own version of each, so they sound different.
+
+### Pictures for the Commodore 64
+
+Every room is turned into a picture for the C64 by itself. The page (Build, Commodore 64, `Pictures ...`) shows each room, and each state of what is in it, beside the picture in full colour, and what is saved in the game's folder is what the cartridge shows.
+
+- **Bring in a picture ...** takes any picture file for the room or for one state. It is made to fit: 160 x 144 wide dots (a wide room: half its width), sixteen colours, four in each cell of 4 x 8 dots. The page says how much had to be changed for that, and when the picture was not painted in the C64's colours. For a state, `only around the thing` takes only the part of the picture round it.
+- **Take it away** removes the picture of one state; **Back to automatic** removes all of the room's own pictures. Both are undone with Ctrl+Z, and nothing is written before you save.
+- **Lighter** and **Mixed dots** set the automatic pictures: how much a dark room is lifted, and how much two colours are mixed in a pattern. They have no effect on a picture you have brought in.
+- Cells with more colours than the C64 can show are framed in the picture and listed below it.
+- A room with a base of its own shows the PC's pictures, converted, for states that have none; bring in those too, or they look out of place.
+
+The files are `assets/rooms/<room>/c64/*.png`. How to paint them: [C64.md](C64.md) and [work/C64-ART-SPEC.md](work/C64-ART-SPEC.md). The page needs the folder `c64-tools`.
 
 ## Good to know
 - Rooms in space (3D) can be looked at in `Text` and `Play from here`, but not changed with the mouse.
