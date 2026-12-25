@@ -4,14 +4,14 @@ room plaza "Zoo Plaza" flat {
   walk (10,150) (310,150) (316,178) (4,178)
 
   exit reptile_door "reptile house door" {
-    area 10,42,30,110  stand 26,153 back
-    to reptile 282,158 front
+    area 10,58,52,94  stand 32,153 back
+    to reptile 54,158 front
     on look { juno: "The reptile house. Cyrus is in there with the snakes." }
     on take { juno: "I would like to see the morning papers: 'Door goes missing from zoo.'" }
   }
 
   exit aviary_gate "aviary gate" {
-    area 298,46,20,106  stand 306,153 back  default use
+    area 289,60,31,90  stand 305,153 back  default use
     to aviary 40,160 front
     on use {
       if state marigold is close { call go_home }
@@ -22,7 +22,7 @@ room plaza "Zoo Plaza" flat {
   }
 
   object noticeboard "noticeboard" {
-    area 50,48,42,44  stand 70,153 back  default look
+    area 74,76,27,36  stand 87,153 back  default look
     on look { juno: "'Fernwood Zoo. Founded 1962. Please do not feed the staff.'"
       juno: "'In case of escape: hyacinth macaws come back for sunflower seed. Do not chase them. They are faster than you.'"
     }
@@ -31,7 +31,7 @@ room plaza "Zoo Plaza" flat {
   }
 
   object gatestand "umbrella stand" {
-    area 100,102,20,50  stand 110,153 back  state full  default look
+    area 98,70,40,80  stand 117,153 back  state full  default look
     on look {
       if state gatestand is full { juno: "A stand of sad, dry umbrellas. I can reach the one on top." }
       else { juno: "The empty stand. I have its one umbrella with me." }
@@ -48,9 +48,9 @@ room plaza "Zoo Plaza" flat {
     on use with coin { juno: "An umbrella that takes coins? I would like to see it buy the zoo." }
   }
 
-  object fountain "dry fountain" {
-    area 128,84,72,66  stand 160,156 back  default look
-    on look { juno: "'DRAINED FOR CLEANING', says the sign. Something bright lies among the dead leaves at the bottom." }
+  object fountain "stone fountain" {
+    area 143,94,46,52  stand 165,153 back  default look
+    on look { juno: "The fountain still plays, though nobody has paid it a visit in years. Something bright lies among the dead leaves in the basin." }
     on use { juno: "I lean over the edge. It is too deep for my arm. I need something long, like an umbrella." }
     on take { juno: "I could take the fountain. It might even fit in the aviary, if I turned it sideways." }
     on use with umbrella {
@@ -68,7 +68,7 @@ room plaza "Zoo Plaza" flat {
   }
 
   object bandit "raccoon on the noticeboard" {
-    area 56,32,30,22  stand 70,153 back  look "bandit" state perched  default look
+    area 72,50,30,26  stand 87,153 back  look "bandit" state perched  default look
     on look {
       if bandit_traded { juno: "Bandit the raccoon sits on the noticeboard, weighing my coin in both paws. He is satisfied." }
       else { juno: "Bandit the raccoon sits on the noticeboard, hugging my stolen torch. He checks it over like a pawnbroker." }
@@ -99,14 +99,14 @@ room plaza "Zoo Plaza" flat {
   }
 
   object oak "the great oak" {
-    area 244,4,52,140  stand 270,153 back  default look
+    area 230,2,54,148  stand 252,153 back  default look
     on look { juno: "The great oak by the fountain. Older than the zoo, and much higher than Marigold is tall." }
     on take { juno: "It is rooted in the ground. So is my shift, tonight." }
     on use with ladder { juno: "Climbing the oak after her would take all night. She comes down for seed, not for footsteps." }
   }
 
   object marigold "Marigold" {
-    area 266,12,34,26  stand 280,153 back  look "marigold" state high  default look
+    area 258,6,28,26  stand 270,153 back  look "marigold" state high  default look
     on look {
       if state marigold is high {
         set heard_seed to yes
@@ -126,7 +126,7 @@ room plaza "Zoo Plaza" flat {
   }
 
   object guarddesk "guard desk" {
-    area 208,104,52,48  stand 226,153 back  default look
+    area 197,80,38,63  stand 214,153 back  default look
     on look { juno: "Wendell's desk. The radio has been dead since dusk, and the logbook is open at 'Nothing to report.'" }
     on take { juno: "One of its wheels has a mind of its own. Not tonight." }
     on talk { juno: "I lean close. Sixty years of snoring. Nobody could rehearse that." }

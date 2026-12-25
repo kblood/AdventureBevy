@@ -35,16 +35,43 @@ at 266,12,34,26. After the rescue she is a blue weight on Juno's shoulder — if
 actors are drawn per state, keep her identical in colour and size.
 
 **Duchess** (reticulated python, about four feet). Brown-gold net pattern, darker
-crown stripe, coiled flat along the top of the tall cabinet at 126,20,40,24, head
-on one coil, tongue out. She is hidden after the rescue; no second picture needed.
+crown stripe, coiled flat along the top of the tall cabinet at 140,19,44,24, head
+on one coil, tongue out. She is a picture layer (`assets/rooms/reptile/duchess.png`,
+shown while the state is `coiled`); she is hidden after the rescue; no second
+picture needed.
 
 **Bandit** (raccoon). Grey-brown, black mask, black paws, ringed tail. Perched on
-top of the noticeboard at 56,32,30,22, hugging Juno's stolen orange torch against
-his chest. After the trade he hugs the silver coin instead — same pose, smaller prize.
+top of the noticeboard at 72,50,30,26, hugging Juno's stolen orange torch against
+his chest. A picture layer (`assets/rooms/plaza/bandit.png`). After the trade he
+hugs the silver coin instead — same pose, smaller prize.
+
+**Marigold** is also a picture layer (`assets/rooms/plaza/marigold.png`), high in
+the oak at 258,6,28,26, shown while her state is `high`.
+
+**The hook lamp** (the painted "snake hook" cutout): a little snake wound round
+the arm of a hook, a lantern in its coils, hanging on the wall right of the feed
+room door at 288,50,24,58. A picture layer (`assets/rooms/reptile/snake_hook.png`)
+while the object `snake_hook` is there; gone once Juno takes it.
 
 Item icons (assets/icons/, 16-20 px): `umbrella` (folded black), `coin` (silver
-fifty-pence), `torch` (small orange flashlight), `hook` (ash-wood snake hook),
+fifty-pence), `torch` (small orange flashlight), `hook` (the hook lamp),
 `ladder` (folded stepladder, side view), `seed` (tin with a sunflower on the label).
+
+---
+
+## Picture layers (room.json)
+
+The big cutouts in `art/cutouts/` were trimmed, scaled (box filter) and saved
+beside each room's painting; `story/local/art/fit.py` does this. They are layers
+in each `room.json` with `of` (and `state` where the object has one), so they go
+away with the object:
+
+| layer | room | file | at | of / state |
+|---|---|---|---|---|
+| raccoon with the torch | plaza | `bandit.png` | 72,50 | `bandit` / `perched` |
+| Marigold in the oak | plaza | `marigold.png` | 258,6 | `marigold` / `high` |
+| Duchess on the cabinet | reptile | `duchess.png` | 140,19 | `duchess` / `coiled` |
+| the hook lamp on the wall | reptile | `snake_hook.png` | 288,50 | `snake_hook` |
 
 ---
 
@@ -53,52 +80,60 @@ fifty-pence), `torch` (small orange flashlight), `hook` (ash-wood snake hook),
 **Painter's description.** Night, half past ten. A brick plaza in front of a zoo
 entrance, lit mostly by one green-glass lamp post and moonlight; long soft shadows.
 Viewpoint: straight on, eye level, the whole 320 px wide. Left edge: the dark
-arched doorway of the Reptile House (exit). Centre-left: a wooden noticeboard with
-a raccoon on its roof. Centre: a stone umbrella stand, then a round dry fountain
-with a "DRAINED FOR CLEANING" sign on its rim, dead leaves and one bright coin
-glinting at the bottom. Centre-right: a small wooden guard desk with a logbook and
-a sleeping guard. Right: the great oak, broad-trunked, filling the corner; high in
-its canopy a blue shape (Marigold). Far right edge, half behind the trunk: the
-open iron gate of the aviary, warm light spilling from it onto the paving.
+arched doorway of the Reptile House (exit). Centre-left: a wooden noticeboard
+against the wall, a raccoon on top of it (picture layer). Centre: a stone umbrella
+stand with one umbrella, then a round stone fountain — the painting shows it
+still playing, with dead leaves in the basin and one bright coin glinting there.
+Centre-right: a small wooden guard kiosk with an open logbook on its counter, and
+Wendell standing beside it. Right: the great oak, broad-trunked, filling the
+corner; high on its branches a blue shape (Marigold, picture layer). Far right
+edge, half behind the trunk: the open iron gate of the aviary, warm light spilling
+from it onto the paving. Two glowing wall lamps, one above the noticeboard and one
+behind the oak.
 
-Rectangles the script uses:
+Rectangles the script uses (measured on the painting):
 
 | thing | area (x,y,w,h) | stand |
 |---|---|---|
-| exit `reptile_door` (Reptile House doorway, west edge) | 10,42,30,110 | 26,153 back |
-| object `noticeboard` | 50,48,42,44 | 70,153 |
-| object `bandit` (raccoon with torch, on the board's roof) | 56,32,30,22 | 70,153 |
-| object `gatestand` (umbrella stand) | 100,102,20,50 | 110,153 |
-| object `fountain` (dry fountain) | 128,84,72,66 | 160,156 |
-| object `guarddesk` (Wendell's desk; Wendell stands/sits at 232,152) | 208,104,52,48 | 226,153 |
-| object `oak` (the great oak, trunk and lower canopy) | 244,4,52,140 | 270,153 |
-| object `marigold` (the macaw, high in the oak's canopy) | 266,12,34,26 | 280,153 |
-| exit `aviary_gate` (open aviary gate, east edge) | 298,46,20,106 | 306,153 |
+| exit `reptile_door` (Reptile House doorway, west edge) | 10,58,52,94 | 32,153 back |
+| object `noticeboard` (wall board, left of the umbrella stand) | 74,76,27,36 | 87,153 back |
+| object `bandit` (raccoon picture layer, on the board's top edge) | 72,50,30,26 | 87,153 back |
+| object `gatestand` (umbrella stand with its one umbrella) | 98,70,40,80 | 117,153 back |
+| object `fountain` (stone fountain, playing, leaves in the basin) | 143,94,46,52 | 165,153 back |
+| object `guarddesk` (Wendell's kiosk; Wendell at 232,152 front) | 197,80,38,63 | 214,153 back |
+| object `oak` (the great oak, trunk and branches) | 230,2,54,148 | 252,153 back |
+| object `marigold` (macaw picture layer, high on the oak's branches) | 258,6,28,26 | 270,153 back |
+| exit `aviary_gate` (open aviary gate, east edge) | 289,60,31,90 | 305,153 back |
+
+The painting cannot change with the story: the umbrella stays on the stand after
+Juno takes it, and Marigold's layer simply vanishes from the oak when she comes
+down (she is "on Juno's shoulder" in words only).
 
 ---
 
 ## Room 2: Reptile House (`reptile.adv`)
 
-**Painter's description.** Interior, night. A narrow warm hall of glass terrariums
-under brown-and-green dusk light; one amber heat lamp burns over an open tank.
-Viewpoint: straight on, eye level. Left edge: the door back to the plaza. Along
-the left wall: the empty python tank with a rubber plant in it, and above it the
-heat lamp. Centre: a tall wooden cabinet; coiled along its top edge, Duchess the
-python; on the wall peg just to her right hangs the snake hook. Right of centre
-stands Cyrus (214,152). Far right: the feed room door, padlocked, paint darker
-with neglect. Floor: worn tiles.
+**Painter's description.** Interior, night. A narrow warm hall under brown-and-green
+dusk light; one amber heat lamp, hanging from its cable, burns over the open python
+tank. Viewpoint: straight on, eye level. Left edge: the tall door back to the
+plaza. Along the left wall: the glass python tank with a rubber plant in it, and
+above it the heat lamp in a cone of light. Centre: a tall wooden cabinet; coiled
+along its top edge, Duchess the python (picture layer). Right of centre stands
+Cyrus (214,152) in front of the feed room door. Far right: the feed room door,
+padlocked, paint darker with neglect. On the right-hand wall the hook lamp hangs
+(picture layer). Floor: worn tiles, a folded cloth under the tank.
 
-Rectangles the script uses:
+Rectangles the script uses (measured on the painting):
 
 | thing | area (x,y,w,h) | stand |
 |---|---|---|
-| exit `door` (to the plaza, west edge) | 10,42,30,110 | 26,153 |
-| object `heatlamp` | 52,18,22,26 | 62,153 |
-| object `pythontank` | 46,58,64,52 | 78,153 |
-| object `cabinet` (tall cabinet) | 118,34,56,116 | 146,153 |
-| object `duchess` (python on the cabinet top; hidden after rescue) | 126,20,40,24 | 144,153 |
-| object `snake_hook` (hook on its wall peg; hidden once taken) | 180,56,12,64 | 186,153 |
-| object `feedroom` (feed room door, state locked → open) | 240,42,54,110 | 266,153 |
+| exit `door` (to the plaza, west edge) | 40,22,28,132 | 54,153 back |
+| object `heatlamp` (on its cable, in the cone of light) | 88,12,25,55 | 100,153 back |
+| object `pythontank` (glass tank, rubber plant inside) | 79,106,45,46 | 101,153 back |
+| object `cabinet` (tall cabinet) | 128,43,65,108 | 160,153 back |
+| object `duchess` (python picture layer on the cabinet top; hidden after rescue) | 140,19,44,24 | 160,153 back |
+| object `snake_hook` (the hook lamp picture layer on the east wall; hidden once taken) | 288,50,24,58 | 300,153 back |
+| object `feedroom` (feed room door, state locked → open) | 207,45,56,105 | 235,153 back |
 
 Cyrus (actor) at 214,152, facing left. The room is drawn with `scale 150:0.9 178:1.05`
 (people slightly smaller at the back line, larger at the front).
@@ -108,25 +143,27 @@ Cyrus (actor) at 214,152, facing left. The room is drawn with `scale 150:0.9 178
 ## Room 3: The Great Aviary (`aviary.adv`)
 
 **Painter's description.** Interior, night, but warm: the aviary keeps its own
-climate, so the air looks gold in lamplight while the night stays blue outside.
-Viewpoint: straight on, eye level. Left edge: the door to the plaza, its latch
-plainly untouched. Left-centre wall: a big nine-pane window looking out on the
-plaza — if a picture is painted for it, show the dry fountain and the great oak
-with the small blue shape in it. Centre: Marigold's empty perch and swing, the
-swing hanging very still. Right-centre: a shelf of mirror, bell-on-string and
-rope toys. Far right, high on the wall: the seed shelf, a tin labelled
-"Feldspar Fine — Sunflower, for the clever ones" on the top board, conspicuously
-out of reach. Floor: swept gravel between planting beds.
+climate, so the air looks gold in lamplight while the night stays blue outside —
+the top of the painting is open to the night sky, with a great pale moon behind
+the wall shelf. Viewpoint: straight on, eye level. Left edge: the door to the
+plaza, its latch plainly untouched. Left-centre wall: a big arched multi-pane
+window looking out on the plaza — painted with the stone fountain and the great
+oak. Centre: Marigold's empty perch and swing, the swing hanging very still.
+Right-centre: a shelf with an arched mirror, a bell, and rope toys under it.
+Far right, high on the wall: the seed shelf — the painting shows the board bare,
+and the script says the tin ("Feldspar Fine — Sunflower, for the clever ones")
+belongs on it, out of reach until Juno climbs with the ladder. Floor: swept
+gravel between planting beds.
 
-Rectangles the script uses:
+Rectangles the script uses (measured on the painting):
 
 | thing | area (x,y,w,h) | stand |
 |---|---|---|
-| exit `aviary_door` (to the plaza, west edge) | 10,42,30,110 | 26,153 |
-| object `window` (nine-pane window onto the plaza) | 48,38,92,66 | 92,153 |
-| object `perch` (empty perch and swing) | 156,58,64,74 | 186,153 |
-| object `mirror` (mirror, bell and rope toys) | 232,76,44,56 | 252,153 |
-| object `seedshelf` (high shelf with the seed tin) | 254,14,56,44 | 280,153 |
+| exit `aviary_door` (to the plaza, west edge) | 15,70,43,78 | 36,153 back |
+| object `window` (arched window onto the plaza) | 77,43,73,97 | 112,153 back |
+| object `perch` (empty perch and swing) | 154,66,48,86 | 178,153 back |
+| object `mirror` (mirror, bell and rope toys on their shelf) | 206,68,46,68 | 232,153 back |
+| object `seedshelf` (high wall shelf, board bare in the painting) | 272,42,44,22 | 296,153 back |
 
 Same `scale 150:0.9 178:1.05` as the reptile house.
 

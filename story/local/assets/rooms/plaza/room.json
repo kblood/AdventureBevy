@@ -2,14 +2,31 @@
   "layers": [
     {
       "file": "plaza.png",
-      "at": [
-        0,
-        0
-      ],
+      "at": [0, 0],
       "baseline": null,
       "drift": 1.0,
       "of": null,
       "state": null,
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "bandit.png",
+      "at": [72, 50],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "bandit",
+      "state": "perched",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "marigold.png",
+      "at": [258, 6],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "marigold",
+      "state": "high",
       "frames": 1,
       "fps": 1.0
     }

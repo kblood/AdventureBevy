@@ -5,7 +5,7 @@ room aviary "The Great Aviary" flat {
   scale 150:0.9 178:1.05
 
   exit aviary_door "door to the plaza" {
-    area 10,42,30,110  stand 26,153 back
+    area 15,70,43,78  stand 36,153 back
     to plaza 300,158 front
     on look { juno: "The latch on this door was never touched. That is how Marigold got out, and how I get back." }
     on take { juno: "I would like to take the latch away, so somebody, somewhere, did one thing right." }
@@ -13,7 +13,7 @@ room aviary "The Great Aviary" flat {
   }
 
   object window "aviary window" {
-    area 48,38,92,66  stand 92,153 back  default look
+    area 77,43,73,97  stand 112,153 back  default look
     on look {
       if state marigold is high {
         juno: "Through the glass: the plaza, the dry fountain, and a blue shape in the great oak, about the size of a folded umbrella."
@@ -27,7 +27,7 @@ room aviary "The Great Aviary" flat {
   }
 
   object perch "empty perch" {
-    area 156,58,64,74  stand 186,153 back  default look
+    area 154,66,48,86  stand 178,153 back  default look
     on look {
       if heard_seed { juno: "Marigold's perch, empty. The swing is still moving a little. No bird will sit here without seed." }
       else { juno: "Marigold's perch, empty. The swing is still moving a little." }
@@ -38,7 +38,7 @@ room aviary "The Great Aviary" flat {
   }
 
   object mirror "mirror and toys" {
-    area 232,76,44,56  stand 252,153 back  default look
+    area 206,68,46,68  stand 232,153 back  default look
     on look { juno: "A mirror, a bell on a string, and a rope toy. Marigold's toys, and she is the only viewer." }
     on use { juno: "I ring the bell. It says 'ding'. No one comes." }
     on take { juno: "The mirror would look fierce above Duchess's cabinet. Cyrus and I shall not speak of this." }
@@ -46,10 +46,10 @@ room aviary "The Great Aviary" flat {
   }
 
   object seedshelf "seed shelf" {
-    area 254,14,56,44  stand 280,153 back  default look
+    area 272,42,44,22  stand 296,153 back  default look
     on look {
-      if has seed { juno: "The top shelf, down to a dust outline where the tin stood. The tin is in my satchel." }
-      else { juno: "A seed tin on the top shelf: 'Feldspar Fine - Sunflower, for the clever ones.' It is far out of reach. I need a ladder." }
+      if has seed { juno: "The shelf, bare now where the tin stood. The tin is in my satchel." }
+      else { juno: "The seed shelf, high on the wall. The tin belongs on that board: 'Feldspar Fine - Sunflower, for the clever ones.' From down here it is out of reach. I need a ladder." }
     }
     on take {
       if has seed { juno: "I have the tin. The shelf can keep the dust." }

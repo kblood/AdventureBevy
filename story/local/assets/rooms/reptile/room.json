@@ -2,13 +2,30 @@
   "layers": [
     {
       "file": "reptile.png",
-      "at": [
-        0,
-        0
-      ],
+      "at": [0, 0],
       "baseline": null,
       "drift": 1.0,
       "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "duchess.png",
+      "at": [140, 19],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "duchess",
+      "state": "coiled",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "snake_hook.png",
+      "at": [288, 50],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "snake_hook",
       "state": null,
       "frames": 1,
       "fps": 1.0

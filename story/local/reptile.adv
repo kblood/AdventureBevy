@@ -5,22 +5,22 @@ room reptile "Reptile House" flat {
   scale 150:0.9 178:1.05
 
   exit door "door to the plaza" {
-    area 10,42,30,110  stand 26,153 back
-    to plaza 300,158 front
+    area 40,22,28,132  stand 54,153 back
+    to plaza 30,158 front
     on look { juno: "The door to the plaza, where Marigold is." }
     on take { juno: "It is the only thing in here still on its hinges. Leave it be." }
     on talk { juno: "Knock, knock. The snakes would talk, but not in time for tonight." }
   }
 
   object heatlamp "heat lamp" {
-    area 52,18,22,26  stand 62,153 back  default look
+    area 88,12,25,55  stand 100,153 back  default look
     on look { juno: "A heat lamp, burning over the empty python tank. Duchess moved up to the cabinet, and left it on." }
     on use { juno: "It works. I leave it alone. That is the first rule about lamps." }
     on take { juno: "It is bolted up there, with a cable running to the wall." }
   }
 
   object pythontank "python tank" {
-    area 46,58,64,52  stand 78,153 back  state open  default look
+    area 79,106,45,46  stand 101,153 back  state open  default look
     on look { juno: "Duchess's old tank. Open, cleaned, and fitted with one rubber plant she never approved of." }
     on use { juno: "I straighten the rubber plant. It will not be there tomorrow. That is reptile care." }
     on take { juno: "I would need a van for this, and a different life." }
@@ -28,7 +28,7 @@ room reptile "Reptile House" flat {
   }
 
   object cabinet "tall cabinet" {
-    area 118,34,56,116  stand 146,153 back  default look
+    area 128,43,65,108  stand 160,153 back  default look
     on look {
       if duchess_caught { juno: "A cabinet of feed and bedding. Now it is just a cabinet. It suits it." }
       else { juno: "A cabinet of feed and bedding. Since Tuesday it has also been Duchess's bed." }
@@ -38,7 +38,7 @@ room reptile "Reptile House" flat {
   }
 
   object duchess "Duchess" {
-    area 126,20,40,24  stand 144,153 back  look "duchess" state coiled  default look
+    area 140,19,44,24  stand 160,153 back  look "duchess" state coiled  default look
     on look { juno: "Duchess the python, coiled along the top of the cabinet like a scarf nobody ever came back for." }
     on take { juno: "She is coiled above my head, and I am a warden, not a hero. I'll use a tool." }
     on talk { sound snake  juno: "I tell her about my evening. She votes with her whole body, and it is always no." }
@@ -47,21 +47,21 @@ room reptile "Reptile House" flat {
     on use with torch { juno: "She prefers the warm lamp to the bright torch. Her loss." }
   }
 
-  object snake_hook "snake hook" {
-    area 180,56,12,64  stand 186,153 back  default look
-    on look { juno: "A snake hook on its peg, right beside the cabinet where Duchess sits. Long enough, and gentle at the end." }
+  object snake_hook "hook lamp" {
+    area 288,50,24,58  stand 300,153 back  default look
+    on look { juno: "A hook lamp on its peg by the feed room door: a little snake wound round the arm, a lantern in its coils. Long enough, and gentle at the end." }
     on take {
       play juno take
       sound pickup
       hide snake_hook
       get hook
-      juno: "One snake hook, for calming a snake. Tonight it has other work."
+      juno: "One hook lamp, with a snake to keep it company. Tonight it has other work."
     }
     on use { juno: "It hangs within reach of my arm. I'll take it." }
   }
 
   object feedroom "feed room door" {
-    area 240,42,54,110  stand 266,153 back  state locked  default look
+    area 207,45,56,105  stand 235,153 back  state locked  default look
     on look {
       if state feedroom is locked {
         juno: "The feed room, locked tight. It is Cyrus who has the key, not the padlock."

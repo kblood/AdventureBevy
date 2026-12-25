@@ -1,0 +1,99 @@
+# Marigold at Midnight - pictures of the story, one step a line, `shot <name>` for a picture.
+# The rooms are 320x180; the pictures land in the folder given with --out.
+
+# --- the plaza: what has happened here?
+expect juno in plaza
+skip
+wait 4
+shot 01-plaza
+look marigold
+skip
+look noticeboard
+skip
+look fountain
+skip
+shot 02-plaza-looked
+take gatestand
+expect has umbrella
+shot 03-plaza-satchel-umbrella
+use fountain with umbrella
+expect has coin
+shot 04-plaza-coin
+look bandit
+skip
+use bandit with coin
+expect has torch and not has coin
+shot 05-plaza-satchel-torch
+talk wendell
+skip
+
+# --- the dark feed room, at last
+click reptile_door
+expect juno in reptile
+wait 4
+shot 06-reptile
+look duchess
+skip
+look snake_hook
+skip
+take snake_hook
+expect has hook
+shot 07-reptile-satchel-hook
+use duchess with hook
+expect duchess_caught and not has hook
+wait 2
+shot 08-reptile-duchess-caught
+talk cyrus
+choose Thanks for unlocking the feed room
+skip
+choose Back to the snakes
+skip
+
+# --- back to the plaza: a look after the first round
+click door
+expect juno in plaza
+wait 4
+shot 09-plaza-later
+click reptile_door
+expect juno in reptile
+wait 4
+use feedroom with torch
+take feedroom
+expect has ladder
+shot 10-reptile-satchel-ladder
+click door
+expect juno in plaza
+wait 4
+
+# --- the aviary: seed for the clever one
+click aviary_gate
+expect juno in aviary
+wait 4
+shot 11-aviary
+look perch
+skip
+look window
+skip
+look mirror
+skip
+look seedshelf
+skip
+use seedshelf with ladder
+expect has seed
+shot 12-aviary-satchel-seed
+click aviary_door
+expect juno in plaza
+wait 4
+
+# --- the oak, and one verdict
+use marigold with seed
+expect state marigold is close and not has seed
+wait 3
+shot 13-plaza-marigold-home
+
+# --- home she goes
+click aviary_gate
+expect juno in aviary
+wait 4
+skip
+wait 2
