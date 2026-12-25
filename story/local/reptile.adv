@@ -2,7 +2,7 @@
 room reptile "Reptile House" flat {
   look "reptile"  width 320
   walk (10,150) (310,150) (316,178) (4,178)
-  scale 150:0.9 178:1.05
+  scale 150:1.12 178:1.25
 
   exit door "door to the plaza" {
     area 40,22,28,132  stand 54,153 back
@@ -38,7 +38,7 @@ room reptile "Reptile House" flat {
   }
 
   object duchess "Duchess" {
-    area 140,19,44,24  stand 160,153 back  look "duchess" state coiled  default look
+    area 148,30,24,13  stand 160,153 back  look "duchess" state coiled  default look
     on look { juno: "Duchess the python, coiled along the top of the cabinet like a scarf nobody ever came back for." }
     on take { juno: "She is coiled above my head, and I am a warden, not a hero. I'll use a tool." }
     on talk { sound snake  juno: "I tell her about my evening. She votes with her whole body, and it is always no." }
@@ -48,7 +48,7 @@ room reptile "Reptile House" flat {
   }
 
   object snake_hook "snake hook" {
-    area 268,54,38,38  stand 287,153 back  default look
+    area 264,50,44,44  stand 287,153 back  default look
     on look { juno: "A snake hook on its peg on the wall beside the feed room door. Ash wood, a soft loop at the end. Long enough, and gentle enough to calm a python." }
     on take {
       play juno take

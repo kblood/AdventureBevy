@@ -1,9 +1,9 @@
 """Fit the painted cutouts and the actor sheets to the rooms.
 
-- art/cutouts/bandit.png   -> assets/rooms/plaza/bandit.png   (key out the teal background, fit 30x28)
-- art/cutouts/marigold.png -> assets/rooms/plaza/marigold.png (fit 28x26)
-- art/cutouts/duchess.png  -> assets/rooms/reptile/duchess.png (fit 44x24)
-- art/cutouts/snake_hook.png -> assets/rooms/reptile/snake_hook.png (fit 38x38)
+- art/cutouts/bandit.png   -> assets/rooms/plaza/bandit.png   (key out the teal background, fit 26x22)
+- art/cutouts/marigold.png -> assets/rooms/plaza/marigold.png (fit 24x22)
+- art/cutouts/duchess.png  -> assets/rooms/reptile/duchess.png (fit 24x13)
+- art/cutouts/snake_hook.png -> assets/rooms/reptile/snake_hook.png (fit 44x44)
 - assets/actors/*/sheet.png: the green strip under the feet becomes transparent.
 
 Box filter, hard alpha kept (no smoothing across edges).
@@ -79,14 +79,21 @@ def cutout_job(src, dst, w, h, key=None, label=""):
     return w, h
 
 
-def strip_job(name, colors, rows_from=52):
+def strip_job(name, colors, rows_from=None):
+    """Key out the strip below the feet. The frame height and the foot line come from
+    sheet.json; the 80 px re-export has no strip at all, and then this does nothing."""
+    import json
     path = os.path.join(ACTORS, name, "sheet.png")
+    meta = json.load(open(os.path.join(ACTORS, name, "sheet.json")))
+    fh = meta["h"]
+    if rows_from is None:
+        rows_from = meta["foot"][1]
     im = Image.open(path).convert("RGBA")
     px = im.load()
     w, h = im.size
     removed = 0
     for y in range(h):
-        if y % 64 < rows_from:
+        if y % fh < rows_from:
             continue
         for x in range(w):
             r, g, b, a = px[x, y]
@@ -103,13 +110,13 @@ def strip_job(name, colors, rows_from=52):
 
 if __name__ == "__main__":
     cutout_job(os.path.join(CUT, "bandit.png"), os.path.join(ROOMS, "plaza", "bandit.png"),
-               30, 28, key=True, label="bandit")
+               26, 22, key=True, label="bandit")
     cutout_job(os.path.join(CUT, "marigold.png"), os.path.join(ROOMS, "plaza", "marigold.png"),
-               28, 26, label="marigold")
+               24, 22, label="marigold")
     cutout_job(os.path.join(CUT, "duchess.png"), os.path.join(ROOMS, "reptile", "duchess.png"),
-               44, 24, label="duchess")
+               24, 13, label="duchess")
     cutout_job(os.path.join(CUT, "snake_hook.png"), os.path.join(ROOMS, "reptile", "snake_hook.png"),
-               38, 38, label="snake_hook")
+               44, 44, label="snake_hook")
     strip_job("juno", [(46, 68, 64)])
     strip_job("cyrus", [(65, 81, 71)])
     strip_job("wendell", [(19, 95, 87), (37, 99, 93)])

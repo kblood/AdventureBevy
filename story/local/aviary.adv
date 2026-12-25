@@ -2,7 +2,7 @@
 room aviary "The Great Aviary" flat {
   look "aviary"  width 320
   walk (10,150) (310,150) (316,178) (4,178)
-  scale 150:0.9 178:1.05
+  scale 150:0.83 178:0.93
 
   exit aviary_door "door to the plaza" {
     area 15,70,43,78  stand 36,153 back

@@ -12,7 +12,7 @@
     },
     {
       "file": "duchess.png",
-      "at": [140, 19],
+      "at": [148, 30],
       "baseline": null,
       "drift": 1.0,
       "of": "duchess",
@@ -22,7 +22,7 @@
     },
     {
       "file": "snake_hook.png",
-      "at": [268, 54],
+      "at": [264, 50],
       "baseline": null,
       "drift": 1.0,
       "of": "snake_hook",

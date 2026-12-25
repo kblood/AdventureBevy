@@ -15,7 +15,7 @@ var bandit_traded = no      # Bandit has the torch now that Juno has
 var duchess_caught = no
 
 start {
-  put cyrus in reptile at 214,152 left
+  put cyrus in reptile at 198,152 left
   put wendell in plaza at 232,152 front
   put juno in plaza at 30,168 right
   cutscene {
