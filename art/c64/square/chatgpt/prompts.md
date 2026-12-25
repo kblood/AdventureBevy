@@ -1,0 +1,23 @@
+# Square ImageGen paintings
+
+The full-resolution paintings are in this folder. The C64 versions use a black ground and transparent state overlays.
+
+## Base
+
+Use case: illustration-story. Paint a full-frame Christmas town square for a Commodore 64 side-view adventure. Image 1 is the exact PC composition and positions, image 2 is the finished bakery from this game for visual style (wide pixels, deliberate flat areas, calm plaster, plain floor, warm wood, depth through strong dark edges). Keep exact normalized placement, silhouette scale, and sizes in image 1. Output full-bleed logical 10:9 framing, to be displayed with each dot twice as wide as high. The calm room is night: broad solid black-blue sky, no stars or flakes, and featureless broad light-grey snow floor starting at y83.33%. The far-left small bakery façade occupies x0–27%, with timber and calm light-grey plaster, a blue/black dark and clearly outlined four-pane bedroom window at x10–15%, y32.8–44%, brown door x6–18%, y51–83%, and orange display window at ground level. Preserve the small candle inside an igloo of a few big white snowballs within x28–34%, y68–77% (make visibly on the snow with black opening and lemon point). The central fir exactly within x39.4–60.6%, y12.2–83.3%, snow on a few big stepped boughs, one brown ladder leaning against the right side, with a handful of dark red unlit big bulbs, and no topper. Separate tall switch post with an easily visible orange lever exactly x67–74%, y53–70%. Right tower x80–96%, with a wide recessed arch around a dark brown closed tower door at x82–96%, y48–83%, simple bell above it. Peach/ochre warmth only in timber and display, black outlines and cool grey snow, masonry in restrained slate, no purple stone. No outline clutter, no gutters/margins, no text, no people, no dithering, no gradient, no glowing halos. Use only #000000 #FFFFFF #813338 #75CEC8 #8E3C97 #56AC4D #2E2C9B #EDF171 #8E5029 #553800 #C46C71 #4A4A4A #7B7B7B #A9FF9F #706DEB #B2B2B2. Large blocky shapes with no more than 3 local colors plus a black common ground in each 4x8 logical-dot block. Choose intense yellow only for light, and use the exact positions of image 1 as a strict layout guide.
+
+## tree-star
+
+On the generated Christmas square, add a large pale white five-point star silhouetted just above the exact apex of the central spruce (x50% y33.8%, at vertical pixel 403 in the supplied painting). The star should occupy about 5% of the width, and sit touching the snow tip. Leave all tree bulbs unlit, pure flat fill. Change only the star zone. Use case: precise-object-edit. Return the entire identical size full-frame pixel art. Do not shift, redraw, recrop or recolor anything outside the specified tiny areas. Hard flat solid C64 colors.
+
+## tree-lit
+
+On the generated Christmas square, add a large lemon yellow five-point star just above the exact apex of the central spruce (x50% y33.8%, at vertical pixel 403 in the supplied painting), touching the snow tip. Star should be about 5% of frame width. Make every dark red bulb already on the central tree shine bright solid lemon or white, maintaining those existing lamp silhouettes and their exact locations, no halos. Change only that star zone and the dark red bulb silhouettes. Use case: precise-object-edit. Return the entire identical size full-frame pixel art. Do not shift, redraw, recrop or recolor anything outside the specified tiny areas. Hard flat solid C64 colors.
+
+## snow-lantern-empty
+
+Remove only the tiny bright yellow candle from the opening of the little snowball igloo at the bottom between bakery and tree (x32%, y77%), leaving the opening solid dark black and the white snowball arch entirely intact. This is the single tiny yellow candle near the ground in a freestanding snow mound. Keep the entire full frame unchanged outside its opening. Use case: precise-object-edit. Return the entire identical size full-frame pixel art. Do not shift, redraw, recrop or recolor anything outside the specified tiny areas. Hard flat solid C64 colors.
+
+## window-lit
+
+Light only the four dark bedroom window panes in the upper story of the bakery building on the far left (around x14.5% y49.5% of full image). Keep the black crossbar and wooden casing unchanged. Fill the existing pane shapes with flat bright lemon yellow, no gradient, glare, expansion or shading. Keep the ground-floor display window and entire full frame exactly as supplied. Use case: precise-object-edit. Return the entire identical size full-frame pixel art. Do not shift, redraw, recrop or recolor anything outside the specified tiny areas. Hard flat solid C64 colors.
