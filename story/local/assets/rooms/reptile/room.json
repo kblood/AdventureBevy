@@ -1,0 +1,17 @@
+{
+  "layers": [
+    {
+      "file": "reptile.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
+    }
+  ]
+}
