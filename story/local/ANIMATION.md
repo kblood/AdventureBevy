@@ -125,8 +125,11 @@ What is still not right, and cannot be fixed from the story:
 
 - Juno's feet span 14 px of an 80 px figure, so at any sane `pace` the feet cannot
   match the ground. `pace` sets the cadence and the length of the step; the slide
-  stays. Fixing it means painting a cycle whose planted foot travels a whole step
-  backwards in each frame.
+  stays. A full step is 0.4 of her height, 32 px, so a correct cycle should open her
+  span from 14 to near 30 and close again; she reaches 14 and narrows to 11. That is
+  the number a repaint of her `walk_side` frames would be judged by, with
+  `art/sheetstats.py`. It was asked for on N09 and N09 could not be run on:
+  `LOCAL_TOOLS_REPORT.md` has the ports, the times and the error.
 - The engine puts an actor back to `stand` the moment its way ends, wherever in the
   cycle that is (`adv-core/src/run.rs`, `Game::pose`). Stopping at the end of a step
   would need the engine to finish the cycle first.
