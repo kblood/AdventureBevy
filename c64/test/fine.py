@@ -18,7 +18,7 @@ from drive import ACTORS, Fault, Player, State, Stops, changes_of, come_up, grey
 
 WIDE, HIGH = 320, 144
 # The highest that somebody is moved for want of time, in lines.
-MOST = 4
+MOST = 6
 
 
 class Cast:

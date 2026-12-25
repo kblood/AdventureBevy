@@ -245,7 +245,8 @@ static void place(u8 i, u8 k, u8 who, const Cut *c) {
         nx.p1[o + n] = base + n;
         nx.p2[o + n] = base + 3 + n;
         nx.c1[o + n] = dim[dots[n * 64 + 63] & 15];
-        nx.c2[o + n] = dim[dots[n * 64 + 255] & 15];
+        /* 128: it is needed early, see irq.s. */
+        nx.c2[o + n] = dim[dots[n * 64 + 255] & 15] | (dots[n * 64 + 255] & 128);
     }
     if (y < 30 || y > 190) { hide(i); return; }
     nx.y[i] = (u8)y;

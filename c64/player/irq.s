@@ -288,11 +288,10 @@ p3e:	lda #0
 	sta $cffd
 p3f:	lda #0
 	sta $cffe
-	; what most needs its colour at once comes first (Odile's hair)
-c3b:	lda #0
-	sta $d029
-c3e:	lda #0
-	sta $d02c
+e3b:	lda #0
+	sta $d03f
+e3e:	lda #0
+	sta $d03f
 c3a:	lda #0
 	sta $d028
 c3c:	lda #0
@@ -301,10 +300,15 @@ c3d:	lda #0
 	sta $d02b
 c3f:	lda #0
 	sta $d02d
+c3b:	lda #0
+	sta $d029
+c3e:	lda #0
+	sta $d02c
 	ldx line
 	jmp next
 
-; The colours can only follow when the last line of the upper half is drawn.
+; The colours can only follow when the last line of the upper half is drawn, and are there in the second line of the lower one. The middle
+; sprite of somebody may need its new one already in the first (Odile's hair): then `e1b` and the like write it before (see `early`).
 first:
 p1a:	lda #0
 	sta $cff9
@@ -312,6 +316,8 @@ p1b:	lda #0
 	sta $cffa
 p1c:	lda #0
 	sta $cffb
+e1b:	lda #0
+	sta $d03f
 	jsr wait
 c1a:	lda #0
 	sta $d028
@@ -327,6 +333,8 @@ p2b:	lda #0
 	sta $cffd
 p2c:	lda #0
 	sta $cffe
+e2b:	lda #0
+	sta $d03f
 	jsr wait
 c2a:	lda #0
 	sta $d02b
@@ -436,6 +444,12 @@ end:
 	lda n_c2+1
 	sta c1b+1
 	sta c3b+1
+	sta e1b+1
+	sta e3b+1
+	ldy #$29
+	jsr early
+	sty e1b+3
+	sty e3b+3
 	lda n_c2+2
 	sta c1c+1
 	sta c3c+1
@@ -445,6 +459,12 @@ end:
 	lda n_c2+4
 	sta c2b+1
 	sta c3e+1
+	sta e2b+1
+	sta e3e+1
+	ldy #$2c
+	jsr early
+	sty e2b+3
+	sty e3e+3
 	lda n_c2+5
 	sta c2c+1
 	sta c3f+1
@@ -531,6 +551,11 @@ keep_p:	.fill 6
 keep_c:	.fill 6
 keep_p2: .fill 6
 ; The lower halves for the screen A: 0, or 1 for the second one, where the sprites have other numbers.
+; Y: the register for a colour in A, or one that is none if it has time.
+early:	asl
+	bcs 1f
+	ldy #$3f
+1:	rts
 lower:
 	tax
 	lda high_pointers,x

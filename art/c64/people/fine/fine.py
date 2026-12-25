@@ -178,12 +178,16 @@ def sprites(cell):
     changes = []
     for who, k in enumerate((2, 0, 1)):
         have = cell.colours(0)[k]
+        waist = -1
         for half in (0, 1):
             seen = []
             for y in range(half * HALF, half * HALF + HALF):
                 c = cell.colours(y)[k]
                 if any(hi[y]) if who == 0 else c in mc[y]:
                     seen.append((y, c))
+            # The game changes the colours of the waist in the lower half's first line, the first's if it must at the end of the line before.
+            if half and seen and seen[0][0] == HALF and seen[0][1] != have and waist >= (HALF - 1 if who == 1 else 0):
+                raise Broken(f"{have} is seen until line {waist} and {seen[0][1]} from {HALF}, the first line below the waist: too soon")
             have = seen[0][1] if seen else have
             out[half * 3 + who].append(CODE[have])
             for (last, old), (first, new) in zip(seen, seen[1:]):
@@ -192,6 +196,7 @@ def sprites(cell):
                         raise Broken(f"{old} is seen until line {last} and {new} from {first}: {SLACK} lines between them, please")
                     changes.append((who, CODE[new], last + 1, first))
                     have = new
+            waist = seen[-1][0] if seen and not half else waist
     if len(changes) > 2:
         raise Broken(f"{len(changes)} changes of colour beside the middle")
     changes.sort(key=lambda c: c[2])

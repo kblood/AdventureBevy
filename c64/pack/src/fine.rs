@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 
 /// From which line on which colours: line, first multicolour sprite, second, hires sprite.
 pub type Zone = [u8; 4];
+/// In byte 63 of the first's lower half: its colour is needed from the first line on.
+pub const EARLY: u8 = 128;
 /// Lines that must lie between two colours of the same sprite, for the change.
 pub const SLACK: u8 = 3;
 /// Changes of colour in one picture, beside those between its halves.
@@ -150,6 +152,7 @@ pub fn sprites(dots: &[Option<u8>], zones: &[Zone]) -> Result<Sprites, Vec<Strin
     // What counts is where a colour is seen.
     for who in 0..3 {
         let mut have = colours(0)[who];
+        let mut waist = None;
         for half in 0..2 {
             let mut last = None;
             for y in half * HALF..(half + 1) * HALF {
@@ -159,7 +162,25 @@ pub fn sprites(dots: &[Option<u8>], zones: &[Zone]) -> Result<Sprites, Vec<Strin
                     continue;
                 }
                 match last {
-                    None => out.dots[(half * 3 + who) * 64 + 63] = c,
+                    None => {
+                        out.dots[(half * 3 + who) * 64 + 63] = c;
+                        // The player writes the colours of the lower half while its first line is drawn, or if it must the first's at
+                        // the end of the line before.
+                        if let Some(l) = waist.filter(|_| half == 1 && c != have && y == HALF) {
+                            if who == 1 && l < HALF - 1 {
+                                out.dots[(half * 3 + who) * 64 + 63] |= EARLY;
+                            } else {
+                                faults.push(format!(
+                                    "the {} sprite is {} until line {l} and {} from line {y}: at the waist the new colour can be there from line {}{}",
+                                    WHO[who],
+                                    name(have),
+                                    name(c),
+                                    HALF + 1,
+                                    if who == 1 { format!(", or if the old one ends before line {}", HALF - 1) } else { String::new() }
+                                ));
+                            }
+                        }
+                    }
                     Some(l) if c != have => {
                         if y - l - 1 < SLACK as usize {
                             faults.push(format!(
@@ -175,6 +196,7 @@ pub fn sprites(dots: &[Option<u8>], zones: &[Zone]) -> Result<Sprites, Vec<Strin
                 }
                 (have, last) = (c, Some(y));
             }
+            waist = waist.or(last);
             if last.is_none() {
                 out.dots[(half * 3 + who) * 64 + 63] = have;
             }

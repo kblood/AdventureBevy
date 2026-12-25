@@ -43,9 +43,14 @@ For each picture the packer finds:
 4. **Changes** inside a half: at most 2 for a picture, each of one colour of one sprite. For a change, `may` is the line after the last
    line in which the old colour is seen, `must` the first line in which the new one is. At least 3 lines lie between (`must - may >= 3`),
    else an error. A change over the middle (line 21) is not one: the lower half has its own byte 63.
+5. **The waist.** The player writes the colours of the lower half while its first line (21) is drawn, so a sprite may show its old colour until
+   line 20 and its new one from line 22. Only the first can have it sooner: when its old colour ends before line 20 and the new one is seen in
+   line 21 (Odile's hair), bit 7 of byte 63 of its lower half tells the player to write it at the end of line 20. Anything else is an error.
 
-The order entry of a picture is 11 bytes: bank, address (2), dx, dy, then twice `may` (255: none), `must` and `sprite << 4 | colour`, the one
-with the smaller `must` first. The same dots with other changes share their 384 bytes, because the changes are in the order.
+The order entry of a picture is 6 bytes: bank, address (2), dx, dy and the number of a **set** of changes. The sets stand once in the
+cartridge, 6 bytes each: twice `may` (255: none), `must` and `sprite << 4 | colour`, the one with the smaller `must` first; set 0 has none.
+`fine::agree()` lets as many pictures of a person as can share a set, by the lines that are allowed in all of them. So all of Ida's walk has
+one set, and the player need not work out new lines at each step.
 
 **Sheets in wide dots** (cells of 24 x 42, [C64-FIGURE-SPEC.md](C64-FIGURE-SPEC.md)) and people who are converted by machine come out of the same six
 sprites without loss: the hires sprite has each dot twice and lies in the middle (distances 12, 0, 24), without changes. So a story without drawn
@@ -75,7 +80,8 @@ What there is now, looking right (`dx` and distances in dots; everyone not named
   exact and its colours are there on the third good line. It is worked out again only when a height or the changes are others than before.
 - **When it does not fit** it moves one or both by a line or more, the hero first, to the nearest heights that do. A lower half that would begin
   in a line with `& 7` of 3 (the chip has it for itself) or 2 (the colours would come a line late, an old fault) also moves by one line.
-  Worked out for all pairs of pictures and all heights: @@NUDGE@@ Nobody loses a change.
+  Worked out for all pairs of pictures and all heights: of two people 45 to 49 % stay, 44 to 46 % move by one line, 4 to 5 % by two, 3 % by three and
+  about 0.5 to 0.8 % by four, at the most five or six (under 0.3 %, only with Nell); somebody alone moves by one line in 26 %. Nobody loses a change.
 - `irq.s`: an entry with 128 added follows so soon that the interrupt does not leave in between.
 
 ## Measured in VICE

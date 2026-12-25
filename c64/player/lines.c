@@ -13,6 +13,8 @@ static u8 asked[2], sets[2] = {255, 255};
 static u8 lo[4], hi[4], reg[4], colour[4];
 /* The heights that are tried, and those of the next halves' first lines. */
 static u8 at[2], mid[2], n, line, start;
+/* Everything since the last lower half came as soon as it could. */
+static bool tight;
 
 /* The line, or the next if the chip has that one for itself. */
 static IN_CLICKS u8 good(u8 l) { return (l & 7) == 3 ? l + 1 : l; }
@@ -35,6 +37,7 @@ static IN_CLICKS bool half(void) {
     put(what);
     /* It must come exactly at its line; a colour is there on the third. */
     start = good(good(line + 1) + 1);
+    tight = true;
     return true;
 }
 /* Whether all can be done with people at these heights. */
@@ -42,6 +45,7 @@ static IN_CLICKS bool plan(void) {
     /* The next change of each. */
     u8 next[2] = {0, 2};
     n = start = 0;
+    tight = false;
     for (u8 i = 0; i < 2; i++) mid[i] = at[i] ? at[i] + 21 : 255;
     if (mid[0] != mid[1] && (u8)(mid[1] - mid[0] + 3) < 7) return false;
     for (;;) {
@@ -64,9 +68,10 @@ static IN_CLICKS bool plan(void) {
             if (first < start) first = start;
             first = good(first);
             u8 m = mid[0] < mid[1] ? mid[0] : mid[1];
-            /* For both together two lines. */
+            /* For both together two lines, and also when there has been no pause. */
             u8 then = good(first + 1);
-            if (mid[0] == mid[1]) then = good(then + 1);
+            if (first > start) tight = false;
+            if (mid[0] == mid[1] || tight) then = good(then + 1);
             if (then < m) break;
             if (!half()) return false;
         }
