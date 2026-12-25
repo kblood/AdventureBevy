@@ -371,6 +371,61 @@ def snore():
     return y * env
 
 
+def pickup():
+    """Something being taken into a hand: a dry wooden tick with a short ring behind it,
+    and a soft rustle as the hand closes. Used for the noticeboard, the hook, the ladder
+    and the seed tin, so it is kept neutral — no metal ring, no thud."""
+    out = buf(0.30)
+    rng = random.Random(31)
+
+    def tick(at, loud, freq):
+        count = int(0.05 * RATE)
+        t = np.arange(count) / RATE
+        body = np.sin(TAU * freq * t) * np.exp(-t * 90.0)
+        wood = np.sin(TAU * freq * 2.7 * t) * np.exp(-t * 220.0) * 0.5
+        click = one_pole_noise(int(0.012 * RATE), lambda m: 3000.0, seed=7, hp=True) * np.exp(-np.arange(int(0.012 * RATE)) / RATE * 900.0)
+        seg = np.zeros(count)
+        seg[:len(click)] += click * 0.5
+        seg += (body + wood) * loud
+        first = int(at * RATE)
+        out[first:first + count] += seg * np.minimum(1.0, t * 6000.0)
+
+    tick(0.010, 0.55, 620.0)
+    # The ring behind it: two partials, quick decay, a little detuned so it is not a note.
+    add(out, 0.012, 0.22, lambda t, s: (np.sin(TAU * 1180.0 * t) + 0.4 * np.sin(TAU * 1793.0 * t))
+        * np.exp(-t * 26.0) * 0.16 * np.minimum(1.0, t * 900.0))
+    # The rustle of a hand closing: short band-passed noise, swelling and gone.
+    n = int(0.14 * RATE)
+    t = np.arange(n) / RATE
+    rustle = one_pole_noise(n, lambda m: 1500.0 + 900.0 * (m / n), seed=13, hp=True)
+    add(out, 0.055, 0.14, lambda t, s: rustle[:len(t)] * np.sin(math.pi * s) ** 2 * 0.30)
+    return out
+
+
+def splash():
+    """A hand or an umbrella going into the fountain basin: water breaking the surface,
+    a burble underneath, and three droplets falling back. Band-passed noise, not a hiss."""
+    out = buf(0.75)
+    rng = random.Random(17)
+    # The break: noise with a lowpass that closes fast, so it starts bright and goes dull.
+    n = int(0.34 * RATE)
+    t = np.arange(n) / RATE
+    noise = one_pole_noise(n, lambda m: 5200.0 - 3600.0 * (m / n), seed=3)
+    env = np.minimum(1.0, t / 0.006) * np.exp(-t / 0.085)
+    add(out, 0.005, 0.34, lambda t, s: noise[:len(t)] * env[:len(t)] * 1.5)
+    # The burble: a few resonant bumps rising and falling, like air under water.
+    for at, dur, f0, f1, loud in [(0.06, 0.20, 300.0, 520.0, 0.30), (0.17, 0.16, 420.0, 300.0, 0.22),
+                                  (0.30, 0.18, 260.0, 380.0, 0.16)]:
+        add(out, at, dur, lambda t, s, f0=f0, f1=f1, loud=loud: np.sin(
+            TAU * np.cumsum(f0 + (f1 - f0) * s) / RATE) * np.sin(math.pi * s) ** 1.5 * loud)
+    # Droplets falling back: short, bright, uneven.
+    for at in [0.20, 0.34, 0.47]:
+        f = rng.uniform(900.0, 1700.0)
+        add(out, at + rng.uniform(-0.02, 0.02), 0.07,
+            lambda t, s, f=f: np.sin(TAU * f * (1.0 + 0.5 * s) * t) * np.exp(-t * 70.0) * 0.20)
+    return out
+
+
 # ---------------------------------------------------------------- measuring
 
 def measure(path, loop=False, expect_centroid=None):
@@ -425,6 +480,8 @@ def main():
         ("sounds/snake.wav", snake(), False, (2000.0, 6500.0)),
         ("sounds/raccoon.wav", raccoon(), False, None),
         ("sounds/snore.wav", snore(), False, None),
+        ("sounds/pickup.wav", pickup(), False, None),
+        ("sounds/splash.wav", splash(), False, (300.0, 6500.0)),
     ]
 
     rows = []
@@ -467,8 +524,11 @@ def main():
                   "no click.")
     report.append("- All peaks are at -3 dBFS by normalisation; clipped is the count of samples at full scale, all zero.")
     report.append("- `morning.wav` fades out over its last 3 seconds and does not loop.")
-    report.append("- Spectral centroid was checked for the macaw (a bright, harsh FM squawk, centred ~0.5–6 kHz) and the "
-                  "snake hiss (band-passed noise, ~2–6.5 kHz).")
+    report.append("- Spectral centroid was checked for the macaw (a bright, harsh FM squawk, centred ~0.5–6 kHz), the "
+                  "snake hiss (band-passed noise, ~2–6.5 kHz) and the splash (water, ~0.3–6.5 kHz).")
+    report.append("- `pickup.wav` and `splash.wav` were added later: the story plays `sound pickup` and `sound splash` "
+                  "and neither had a file, so both were silent. They are the only two names the story plays that had "
+                  "nothing behind them; every other name has a file.")
     report.append("")
     report.append("What might sound wrong, not caught by measurement: chords or keys clashing by taste, the plucked "
                   "melody feeling aimless, the raccoon trill too mechanical, the snore too soft for a real sleeper, "

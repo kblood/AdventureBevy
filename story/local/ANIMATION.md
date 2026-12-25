@@ -77,13 +77,48 @@ figure's height and a cycle is two steps:
 | Wendell | 84 px | 45 | 68 | 68 units in 1.51 s (5.3 fps) | 34 units = 0.40 of his height |
 
 8 frames are two whole steps of 4 frames each, so a clip never holds a half cycle.
+
+### What the frames measure
+
+Measured from `sheet.png` with `art/sheetstats.py` (`py -3 art/sheetstats.py`): the
+silhouette of every frame against every other, as overlap over union.
+
+| actor | walk frame width | foot span across the cycle | change from frame to frame | the jump at the loop point | `stand_side` against walk frame 0 |
+|---|---|---|---|---|---|
+| Juno | 18-21 px of an 80 px figure | 14,14,14,14,13,11,12,13 px | 0.03-0.17, mean 0.08 | 0.23 — three times the mean | 0.99 |
+| Cyrus | 17-32 px of an 80 px figure | 15,14,12,11,11,25,27,22 px | 0.13-0.57, mean 0.31 | 0.45 — one and a half times | 0.97 |
+| Wendell | 17-39 px of a 84 px figure | 13,18,26,32,37,39,39,24 px | 0.19-0.53, mean 0.32 | 0.50 — one and a half times | 1.00 |
+
+The foot span is the width of the opaque pixels in the lowest six rows of the cell, which is the
+stride: how far apart the two feet are. Cyrus's and Wendell's open to 27 and 39 px, so they step.
+Juno's never passes 14 and **narrows** to 11 in the middle of the cycle, so she brings her feet
+together instead of stepping — that is the whole of her slide.
+
+Three things follow, and only the first can be fixed here:
+
+- **Every walk starts on the standing picture.** `stand_side` is walk frame 0 in all
+  three sheets, so a walk begins without a jump. That is worth keeping.
+- **Juno's walk is not a cycle.** Six of her eight frames are within 0.14 of the
+  standing pose and only the last two move a leg, so the figure drifts for six frames
+  and snaps back. That is the slide, and it is in the pictures, not in the timing:
+  `art/sheetstats.py` shows no ordering of her eight frames that costs less than the
+  one painted (0.787 against 0.775 for the best of all 5040). Cyrus's and Wendell's
+  cycles are real strides and their loop points are within one and a half times the
+  mean step, which is acceptable. Reordering them by overlap would trade a real gait
+  for a smaller jump, so they are left as painted.
+- **The four frames of every `stand` clip are the same picture four times.** They are
+  not four poses; the clip is a still. Saying "4 stand frames" in the table above is
+  true of the file and false of the film.
+
 What is still not right, and cannot be fixed from the story:
 
-- The painted walk is a small shuffle — Juno's feet span 14 px of an 80 px figure —
-  so the feet cannot match the ground exactly at any sane `pace`. `pace` sets the
-  cadence and the length of the step; the slide stays.
+- Juno's feet span 14 px of an 80 px figure, so at any sane `pace` the feet cannot
+  match the ground. `pace` sets the cadence and the length of the step; the slide
+  stays. Fixing it means painting a cycle whose planted foot travels a whole step
+  backwards in each frame.
 - The engine puts an actor back to `stand` the moment its way ends, wherever in the
-  cycle that is. Stopping at the end of a step would need the engine to finish the
-  cycle first.
-- There is no `walk_front` or `walk_back`, so a walk up or down the floor band has
-  no feet at all.
+  cycle that is (`adv-core/src/run.rs`, `Game::pose`). Stopping at the end of a step
+  would need the engine to finish the cycle first.
+- There is no `walk_front` or `walk_back`, so a walk up or down the floor band shows
+  a standing figure with no feet at all. The pictures for those were asked for from
+  the local image tools and could not be made: see `LOCAL_TOOLS_REPORT.md`, item A.

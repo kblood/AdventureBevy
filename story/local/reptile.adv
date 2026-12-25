@@ -1,4 +1,4 @@
-# The reptile house: Duchess on the cabinet, a hook on the peg, and a feed room with a lock on its mouth
+# The reptile house: Duchess on the cabinet, a hook on the peg, and a feed cupboard locked into the wall
 room reptile "Reptile House" flat {
   look "reptile"  width 320
   # The floor as painted: tiles from y 150, with the wall coming down to y 168 at the left of the door and a dark
@@ -43,7 +43,7 @@ room reptile "Reptile House" flat {
   }
 
   object duchess "Duchess" {
-    area 148,30,24,13  stand 160,153 back  look "duchess" state coiled  default look
+    area 152,33,18,10  stand 160,153 back  look "duchess" state coiled  default look
     on look { juno: "Duchess the python, coiled along the top of the cabinet like a scarf nobody ever came back for." }
     on take { juno: "She is coiled above my head, and I am a warden, not a hero. I'll use a tool." }
     on talk { sound snake  juno: "I tell her about my evening. She votes with her whole body, and it is always no." }
@@ -54,7 +54,7 @@ room reptile "Reptile House" flat {
 
   object snake_hook "snake hook" {
     area 264,50,44,44  stand 285,153 back  default look
-    on look { juno: "A snake hook on its peg on the wall beside the feed room door. Ash wood, a soft loop at the end. Long enough, and gentle enough to calm a python." }
+    on look { juno: "A snake hook on its peg on the wall beside the feed cupboard. Ash wood, a soft loop at the end. Long enough, and gentle enough to calm a python." }
     on take {
       play juno take
       sound pickup
@@ -68,33 +68,38 @@ room reptile "Reptile House" flat {
   # The area is the door exactly as it is painted, x 206..261 y 44..148, and the picture that
   # stands in for it when it is open is the same rectangle. The leaf inside the frame is
   # x 212..255 y 49..147; the padlock is at x 215..220 y 101..111.
-  object feedroom "feed room door" {
+  # The feed cupboard: a cupboard built into the wall of this room, behind the door that is painted
+  # here. It is not a room and has no exit of its own. The door is x 206..261, y 44..148 -- 56 px by
+  # 105 px, which at this room's 52.5 px to a metre is 1.07 m by 2.0 m: a person of 1.7 m is 89 px and
+  # so is 85% of the opening, the proportion AUTHORING.md section 1 asks for. The padlock is painted
+  # at x 215..220 y 101..111 and belongs to the closed door only.
+  object feedroom "feed cupboard" {
     area 206,44,56,105  stand 235,153 back  state locked  default look
     on look {
       if state feedroom is locked {
-        juno: "The feed room, locked tight. It is Cyrus who has the key, not the padlock."
+        juno: "The feed cupboard, locked tight. It is Cyrus who has the key, not the padlock."
       } else if state feedroom is open and has torch {
-        juno: "The door stands open on a dark: torchlight down the shelves, sacks of seed and tins, and a stepladder standing against the far wall."
+        juno: "The door stands open on the cupboard: torchlight down shelves of seed sacks and tins, and a stepladder standing in the dark."
       } else if state feedroom is open {
-        juno: "The door stands open on a dark so thick you could lean on it. I can make out shelves, and a shape standing among them."
+        juno: "The door stands open on a cupboard dark. I can make out shelves, and a shape standing among them."
       } else {
-        juno: "The door stands open on the same dark. The shelves keep their dust, and the ladder is in my satchel."
+        juno: "The cupboard door stands open on the same dark. The shelves keep their dust, and the ladder is in my satchel."
       }
     }
     on use {
-      if state feedroom is locked { juno: "The door will not move. The key is Cyrus's. I'll ask him." }
-      else if state feedroom is open { juno: "Seed sacks and tins on the shelves, and the stepladder standing against the far wall." }
-      else { juno: "Seed sacks and tins. The dark keeps its own stock." }
+      if state feedroom is locked { juno: "The cupboard will not move. The key is Cyrus's. I'll ask him." }
+      else if state feedroom is open { juno: "Seed sacks and tins on the shelves, and the stepladder standing in the dark." }
+      else { juno: "Seed sacks and tins on the shelves. The dark keeps its own stock." }
     }
     on take {
-      if state feedroom is locked { juno: "The door is locked. I'll need the key from Cyrus." }
-      else if state feedroom is open and not has torch { juno: "Too dark to find my way in. I need a light, like a torch." }
+      if state feedroom is locked { juno: "The cupboard is locked. I'll need the key from Cyrus." }
+      else if state feedroom is open and not has torch { juno: "Too dark to reach into. I need a light, like a torch." }
       else if has torch { call fetch_ladder }
       else { juno: "I have already taken the ladder out of there." }
     }
     on use with torch {
-      if state feedroom is locked { juno: "A torch cannot open a locked door. Ask Cyrus for the key." }
-      else if state feedroom is open { juno: "I sweep the beam down the shelves. There it is: the stepladder, standing against the far wall." }
+      if state feedroom is locked { juno: "A torch cannot open a locked cupboard. Ask Cyrus for the key." }
+      else if state feedroom is open { juno: "I sweep the beam down the shelves. There it is: the stepladder, standing in the dark." }
       else { juno: "I sweep the beam down the shelves. Empty now, and dusty." }
     }
   }
@@ -117,7 +122,7 @@ script catch_duchess {
     state feedroom to open
     cyrus: "Oh, beautifully done. Twenty-two years of scales, and undone by a snake on top of the cabinet."
     cyrus: "She goes home to her tank. I shall put the lid back on before I go."
-    cyrus: "I have unlocked the feed room for you, warden. The ladder is in there, standing against the far wall."
+    cyrus: "I have unlocked the feed cupboard for you, warden. The ladder is in there, standing in the dark."
     cyrus: "It is pitch dark in there. Take a torch with you."
   }
 }
@@ -131,8 +136,8 @@ script fetch_ladder {
     play juno low
     sound pickup
     get ladder
-    # The ladder leaves the doorway, so the gap is a gap again: the door stays open, the layer goes.
+    # The ladder leaves the cupboard, so the dark is a dark again: the door stays open, the layer goes.
     state feedroom to emptied
-    juno: "One stepladder, standing against the wall. Heavy, but it will reach the seed shelf."
+    juno: "One stepladder, out of the cupboard. Heavy, but it will reach the seed shelf."
   }
 }

@@ -12,7 +12,7 @@
     },
     {
       "file": "bandit.png",
-      "at": [74, 54],
+      "at": [76, 58],
       "baseline": null,
       "drift": 1.0,
       "of": "bandit",
@@ -22,7 +22,7 @@
     },
     {
       "file": "marigold.png",
-      "at": [260, 8],
+      "at": [263, 13],
       "baseline": null,
       "drift": 1.0,
       "of": "marigold",

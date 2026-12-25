@@ -14,12 +14,15 @@ Made by `story/local/audio/make_audio.py` (`py -3 make_audio.py`). Everything is
 | snake.wav | 1.20 s | -3.0 dBFS | -18.5 dBFS | 0 | +0.00000 | — | 5125 Hz (in 2000–6500) |
 | raccoon.wav | 0.80 s | -3.0 dBFS | -22.6 dBFS | 0 | +0.00000 | — | — |
 | snore.wav | 2.50 s | -3.0 dBFS | -18.8 dBFS | 0 | +0.00000 | — | — |
+| pickup.wav | 0.30 s | -3.0 dBFS | -22.8 dBFS | 0 | +0.00000 | — | — |
+| splash.wav | 0.75 s | -3.0 dBFS | -15.7 dBFS | 0 | +0.00000 | — | 1473 Hz (in 300–6500) |
 
 Notes:
 
 - Loops (night, quiet, warm) are seamless by construction: every event is added round the end of the buffer, so what rings past the end continues at the start. The seam column compares the first and last sample and the level either side of the join; a ratio under ~3× the median sample-to-sample step means no click.
 - All peaks are at -3 dBFS by normalisation; clipped is the count of samples at full scale, all zero.
 - `morning.wav` fades out over its last 3 seconds and does not loop.
-- Spectral centroid was checked for the macaw (a bright, harsh FM squawk, centred ~0.5–6 kHz) and the snake hiss (band-passed noise, ~2–6.5 kHz).
+- Spectral centroid was checked for the macaw (a bright, harsh FM squawk, centred ~0.5–6 kHz), the snake hiss (band-passed noise, ~2–6.5 kHz) and the splash (water, ~0.3–6.5 kHz).
+- `pickup.wav` and `splash.wav` were added later: the story plays `sound pickup` and `sound splash` and neither had a file, so both were silent. They are the only two names the story plays that had nothing behind them; every other name has a file.
 
 What might sound wrong, not caught by measurement: chords or keys clashing by taste, the plucked melody feeling aimless, the raccoon trill too mechanical, the snore too soft for a real sleeper, music louder or softer than the engine mixes files at, and the -3 dBFS peak making quiet passages quieter than intended if the game plays files at full volume.

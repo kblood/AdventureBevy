@@ -53,9 +53,9 @@ is a blue weight on Juno's shoulder — if actors are drawn per state, keep her
 identical in colour and size.
 
 **Duchess** (reticulated python, about four feet). Brown-gold net pattern, darker
-crown stripe, coiled flat along the top of the tall cabinet at 148,30,24,13 — the
-heap about as wide as a person's shoulders, a quarter of her height — head on one
-coil, tongue out. She is a picture layer (`assets/rooms/reptile/duchess.png`,
+crown stripe, coiled flat along the top of the tall cabinet at 152,33,18,10 — a low heap, its
+top 2.19 m off the floor so that it is inside the 2.2 m reach — head on one coil,
+tongue out. She is a picture layer (`assets/rooms/reptile/duchess.png`,
 shown while the state of `duchess` is `coiled`).
 
 After Juno catches her with the hook she goes home: the `duchess` object is hidden
@@ -67,14 +67,14 @@ stays in view, laid at 81,135 — inside the tank's glass (x 82..122) and on its
 which `catch_duchess` sets. The tank's own painting does not change.
 
 **Bandit** (raccoon). Grey-brown, black mask, black paws, ringed tail. Perched on
-top of the noticeboard at 74,54,26,22 — the size of a small dog — hugging Juno's
-stolen orange torch against his chest. A picture layer (`assets/rooms/plaza/bandit.png`).
+top of the noticeboard at 76,58,16,17 — 0.5 m, the height it stands, against the
+plaza's 34.0 px to a metre — hugging Juno's stolen orange torch against his chest. A picture layer (`assets/rooms/plaza/bandit.png`).
 One picture serves both halves of the trade: the layer stays as it is, and the words
 after the trade say only that the coin is in his paw, so that nothing is claimed
 about what the painting shows him holding.
 
 **Marigold** is also a picture layer (`assets/rooms/plaza/marigold.png`), high in
-the oak at 260,8,24,22, shown while her state is `high`.
+the oak at 263,13,19,17 — 0.5 m of bird — shown while her state is `high`.
 
 **The snake hook** (the painted "snake hook" cutout): a pale ash-wood pole with
 a metal hook at the end, about a metre long, hanging from its peg on the wall
@@ -98,9 +98,16 @@ from the palette taken out of them. They are layers in each `room.json` with `of
 
 | layer | room | file | at | of / state |
 |---|---|---|---|---|
-| raccoon with the torch | plaza | `bandit.png` | 74,54 | `bandit` / `perched` |
-| Marigold in the oak | plaza | `marigold.png` | 260,8 | `marigold` / `high` |
-| Duchess on the cabinet | reptile | `duchess.png` | 148,30 | `duchess` / `coiled` |
+| raccoon with the torch | plaza | `bandit.png` | 76,58 | `bandit` / `perched` |
+| Marigold in the oak | plaza | `marigold.png` | 263,13 | `marigold` / `high` |
+| Duchess on the cabinet | reptile | `duchess.png` | 152,33 | `duchess` / `coiled` |
+
+Three of these were the wrong size and were **resized, not repainted**, by
+`art/sizes.py` (`py -3 art/sizes.py --write`), which measures the real size against
+the room's own px-per-metre and keeps the feet or the seat on the same line: the
+raccoon 20x21 to 16x17 (0.5 m), Marigold 24x22 to 19x17 (0.5 m), and the python's
+coil 24x13 to 18x10, whose top was 2.25 m off the floor and is now 2.19 m, inside
+the reach. `art/sizes.py` without `--write` draws the before-and-after strips.
 | Duchess coiled in her tank | reptile | `duchess_tank.png` | 81,135 | `pythontank` / `snake` |
 | the snake hook on the wall | reptile | `snake_hook.png` | 264,50 | `snake_hook` |
 | the feed room door stood open | reptile | `feedroom_open.png` | 206,44 | `feedroom` / `open` **and** `emptied` |
