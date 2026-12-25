@@ -1,0 +1,178 @@
+# The plaza at night: the fountain, the oak, the noticeboard, and a raccoon with opinions.
+room plaza "Zoo Plaza" flat {
+  look "plaza"  width 320
+  walk (10,150) (310,150) (316,178) (4,178)
+
+  exit reptile_door "reptile house door" {
+    area 10,42,30,110  stand 26,153 back
+    to reptile 282,158 front
+    on look { juno: "Cyrus is in there with the snakes. The snakes are in there with Cyrus." }
+    on take { juno: "I'd like to see the morning papers: 'Door goes missing from zoo.'" }
+  }
+
+  exit aviary_gate "aviary gate" {
+    area 298,46,20,106  stand 306,153 back  default use
+    to aviary 40,160 front
+    on use {
+      if state marigold is close { call go_home }
+      else { put juno in aviary at 40,160 front }
+    }
+    on look { juno: "The aviary gate, standing open. It was never latched. Marigold went out like a door with plans." }
+    on take { juno: "Hinges older than me. I'll leave the gate to its vocation." }
+  }
+
+  object noticeboard "noticeboard" {
+    area 50,48,42,44  stand 70,153 back  default look
+    on look { juno: "'Fernwood Zoo. Founded 1962. Please do not feed the staff.'"
+      juno: "'In case of escape: hyacinth macaws return for sunflower seed. Do not chase. They are faster, and right.'" }
+    on take { juno: "The whole board? It would look so lonely on the wall." }
+    on talk { juno: "It has listened to more zoo gossip than I have, and says nothing." }
+  }
+
+  object gatestand "umbrella stand" {
+    area 100,102,20,50  stand 110,153 back  state full  default look
+    on look {
+      if state gatestand is full { juno: "A stand of sad, dry umbrellas. Every one of them the wrong colour for tonight." }
+      else { juno: "An empty stand. The one umbrella it had is doing my washing for me." }
+    }
+    on take {
+      if state gatestand is full {
+        play juno take
+        state gatestand to empty
+        sound pickup
+        get umbrella
+        juno: "One umbrella. For a dry night. Fate was showing off."
+      } else { juno: "I've taken the only one. The stand can keep the change." }
+    }
+    on use with coin { juno: "An umbrella machine? I'd like to see it buy the zoo." }
+  }
+
+  object fountain "dry fountain" {
+    area 128,84,72,66  stand 160,156 back  default look
+    on look { juno: "Drained for cleaning, see the sign. At the bottom, among the gone leaves: something bright." }
+    on use { juno: "I lean over the edge. My arm is good, but the coins have had sixty years to settle." }
+    on take { juno: "I could take the fountain. It might even fit in the aviary, if I turned it sideways." }
+    on use with umbrella {
+      if bandit_traded { juno: "The bright thing is in my pocket now. The umbrella has done its duty and more." }
+      else {
+        cutscene {
+          play juno low
+          sound splash
+          wait 0.3
+          get coin
+          juno: "A fifty-pence piece, fished out of sixty years of leaves. Somebody's wish is about to come true."
+        }
+      }
+    }
+  }
+
+  object bandit "raccoon on the noticeboard" {
+    area 56,32,30,22  stand 70,153 back  look "bandit" state perched  default look
+    on look {
+      if bandit_traded { juno: "Bandit the raccoon, weighing my coin in both paws, entirely satisfied with the deal." }
+      else { juno: "Bandit the raccoon, up the noticeboard with his stolen torch, checking it over like a pawnbroker." }
+    }
+    on use {
+      sound raccoon
+      juno: "I hold out a hand. Bandit shows me his teeth, which is raccoon for 'next time'."
+    }
+    on take { juno: "I take hold of Bandit. Bandit takes hold of the noticeboard. We leave it at that." }
+    on talk {
+      sound raccoon
+      juno: "I offer him a deal. He laughs, which is a terrible thing to hear from a raccoon."
+    }
+    on use with coin {
+      if bandit_traded { juno: "He has the coin. I had the torch. The deal was struck and both sides are smug." }
+      else {
+        cutscene {
+          set bandit_traded to yes
+          sound raccoon
+          lose coin
+          get torch
+          juno: "He drops the torch the moment the coin hits his paws. Raccoons are honest traders. Mostly."
+        }
+      }
+    }
+    on use with umbrella { juno: "He would steal it, wear it once, and tear it out of spite." }
+    on use with seed { juno: "Tempting. He'd take it, and then demand a second handful for the insult." }
+  }
+
+  object oak "the great oak" {
+    area 244,4,52,140  stand 270,153 back  default look
+    on look { juno: "The great oak by the fountain. Older than the zoo, and it has never once been asked to close." }
+    on take { juno: "It is rooted. So is the job, tonight." }
+    on use with ladder { juno: "Leaning a ladder at an oak is how ladders end up in oaks." }
+  }
+
+  object marigold "Marigold" {
+    area 266,12,34,26  stand 280,153 back  look "marigold" state high  default look
+    on look {
+      if state marigold is high {
+        set heard_seed to yes
+        juno: "Marigold, high in the oak, calling for home in the voice of a very small opera singer."
+        juno: "She will not come down for shouting. She will not come down for me. She comes down for sunflower seed."
+      } else {
+        juno: "Marigold, on my shoulder, weighing my resolve with both paws. She is heavier than she looks, and surer."
+      }
+    }
+    on take { juno: "I can't take a wild-in-mood macaw. I can only be what she wants me to be." }
+    on use with ladder {
+      if state marigold is high {
+        juno: "Up the oak after her would take all night, and end with me in the leaves. She comes down for seed, not for footsteps."
+      } else { juno: "She is on my shoulder. The ladder has carried me enough." }
+    }
+    on use with seed { call marigold_down }
+  }
+
+  object guarddesk "guard desk" {
+    area 208,104,52,48  stand 226,153 back  default look
+    on look { juno: "Wendell's desk. A radio dead since dusk, and a logbook open at 'Nothing to report.' He meant it." }
+    on take { juno: "It has wheels, and one of them has a mind of its own. Not tonight." }
+    on talk { juno: "I lean close. Sixty years of snoring could not have been rehearsed, only lived." }
+    on use with seed { juno: "The logbook has had enough excitement for one night." }
+  }
+
+  enter { music night }
+}
+
+script marigold_down {
+  if state marigold is not high {
+    juno: "She is already on my shoulder. I am already carrying her, and most of my dignity."
+    return
+  }
+  cutscene {
+    walk juno to marigold
+    face juno back
+    play juno use
+    sound macaw
+    wait 0.4
+    lose seed
+    state marigold to close
+    wait 0.4
+    juno: "One handful of seed, and Marigold decides that the oak has been overpriced."
+    juno: "She lands on my shoulder like a verdict. Right. Home, then."
+  }
+}
+
+script go_home {
+  cutscene {
+    walk juno to aviary_gate
+    face juno front
+    sound macaw
+    wait 0.6
+    put juno in aviary at 60,160 front
+    walk juno to perch
+    face juno back
+    sound macaw
+    wait 0.5
+    juno: "There you are. The clever one, home."
+    wendell: "Fnnnh. Was that... an earthquake? Or the snack machine?"
+    juno: "Neither, Wendell. Just the last tenant, checking in."
+    wendell: "...Mm. Five. Six. Keys. All present." 
+    juno: "All present. That's the whole job, isn't it."
+    music morning
+    wait 1
+    fade out 2
+  }
+  end story
+}

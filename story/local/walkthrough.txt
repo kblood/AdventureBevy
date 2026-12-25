@@ -1,0 +1,64 @@
+# Marigold at Midnight - the whole story, from the first line to the last.
+# --- the plaza: what has happened here?
+expect juno in plaza
+look marigold
+expect heard_seed
+look noticeboard
+look fountain
+
+# --- the reptile house: Cyrus, one tall snake, and a hook on a peg
+click reptile_door
+expect juno in reptile
+look duchess
+talk cyrus
+choose What is Duchess doing up there
+choose Have you seen Marigold
+choose Bandit has my torch
+choose I'll leave you to it
+take snake_hook
+expect has hook
+use duchess with hook
+expect duchess_caught and not has hook
+talk cyrus
+choose Tell me about the feed room
+choose Back to the snakes
+
+# --- back to the plaza: umbrella, coin, and one honest raccoon
+click door
+expect juno in plaza
+take gatestand
+expect has umbrella
+use fountain with umbrella
+expect has coin
+look bandit
+use bandit with coin
+expect has torch and bandit_traded and not has coin
+talk wendell
+
+# --- the dark feed room, at last
+click reptile_door
+expect juno in reptile
+use feedroom with torch
+take feedroom
+expect has ladder
+click door
+expect juno in plaza
+
+# --- the aviary: seed for the clever one
+click aviary_gate
+expect juno in aviary
+look perch
+look window
+look seedshelf
+use seedshelf with ladder
+expect has seed
+# the door out of the aviary is named aviary_door, since `door` is taken in the reptile house
+click aviary_door
+expect juno in plaza
+
+# --- the oak, and one verdict
+use marigold with seed
+expect state marigold is close and not has seed
+
+# --- home she goes
+click aviary_gate

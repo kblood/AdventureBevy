@@ -1,0 +1,120 @@
+# The reptile house: Duchess on the ceiling, a hook on the peg, and a feed room with a lock on its mouth
+room reptile "Reptile House" flat {
+  look "reptile"  width 320
+  walk (10,150) (310,150) (316,178) (4,178)
+  scale 150:0.9 178:1.05
+
+  exit door "door to the plaza" {
+    area 10,42,30,110  stand 26,153 back
+    to plaza 300,158 front
+    on look { juno: "The plaza is out there, and whatever Marigold is doing to it." }
+    on take { juno: "It is the only thing in here still on its hinges. Leave it be." }
+    on talk { juno: "Knock, knock. ...The snakes would tell me something, but not in time for tonight." }
+  }
+
+  object heatlamp "heat lamp" {
+    area 52,18,22,26  stand 62,153 back  default look
+    on look { juno: "A heat lamp over Duchess's old tank, burning for a snake who moved out of term papers." }
+    on use { juno: "It works. I leave it alone. That's the first thing they teach you about lamps, and most things." }
+    on take { juno: "Bolts and a cable run. Somebody in this zoo does everything properly except latching gates." }
+  }
+
+  object pythontank "python tank" {
+    area 46,58,64,52  stand 78,153 back  state open  default look
+    on look { juno: "Duchess's old tank. Open, cleaned, and furnished with one rubber plant she never approved of." }
+    on use { juno: "I straighten the rubber plant. It was not there yesterday, and it will not be there tomorrow. That is reptile care." }
+    on take { juno: "The tank could go home with me, if I had a car, and a van, and a different life." }
+    on talk { juno: "It is empty. It waits. Snakes are the only boarders who never complain about the noise upstairs." }
+  }
+
+  object cabinet "tall cabinet" {
+    area 118,34,56,116  stand 146,153 back  default look
+    on look {
+      if duchess_caught { juno: "A cabinet of feeds and bedding. Since an hour ago, merely a cabinet. It suits it." }
+      else { juno: "A cabinet of feeds and bedding. Since Tuesday, also the home of a four-foot python who pays no rent." }
+    }
+    on use { juno: "Feeding tongs, bedding, a torch on a strap. A well-ordered cupboard with one tenant too many." }
+    on take { juno: "It is bolted to the wall, like everything else that behaves itself in this building." }
+  }
+
+  object duchess "Duchess" {
+    area 126,20,40,24  stand 144,153 back  look "duchess" state coiled  default look
+    on look { juno: "Duchess the python, coiled along the top of the cabinet like a scarf somebody gave up on returning." }
+    on take { juno: "She is coiled at head height, and I am a warden, not a hero. Heroes get photographed. Snakes get lawyers." }
+    on talk { sound snake  juno: "I tell her about my evening. She votes with her whole body, and it is always against." }
+    on use with hook { call catch_duchess }
+    on use with seed { juno: "She looks at the seed the way an accountant looks at a joke." }
+    on use with torch { juno: "She likes the warmth of the lamp more than the light of the torch. Her loss, really." }
+  }
+
+  object snake_hook "snake hook" {
+    area 180,56,12,64  stand 186,153 back  default look
+    on look { juno: "A snake hook on its peg, right beside the cabinet where Duchess now lives. Long enough, and gentle at the end." }
+    on take {
+      play juno take
+      sound pickup
+      hide snake_hook
+      get hook
+      juno: "One snake hook. For calming snakes. Tonight it shall be reassigned."
+    }
+    on use { juno: "It hangs within reach of the arm, and out of reach of good manners. Take it, or use it; the peg allows both." }
+  }
+
+  object feedroom "feed room door" {
+    area 240,42,54,110  stand 266,153 back  state locked  default look
+    on look {
+      if state feedroom is locked {
+        juno: "The feed room. Locked tight as a drum. Cyrus has the only key, and he is busy counting snakes twice."
+      } else if has torch {
+        juno: "Torchlight down the dark: seed sacks, tins, and a stepladder folded against the far wall."
+      } else {
+        juno: "Shelves, sacks, and a dark so complete it has a texture. I would stub my toe on something I would grow fond of."
+      }
+    }
+    on use {
+      if state feedroom is locked { juno: "It would take a stronger lock than me to open this. Or a kinder one." }
+      else { juno: "Seed sacks and a folded ladder. The dark keeps its own inventory." }
+    }
+    on take {
+      if state feedroom is locked { juno: "I could take the door, but Cyrus counts doors too. He is up to three now." }
+      else if has torch { call fetch_ladder }
+      else { juno: "Too dark to find the ladder in. I would need a light, or very good intentions." }
+    }
+    on use with torch {
+      if state feedroom is locked { juno: "Even a torch cannot argue with a lock. Yet." }
+      else { juno: "I sweep the beam down the shelves. There it is: the ladder, folded against the wall, waiting to be useful." }
+    }
+  }
+
+  enter { music quiet }
+}
+
+script catch_duchess {
+  cutscene {
+    walk juno to duchess
+    face juno back
+    play juno use
+    sound snake
+    wait 0.4
+    lose hook
+    state duchess to caught
+    hide duchess
+    set duchess_caught to yes
+    state feedroom to open
+    cyrus: "Oh, beautifully done. Twenty-two years of scales, and undone by a snake on the ceiling."
+    cyrus: "The feed room is unlocked, warden. Ladder's in there, if you need height. Mind the step, and mind the moths."
+  }
+}
+
+script fetch_ladder {
+  if has ladder {
+    juno: "The ladder is in my satchel already. Greedy, even by warden standards."
+    return
+  }
+  cutscene {
+    play juno low
+    sound pickup
+    get ladder
+    juno: "One stepladder, folded against the wall. Heavy, honest, and about to earn its keep."
+  }
+}

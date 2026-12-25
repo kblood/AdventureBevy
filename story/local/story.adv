@@ -1,0 +1,53 @@
+# Marigold at Midnight. Frame of the story: verbs, memory, beginning, shared scripts, last answers.
+story "Marigold at Midnight" hero juno
+
+verb look "Look at"
+verb use "Use" joiner "with"
+verb take "Take"
+verb talk "Talk to"
+
+# What Juno knows
+var heard_seed = no         # Marigold will only come down for sunflower seed
+var met_cyrus = no
+var bandit_traded = no      # Bandit has the torch now that Juno has
+
+# What Juno has done
+var duchess_caught = no
+
+start {
+  put cyrus in reptile at 214,152 left
+  put wendell in plaza at 232,152 front
+  put juno in plaza at 30,168 right
+  cutscene {
+    fade in 1.5
+    walk juno to 120,166
+    face juno front
+    juno: "Fernwood Zoo, ten minutes past closing. Somewhere out there in the dark, one very rare macaw is having the time of her life."
+    juno: "Marigold. Hyacinth macaw. Out of her aviary, and the gate was never even latched."
+    juno: "My radio is dead, my torch is missing, and above the fountain something large and blue is laughing at me."
+  }
+}
+
+# When a thing has no answer of its own. These must fit a hand, an item and a person alike.
+fallback look {
+  { juno: "I have looked. It has been looked at. We are even." }
+  { juno: "Nothing there that wants mending or feeding." }
+  { juno: "Exactly what it seems to be. Rarer than you'd think, lately." }
+}
+fallback use {
+  { juno: "That does nothing, and does it thoroughly." }
+  { juno: "No. Somewhere behind me, a snake is filing a complaint." }
+  { juno: "If I force it, I'll have two things to report in the morning." }
+  { play juno shrug nowait  juno: "Those two have nothing to say to each other. Or to me." }
+  { juno: "Not tonight, and tonight is the only night I've got." }
+}
+fallback take {
+  { juno: "It is better off where it is, and so are my hands." }
+  { juno: "My satchel has limits. So have I." }
+  { juno: "No. Wendell would count it twice at dawn, and be right." }
+}
+fallback talk {
+  { juno: "Good evening. ...No? Suit yourself." }
+  { juno: "It keeps its own counsel. From the snakes, that's a change." }
+  { juno: "I talk to birds. One has to draw a line somewhere." }
+}
