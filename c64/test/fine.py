@@ -14,7 +14,7 @@ import struct
 import sys
 import time
 
-from drive import ACTORS, Fault, Player, State, Stops, changes_of, come_up, png, roms
+from drive import ACTORS, Fault, Player, State, Stops, changes_of, come_up, grey_dots, png, roms
 
 WIDE, HIGH = 320, 144
 # The highest that somebody is moved for want of time, in lines.
@@ -44,7 +44,7 @@ class Cast:
 class Stage:
     def __init__(self, v, at, p, cast, out):
         self.v, self.at, self.p, self.cast, self.out = v, at, p, cast, out
-        self.room, self.faults, self.seen, self.moved = p.s.room, [], 0, collections.Counter()
+        self.room, self.faults, self.seen, self.grey, self.moved = p.s.room, [], 0, 0, collections.Counter()
         # No time goes by for the story while a page is open. The view stays where it is.
         v.poke(at["page"], [2])
         self.left = p.left
@@ -134,7 +134,7 @@ class Stage:
         rows = self.rows()
         best = None
         for up in (0, 1):
-            wrong = []
+            wrong, grey = [], 0
             for y in range(1, HIGH - 1):
                 row, base = rows[y - up], self.base[y - up]
                 for x in range(*self.sides):
@@ -142,8 +142,12 @@ class Stage:
                     if (row[x] & 15 != c) if c is not None else not base[x] >> (row[x] & 15) & 1:
                         if not (self.pointer[0] <= x < self.pointer[0] + 24 and self.pointer[1] - 1 <= y <= self.pointer[1] + 21):
                             wrong.append((x, y, row[x] & 15, c))
-            if best is None or len(wrong) < len(best):
-                best = wrong
+            alone = grey_dots(wrong, nx)
+            grey, wrong = len(alone), [w for w in wrong if w not in alone]
+            if best is None or len(wrong) + grey < best[0]:
+                best = len(wrong) + grey, wrong, grey
+        self.grey += best[2]
+        best = best[1]
         self.seen += 1
         if best:
             low = min(w[1] for w in best) - nx[0] + 50, max(w[1] for w in best) - nx[0] + 50
@@ -264,7 +268,7 @@ class Stage:
                     spent, began, seen, came = 0, None, came or seen, []
             v.no_stop()
             # How long after the beginning of its line each colour came.
-            late = [(l - c[0]) * length + s for (l, s), c in zip(seen, changes)] if len(seen) == len(changes) else [seen, changes]
+            late = [min(((l - c[0]) * length + s for l, s in seen if 0 <= l - c[0] < 3), default=None) for c in changes]
             out.append((apart, len(changes), worst, late))
         return out
 
@@ -326,7 +330,7 @@ def main():
             line = 63 if v.pal else 65
             told.append(f"{tv} {pair}: new lines cost {stage.cost(names)} steps")
             told.append(f"{tv} {pair}: {n} pictures; time for apart/changes: " + ", ".join(f"{a}/{e} {t} steps = {t / line:.0f} lines, colours after {b}" for a, e, t, b in times))
-        told.append(f"{stage.seen} pictures looked at, {len(stage.faults)} wrong; people moved by lines: {dict(sorted(stage.moved.items()))}")
+        told.append(f"{stage.seen} pictures looked at, {len(stage.faults)} wrong; {stage.grey} grey dots of the chip at the waist; people moved by lines: {dict(sorted(stage.moved.items()))}")
         told += stage.faults[:9]
         faults = len(stage.faults)
     except (Fault, OSError) as e:

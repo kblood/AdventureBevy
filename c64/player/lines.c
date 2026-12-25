@@ -7,10 +7,10 @@
 
 enum { BOTH = 4, PANEL = 6, END = 8, COLOUR = 10, NEAR = 128, PANEL_LINE = 194 };
 
-/* The heights that are asked for, and the changes of colour of both people. */
-static u8 asked[2], more[12];
-/* The changes of both: first and last line in the picture, or 0 if there is none. */
-static u8 lo[4], hi[4];
+/* The heights that are asked for, and which changes of colour. */
+static u8 asked[2], sets[2] = {255, 255};
+/* Two changes of each: first and last line in the picture (0: there is none), register of the chip, colour. */
+static u8 lo[4], hi[4], reg[4], colour[4];
 /* The heights that are tried, and those of the next halves' first lines. */
 static u8 at[2], mid[2], n, line, start;
 
@@ -39,35 +39,41 @@ static IN_CLICKS bool half(void) {
 }
 /* Whether all can be done with people at these heights. */
 static IN_CLICKS bool plan(void) {
-    u8 done = 0;
+    /* The next change of each. */
+    u8 next[2] = {0, 2};
     n = start = 0;
     for (u8 i = 0; i < 2; i++) mid[i] = at[i] ? at[i] + 21 : 255;
     if (mid[0] != mid[1] && (u8)(mid[1] - mid[0] + 3) < 7) return false;
     for (;;) {
         /* What must be done first. */
-        u8 best = 4, last = 255, first = 0;
-        for (u8 i = 0; i < 4; i++) {
-            u8 y = at[i >> 1], l = y + hi[i];
-            if (hi[i] && !(done >> i & 1) && l < last) {
-                best = i;
+        u8 best = 4, last = 255, who = 0;
+        for (u8 i = 0; i < 2; i++) {
+            u8 c = next[i];
+            if (!at[i] || c == (i + 1) * 2 || !hi[c]) continue;
+            u8 l = at[i] + hi[c];
+            if (l < last) {
                 last = l;
-                first = y + lo[i];
+                best = c;
+                who = i;
             }
         }
         if (best == 4) break;
+        u8 first = at[who] + lo[best];
         /* A colour that comes on a line is there at its end; the lower half of somebody needs a line between. */
         for (;;) {
             if (first < start) first = start;
             first = good(first);
             u8 m = mid[0] < mid[1] ? mid[0] : mid[1];
-            if (good(first + 1) < m) break;
+            /* For both together two lines. */
+            u8 then = good(first + 1);
+            if (mid[0] == mid[1]) then = good(then + 1);
+            if (then < m) break;
             if (!half()) return false;
         }
         if (first > last || first > PANEL_LINE - 5) return false;
-        done |= 1 << best;
-        u8 c = more[2 + best * 3];
-        nx.reg[n] = 0x28 + (best > 1 ? 3 : 0) + (c >> 4);
-        nx.col[n] = c & 15;
+        next[who]++;
+        nx.reg[n] = reg[best];
+        nx.col[n] = colour[best];
         line = first;
         put(COLOUR);
         start = good(first + 1);
@@ -95,18 +101,13 @@ static IN_CLICKS void find(u8 h) {
     /* It has not been seen, and then rather a wrong colour than wrong halves. */
     memcpy(at, asked, 2);
     memset(hi, 0, 4);
+    memset(sets, 255, 2);
     plan();
 }
 static IN_CLICKS void lines(void) {
     /* Both in lines that are too near to each other: the same line then. */
     if (nx.y[0] && nx.y[1] && (u8)(nx.y[1] - nx.y[0] + 3) < 7) nx.y[1] = nx.y[0];
     memcpy(asked, nx.y, 2);
-    for (u8 i = 0, k = 0; i < 4; i++, k += 3) {
-        hi[i] = 0;
-        if (!asked[i >> 1] || more[k] == 255) continue;
-        lo[i] = more[k] + 1;
-        hi[i] = more[k + 1];
-    }
     find(nx.near);
     memcpy(nx.y, at, 2);
     line = PANEL_LINE;
@@ -115,11 +116,28 @@ static IN_CLICKS void lines(void) {
     nx.line[n] = 251;
     nx.what[n] = END;
 }
-__attribute__((noinline)) void low_lines(const u8 *sets) {
-    SEE(HOME);
-    low_set(sets[0], more);
-    low_set(sets[1], more + 6);
+static u8 more[12];
+/* What the cartridge says of the changes. */
+static IN_CLICKS void take(void) {
+    const u8 *m = more;
+    for (u8 c = 0; c < 4; c++, m += 3) {
+        hi[c] = 0;
+        if (*m == 255) continue;
+        lo[c] = m[0] + 1;
+        hi[c] = m[1];
+        reg[c] = (c > 1 ? 0x2b : 0x28) + (m[2] >> 4);
+        colour[c] = m[2] & 15;
+    }
+}
+__attribute__((noinline)) void low_lines(const u8 *want) {
+    bool new = want[0] != sets[0] || want[1] != sets[1];
+    if (new) {
+        SEE(HOME);
+        low_set(sets[0] = want[0], more);
+        low_set(sets[1] = want[1], more + 6);
+    }
     SEE(CLICKS);
+    if (new) take();
     lines();
     SHUT();
 }

@@ -11,7 +11,7 @@ import struct
 import sys
 import time
 
-from drive import Fault, Player, Stops, changes_of, come_up, dressed, png, roms
+from drive import Fault, Player, Stops, changes_of, come_up, dressed, grey_dots, png, roms
 
 WIDE, HIGH = 160, 144
 
@@ -74,9 +74,12 @@ def look(v, at, room, left, half, rects):
                     continue
                 if not any(q[0] <= x < q[1] for q in hidden):
                     wrong.append((x, y, line[x] & 15, c, (x, y) in people))
-        if best is None or len(wrong) < len(best):
-            best = wrong
-    return best, (w, rows, colours)
+        grey = grey_dots(wrong, keep["y"])
+        wrong = [q for q in wrong if q not in grey]
+        if best is None or len(wrong) + len(grey) < best[0]:
+            best = len(wrong) + len(grey), wrong, len(grey)
+    v.grey += best[2]
+    return best[1], (w, rows, colours)
 
 
 def main():
@@ -90,7 +93,7 @@ def main():
     roms(folder)
     room = Room(columns)
     v = Stops(pathlib.Path(crt).absolute(), folder, system=f"-{tv}")
-    faults, seen, v.people = [], 0, 0
+    faults, seen, v.people, v.grey = [], 0, 0, 0
     try:
         come_up(v, at)
         p = Player(v, at, out)
@@ -149,7 +152,7 @@ def main():
             v.no_stop()
     finally:
         v.close()
-    print(f"{seen} pictures looked at with {v.people // max(seen, 1)} dots of people in each, {len(faults)} faults")
+    print(f"{seen} pictures looked at with {v.people // max(seen, 1)} dots of people in each, {v.grey} grey dots of the chip, {len(faults)} faults")
     print("\n".join(faults[:6]))
     sys.exit(bool(faults))
 

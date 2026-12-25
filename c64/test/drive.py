@@ -272,6 +272,14 @@ def dressed(v, xs, ys, on, pictures, colours, lowers, lower_colours, shared, cha
     return out
 
 
+def grey_dots(wrong, heights):
+    """Those of the wrong dots (place, line, colour ...) that the later kind of the chip makes itself: a single light grey one where it is
+    drawing with a colour while that is changed, which for people is at the waist."""
+    spots = {q[:2] for q in wrong}
+    waist = {line for y in heights for line in range(y - 31, y - 27)}
+    return [q for q in wrong if q[2] == 15 and q[1] in waist and not {(q[0] - 1, q[1]), (q[0] + 1, q[1])} & spots]
+
+
 def changes_of(v, address):
     """The changes of colour in a list of lines, kinds, registers and colours, eight of each."""
     b = v.peek(address, 32)

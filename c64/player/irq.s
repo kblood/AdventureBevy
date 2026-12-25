@@ -263,18 +263,46 @@ near:
 	cmp line
 	bcc 3b
 	jmp second
+	; Six pictures in one line are only just possible: the shortest way to wait, with two of them at hand.
 4:	lda l_line,x
-	sta line
 	sta $d003
 	sta $d005
 	sta $d007
 	sta $d009
 	sta $d00b
 	sta $d00d
-5:	lda $d012
-	cmp line
-	bcc 5b
-	jmp both
+	stx line
+	tax
+	dex
+	lda p1a+1
+	ldy p1b+1
+5:	cpx $d012
+	bcs 5b
+p3a:	sta $cff9
+p3b:	sty $cffa
+p3c:	lda #0
+	sta $cffb
+p3d:	lda #0
+	sta $cffc
+p3e:	lda #0
+	sta $cffd
+p3f:	lda #0
+	sta $cffe
+	; what most needs its colour at once comes first (Odile's hair)
+c3b:	lda #0
+	sta $d029
+c3e:	lda #0
+	sta $d02c
+c3a:	lda #0
+	sta $d028
+c3c:	lda #0
+	sta $d02a
+c3d:	lda #0
+	sta $d02b
+c3f:	lda #0
+	sta $d02d
+	ldx line
+	jmp next
 
 ; The colours can only follow when the last line of the upper half is drawn.
 first:
@@ -305,32 +333,6 @@ c2a:	lda #0
 c2b:	lda #0
 	sta $d02c
 c2c:	lda #0
-	sta $d02d
-	jmp next
-both:
-p3a:	lda #0
-	sta $cff9
-p3b:	lda #0
-	sta $cffa
-p3c:	lda #0
-	sta $cffb
-p3d:	lda #0
-	sta $cffc
-p3e:	lda #0
-	sta $cffd
-p3f:	lda #0
-	sta $cffe
-c3a:	lda #0
-	sta $d028
-c3b:	lda #0
-	sta $d029
-c3c:	lda #0
-	sta $d02a
-c3d:	lda #0
-	sta $d02b
-c3e:	lda #0
-	sta $d02c
-c3f:	lda #0
 	sta $d02d
 	jmp next
 wait:	rts                     ; 12 with the way here
@@ -540,8 +542,8 @@ lower:
 	sta p2a+4
 	sta p2b+4
 	sta p2c+4
-	sta p3a+4
-	sta p3b+4
+	sta p3a+2
+	sta p3b+2
 	sta p3c+4
 	sta p3d+4
 	sta p3e+4
@@ -553,12 +555,15 @@ lower:
 2:	lda keep_p2,y
 	clc
 .Lmore:	adc #0
-	sta p3a+1,x
 	cpy #3
 	bcc 3f
 	sta p2a+1-15,x
+	sta p3d+1-15,x
 	bcs 4f
 3:	sta p1a+1,x
+	cpy #2
+	bne 4f
+	sta p3c+1
 4:	dex
 	dex
 	dex
