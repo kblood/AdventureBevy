@@ -19,6 +19,9 @@ shot 03-plaza-satchel-umbrella
 use fountain with umbrella
 expect has coin
 shot 04-plaza-coin
+look fountain
+# the basin is empty now; the painting keeps the coin, so only the words change
+shot 04b-plaza-fountain-emptied
 look bandit
 skip
 use bandit with coin

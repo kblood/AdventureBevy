@@ -1,0 +1,79 @@
+# ANIMATION.md — what "Marigold at Midnight" plays, and what it has
+
+Three actor sheets, `assets/actors/<look>/sheet.json`, each 8 columns wide. Every
+one of them holds **four** clips and nothing else:
+
+| look | sheet | `walk_side` | `stand_side` | `stand_front` | `stand_back` |
+|---|---|---|---|---|---|
+| juno | 768x384, foot 48,84 | frames 0-7, 8 fps, loop | 8-11, 2.5 fps | 16-19 | 24-27 |
+| cyrus | 768x384, foot 48,84 | frames 0-7, 8 fps, loop | 8-11, 2.5 fps | 16-19 | 24-27 |
+| wendell | 800x400, foot 50,88 | frames 0-7, 8 fps, loop | 8-11, 2.5 fps | 16-19 | 24-27 |
+
+The engine asks for `<clip>_<front|side|back>` (`crates/adv-view/src/art.rs`,
+`Figure::clip`). What it cannot find, it warns about and shows the standing figure
+of the same look instead.
+
+## The list
+
+| who or what | action | clip | when it plays | has it? |
+|---|---|---|---|---|
+| Juno, Cyrus, Wendell | walks, to the side | `walk_side` | every `walk` whose way is mostly left or right | **yes**, 8 frames |
+| Juno, Cyrus, Wendell | walks, toward or away from the viewer | `walk_front`, `walk_back` | a `walk` whose way is mostly up or down | **no** → `stand_front` / `stand_back`: the feet stand still while she slides |
+| Juno, Cyrus, Wendell | stands | `stand_side`, `stand_front`, `stand_back` | whenever nothing else plays | **yes** |
+| Juno, Cyrus, Wendell | talks | `talk_side`, `talk_front`, `talk_back` | while a line of theirs is heard (`Game::pose` sets it) | **no** → stand |
+| Juno | takes | `take_side`, `take_front`, `take_back` | `play juno take` — the umbrella at the stand (plaza), the hook off its peg (reptile) | **no** → stand |
+| Juno | bends down | `low_…` | `play juno low` — fishing the coin out of the fountain (plaza), `fetch_ladder` (reptile), `fetch_seed` (aviary) | **no** → stand |
+| Juno | uses | `use_…` | `play juno use` — `marigold_down` (plaza), `catch_duchess` (reptile) | **no** → stand |
+| Juno | shrugs | `shrug_…` | the fourth block of `fallback use` in `story.adv`, `nowait` | **no** → stand |
+| Cyrus, Wendell | (nothing but talking) | — | they never get a `play`; their only clip is the one `talk` would need | — |
+
+**Missing, and not drawn on purpose:** `talk`, `take`, `low`, `use`, `shrug` in all
+three directions, and `walk_front` and `walk_back`. Nothing in the story depends on
+them: every `play` waits for its length (`clip_seconds`: take and low 0.75 s, use
+0.5 s, shrug 0.65 s) and then goes on, so the story plays to the end with a
+standing figure for each of them. What is lost is only the picture of the action.
+
+## What moves as a picture
+
+| who or what | change | how it is seen | where it is written |
+|---|---|---|---|
+| Marigold | high in the oak → on Juno's shoulder | the layer `plaza/marigold.png` (`of marigold`, state `high`) goes away | `marigold_down` |
+| Bandit | the torch → the coin | **no picture change.** One cutout serves both halves of the trade; the words say the coin is in his paw | `use bandit with coin` |
+| Duchess | coiled on the cabinet → caught | the layer `reptile/duchess.png` (`of duchess`, state `coiled`) goes away with the object | `catch_duchess` |
+| Duchess | caught → in her tank | the layer `reptile/duchess_tank.png` (`of pythontank`, state `snake`) appears on the floor of the glass, the lid off as it is painted | `catch_duchess`, `state pythontank to snake` |
+| the snake hook | on its peg → in the satchel | the layer `reptile/snake_hook.png` (`of snake_hook`) goes away | `take snake_hook` |
+| the umbrella stand | full → empty | **no picture change.** The painting keeps its umbrella; the words say the stand is empty | `take gatestand` |
+| the feed room door | locked → open | **no picture change.** The padlock is still painted; Cyrus says he has unlocked it | `catch_duchess` |
+| the seed shelf | the tin on it → bare | **no picture change.** The painting shows the board bare from the start; the words say the tin belongs there | `fetch_seed` |
+
+A thing that leaves the story either disappears from the picture or moves to a
+place where it is still visible: Duchess is caught and goes into her tank, she does
+not vanish. Marigold goes from the oak to Juno's shoulder, which is words only —
+she is a layer in the oak and nothing on the shoulder.
+
+## Timing
+
+`pace` in each sheet.json is the floor distance one walk cycle carries, computed
+from the walk frames and the figure's height, not guessed. One cycle is 8 frames at
+8 fps, that is one sheet second, so it carries `pace` units and takes `pace / speed`
+seconds of everyday time (`adv-view/src/art.rs`, `since` = `stride / pace`;
+`adv-core/src/run.rs` grows `stride` by `speed` a second). A step is about 0.4 of a
+figure's height and a cycle is two steps:
+
+| actor | figure | `speed` | `pace` | one cycle | one step |
+|---|---|---|---|---|---|
+| Juno | 80 px | 60 | 64 | 64 units in 1.07 s (7.5 fps) | 32 units = 0.40 of her height |
+| Cyrus | 80 px | 45 | 64 | 64 units in 1.42 s (5.6 fps) | 32 units = 0.40 of his height |
+| Wendell | 84 px | 45 | 68 | 68 units in 1.51 s (5.3 fps) | 34 units = 0.40 of his height |
+
+8 frames are two whole steps of 4 frames each, so a clip never holds a half cycle.
+What is still not right, and cannot be fixed from the story:
+
+- The painted walk is a small shuffle — Juno's feet span 14 px of an 80 px figure —
+  so the feet cannot match the ground exactly at any sane `pace`. `pace` sets the
+  cadence and the length of the step; the slide stays.
+- The engine puts an actor back to `stand` the moment its way ends, wherever in the
+  cycle that is. Stopping at the end of a step would need the engine to finish the
+  cycle first.
+- There is no `walk_front` or `walk_back`, so a walk up or down the floor band has
+  no feet at all.

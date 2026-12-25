@@ -1,9 +1,24 @@
 # ART.md — what pictures "Marigold at Midnight" needs
 
+Two files sit beside this one and belong to the same picture: **`TIMELINE.md`** is
+the order of the events and the state each one sets, and **`ANIMATION.md`** is the
+list of the clips the story plays, which of them the sheets have, and what is still
+missing. `../AUTHORING.md` asks for both.
+
 Three flat rooms, each 320x180. Every rectangle below is the `area x,y,width,height`
 the script actually uses, in 320x180 picture coordinates, so the painting can be
-made to match. The floor band of every room runs from y=150 to y=178 (the walkable
-outline is (10,150)-(310,150)-(316,178)-(4,178)); paint ground or flooring there.
+made to match.
+
+**The floor, measured on the paintings.** The floor of each room is what is painted
+under the feet; nothing else is walkable. Every object's `area` stops above its own
+floor line, and every `stand` lies on the floor below it, so that a person never
+stands inside the rectangle of the thing they are looking at.
+
+| room | the floor as painted | `walk` outline |
+|---|---|---|
+| plaza | the paving begins at y 151 and climbs to y 137 in the lamplight in front of the aviary gate; the two bottom corners are painted over it | `(4,151) (202,151) (240,144) (272,139) (316,137) (316,164) (280,175) (44,178) (14,169) (4,161)` |
+| reptile | tiles from y 150; the wall comes down to y 168 to the left of the door, and a dark shelf stands on the floor at the right | `(24,168) (44,150) (288,150) (288,166) (266,176) (24,178)` |
+| aviary | the kerb and the swept gravel from y 150; the planting beds stand at the two bottom corners | `(28,150) (300,150) (300,160) (288,170) (28,178)` |
 
 The story needs no picture files to run (rooms are drawn from their areas, people
 are stand-ins), but if `assets/` is filled in, use these descriptions so clicking
@@ -27,7 +42,8 @@ front of it: the padlock at x 201..208 must stay in view).
 **Wendell Cross** (night security, 50s). Broad, ruddy, navy security uniform with
 a brass name tag and a lanyard, a flat cap pushed back on his head. He is asleep
 at the guard desk at 232,152, facing front, chin on his chest. A keyring hangs
-from his belt. He does not move and does not wake.
+from his belt. He does not move, and he does not wake — except once, at the very
+end of the story, when Marigold goes home (`go_home`), and then only half.
 
 **Marigold** (hyacinth macaw). Deep cobalt-blue feathers, bare white face patch
 with fine blue feather lines, small yellow patch at throat, black beak, long
@@ -40,13 +56,22 @@ identical in colour and size.
 crown stripe, coiled flat along the top of the tall cabinet at 148,30,24,13 — the
 heap about as wide as a person's shoulders, a quarter of her height — head on one
 coil, tongue out. She is a picture layer (`assets/rooms/reptile/duchess.png`,
-shown while the state is `coiled`); she is hidden after the rescue; no second
-picture needed.
+shown while the state of `duchess` is `coiled`).
+
+After Juno catches her with the hook she goes home: the `duchess` object is hidden
+and the cabinet top is empty, and she is seen coiled on the floor of her own tank,
+with its lid off. That is a second picture of the same cutout,
+`assets/rooms/reptile/duchess_tank.png`, fitted to 22x12 so that the rubber plant
+stays in view, laid at 81,135 — inside the tank's glass (x 82..122) and on its floor
+(y 147). It is a layer of `room.json` with `of` `pythontank` and the state `snake`,
+which `catch_duchess` sets. The tank's own painting does not change.
 
 **Bandit** (raccoon). Grey-brown, black mask, black paws, ringed tail. Perched on
 top of the noticeboard at 74,54,26,22 — the size of a small dog — hugging Juno's
-stolen orange torch against his chest. A picture layer (`assets/rooms/plaza/bandit.png`). After the trade he
-hugs the silver coin instead — same pose, smaller prize.
+stolen orange torch against his chest. A picture layer (`assets/rooms/plaza/bandit.png`).
+One picture serves both halves of the trade: the layer stays as it is, and the words
+after the trade say only that the coin is in his paw, so that nothing is claimed
+about what the painting shows him holding.
 
 **Marigold** is also a picture layer (`assets/rooms/plaza/marigold.png`), high in
 the oak at 260,8,24,22, shown while her state is `high`.
@@ -74,7 +99,31 @@ away with the object:
 | raccoon with the torch | plaza | `bandit.png` | 74,54 | `bandit` / `perched` |
 | Marigold in the oak | plaza | `marigold.png` | 260,8 | `marigold` / `high` |
 | Duchess on the cabinet | reptile | `duchess.png` | 148,30 | `duchess` / `coiled` |
+| Duchess coiled in her tank | reptile | `duchess_tank.png` | 81,135 | `pythontank` / `snake` |
 | the snake hook on the wall | reptile | `snake_hook.png` | 264,50 | `snake_hook` |
+
+---
+
+## The walk, and `pace` in the sheet.json of an actor
+
+The engine (`crates/adv-view/src/art.rs`, `since`) puts an actor so far into its walk
+clip as `stride / pace`, where `stride` is the floor units it has covered and `pace`
+is the sheet's own number. One clip of 8 frames at 8 fps lasts one sheet second, so
+**one walk cycle carries `pace` floor units**, and it takes `pace / speed` seconds of
+everyday time to do it. A step is about 0.4 of a figure's height, and a cycle is two
+steps, so one cycle carries 0.8 of the height:
+
+| actor | sheet | figure | `speed` | `pace` | one cycle | one step |
+|---|---|---|---|---|---|---|
+| Juno | 96x96, foot 48,84 | 80 px | 60 | 64 | 64 units in 1.07 s (7.5 fps) | 32 units = 0.40 of her height |
+| Cyrus | 96x96, foot 48,84 | 80 px | 45 | 64 | 64 units in 1.42 s (5.6 fps) | 32 units = 0.40 of his height |
+| Wendell | 100x100, foot 50,88 | 84 px | 45 | 68 | 68 units in 1.51 s (5.3 fps) | 34 units = 0.40 of his height |
+
+Every walk clip holds 8 frames: two whole steps of 4 frames each, so a stop lands on
+a step boundary or on a whole fraction of one, never on a half step of an odd cycle.
+Note that the painted walk cycle is a small shuffle — Juno's feet span 14 px of an
+80 px figure — so the feet can never match the ground exactly; `pace` sets the
+cadence, not the slide.
 
 ## Proportions: the people and the doors
 
@@ -117,15 +166,15 @@ Rectangles the script uses (measured on the painting):
 
 | thing | area (x,y,w,h) | stand |
 |---|---|---|
-| exit `reptile_door` (Reptile House doorway, west edge) | 10,58,52,94 | 32,153 back |
+| exit `reptile_door` (the Reptile House arch and its doorway) | 8,52,54,82 | 32,153 back |
 | object `noticeboard` (wall board, left of the umbrella stand) | 74,76,27,36 | 87,153 back |
 | object `bandit` (raccoon picture layer, on the board's top edge) | 74,54,26,22 | 87,153 back |
-| object `gatestand` (umbrella stand with its one umbrella) | 98,70,40,80 | 117,153 back |
-| object `fountain` (stone fountain, playing, leaves in the basin) | 143,94,46,52 | 149,155 back |
-| object `guarddesk` (Wendell's kiosk; Wendell at 232,152 front) | 197,80,38,63 | 214,153 back |
-| object `oak` (the great oak, trunk and branches) | 230,2,54,148 | 252,153 back |
+| object `gatestand` (umbrella stand with its one umbrella) | 100,70,38,73 | 117,153 back |
+| object `fountain` (stone fountain, playing, leaves in the basin) | 141,94,47,54 | 149,155 back |
+| object `guarddesk` (Wendell's kiosk; Wendell at 232,152 front) | 195,76,37,69 | 214,153 back |
+| object `oak` (the great oak: canopy, trunk and roots) | 228,2,58,136 | 252,153 back |
 | object `marigold` (macaw picture layer, high on the oak's branches) | 260,8,24,22 | 270,153 back |
-| exit `aviary_gate` (open aviary gate, east edge) | 289,60,31,90 | 305,153 back |
+| exit `aviary_gate` (the open iron gate, east edge) | 288,58,32,79 | 305,153 back |
 
 The painting cannot change with the story: the umbrella stays on the stand after
 Juno takes it, and Marigold's layer simply vanishes from the oak when she comes
@@ -146,17 +195,22 @@ padlocked, paint darker with neglect. On the wall right of the feed room door th
 snake hook hangs on its peg (picture layer). Floor: worn tiles, a folded cloth
 under the tank.
 
+What changes with the story is only in layers, never in the painting: before the
+catch Duchess lies on the cabinet top and the tank is empty; after it the cabinet
+top is bare and she is coiled on the floor of the tank (`duchess_tank.png`, at
+81,135, over the state `snake` of `pythontank`), the lid off as it is painted.
+
 Rectangles the script uses (measured on the painting):
 
 | thing | area (x,y,w,h) | stand |
 |---|---|---|
-| exit `door` (to the plaza, west edge) | 40,22,28,132 | 54,153 back |
+| exit `door` (to the plaza, west edge: the door panel down to the floor line) | 38,25,32,124 | 54,153 back |
 | object `heatlamp` (on its cable, in the cone of light) | 88,12,25,55 | 100,153 back |
-| object `pythontank` (glass tank, rubber plant inside) | 79,106,45,46 | 101,153 back |
-| object `cabinet` (tall cabinet) | 128,43,65,108 | 160,153 back |
-| object `duchess` (python picture layer on the cabinet top; hidden after rescue) | 148,30,24,13 | 160,153 back |
-| object `snake_hook` (the snake hook picture layer on the wall right of the feed room door; hidden once taken) | 264,50,44,44 | 287,153 back |
-| object `feedroom` (feed room door, state locked → open) | 207,45,56,105 | 235,153 back |
+| object `pythontank` (glass tank, rubber plant inside; state open → snake after the rescue) | 79,105,46,44 | 101,153 back |
+| object `cabinet` (tall cabinet; empty on top after the rescue) | 128,43,66,106 | 160,153 back |
+| object `duchess` (python picture layer on the cabinet top; hidden after the rescue, when she goes into her tank) | 148,30,24,13 | 160,153 back |
+| object `snake_hook` (the snake hook picture layer on the wall right of the feed room door; hidden once taken) | 264,50,44,44 | 285,153 back |
+| object `feedroom` (feed room door, state locked → open) | 205,44,60,105 | 235,153 back |
 
 Cyrus (actor) at 198,152, facing left. The room is drawn with `scale 150:1.12 178:1.25`
 (people a little smaller at the back line, larger at the front): the feed room door
@@ -183,9 +237,9 @@ Rectangles the script uses (measured on the painting):
 
 | thing | area (x,y,w,h) | stand |
 |---|---|---|
-| exit `aviary_door` (to the plaza, west edge) | 15,70,43,78 | 36,153 back |
+| exit `aviary_door` (to the plaza, west edge) | 15,68,45,80 | 36,153 back |
 | object `window` (arched window onto the plaza) | 77,43,73,97 | 112,153 back |
-| object `perch` (empty perch and swing) | 154,66,48,86 | 178,153 back |
+| object `perch` (empty perch and swing) | 152,64,45,85 | 178,153 back |
 | object `mirror` (mirror, bell and rope toys on their shelf) | 206,68,46,68 | 232,153 back |
 | object `seedshelf` (high wall shelf, board bare in the painting) | 272,42,44,22 | 296,153 back |
 

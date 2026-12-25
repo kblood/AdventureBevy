@@ -1,11 +1,12 @@
 # The great aviary: warm, dim, and one tenant short
 room aviary "The Great Aviary" flat {
   look "aviary"  width 320
-  walk (10,150) (310,150) (316,178) (4,178)
+  # The floor as painted: the swept gravel and its kerb from y 150; the dark planting beds stand at the two bottom corners.
+  walk (28,150) (300,150) (300,160) (288,170) (28,178)
   scale 150:0.83 178:0.93
 
   exit aviary_door "door to the plaza" {
-    area 15,70,43,78  stand 36,153 back
+    area 15,68,45,80  stand 36,153 back
     to plaza 300,158 front
     on look { juno: "The latch on this door was never touched. That is how Marigold got out, and how I get back." }
     on take { juno: "I would like to take the latch away, so somebody, somewhere, did one thing right." }
@@ -16,7 +17,7 @@ room aviary "The Great Aviary" flat {
     area 77,43,73,97  stand 112,153 back  default look
     on look {
       if state marigold is high {
-        juno: "Through the glass: the plaza, the dry fountain, and a blue shape in the great oak, about the size of a folded umbrella."
+        juno: "Through the glass: the plaza, the stone fountain, and a blue shape in the great oak, about the size of a folded umbrella."
       } else {
         juno: "The plaza, quiet now. The great oak keeps its own counsel, and so does my shoulder."
       }
@@ -27,7 +28,7 @@ room aviary "The Great Aviary" flat {
   }
 
   object perch "empty perch" {
-    area 154,66,48,86  stand 178,153 back  default look
+    area 152,64,45,85  stand 178,153 back  default look
     on look {
       if heard_seed { juno: "Marigold's perch, empty. The swing is still moving a little. No bird will sit here without seed." }
       else { juno: "Marigold's perch, empty. The swing is still moving a little." }

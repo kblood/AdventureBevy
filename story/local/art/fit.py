@@ -2,7 +2,8 @@
 
 - art/cutouts/bandit.png   -> assets/rooms/plaza/bandit.png   (key out the teal background, fit 26x22)
 - art/cutouts/marigold.png -> assets/rooms/plaza/marigold.png (fit 24x22)
-- art/cutouts/duchess.png  -> assets/rooms/reptile/duchess.png (fit 24x13)
+- art/cutouts/duchess.png  -> assets/rooms/reptile/duchess.png (fit 24x13, on the cabinet)
+- art/cutouts/duchess.png  -> assets/rooms/reptile/duchess_tank.png (fit 22x12, coiled in the tank after the rescue)
 - art/cutouts/snake_hook.png -> assets/rooms/reptile/snake_hook.png (fit 44x44)
 - assets/actors/*/sheet.png: the green strip under the feet becomes transparent.
 
@@ -104,7 +105,9 @@ def strip_job(name, colors, rows_from=None):
                     px[x, y] = (r, g, b, 0)
                     removed += 1
                     break
-    im.save(path)
+    if removed:
+        im.save(path)
+    # Nothing to key out: leave the file alone, so that a run here never re-encodes a sheet that is already right.
     print(f"{name}: removed {removed} strip pixels")
 
 
@@ -115,6 +118,9 @@ if __name__ == "__main__":
                24, 22, label="marigold")
     cutout_job(os.path.join(CUT, "duchess.png"), os.path.join(ROOMS, "reptile", "duchess.png"),
                24, 13, label="duchess")
+    # In the tank she is smaller, so that the rubber plant stays in view: the glass is x 82..122, its floor is y 147.
+    cutout_job(os.path.join(CUT, "duchess.png"), os.path.join(ROOMS, "reptile", "duchess_tank.png"),
+               22, 12, label="duchess in the tank")
     cutout_job(os.path.join(CUT, "snake_hook.png"), os.path.join(ROOMS, "reptile", "snake_hook.png"),
                44, 44, label="snake_hook")
     strip_job("juno", [(46, 68, 64)])

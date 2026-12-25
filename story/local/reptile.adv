@@ -1,11 +1,13 @@
-# The reptile house: Duchess on the ceiling, a hook on the peg, and a feed room with a lock on its mouth
+# The reptile house: Duchess on the cabinet, a hook on the peg, and a feed room with a lock on its mouth
 room reptile "Reptile House" flat {
   look "reptile"  width 320
-  walk (10,150) (310,150) (316,178) (4,178)
+  # The floor as painted: tiles from y 150, with the wall coming down to y 168 at the left of the door and a dark
+  # shelf standing on the floor at the right. The outline keeps the wall and the shelf out.
+  walk (24,168) (44,150) (288,150) (288,166) (266,176) (24,178)
   scale 150:1.12 178:1.25
 
   exit door "door to the plaza" {
-    area 40,22,28,132  stand 54,153 back
+    area 38,25,32,124  stand 54,153 back
     to plaza 30,158 front
     on look { juno: "The door to the plaza, where Marigold is." }
     on take { juno: "It is the only thing in here still on its hinges. Leave it be." }
@@ -14,26 +16,29 @@ room reptile "Reptile House" flat {
 
   object heatlamp "heat lamp" {
     area 88,12,25,55  stand 100,153 back  default look
-    on look { juno: "A heat lamp, burning over the empty python tank. Duchess moved up to the cabinet, and left it on." }
+    on look { juno: "A heat lamp on its cable, burning down over the tank and the cabinet. Somebody left it on for a python." }
     on use { juno: "It works. I leave it alone. That is the first rule about lamps." }
     on take { juno: "It is bolted up there, with a cable running to the wall." }
   }
 
   object pythontank "python tank" {
-    area 79,106,45,46  stand 101,153 back  state open  default look
-    on look { juno: "Duchess's old tank. Open, cleaned, and fitted with one rubber plant she never approved of." }
+    area 79,105,46,44  stand 101,153 back  state open  default look
+    on look {
+      if duchess_caught { juno: "Duchess's tank, and Duchess in it: coiled on the floor of the glass, the lid off, the rubber plant behind her." }
+      else { juno: "Duchess's old tank. Open, cleaned, and fitted with one rubber plant she never approved of." }
+    }
     on use { juno: "I straighten the rubber plant. It will not be there tomorrow. That is reptile care." }
     on take { juno: "I would need a van for this, and a different life." }
-    on talk { juno: "It is empty, and it waits. Snakes are quiet boarders." }
+    on talk { juno: "Snakes are quiet boarders. She says nothing, and means it." }
   }
 
   object cabinet "tall cabinet" {
-    area 128,43,65,108  stand 160,153 back  default look
+    area 128,43,66,106  stand 160,153 back  default look
     on look {
-      if duchess_caught { juno: "A cabinet of feed and bedding. Now it is just a cabinet. It suits it." }
+      if duchess_caught { juno: "A cabinet of feed and bedding, and nothing on top of it. It is only a cabinet again, and it suits it." }
       else { juno: "A cabinet of feed and bedding. Since Tuesday it has also been Duchess's bed." }
     }
-    on use { juno: "Feeding tongs, bedding, spare sheets. A tidy cupboard with one extra tenant." }
+    on use { juno: "Feeding tongs, bedding, spare sheets. A tidy cupboard." }
     on take { juno: "It is bolted to the wall, like everything else that behaves itself here." }
   }
 
@@ -48,7 +53,7 @@ room reptile "Reptile House" flat {
   }
 
   object snake_hook "snake hook" {
-    area 264,50,44,44  stand 287,153 back  default look
+    area 264,50,44,44  stand 285,153 back  default look
     on look { juno: "A snake hook on its peg on the wall beside the feed room door. Ash wood, a soft loop at the end. Long enough, and gentle enough to calm a python." }
     on take {
       play juno take
@@ -61,7 +66,7 @@ room reptile "Reptile House" flat {
   }
 
   object feedroom "feed room door" {
-    area 207,45,56,105  stand 235,153 back  state locked  default look
+    area 205,44,60,105  stand 235,153 back  state locked  default look
     on look {
       if state feedroom is locked {
         juno: "The feed room, locked tight. It is Cyrus who has the key, not the padlock."
@@ -100,8 +105,10 @@ script catch_duchess {
     state duchess to caught
     hide duchess
     set duchess_caught to yes
+    state pythontank to snake
     state feedroom to open
-    cyrus: "Oh, beautifully done. Twenty-two years of scales, and undone by a snake on the ceiling."
+    cyrus: "Oh, beautifully done. Twenty-two years of scales, and undone by a snake on top of the cabinet."
+    cyrus: "She goes home to her tank. I shall put the lid back on before I go."
     cyrus: "I have unlocked the feed room for you, warden. The ladder is in there, against the far wall."
     cyrus: "It is pitch dark in there. Take a torch with you."
   }

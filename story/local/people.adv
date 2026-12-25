@@ -18,7 +18,7 @@ actor cyrus "Cyrus Pike" {
   look "cyrus"  color "e0b878"  speed 45  default talk
   on look {
     if duchess_caught { juno: "Cyrus Pike, keeper of scales. His python is safe, and he looks ten years lighter." }
-    else { juno: "Cyrus Pike, keeper of scales. Cardigan, torch on a strap, and a snake on the ceiling he is trying not to see." }
+    else { juno: "Cyrus Pike, keeper of scales. Cardigan, torch on a strap, and a four-foot snake on top of his cabinet that he is trying not to see." }
   }
   on use { juno: "He would file a polite complaint about that." }
   on take { juno: "He works here. I cannot take him home." }
@@ -89,7 +89,7 @@ talk cyrus_first {
     cyrus: "Five, six, and all accounted for. He never wakes, though. Not for a thief, not for a macaw."
   }
   option "I'll leave you to it." silent {
-    cyrus: "Mind the python tank on your way out. It is empty, but it has a lid."
+    cyrus: "Mind the python tank on your way out. Duchess has taken the cabinet, but the tank is hers: it has a lid."
     end talk
   }
 }
@@ -101,12 +101,13 @@ talk cyrus_after {
     else { cyrus: "The ladder is in your satchel. Use the height well." }
   }
   option "Marigold. Any word?" once {
-    cyrus: "Still up the great oak, same as an hour ago."
+    cyrus: "Still up the great oak. She has not moved an inch of her."
     cyrus: "And the same answer as always: sunflower seed. She is the clever one of the family. Never let her forget it."
     set heard_seed to yes
   }
-  option "How is Duchess enjoying the ceiling?" once {
-    cyrus: "Glorious. She has her spot, her view, and nobody to tidy up. I will miss her, and I will sleep tonight. Both are true."
+  option "How is Duchess enjoying the tank?" once {
+    cyrus: "Settled. She is back on the floor of her own glass, with the lid off and the plant she never liked behind her."
+    cyrus: "I will miss her on the cabinet, and I will sleep tonight. Both are true."
   }
   option "Back to the snakes." silent {
     cyrus: "They are not going anywhere. Unlike some headline birds."

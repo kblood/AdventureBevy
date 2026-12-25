@@ -1,18 +1,20 @@
 # The plaza at night: the fountain, the oak, the noticeboard, and a raccoon with opinions.
 room plaza "Zoo Plaza" flat {
   look "plaza"  width 320
-  walk (10,150) (310,150) (316,178) (4,178)
+  # The floor as painted: the paving begins at y 151 and climbs to y 137 in the light in front of the aviary gate.
+  # The dark corners at the bottom left and right are painted over the paving, so the outline turns away from them.
+  walk (4,151) (202,151) (240,144) (272,139) (316,137) (316,164) (280,175) (44,178) (14,169) (4,161)
   scale 150:0.72 178:0.81
 
   exit reptile_door "reptile house door" {
-    area 10,58,52,94  stand 32,153 back
+    area 8,52,54,82  stand 32,153 back
     to reptile 54,158 front
     on look { juno: "The reptile house. Cyrus is in there with the snakes." }
     on take { juno: "I would like to see the morning papers: 'Door goes missing from zoo.'" }
   }
 
   exit aviary_gate "aviary gate" {
-    area 289,60,31,90  stand 305,153 back  default use
+    area 288,58,32,79  stand 305,153 back  default use
     to aviary 40,160 front
     on use {
       if state marigold is close { call go_home }
@@ -32,9 +34,9 @@ room plaza "Zoo Plaza" flat {
   }
 
   object gatestand "umbrella stand" {
-    area 98,70,40,80  stand 117,153 back  state full  default look
+    area 100,70,38,73  stand 117,153 back  state full  default look
     on look {
-      if state gatestand is full { juno: "A stand of sad, dry umbrellas. I can reach the one on top." }
+      if state gatestand is full { juno: "One sad, dry umbrella in a stone stand. It is the top one I can reach." }
       else { juno: "The empty stand. I have its one umbrella with me." }
     }
     on take {
@@ -50,17 +52,22 @@ room plaza "Zoo Plaza" flat {
   }
 
   object fountain "stone fountain" {
-    area 143,94,46,52  stand 149,155 back  default look
-    on look { juno: "The fountain still plays, though nobody has paid it a visit in years. Something bright lies among the dead leaves in the basin." }
+    area 141,94,47,54  stand 149,155 back  default look
+    # The painting keeps its one bright coin in the leaves for the whole story; the words say when it is gone.
+    on look {
+      if coin_fished { juno: "The fountain still plays, though nobody has paid it a visit in years. The basin holds dead leaves, and nothing bright." }
+      else { juno: "The fountain still plays, though nobody has paid it a visit in years. Something bright lies among the dead leaves in the basin." }
+    }
     on use { juno: "I lean over the edge. It is too deep for my arm. I need something long, like an umbrella." }
     on take { juno: "I could take the fountain. It might even fit in the aviary, if I turned it sideways." }
     on use with umbrella {
-      if bandit_traded { juno: "I already have the coin. The umbrella has done its duty." }
+      if coin_fished { juno: "The umbrella has done its duty. The basin holds leaves, and nothing else that is mine." }
       else {
         cutscene {
           play juno low
           sound splash
           wait 0.3
+          set coin_fished to yes
           get coin
           juno: "A fifty-pence coin, fished out of the leaves. A shiny thing. Perfect for trading."
         }
@@ -71,7 +78,7 @@ room plaza "Zoo Plaza" flat {
   object bandit "raccoon on the noticeboard" {
     area 74,54,26,22  stand 87,153 back  look "bandit" state perched  default look
     on look {
-      if bandit_traded { juno: "Bandit the raccoon sits on the noticeboard, weighing my coin in both paws. He is satisfied." }
+      if bandit_traded { juno: "Bandit the raccoon sits on the noticeboard. My torch is out of his arms and my coin is in his paw, and he does not care to show it." }
       else { juno: "Bandit the raccoon sits on the noticeboard, hugging my stolen torch. He checks it over like a pawnbroker." }
     }
     on use {
@@ -100,7 +107,7 @@ room plaza "Zoo Plaza" flat {
   }
 
   object oak "the great oak" {
-    area 230,2,54,148  stand 252,153 back  default look
+    area 228,2,58,136  stand 252,153 back  default look
     on look { juno: "The great oak by the fountain. Older than the zoo, and much higher than Marigold is tall." }
     on take { juno: "It is rooted in the ground. So is my shift, tonight." }
     on use with ladder { juno: "Climbing the oak after her would take all night. She comes down for seed, not for footsteps." }
@@ -112,7 +119,11 @@ room plaza "Zoo Plaza" flat {
       if state marigold is high {
         set heard_seed to yes
         juno: "Marigold, high up in the oak, calling for home. She sounds angry."
-        juno: "I will not shout at her, and I cannot climb that high. Cyrus told me: she comes down for sunflower seed."
+        if met_cyrus {
+          juno: "I will not shout at her, and I cannot climb that high. Cyrus told me: she comes down for sunflower seed."
+        } else {
+          juno: "I will not shout at her, and I cannot climb that high. Whatever brings her down, it is not me."
+        }
       } else {
         juno: "Marigold is on my shoulder, gripping with both feet. She is heavier than she looks."
       }
@@ -127,10 +138,10 @@ room plaza "Zoo Plaza" flat {
   }
 
   object guarddesk "guard desk" {
-    area 197,80,38,63  stand 214,153 back  default look
+    area 195,76,37,69  stand 214,153 back  default look
     on look { juno: "Wendell's desk. The radio has been dead since dusk, and the logbook is open at 'Nothing to report.'" }
     on take { juno: "One of its wheels has a mind of its own. Not tonight." }
-    on talk { juno: "I lean close. Sixty years of snoring. Nobody could rehearse that." }
+    on talk { juno: "I lean close. A lifetime of snoring. Nobody could rehearse that." }
     on use with seed { juno: "The logbook has had enough excitement for one night." }
   }
 

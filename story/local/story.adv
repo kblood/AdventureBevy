@@ -13,6 +13,7 @@ var bandit_traded = no      # Bandit has the torch now that Juno has
 
 # What Juno has done
 var duchess_caught = no
+var coin_fished = no        # the bright thing in the fountain basin is no longer there
 
 start {
   put cyrus in reptile at 198,152 left

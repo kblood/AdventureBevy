@@ -21,6 +21,16 @@
       "fps": 1.0
     },
     {
+      "file": "duchess_tank.png",
+      "at": [81, 135],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "pythontank",
+      "state": "snake",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
       "file": "snake_hook.png",
       "at": [264, 50],
       "baseline": null,
