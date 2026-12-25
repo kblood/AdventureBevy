@@ -76,6 +76,33 @@ Rules:
 4. TIMELINE.md and ANIMATION.md have been read against the .adv files. Anything missing is written down or fixed.
 5. The report says which parts were not seen (for example, that the walk was not seen in motion) and does not claim them.
 
+## 7. Pictures (the local image pipeline)
+
+The pictures are made on N09 by `/games/dev/adventure-localart/` (its README says how). The story author does not run the GPU.
+
+- **Room pictures** are 320 x 180, straight on, eye level, with no people or animals in them. A thing that moves, can be taken, or is caught is a separate cutout, not part of the room.
+- **Name the shape, not the creature.** A prompt that says "snake hook" painted a snake. Describe what the object looks like: a pole, a hook, a grip.
+- **Cutouts and icons** have their background removed by BiRefNet (the `birefnet-general` model via rembg). It keeps the one largest piece; anything detached is dropped and reported. Icons are 20 x 20 with hard alpha (threshold 64). Look at every one enlarged.
+- **Characters** are made in cells of 96 x 96, the figure 80 px tall (wendell 84), with one foot line per character. No green is left, including under the feet.
+- **One batch file** per set of pictures: `requests.json` with the style phrase at the start of every prompt. Prompts go in verbatim, and are not rewritten by a second agent.
+- **Basalt is the same GPU.** Making a picture pauses Qwen 4 for everyone. Run the generation as one blocking command that wakes Basalt again in a `finally`. Never run it in the background, and never pause or unload Basalt in a separate command. Check `/status` before and after.
+
+## 8. Sound
+
+- Sounds go in `assets/sounds/<name>.wav`, music in `assets/music/<name>.wav`. The engine uses them in place of its own.
+- They are synthesised by a script in `audio/` with no AI model, and measured for clipping and loop seams. Keep the measurements in `audio/REPORT.md`.
+- Every name the story plays must have a file, or it is silent. Check the list against the .adv files (`play`, `sound`, `music`).
+- Nobody has listened to a synthesised file. Say so in the report.
+
+## 9. Working on a story
+
+1. Read this file, then write `TIMELINE.md` and `ANIMATION.md` before the first room. Everything else is checked against them.
+2. Work in small steps. After every change run the check, and before a new room is written, make a one-room version that passes it.
+3. Take screenshots with `art/shots.txt` (see the examples in `story/local/art/`). Look at each one. The screenshots are output: `art/shots/` is git-ignored, so do not commit it.
+4. The author writes the text and the scripts. Someone else fixes what the checks and screenshots show, and says what they changed.
+5. In the report, say what was not seen: motion, sound, and any clip that was not made. A missing animation is listed, not hidden.
+6. Engine changes are made in `crates/`, not in the story folder, and are reported separately.
+
 ## What is not in this file
 
 - Story text itself: the writer decides.
