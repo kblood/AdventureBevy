@@ -191,6 +191,24 @@ class Stage:
             turn += 1
         return turn
 
+    def clear(self, names):
+        """Both clear of each other, for somebody to look at: the first picture of each."""
+        self.nobody()
+        people = []
+        for i, name in enumerate(names):
+            nr, all_ = self.cast.people[name]
+            if not i:
+                self.v.poke(self.at["s"], [nr])
+            people.append((nr, all_[0], self.left + 200 + i * 50, 138 * 20))
+        for nr, picture, x, y in people:
+            self.put(nr, picture, x, y)
+        self.point(20, 190)
+        if self.p.wide:
+            self.settle(2)
+            self.v.poke(self.at["s_x"], struct.pack("<hh", *(q[2] * 64 for q in people)))
+        self.settle(4)
+        self.check(people, f"{'+'.join(names)} beside each other")
+
     def light(self, level):
         """So dark, 0 to 4 as the player counts it."""
         self.v.poke(self.at["s"] + State.look.offset + 7, struct.pack("<H", level << 12))
@@ -320,6 +338,7 @@ def main():
         for pair in pairs:
             names = pair.split("+")
             n = stage.pair(names, float(seconds) / len(pairs), dice)
+            stage.clear(names)
             (out / f"{pair}.png").write_bytes(png(*v.picture()))
             for level in 1, 2, 3:
                 stage.light(level)

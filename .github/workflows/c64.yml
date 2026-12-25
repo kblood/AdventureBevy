@@ -137,7 +137,7 @@ jobs:
           mkdir -p b && cp -r *.py *.sym xmas.crt people-xmas.bin orders-xmas.txt b && cd b
           timeout 600 python3 fine.py xmas.crt player.sym people-xmas.bin orders-xmas.txt ${{ matrix.tv }} ../people-xmas 80 ida+aksel ida+lund > ../people-xmas.txt 2>&1 && ok=0 || ok=$?
           cd ..; wait $one || ok=1
-          cat people.txt people-xmas.txt; python3 show.py people.txt people-xmas.txt people/nell+odile.png people-xmas/ida+lund.png; exit $ok
+          cat people.txt people-xmas.txt; python3 show.py people.txt people-xmas.txt people/nell+barnaby.png people/nell+odile.png people-xmas/ida+aksel.png people-xmas/ida+lund.png; exit $ok
       - if: always()
         run: cd play && python3 show.py people/fault-1.png people-xmas/fault-1.png people/stopped.png people-xmas/stopped.png
       - if: always()
