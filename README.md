@@ -5,9 +5,9 @@ plain text files. The same rules run rooms drawn as pictures (2D) and rooms buil
 
 It is written from scratch. It contains no code and no data from other adventure engines or games.
 
-- `crates/adv-contract` what a story is, what a player can do, what a picture needs to know
-- `crates/adv-core` runs a story, without pictures
-- `crates/adv-script` reads `.adv` files
+- the adventure kit in [bevy-retro](https://github.com/kblood/bevy-retro/tree/main/kits/adventure): the language of the stories, the rules
+  that run them, and the players and packers for the Amiga, DOS and the Commodore 64. Cargo gets what the game needs of it by itself;
+  `python tools/retro.py` fetches all of it into `retro/`
 - `crates/adv-view` shows it with Bevy
 - `crates/adv-editor` the editor, `crates/adv-edit` changes story files without touching the rest of them
 - `story/` the stories: `first` is the game, `space` a small one in a room of models (`--story story/space`)

@@ -1,3 +1,0 @@
-# Too little memory: the panel says so, and nothing is broken.
-run 1500
-picture small 2

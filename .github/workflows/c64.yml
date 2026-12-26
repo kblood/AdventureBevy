@@ -2,7 +2,8 @@ name: c64
 on:
   push:
     branches: [main, "try/**"]
-    paths: ["c64/**", "amiga/contract/**", "amiga/pack/**", "amiga/rules/**", "story/**", "assets/**", ".github/workflows/c64.yml"]
+    # The packers and players are in bevy-retro: another commit of it means another Cargo.toml.
+    paths: ["Cargo.toml", "tools/retro.py", ".github/actions/**", "story/**", "assets/**", ".github/workflows/c64.yml"]
   workflow_dispatch:
 concurrency:
   group: c64-${{ github.ref }}
@@ -21,8 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: c64, workspaces: c64 }
+        with: { shared-key: c64, workspaces: retro/kits/adventure/c64 }
       - uses: actions/cache@v4
         id: mos
         with: { path: /home/runner/llvm-mos, key: "mos-${{ env.MOS_SHA256 }}" }
@@ -30,11 +32,11 @@ jobs:
         run: |
           curl -sSfL -o /tmp/mos.tar.xz "$MOS" && echo "$MOS_SHA256  /tmp/mos.tar.xz" | sha256sum -c
           tar -xJf /tmp/mos.tar.xz -C ~
-      - run: cd c64 && cargo test --locked --no-fail-fast
+      - run: cd $KIT/c64 && cargo test --locked --no-fail-fast
       - name: The same game as 6502 code
         run: |
-          cd c64 && cargo run -q --locked -p c64-check -- /tmp/sim && cd /tmp/sim
-          C="$GITHUB_WORKSPACE/c64"
+          cd $KIT/c64 && cargo run -q --locked -p c64-check -- /tmp/sim && cd /tmp/sim
+          C="$KIT/c64"
           ~/llvm-mos/bin/mos-sim-clang -Oz -flto -I"$C/player" "$C/test/sim.c" "$C/test/dump.c" "$C/player/rules.c" "$C/player/math.s" -o sim
           timeout 600 ~/llvm-mos/bin/mos-sim sim | tee told; ok=${PIPESTATUS[0]}
           # A note can be read by anybody, the log only by who has signed in.
@@ -45,8 +47,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: c64-made, workspaces: c64 }
+        with: { shared-key: c64-made, workspaces: retro/kits/adventure/c64 }
       - uses: actions/cache@v4
         id: mos
         with: { path: /home/runner/llvm-mos, key: "mos-${{ env.MOS_SHA256 }}" }
@@ -57,15 +60,15 @@ jobs:
       - name: The player is what its sources give
         run: |
           mkdir -p /tmp/play
-          python3 c64/make.py ~/llvm-mos --check > /tmp/play/player.txt 2>&1 && ok=0 || ok=$?
-          python3 c64/test/show.py /tmp/play/player.txt; cp c64/target-player/player.sym /tmp/play; exit $ok
+          python3 $KIT/c64/make.py ~/llvm-mos --check > /tmp/play/player.txt 2>&1 && ok=0 || ok=$?
+          python3 $KIT/c64/test/show.py /tmp/play/player.txt; cp $KIT/c64/target-player/player.sym /tmp/play; exit $ok
       - run: |
-          cd c64 && cargo build -q --release --locked -p c64-pack -p c64-sound && cp target/release/c64-sound test/*.py /tmp/play
+          cd $KIT/c64 && cargo build -q --release --locked -p c64-pack -p c64-sound && cp target/release/c64-sound test/*.py /tmp/play
           target/release/c64-pack --out /tmp/play/story.crt --orders /tmp/play/orders.txt --names /tmp/play/names.txt --columns /tmp/play/columns.bin --people /tmp/play/people.bin
           # The Christmas story (story/xmas): its own cartridge and walkthrough orders, with the pictures named in test/whole-xmas.txt.
-          target/release/c64-pack --story ../story/xmas --out /tmp/play/xmas.crt --more test/whole-xmas.txt --orders /tmp/play/orders-xmas.txt --people /tmp/play/people-xmas.bin
+          target/release/c64-pack --story $GITHUB_WORKSPACE/story/xmas --out /tmp/play/xmas.crt --more test/whole-xmas.txt --orders /tmp/play/orders-xmas.txt --people /tmp/play/people-xmas.bin
           # The same cartridge, played in English: its orders take the steps of story/xmas/walkthrough.en.txt, and the language page picks English.
-          target/release/c64-pack --story ../story/xmas --out /tmp/play/xmas-en.crt --more test/whole-xmas-en.txt --walk ../story/xmas/walkthrough.en.txt --orders /tmp/play/orders-xmas-en.txt
+          target/release/c64-pack --story $GITHUB_WORKSPACE/story/xmas --out /tmp/play/xmas-en.crt --more test/whole-xmas-en.txt --walk $GITHUB_WORKSPACE/story/xmas/walkthrough.en.txt --orders /tmp/play/orders-xmas-en.txt
       - uses: actions/upload-artifact@v4
         with: { name: c64, path: /tmp/play }
 

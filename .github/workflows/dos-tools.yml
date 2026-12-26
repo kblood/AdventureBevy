@@ -16,31 +16,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: dos-player
-          workspaces: dos/player
+          workspaces: retro/kits/adventure/dos/player
       - name: Install NASM and the 32-bit x86 target
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm && rustup target add i686-unknown-linux-gnu
       - name: Build the player as a flat image at address 0, and its symbols for the loader
         run: |
           set -euo pipefail
           mkdir -p dos-player dos-inc
-          cd dos/player && cargo build --release --target i686-unknown-linux-gnu
+          cd $KIT/dos/player && cargo build --release --target i686-unknown-linux-gnu
           ld -m elf_i386 -Ttext=0 -e rules_far -u rules_far -u rules_unwind -u rules_panic -u rules_line -u rules_esp -u player_run --gc-sections -o player.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_player.a
           # bss is zero-filled in the image: a binary without it would leave the block's zero variables as garbage
-          objcopy -O binary --set-section-flags .bss=alloc,load,contents player.elf ../../dos-player/PLAYER.BIN
-          nm player.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > ../../dos-inc/PLAYER.INC
-          test "$(stat -c %s ../../dos-player/PLAYER.BIN)" -le 122880
+          objcopy -O binary --set-section-flags .bss=alloc,load,contents player.elf $GITHUB_WORKSPACE/dos-player/PLAYER.BIN
+          nm player.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > $GITHUB_WORKSPACE/dos-inc/PLAYER.INC
+          test "$(stat -c %s $GITHUB_WORKSPACE/dos-player/PLAYER.BIN)" -le 122880
       - name: Assemble the loader, PLAY.COM
-        run: nasm -f bin -i dos/lib/ -i dos-inc/ dos/play/play.asm -o dos-player/PLAY.COM
+        run: nasm -f bin -i $KIT/dos/lib/ -i dos-inc/ $KIT/dos/play/play.asm -o dos-player/PLAY.COM
       - name: Fetch CWSDPMI (the host and its licence text), shipped beside the player
         run: |
           set -euo pipefail
           mkdir -p dos-host
           # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
-          cp dos/vendor/cwsdpmi/CWSDPMI.EXE dos/vendor/cwsdpmi/CWSDPMI.DOC dos-player/
-          (cd dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
+          cp $KIT/dos/vendor/cwsdpmi/CWSDPMI.EXE $KIT/dos/vendor/cwsdpmi/CWSDPMI.DOC dos-player/
+          (cd $KIT/dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
           sha256sum dos-player/CWSDPMI.EXE dos-player/CWSDPMI.DOC
       - uses: actions/upload-artifact@v4
         with: { name: dos-player, path: dos-player, if-no-files-found: error }
@@ -58,23 +59,24 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: dos-tools-${{ matrix.system }}
           workspaces: |
-            dos
-            dos/packstory
+            retro/kits/adventure/dos
+            retro/kits/adventure/dos/packstory
       - name: Build dos-pack (the shipping step) and packstory (the story packer)
         run: |
           set -euo pipefail
-          (cd dos && cargo build --release --locked -p dos-pack)
-          (cd dos/packstory && cargo build --release)
+          (cd $KIT/dos && cargo build --release --locked -p dos-pack)
+          (cd $KIT/dos/packstory && cargo build --release)
       - name: Collect the two programs in one folder
         run: |
           set -euo pipefail
           mkdir -p dos-tools
           # The packer's cargo package is dos-packstory, so its binary is dos-packstory; the editor looks for packstory.
-          cp "dos/target/release/dos-pack${{ matrix.ext }}" "dos/packstory/target/release/dos-packstory${{ matrix.ext }}" dos-tools/
+          cp "$KIT/dos/target/release/dos-pack${{ matrix.ext }}" "$KIT/dos/packstory/target/release/dos-packstory${{ matrix.ext }}" dos-tools/
           mv "dos-tools/dos-packstory${{ matrix.ext }}" "dos-tools/packstory${{ matrix.ext }}"
           ls -l dos-tools
       - uses: actions/upload-artifact@v4

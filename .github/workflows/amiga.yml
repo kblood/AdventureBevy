@@ -2,7 +2,7 @@ name: amiga
 on:
   push:
     branches: [main, "try/**"]
-    paths: ["amiga/**", "story/**", "assets/**", "crates/**", ".github/workflows/amiga.yml"]
+    paths: ["Cargo.toml", "tools/retro.py", ".github/actions/**", "story/**", "assets/**", "crates/**", ".github/workflows/amiga.yml"]
   workflow_dispatch:
 concurrency:
   group: amiga-${{ github.ref }}
@@ -24,17 +24,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: amiga, workspaces: amiga }
-      - run: cd amiga && cargo test --locked --no-fail-fast
+        with: { shared-key: amiga, workspaces: retro/kits/adventure/amiga }
+      - run: cd $KIT/amiga && cargo test --locked --no-fail-fast
       - if: always()
-        run: python3 amiga/make.py check
+        run: python3 $KIT/amiga/make.py check
   # The machine code made again from its sources, compared with made/ byte for byte: what the repository keeps must be what
   # the sources make, on a machine other than the one that made it.
   code:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - name: ir2c, which turns LLVM's C into C (the commit is pinned)
         run: |
           mkdir -p ~/rust-amiga && cd ~/rust-amiga && git init -q && git fetch -q --depth 1 https://github.com/kblood/rust-amiga "$RUST_AMIGA_COMMIT" && git checkout -q FETCH_HEAD
@@ -52,30 +54,31 @@ jobs:
           mv extension/bin/linux/opt ~/tools/opt && chmod -R u+x ~/tools/opt/bin ~/tools/opt/libexec
           echo "AMIGA_GCC=$HOME/tools/opt/bin" >> "$GITHUB_ENV"
       - name: The machine code again, as make.py code makes it
-        run: AMIGA_JOBS=4 python3 amiga/make.py code a500 aga
+        run: AMIGA_JOBS=4 python3 $KIT/amiga/make.py code a500 aga
       # Not a byte compare: rustc on Linux and on Windows makes different code from the same sources (register allocation,
       # frame sizes, symbol hashes), so made/ (made on the PC) cannot be matched here. This shows how far they differ.
       - name: How far it is from made/ (informational)
-        run: git diff --stat -- amiga/made || true
+        run: git -C retro diff --stat -- kits/adventure/amiga/made || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: amiga-code, path: amiga/made, if-no-files-found: ignore }
+        with: { name: amiga-code, path: retro/kits/adventure/amiga/made, if-no-files-found: ignore }
   # The disk, started on both emulated machines with a free ROM.
   disks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: amiga-disks
           workspaces: |
-            amiga
+            retro/kits/adventure/amiga
             .
       - uses: actions/cache@v4
         id: tools
         with:
           path: /home/runner/tools
-          key: tools-${{ env.GCC_SHA256 }}-${{ env.VAMIGA_COMMIT }}-${{ hashFiles('amiga/test/look.cpp', 'amiga/test/CMakeLists.txt') }}
+          key: tools-${{ env.GCC_SHA256 }}-${{ env.VAMIGA_COMMIT }}-${{ hashFiles('retro/kits/adventure/amiga/test/look.cpp', 'retro/kits/adventure/amiga/test/CMakeLists.txt') }}
       - name: Fetch as and ld, make the emulator
         if: steps.tools.outputs.cache-hit != 'true'
         run: |
@@ -87,40 +90,40 @@ jobs:
           for rom in 20250219 20260820 svn55696; do for part in rom ext; do
             cp Resources/Assets.xcassets/Binary/aros-$rom-$part.dataset/*.bin ~/tools/roms/aros-$rom-$part.bin
           done; done
-          cmake -S "$GITHUB_WORKSPACE/amiga/test" -B /tmp/look -DVAMIGA="$HOME/vamiga" && cmake --build /tmp/look --target look -j 4
+          cmake -S "$KIT/amiga/test" -B /tmp/look -DVAMIGA="$HOME/vamiga" && cmake --build /tmp/look --target look -j 4
           cp /tmp/look/look ~/tools/
       # The first game as it is shipped, on as many disks as it needs (dist/gannet.adf, or gannet-1.adf, gannet-2.adf ...); the plain tries
       # of look.py start it and change the disks when the game asks.
-      - run: AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --out dist
+      - run: AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py disk --out dist
       # The HDF build (D6): the floppy with the program only (dist/hdf/gannet.adf) and the hard disk image with the story (dist/hdf/game.hdf),
       # for the HDF tests in T15 and T16. The plain disk above stays as it is.
-      - run: mkdir -p dist/hdf && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --out dist/hdf --hdf dist/hdf/game.hdf
+      - run: mkdir -p dist/hdf && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py disk --out dist/hdf --hdf dist/hdf/game.hdf
       # The same story on two disks, for the test that the game asks for disk 2 (amiga/test/look.py, the split tries).
-      - run: mkdir -p dist/split && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --disks 2 --out dist/split
+      - run: mkdir -p dist/split && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py disk --disks 2 --out dist/split
       # The same two disks with the program of the two-drive build (`--two`): the game reads disk 2 from drive 1 (the two-* tries).
-      - run: mkdir -p dist/two && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --disks 2 --two --out dist/two
+      - run: mkdir -p dist/two && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py disk --disks 2 --two --out dist/two
       # The Christmas story (story/xmas) on its own disk, and its walkthrough orders (amiga/test/whole-xmas.txt),
       # for the xmas tries of look.py.
-      - run: mkdir -p dist/xmas && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py disk --story story/xmas --out dist/xmas
-      - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas.txt --story ../story/xmas --assets ../assets --out ../dist/xmas/whole.orders
+      - run: mkdir -p dist/xmas && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py disk --story story/xmas --out dist/xmas
+      - run: cd $KIT/amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas.txt --story $GITHUB_WORKSPACE/story/xmas --assets $GITHUB_WORKSPACE/assets --out $GITHUB_WORKSPACE/dist/xmas/whole.orders
       # The English walkthrough of the same story (story/xmas/walkthrough.en.txt), with the English orders (amiga/test/whole-xmas-en.txt).
-      - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas-en.txt --steps ../story/xmas/walkthrough.en.txt --story ../story/xmas --assets ../assets --out ../dist/xmas/en.orders
+      - run: cd $KIT/amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas-en.txt --steps $GITHUB_WORKSPACE/story/xmas/walkthrough.en.txt --story $GITHUB_WORKSPACE/story/xmas --assets $GITHUB_WORKSPACE/assets --out $GITHUB_WORKSPACE/dist/xmas/en.orders
       - uses: actions/upload-artifact@v4
         with: { name: amiga-disks, path: dist }
-      - run: cd amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole.txt --out ../dist/whole.orders
-      - run: python3 amiga/test/look.py ~/tools/look ~/tools/roms dist test-results
+      - run: cd $KIT/amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole.txt --out $GITHUB_WORKSPACE/dist/whole.orders
+      - run: python3 $KIT/amiga/test/look.py ~/tools/look ~/tools/roms dist test-results
       # The editor changes the story, builds the disk with its own tools, and that game is played to its end too.
       - name: The same with a story changed in the editor
         run: |
-          AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 amiga/make.py tools --out amiga-tools
+          AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py tools --out amiga-tools
           python3 crates/adv-editor/tours/wav.py test-results/raw
-          cargo run --release --locked -p adv-editor --example tour -- story/first amiga/test/edited.txt test-results/edited
+          cargo run --release --locked -p adv-editor --example tour -- story/first $KIT/amiga/test/edited.txt test-results/edited
           cd test-results/edited/build
           for d in first*.adf; do mv "$d" "gannet${d#first}"; done
           cp "$GITHUB_WORKSPACE/story/first/walkthrough.txt" first-linux/story/first/
-          "$GITHUB_WORKSPACE/amiga-tools/ami-pack" orders --more "$GITHUB_WORKSPACE/amiga/test/whole.txt" --out whole.orders \
+          "$GITHUB_WORKSPACE/amiga-tools/ami-pack" orders --more "$KIT/amiga/test/whole.txt" --out whole.orders \
             --story first-linux/story/first --assets first-linux/assets
-          cd "$GITHUB_WORKSPACE" && python3 amiga/test/look.py ~/tools/look ~/tools/roms test-results/edited/build test-results/edited a500 aga
+          cd "$GITHUB_WORKSPACE" && python3 $KIT/amiga/test/look.py ~/tools/look ~/tools/roms test-results/edited/build test-results/edited a500 aga
           rm -r test-results/edited/build/first-linux
       - uses: actions/upload-artifact@v4
         if: always()

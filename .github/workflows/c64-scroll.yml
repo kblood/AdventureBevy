@@ -1,9 +1,9 @@
 name: c64-scroll
-# The scroll prototype for the C64, c64/scroll: built, then played in VICE as PAL and as NTSC. See its README.md.
+# The scroll prototype for the C64, c64/scroll in the adventure kit of bevy-retro: built, then played in VICE as PAL and as NTSC. See its README.md.
 on:
   push:
     branches: [main, "try/**"]
-    paths: ["c64/scroll/**", ".github/workflows/c64-scroll.yml"]
+    paths: ["Cargo.toml", "tools/retro.py", ".github/actions/**", ".github/workflows/c64-scroll.yml"]
   workflow_dispatch:
 concurrency:
   group: c64-scroll-${{ github.ref }}
@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: actions/cache@v4
         id: mos
         with: { path: /home/runner/llvm-mos, key: "mos-${{ env.MOS_SHA256 }}" }
@@ -29,7 +30,7 @@ jobs:
           curl -sSfL -o /tmp/mos.tar.xz "$MOS" && echo "$MOS_SHA256  /tmp/mos.tar.xz" | sha256sum -c
           tar -xJf /tmp/mos.tar.xz -C ~
       - run: pip install -q numpy==2.3.3 pillow==11.3.0
-      - run: python3 c64/scroll/make.py ~/llvm-mos /tmp/scroll --look
+      - run: python3 $KIT/c64/scroll/make.py ~/llvm-mos /tmp/scroll --look
       - uses: actions/upload-artifact@v4
         with: { name: c64-scroll, path: /tmp/scroll }
 
@@ -42,14 +43,15 @@ jobs:
       matrix: { tv: [pal, ntsc] }
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: actions/download-artifact@v4
         with: { name: c64-scroll, path: scroll }
       - run: pip install -q numpy==2.3.3 pillow==11.3.0
       - run: sudo apt-get update -q && sudo apt-get install -yq vice xvfb
       - name: Laps, turns, and every dot of the screen
         run: |
-          timeout 900 python3 c64/scroll/test.py scroll ${{ matrix.tv }} pictures > told.txt 2>&1 && ok=0 || ok=$?
-          cat told.txt; python3 c64/test/show.py told.txt; exit $ok
+          timeout 900 python3 $KIT/c64/scroll/test.py scroll ${{ matrix.tv }} pictures > told.txt 2>&1 && ok=0 || ok=$?
+          cat told.txt; python3 $KIT/c64/test/show.py told.txt; exit $ok
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "c64-scroll-${{ matrix.tv }}", path: pictures, if-no-files-found: ignore }
@@ -62,13 +64,14 @@ jobs:
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - run: |
           id=$(gh run list --workflow c64.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download "$id" -n c64 -D game && ls game
       - run: sudo apt-get update -q && sudo apt-get install -yq vice xvfb
       - run: |
-          python3 c64/scroll/real.py game/xmas.crt game/player.sym pal > pal.txt 2>&1 & a=$!
+          python3 $KIT/c64/scroll/real.py game/xmas.crt game/player.sym pal > pal.txt 2>&1 & a=$!
           sleep 2
-          python3 c64/scroll/real.py game/xmas.crt game/player.sym ntsc > ntsc.txt 2>&1 & b=$!
+          python3 $KIT/c64/scroll/real.py game/xmas.crt game/player.sym ntsc > ntsc.txt 2>&1 & b=$!
           ok=0; wait $a || ok=1; wait $b || ok=1
-          cat pal.txt ntsc.txt; python3 c64/test/show.py pal.txt ntsc.txt; exit $ok
+          cat pal.txt ntsc.txt; python3 $KIT/c64/test/show.py pal.txt ntsc.txt; exit $ok

@@ -1,5 +1,9 @@
 # The story on two Amigas
 
+> **Where the code is:** since 26 December 2026 in [bevy-retro](https://github.com/kblood/bevy-retro), in `kits/adventure/`. `python tools/retro.py`
+> fetches the commit that `Cargo.toml` names into `retro/`. Read `amiga/`, `dos/`, `c64/` and `crates/adv-{contract,core,script,art}` below as
+> folders in `retro/kits/adventure/`, and set `ADVENTURE_HOME` to the whole path of this repository, where the stories are.
+
 "The Lamp at Gannet Point" from one source for two machines. The PC engine (`crates/adv-core`) is the truth: the same clicks and the
 same chance must give the same game. The story files and the pictures of the PC are the only source; a tool packs them.
 

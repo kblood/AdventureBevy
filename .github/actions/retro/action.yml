@@ -1,0 +1,10 @@
+name: The adventure kit
+description: bevy-retro at the commit that Cargo.toml names, in retro/. KIT is the path of the kit in it, ADVENTURE_HOME that of the stories.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        python3 tools/retro.py
+        echo "KIT=$GITHUB_WORKSPACE/retro/kits/adventure" >> "$GITHUB_ENV"
+        echo "ADVENTURE_HOME=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"

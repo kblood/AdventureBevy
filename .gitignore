@@ -3,7 +3,9 @@ __pycache__/
 *.npz
 /test-results/
 /dist/
-# What the editor builds, and what it needs for old machines (amiga/make.py tools, c64-pack)
+# bevy-retro at the commit that Cargo.toml names (tools/retro.py)
+/retro/
+# What the editor builds, and what it needs for old machines (the Amiga kit's make.py tools, c64-pack)
 /build/
 /amiga-tools/
 /c64-tools/

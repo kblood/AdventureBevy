@@ -1,6 +1,6 @@
 # The story language
 
-A story is a folder of `.adv` files. Their order and number do not matter. The reader is `crates/adv-script`: `parse`
+A story is a folder of `.adv` files. Their order and number do not matter. The reader is `crates/adv-script` in the adventure kit of bevy-retro: `parse`
 gives the story or every fault in it, `warnings` lists what is allowed but probably not meant. `story/first` uses nearly
 everything on this page, `story/space` shows a room in space.
 
@@ -247,7 +247,7 @@ Every line is a key, then its text in quotes; `#` begins a comment. One entry to
 
 The keys are those of the lines and options in "Keys and saved games" (`quay.bell.use.2`, `talk.barnaby_first.3.1`), and
 `title`, `verb.<id>`, `verb.<id>.joiner`, `actor.<id>`, `item.<id>` and `object.<id>` for the names. The words of the program
-(such as "Go to") are in `crates/adv-script/src/words.rs`; a translation gives its own as `ui.<key>`, `ui.go_to "Gehe zu"`.
+(such as "Go to") are in `adv-script/src/words.rs`; a translation gives its own as `ui.<key>`, `ui.go_to "Gehe zu"`.
 In a text `\"`, `\n` and `\\` stand for a quote, a new line and a backslash. A key that is given twice, an empty text or a key that is
 not of a text is a fault.
 

@@ -1,5 +1,9 @@
 # The Lamp at Gannet Point on DOS
 
+> **Where the code is:** since 26 December 2026 in [bevy-retro](https://github.com/kblood/bevy-retro), in `kits/adventure/`. `python tools/retro.py`
+> fetches the commit that `Cargo.toml` names into `retro/`. Read `amiga/`, `dos/`, `c64/` and `crates/adv-{contract,core,script,art}` below as
+> folders in `retro/kits/adventure/`, and set `ADVENTURE_HOME` to the whole path of this repository, where the stories are.
+
 The DOS build: a VGA picture of 320 x 240 with 256 colours and square dots, mouse and keys, the same story as the PC. The editor builds it
 under **Build**. No compiler is needed on the user's machine. Plan and status: [work/DOS.md](work/DOS.md).
 

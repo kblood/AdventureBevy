@@ -2,7 +2,7 @@ name: dos
 on:
   push:
     branches: [main, "try/**"]
-    paths: ["dos/**", "story/**", "assets/**", "crates/**", "docs/DOS.md", ".github/workflows/dos.yml"]
+    paths: ["Cargo.toml", "tools/retro.py", ".github/actions/**", "story/**", "assets/**", "crates/**", "docs/DOS.md", ".github/workflows/dos.yml"]
   workflow_dispatch:
 # One run per commit, and a later push to the same branch does not cancel it: the rooms job takes minutes and other lanes push often.
 concurrency:
@@ -20,12 +20,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: Build CARD.COM
         run: |
           mkdir -p dos-run dos-out
-          nasm -f bin dos/card/card.asm -o dos-run/CARD.COM
+          nasm -f bin $KIT/dos/card/card.asm -o dos-run/CARD.COM
           ls -l dos-run
       - name: Run it in DOSBox, without window or sound
         run: |
@@ -36,7 +37,7 @@ jobs:
       - name: Check every pixel and palette entry, make the picture
         run: |
           cp dos-run/SHOT.RAW dos-run/CARD.COM dos-out/
-          python3 dos/ci/shot.py dos-run/SHOT.RAW dos-out/card.png
+          python3 $KIT/dos/ci/shot.py dos-run/SHOT.RAW dos-out/card.png
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-card, path: dos-out, if-no-files-found: ignore }
@@ -46,14 +47,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: dos, workspaces: dos }
-      - run: cd dos && cargo test --locked --no-fail-fast
+        with: { shared-key: dos, workspaces: retro/kits/adventure/dos }
+      - run: cd $KIT/dos && cargo test --locked --no-fail-fast
       - name: Pack the start room of story/first
         run: |
           mkdir -p dos-out
-          cd dos && cargo run --locked -p dos-pack -- room ../story/first ../assets ../dos-out/ROOM.BIN --preview ../dos-out/room.png
-          ls -l ../dos-out
+          cd $KIT/dos && cargo run --locked -p dos-pack -- room $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/dos-out/ROOM.BIN --preview $GITHUB_WORKSPACE/dos-out/room.png
+          ls -l $GITHUB_WORKSPACE/dos-out
       - uses: actions/upload-artifact@v4
         with: { name: dos-room, path: dos-out }
 
@@ -63,17 +65,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - name: Install NASM, DOSBox, a virtual display and ImageMagick
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox xvfb imagemagick
       - name: Fetch the host, build the probe, make the run folder
         run: |
           mkdir -p dos-run dos-host dos-out
           # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
-          mkdir -p dos-host/bin && cp dos/vendor/cwsdpmi/CWSDPMI.EXE dos-host/bin/CWSDPMI.EXE
-          (cd dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
+          mkdir -p dos-host/bin && cp $KIT/dos/vendor/cwsdpmi/CWSDPMI.EXE dos-host/bin/CWSDPMI.EXE
+          (cd $KIT/dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
           cp dos-host/bin/CWSDPMI.EXE dos-run/
-          nasm -f bin dos/start/probe.asm -o dos-run/PROBE.COM
-          nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
+          nasm -f bin $KIT/dos/start/probe.asm -o dos-run/PROBE.COM
+          nasm -f bin -i $KIT/dos/lib/ $KIT/dos/start/start.asm -o dos-run/START.COM
           printf '[cpu]\ncore=normal\ncputype=486_slow\ncycles=max\n[dos]\nxms=true\nems=true\numb=true\n' > dos-host/dosbox.conf
           # RUN.BAT: the probe before CWSDPMI (-p -s-, as in the test), then the probe after it, each printed on the screen
           printf '@ECHO OFF\r\nCWSDPMI.EXE -p -s-\r\nSTART.COM\r\nECHO START.COM RETURNED\r\nTYPE STAGE.TXT\r\n' > dos-run/RUN.BAT
@@ -108,15 +111,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: Build START.COM, fetch the DPMI host for this test only
         run: |
           mkdir -p dos-run dos-host dos-out
-          nasm -f bin -i dos/lib/ dos/start/start.asm -o dos-run/START.COM
+          nasm -f bin -i $KIT/dos/lib/ $KIT/dos/start/start.asm -o dos-run/START.COM
           # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
-          mkdir -p dos-host/bin && cp dos/vendor/cwsdpmi/CWSDPMI.EXE dos-host/bin/CWSDPMI.EXE
-          (cd dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
+          mkdir -p dos-host/bin && cp $KIT/dos/vendor/cwsdpmi/CWSDPMI.EXE dos-host/bin/CWSDPMI.EXE
+          (cd $KIT/dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
           cp dos-host/bin/CWSDPMI.EXE dos-run/
           ls -l dos-run
       - name: Run it in DOSBox with the host resident, without window or sound
@@ -140,7 +144,7 @@ jobs:
       - name: Check every pixel against the card's picture, make the picture
         run: |
           cp dos-run/SHOT.RAW dos-out/
-          python3 dos/ci/shot.py dos-run/SHOT.RAW dos-out/start32.png
+          python3 $KIT/dos/ci/shot.py dos-run/SHOT.RAW dos-out/start32.png
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-start, path: dos-out, if-no-files-found: ignore }
@@ -151,30 +155,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: rules32, workspaces: amiga }
+        with: { shared-key: rules32, workspaces: retro/kits/adventure/amiga }
       - name: Add the 32-bit x86 target
         run: rustup target add i686-unknown-linux-gnu
       - name: Build ami-rules for 32-bit x86 (no_std, the library only)
-        run: cd amiga && cargo build --locked -p ami-rules --target i686-unknown-linux-gnu --lib
+        run: cd $KIT/amiga && cargo build --locked -p ami-rules --target i686-unknown-linux-gnu --lib
       - name: Install the 32-bit C runtime, to run 32-bit test programs
         run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-multilib
       - name: Run the rules' same-as-PC test as a 32-bit program
-        run: cd amiga && cargo test --locked -p ami-rules --target i686-unknown-linux-gnu
-      - name: Link the rules as a flat image at address 0, with no C runtime (dos/rules32)
+        run: cd $KIT/amiga && cargo test --locked -p ami-rules --target i686-unknown-linux-gnu
+      - name: Link the rules as a flat image at address 0, with no C runtime (retro/kits/adventure/dos/rules32)
         # Linked at 0 so that every address in the image is an offset from the image's base: the player loads RULES.BIN at a base of
         # its own and uses that base as the segment base, so the same addresses work wherever it lands. RULES.INC gives the
         # offsets of the exported routines for the player's assembly.
         run: |
           mkdir -p rules-out
-          cd dos/rules32 && cargo build --release --target i686-unknown-linux-gnu
+          cd $KIT/dos/rules32 && cargo build --release --target i686-unknown-linux-gnu
           ld -m elf_i386 -Ttext=0 -e rules_game_size -u rules_init -u rules_begin -u rules_busy -u rules_take_event -u rules_save -u rules_unwind -u rules_panic -u rules_line -u rules_esp -u rules_far_init -u rules_far_begin -u rules_far_save -u rules_far_busy -u rules_far_take_event --gc-sections -o rules32.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_rules32.a
           size rules32.elf
           readelf -lW rules32.elf
-          objcopy -O binary rules32.elf ../../rules-out/RULES.BIN
-          nm rules32.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > ../../rules-out/RULES.INC
-          ls -l ../../rules-out
-          cat ../../rules-out/RULES.INC
+          objcopy -O binary rules32.elf $GITHUB_WORKSPACE/rules-out/RULES.BIN
+          nm rules32.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > $GITHUB_WORKSPACE/rules-out/RULES.INC
+          ls -l $GITHUB_WORKSPACE/rules-out
+          cat $GITHUB_WORKSPACE/rules-out/RULES.INC
       - uses: actions/upload-artifact@v4
         with: { name: dos-rules32, path: rules-out, if-no-files-found: error }
 
@@ -190,13 +195,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: play
           workspaces: |
-            dos/packstory
-            dos/player
-            dos
+            retro/kits/adventure/dos/packstory
+            retro/kits/adventure/dos/player
+            retro/kits/adventure/dos
       - name: Add the 32-bit x86 target
         run: rustup target add i686-unknown-linux-gnu
       - name: Build the player (the rules and the orders' runner) as a flat image at address 0
@@ -204,36 +210,36 @@ jobs:
         # selectors. PLAYER.INC gives the symbols the loader calls (rules_far) and reads (rules_panic, rules_line).
         run: |
           mkdir -p dos-run dos-host dos-out
-          cd dos/player && cargo build --release --target i686-unknown-linux-gnu
+          cd $KIT/dos/player && cargo build --release --target i686-unknown-linux-gnu
           ld -m elf_i386 -Ttext=0 -e rules_far -u rules_far -u rules_unwind -u rules_panic -u rules_line -u rules_esp -u player_run --gc-sections -o player.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_player.a
           readelf -lW player.elf | grep LOAD
           # bss is zero-filled in the image: a binary without it would leave the block's zero variables as garbage
-          objcopy -O binary --set-section-flags .bss=alloc,load,contents player.elf ../../dos-run/PLAYER.BIN
-          nm -n player.elf > ../../dos-run/PLAYER.MAP
-          nm player.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > ../../dos-host/PLAYER.INC
-          cat ../../dos-host/PLAYER.INC
-          ls -l ../../dos-run/PLAYER.BIN
-          test "$(stat -c %s ../../dos-run/PLAYER.BIN)" -le 122880
+          objcopy -O binary --set-section-flags .bss=alloc,load,contents player.elf $GITHUB_WORKSPACE/dos-run/PLAYER.BIN
+          nm -n player.elf > $GITHUB_WORKSPACE/dos-run/PLAYER.MAP
+          nm player.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > $GITHUB_WORKSPACE/dos-host/PLAYER.INC
+          cat $GITHUB_WORKSPACE/dos-host/PLAYER.INC
+          ls -l $GITHUB_WORKSPACE/dos-run/PLAYER.BIN
+          test "$(stat -c %s $GITHUB_WORKSPACE/dos-run/PLAYER.BIN)" -le 122880
       - name: Pack the story, its words, the first save the host expects, and the walkthrough's orders
-        run: cd dos/packstory && cargo run --release -q -- ../../story/first ../../assets ../../dos-run ../../story/first/walkthrough.txt
+        run: cd $KIT/dos/packstory && cargo run --release -q -- $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/dos-run $GITHUB_WORKSPACE/story/first/walkthrough.txt
       - name: Pack story/xmas too (two languages, LANGS.BIN), and check that only it has LANGS.BIN
         run: |
-          cd dos/packstory && cargo run --release -q -- ../../story/xmas ../../assets ../../dos-xmas
-          test -s ../../dos-xmas/LANGS.BIN
-          test ! -e ../../dos-run/LANGS.BIN
+          cd $KIT/dos/packstory && cargo run --release -q -- $GITHUB_WORKSPACE/story/xmas $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/dos-xmas
+          test -s $GITHUB_WORKSPACE/dos-xmas/LANGS.BIN
+          test ! -e $GITHUB_WORKSPACE/dos-run/LANGS.BIN
       - name: Install NASM, DOSBox, the virtual screen with its screenshots, and xdotool (the live input)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox xvfb imagemagick xdotool
       - name: Assemble the loader
         # the listing (PLAY.LST) maps each offset to its source line, so a fault's EIP can be checked against a line
-        run: nasm -f bin -l dos-run/PLAY.LST -i dos/lib/ -i dos-host/ dos/play/play.asm -o dos-run/PLAY.COM
+        run: nasm -f bin -l dos-run/PLAY.LST -i $KIT/dos/lib/ -i dos-host/ $KIT/dos/play/play.asm -o dos-run/PLAY.COM
       - name: Fetch CWSDPMI (the host and its licence text) for the shipping step
         run: |
           # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
-          mkdir -p dos-host && cp dos/vendor/cwsdpmi/CWSDPMI.EXE dos/vendor/cwsdpmi/CWSDPMI.DOC dos-host/
-          (cd dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
+          mkdir -p dos-host && cp $KIT/dos/vendor/cwsdpmi/CWSDPMI.EXE $KIT/dos/vendor/cwsdpmi/CWSDPMI.DOC dos-host/
+          (cd $KIT/dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
           sha256sum dos-host/CWSDPMI.EXE dos-host/CWSDPMI.DOC
       - name: Ship the game folder with dos-pack ship (the host unchanged, its licence text, the credit and RUN.BAT)
-        run: cd dos && cargo run --locked -q -p dos-pack -- ship ../dos-run ../dos-host/CWSDPMI.EXE ../dos-host/CWSDPMI.DOC && cat ../dos-run/RUN.BAT && cat ../dos-run/CREDITS.TXT
+        run: cd $KIT/dos && cargo run --locked -q -p dos-pack -- ship $GITHUB_WORKSPACE/dos-run $GITHUB_WORKSPACE/dos-host/CWSDPMI.EXE $GITHUB_WORKSPACE/dos-host/CWSDPMI.DOC && cat $GITHUB_WORKSPACE/dos-run/RUN.BAT && cat $GITHUB_WORKSPACE/dos-run/CREDITS.TXT
       - name: Run the player on the walkthrough in DOSBox, and shoot the virtual screen
         # CWSDPMI refuses a CPU below a 386 and needs XMS; the batch file has no redirects (they stop DOSBox's batch, docs/work/DOS.md).
         # DOSBox 0.74 does not quit after the batch, so the timeout ends it; the verdict is the files below.
@@ -269,7 +275,7 @@ jobs:
           cmp dos-run/SAVE.BIN dos-run/SAVE0.BIN
           echo "first save equal: $(stat -c %s dos-run/SAVE.BIN) bytes"
       - name: Check each screen's record against the host's composition of the same files
-        run: cd dos/packstory && cargo run --release -q -- check ../../dos-run
+        run: cd $KIT/dos/packstory && cargo run --release -q -- check $GITHUB_WORKSPACE/dos-run
       - name: Play the same steps as the mouse gives them (CLICKS.TXT) in a copy of the folder, in DOSBox
         # The room clicks of the walkthrough, as INT 33h gives them: `verb`, `click` and `rclick` orders (docs/work/DOS.md, task
         # 10d). The copy has the shipped files and the clicks in place of the orders; it must end as the walkthrough did.
@@ -372,25 +378,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: dos, workspaces: dos }
+        with: { shared-key: dos, workspaces: retro/kits/adventure/dos }
       - name: Survey the states of story/first, check the walkthrough is on the graph
-        run: cd dos && cargo run --locked -p dos-pack -- survey ../story/first ../story/first/walkthrough.txt --budget 5000
+        run: cd $KIT/dos && cargo run --locked -p dos-pack -- survey $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/story/first/walkthrough.txt --budget 5000
 
   # ROOM.BIN from the packer, shown by ROOM.COM in DOSBox (no window, no sound); the dump must equal the room dot by dot.
   room-show:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: dos, workspaces: dos }
+        with: { shared-key: dos, workspaces: retro/kits/adventure/dos }
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: Pack the start room, assemble the viewer
         run: |
           mkdir -p dos-run dos-out
-          (cd dos && cargo run --locked -q -p dos-pack -- room ../story/first ../assets ../dos-run/ROOM.BIN)
-          nasm -f bin -i dos/lib/ dos/room/room.asm -o dos-run/ROOM.COM
+          (cd $KIT/dos && cargo run --locked -q -p dos-pack -- room $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/dos-run/ROOM.BIN)
+          nasm -f bin -i $KIT/dos/lib/ $KIT/dos/room/room.asm -o dos-run/ROOM.COM
           ls -l dos-run
       - name: Run it in DOSBox, without window or sound
         run: |
@@ -400,7 +408,7 @@ jobs:
       - name: Compare the dump with ROOM.BIN, dot by dot, and make the picture
         run: |
           cp dos-run/SHOT.RAW dos-run/ROOM.BIN dos-run/PANEL.BIN dos-run/ROOM.COM dos-out/
-          python3 dos/ci/shot.py dos-run/SHOT.RAW dos-out/room-shot.png dos-run/ROOM.BIN dos-run/PANEL.BIN
+          python3 $KIT/dos/ci/shot.py dos-run/SHOT.RAW dos-out/room-shot.png dos-run/ROOM.BIN dos-run/PANEL.BIN
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-room-show, path: dos-out, if-no-files-found: ignore }
@@ -412,15 +420,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: dos, workspaces: dos }
+        with: { shared-key: dos, workspaces: retro/kits/adventure/dos }
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: Play the walkthrough, pack every room state, assemble the viewer
         run: |
           mkdir -p dos-run dos-out
-          (cd dos && cargo run --locked -q -p dos-pack -- rooms ../story/first ../assets ../story/first/walkthrough.txt ../dos-run --sheet ../dos-out/rooms.png)
-          nasm -f bin -i dos/lib/ dos/room/room.asm -o dos-run/ROOM.COM
+          (cd $KIT/dos && cargo run --locked -q -p dos-pack -- rooms $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/story/first/walkthrough.txt $GITHUB_WORKSPACE/dos-run --sheet $GITHUB_WORKSPACE/dos-out/rooms.png)
+          nasm -f bin -i $KIT/dos/lib/ $KIT/dos/room/room.asm -o dos-run/ROOM.COM
           cat dos-run/ROOMS.TXT
       - name: Show each state in DOSBox, one short run each, without window or sound
         # One run per state, as room-show does: the state is copied to ROOM.BIN on the host, and the dump is renamed on the host.
@@ -445,7 +454,7 @@ jobs:
             n=$(basename "$bin" .BIN)
             test -s "dos-run/$n.RAW"
             set +e
-            python3 dos/ci/shot.py "dos-run/$n.RAW" "dos-out/shots/$n.png" "$bin" "dos-run/P${n#R}.BIN"
+            python3 $KIT/dos/ci/shot.py "dos-run/$n.RAW" "dos-out/shots/$n.png" "$bin" "dos-run/P${n#R}.BIN"
             code=$?
             set -e
             echo "$n: check exit $code"
@@ -461,21 +470,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: dos, workspaces: dos }
+        with: { shared-key: dos, workspaces: retro/kits/adventure/dos }
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: "Walk the hero: pack the quay and the lamp room, assemble the player, copy the orders"
         run: |
           mkdir -p dos-run dos-run-lamp dos-out/walk dos-out/walk-lamp
-          (cd dos && cargo run --locked -q -p dos-pack -- walk ../story/first ../assets ../dos-run)
-          (cd dos && cargo run --locked -q -p dos-pack -- walk ../story/first ../assets ../dos-run-lamp lamproom 238 160)
-          nasm -f bin -i dos/lib/ dos/walk/walk.asm -o dos-run/WALK.COM
+          (cd $KIT/dos && cargo run --locked -q -p dos-pack -- walk $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/dos-run)
+          (cd $KIT/dos && cargo run --locked -q -p dos-pack -- walk $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/dos-run-lamp lamproom 238 160)
+          nasm -f bin -i $KIT/dos/lib/ $KIT/dos/walk/walk.asm -o dos-run/WALK.COM
           cp dos-run/WALK.COM dos-run-lamp/WALK.COM
-          cp dos/walk/orders.txt dos-run/ORDERS.TXT
-          cp dos/walk/orders-lamp.txt dos-run-lamp/ORDERS.TXT
-          cp dos/walk/orders.txt dos/walk/orders-lamp.txt dos-out/walk/
-          cp dos/walk/orders-lamp.txt dos-out/walk-lamp/
+          cp $KIT/dos/walk/orders.txt dos-run/ORDERS.TXT
+          cp $KIT/dos/walk/orders-lamp.txt dos-run-lamp/ORDERS.TXT
+          cp $KIT/dos/walk/orders.txt $KIT/dos/walk/orders-lamp.txt dos-out/walk/
+          cp $KIT/dos/walk/orders-lamp.txt dos-out/walk-lamp/
           ls -l dos-run dos-run-lamp
       - name: Play the quay orders in DOSBox, one run, without window or sound
         run: |
@@ -490,9 +500,9 @@ jobs:
             -c "mount c $GITHUB_WORKSPACE/dos-run-lamp" -c "c:" -c "WALK.COM" -c "exit"
           ls dos-run-lamp
       - name: "Check the quay walk dot by dot and its frame rate, make the pictures"
-        run: python3 dos/ci/walk_check.py dos-run dos/walk/orders.txt dos-out/walk --expect-hidden
+        run: python3 $KIT/dos/ci/walk_check.py dos-run $KIT/dos/walk/orders.txt dos-out/walk --expect-hidden
       - name: "Check the lamp room walk: the way round the hatch's corner"
-        run: python3 dos/ci/walk_check.py dos-run-lamp dos/walk/orders-lamp.txt dos-out/walk-lamp --via 242,166
+        run: python3 $KIT/dos/ci/walk_check.py dos-run-lamp $KIT/dos/walk/orders-lamp.txt dos-out/walk-lamp --via 242,166
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dos-walk, path: dos-out, if-no-files-found: ignore }

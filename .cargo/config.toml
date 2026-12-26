@@ -1,7 +1,7 @@
-# The half without Bevy. Plain `cargo check` would compile Bevy: leave that to GitHub Actions.
+# The half without Bevy; the language and its rules are tested where they are, in retro/kits/adventure (tools/retro.py). Plain `cargo check` would compile Bevy: leave that to GitHub Actions.
 [alias]
-rules-check = "check -j 2 -p adv-contract -p adv-core -p adv-script -p adv-edit"
-rules-test = "test -j 2 -p adv-contract -p adv-core -p adv-script -p adv-edit"
+rules-check = "check -j 2 -p adv-edit"
+rules-test = "test -j 2 -p adv-edit"
 editor-test = "test -j 2 -p adv-editor"
 
 [target.x86_64-pc-windows-msvc]

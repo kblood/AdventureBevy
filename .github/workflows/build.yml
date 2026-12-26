@@ -2,7 +2,7 @@ name: build
 on:
   push:
     branches: [main, "try/**"]
-    paths-ignore: ["docs/**", "c64/**", ".github/workflows/c64.yml", "**.md", "amiga/**", ".github/workflows/amiga.yml"]
+    paths-ignore: ["docs/**", ".github/workflows/c64.yml", "**.md", ".github/workflows/amiga.yml"]
   workflow_dispatch:
 # A newer push takes the place of an older one, but for the build for Windows: it takes so long that it would never come to its
 # end. There the newest one waits for the one that runs.
@@ -17,12 +17,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: rules, workspaces: ".\nc64" }
+        with: { shared-key: rules, workspaces: ".\nretro/kits/adventure/c64\nretro/kits/adventure" }
       - run: cargo rules-test --locked --no-fail-fast
+      # The language, its rules and its pictures, with the stories that are here.
+      - run: cargo test --manifest-path $KIT/Cargo.toml --locked --no-fail-fast
       - run: cargo test -p adv-view --no-default-features --locked --no-fail-fast
       # The editor shows and brings in pictures for the Commodore 64 with this program.
-      - run: (cd c64 && cargo build --release --locked -p c64-pack) && mkdir -p c64-tools && cp c64/target/release/c64-pack c64-tools/
+      - run: (cd $KIT/c64 && cargo build --release --locked -p c64-pack) && mkdir -p c64-tools && cp $KIT/c64/target/release/c64-pack c64-tools/
       - run: C64_TOOLS=1 cargo test -p adv-editor --locked --no-fail-fast
   # What the editor needs to make disks for the Amiga: GCC's as and ld are only used here, never shipped.
   amiga-tools:
@@ -34,8 +37,9 @@ jobs:
       GCC_SHA256: c1e2b11175a5c5036d47eef095a21a616fbeb9f1a681364519c7910583d7ee3e
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: amiga-tools, workspaces: "amiga\nc64" }
+        with: { shared-key: amiga-tools, workspaces: "retro/kits/adventure/amiga\nretro/kits/adventure/c64" }
       - uses: actions/cache@v4
         id: gcc
         with: { path: /home/runner/gcc, key: "gcc-${{ env.GCC_SHA256 }}" }
@@ -44,13 +48,13 @@ jobs:
           curl -sSfL -o /tmp/gcc.zip "$GCC" && echo "$GCC_SHA256  /tmp/gcc.zip" | sha256sum -c
           unzip -q /tmp/gcc.zip 'extension/bin/linux/opt/bin/*' -d /tmp/gcc
           mkdir -p ~/gcc && cp /tmp/gcc/extension/bin/linux/opt/bin/m68k-amiga-elf-{as,ld} ~/gcc/ && chmod 755 ~/gcc/*
-      - run: AMIGA_GCC=~/gcc AMIGA_JOBS=4 python3 amiga/make.py tools --out amiga-tools
+      - run: AMIGA_GCC=~/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py tools --out amiga-tools
       - uses: actions/upload-artifact@v4
         with: { name: amiga-tools-linux, path: amiga-tools }
       # And cartridges for the C64: one program that has all it needs in it.
-      - run: cd c64 && cargo build --release --locked -p c64-pack
+      - run: cd $KIT/c64 && cargo build --release --locked -p c64-pack
       - uses: actions/upload-artifact@v4
-        with: { name: c64-tools-linux, path: c64/target/release/c64-pack }
+        with: { name: c64-tools-linux, path: retro/kits/adventure/c64/target/release/c64-pack }
   # The browser player: the editor's Web target and the Windows release take it (the same build as web.yml).
   web-player:
     concurrency: { group: "build-web-player-${{ github.run_id }}", cancel-in-progress: true }
@@ -176,15 +180,16 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: windows-tools, workspaces: "amiga\nc64" }
+        with: { shared-key: windows-tools, workspaces: "retro/kits/adventure/amiga\nretro/kits/adventure/c64" }
       - shell: bash
         run: |
-          (cd amiga && cargo build --release --locked -p ami-pack)
-          (cd c64 && cargo build --release --locked -p c64-pack)
+          (cd $KIT/amiga && cargo build --release --locked -p ami-pack)
+          (cd $KIT/c64 && cargo build --release --locked -p c64-pack)
           mkdir dist && cp -r assets story LICENSE-* README.md docs/CREDITS.md docs/EDITOR.md dist/
           printf '@start "" "%%~dp0AdventureBevy.exe" --edit\r\n' > dist/Editor.cmd
-          mkdir dist/c64-tools && cp c64/target/release/c64-pack.exe dist/c64-tools/
+          mkdir dist/c64-tools && cp $KIT/c64/target/release/c64-pack.exe dist/c64-tools/
       # The program for Windows (built by player-windows) and the one for Linux, which the editor's Linux folder takes.
       - uses: actions/download-artifact@v4
         with: { name: windows-player, path: dist }
@@ -193,7 +198,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: amiga-tools-linux, path: dist/amiga-tools }
       - shell: bash
-        run: rm dist/amiga-tools/ami-pack && cp amiga/target/release/ami-pack.exe dist/amiga-tools/
+        run: rm dist/amiga-tools/ami-pack && cp $KIT/amiga/target/release/ami-pack.exe dist/amiga-tools/
       - uses: actions/download-artifact@v4
         with: { name: web-player, path: dist/web-player }
       - uses: actions/download-artifact@v4

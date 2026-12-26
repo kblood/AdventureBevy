@@ -21,9 +21,12 @@ bevy = { version = "=0.20.1", default-features = false, features = [
 ] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-adv-contract = { path = "crates/adv-contract" }
-adv-core = { path = "crates/adv-core" }
-adv-script = { path = "crates/adv-script" }
+# The story language, its rules and its pictures, from the adventure kit in bevy-retro: at one fixed commit, the same here and in web/.
+# tools/retro.py fetches that commit into retro/, for what builds the players and packers of the old machines.
+adv-art = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
+adv-contract = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
+adv-core = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
+adv-script = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
 adv-view = { path = "crates/adv-view" }
 adventure-web = { path = "web" }
 

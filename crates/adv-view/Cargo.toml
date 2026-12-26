@@ -15,13 +15,11 @@ default = ["show"]
 show = ["dep:bevy", "dep:winit"]
 
 [dependencies]
+adv-art.workspace = true
 adv-contract.workspace = true
 adv-core.workspace = true
 adv-script.workspace = true
 bevy = { workspace = true, optional = true }
-# Reads OGG; the same version that Bevy brings along.
-lewton = "0.10"
-png = "0.18"
 serde.workspace = true
 serde_json.workspace = true
 

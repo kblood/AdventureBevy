@@ -110,7 +110,7 @@ Makes a game to give away, as the story is now, into the folder named there.
 
 Each build's files are checked by CI (the `pictures`, `windows` and `linux-package` jobs in `.github/workflows/build.yml`): each Amiga disk must be exactly 880 KB, the cartridge must begin with the text `C64 CARTRIDGE`, the Linux program must begin with `ELF` and be marked to run, the Windows program must begin with `MZ`, and the folders must have their program. The Linux package checks both folders from a Linux editor; the Windows build checks the Linux folder from a Windows editor (there the mark to run cannot be checked). Other checks, such as the game playing to its end, are in the same jobs.
 
-**What a story may not have, for the Amiga and the Commodore 64.** The same check runs for both (`amiga/pack/src/story.rs`); the cartridge has its own limits on top. These are refused:
+**What a story may not have, for the Amiga and the Commodore 64.** The same check runs for both (`amiga/pack/src/story.rs` in the adventure kit); the cartridge has its own limits on top. These are refused:
 - the first verb must be `look` and the second `use`; at most 4 verbs;
 - at most 32 items and 64 objects;
 - a room in space (3D): `room X is one in space, the Amiga knows only dots` (checked: `story/space` is refused by both packers; `story/first` is not);

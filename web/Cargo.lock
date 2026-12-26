@@ -84,8 +84,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "adv-art"
+version = "0.1.0"
+source = "git+https://github.com/kblood/bevy-retro?rev=0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567#0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567"
+dependencies = [
+ "adv-contract",
+ "adv-script",
+ "lewton",
+ "png",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "adv-contract"
 version = "0.1.0"
+source = "git+https://github.com/kblood/bevy-retro?rev=0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567#0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567"
 dependencies = [
  "serde",
 ]
@@ -93,6 +107,7 @@ dependencies = [
 [[package]]
 name = "adv-core"
 version = "0.1.0"
+source = "git+https://github.com/kblood/bevy-retro?rev=0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567#0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567"
 dependencies = [
  "adv-contract",
  "serde",
@@ -102,6 +117,7 @@ dependencies = [
 [[package]]
 name = "adv-script"
 version = "0.1.0"
+source = "git+https://github.com/kblood/bevy-retro?rev=0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567#0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567"
 dependencies = [
  "adv-contract",
 ]
@@ -110,12 +126,11 @@ dependencies = [
 name = "adv-view"
 version = "0.1.0"
 dependencies = [
+ "adv-art",
  "adv-contract",
  "adv-core",
  "adv-script",
  "bevy",
- "lewton",
- "png",
  "serde",
  "serde_json",
  "web-sys",
