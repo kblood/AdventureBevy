@@ -17,6 +17,9 @@ ami-contract = { path = "../amiga/contract" }
 ami-pack = { path = "../amiga/pack" }
 ami-rules = { path = "../amiga/rules" }
 c64-sound = { path = "sound" }
+# The general C64 layer, from bevy-retro at a fixed commit.
+retro-c64-cart = { git = "https://github.com/kblood/bevy-retro", rev = "2e49d9b379e57b3cf5955c90556ba4df81e92b79" }
+retro-c64-sound = { git = "https://github.com/kblood/bevy-retro", rev = "2e49d9b379e57b3cf5955c90556ba4df81e92b79" }
 adv-contract = { path = "../crates/adv-contract" }
 adv-core = { path = "../crates/adv-core" }
 adv-script = { path = "../crates/adv-script" }

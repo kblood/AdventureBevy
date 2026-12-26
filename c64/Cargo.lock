@@ -127,6 +127,7 @@ dependencies = [
  "ami-pack",
  "ami-rules",
  "c64-sound",
+ "retro-c64-cart",
  "serde",
  "serde_json",
 ]
@@ -136,7 +137,7 @@ name = "c64-sound"
 version = "0.1.0"
 dependencies = [
  "adv-view",
- "lewton",
+ "retro-c64-sound",
 ]
 
 [[package]]
@@ -318,6 +319,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
+]
+
+[[package]]
+name = "retro-c64-cart"
+version = "0.1.0"
+source = "git+https://github.com/kblood/bevy-retro?rev=2e49d9b379e57b3cf5955c90556ba4df81e92b79#2e49d9b379e57b3cf5955c90556ba4df81e92b79"
+
+[[package]]
+name = "retro-c64-sound"
+version = "0.1.0"
+source = "git+https://github.com/kblood/bevy-retro?rev=2e49d9b379e57b3cf5955c90556ba4df81e92b79#2e49d9b379e57b3cf5955c90556ba4df81e92b79"
+dependencies = [
+ "lewton",
 ]
 
 [[package]]
