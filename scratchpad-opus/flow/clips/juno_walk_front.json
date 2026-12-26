@@ -1,0 +1,17 @@
+{
+ "clip": "walk_front",
+ "actor": "juno",
+ "ref": "stand_front",
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  "stand_front",
+  "work/juno_actions_flux3/cells/front_left_s4.png",
+  "work/juno_actions_flux3/cells/front_left_s4.png",
+  "stand_front",
+  "stand_front",
+  "work/juno_actions_flux3/cells/front_right_s4.png",
+  "work/juno_actions_flux3/cells/front_right_s4.png",
+  "stand_front"
+ ]
+}

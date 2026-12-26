@@ -1,0 +1,13 @@
+{
+ "actor": "juno",
+ "from": "stand_side",
+ "only_changes": "Everything above the hips stays exactly as in the reference: hair bun, face, green hooded jacket, yellow vest, arms, hand and brown satchel. The trousers keep their dark blue-green colour and width with rolled cuffs, the boots stay brown. The hands are plain brown skin, with no yellow and no bright highlights.",
+ "seeds": [
+  2,
+  4,
+  5
+ ],
+ "poses": {
+  "b_reach": "Change only the legs. She is seen from the side and facing right, mid stride. The leg nearer the viewer reaches forward to the right and is nearly straight, and its boot is just above the ground, tilted with the heel first, about to land in front of her hips. The leg further from the viewer is behind her, straight, pushing off, with only the ball of its boot on the ground and its heel high in the air behind. The two boots are far apart, about a whole boot's length of air between them. Neither leg is bent under her body. Her hips and her whole upper body stay exactly where the reference picture has them."
+ }
+}

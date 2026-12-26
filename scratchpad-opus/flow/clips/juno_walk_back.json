@@ -1,0 +1,17 @@
+{
+ "clip": "walk_back",
+ "loop": true,
+ "frames": [
+  "stand_back",
+  "work/juno_actions2_flux3/cells/back_left_s2.png",
+  "work/juno_actions2_flux3/cells/back_left_s2.png",
+  "stand_back",
+  "stand_back",
+  "work/juno_back_flux3/cells/back_right_s4.png",
+  "work/juno_back_flux3/cells/back_right_s4.png",
+  "stand_back"
+ ],
+ "actor": "juno",
+ "ref": "stand_back",
+ "fps": 8
+}

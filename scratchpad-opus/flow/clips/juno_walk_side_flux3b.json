@@ -1,0 +1,18 @@
+{
+ "actor": "juno",
+ "ref": "stand_side",
+ "fps": 8,
+ "lock_above": 49,
+ "loop": true,
+ "clip": "walk_side",
+ "frames": [
+  "work/juno_flux_flux3/cells/a_pass_s4.png",
+  "work/juno_reach_flux3/cells/b_reach_s2.png",
+  "work/juno_flux_flux3/cells/c_contact_s2.png",
+  "work/juno_flux_flux3/cells/d_down_s4.png",
+  "work/juno_flux_flux3/cells/a_pass_s4.png",
+  "work/juno_reach_flux3/cells/b_reach_s2.png",
+  "work/juno_flux_flux3/cells/c_contact_s2.png",
+  "work/juno_flux_flux3/cells/d_down_s4.png"
+ ]
+}

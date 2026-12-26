@@ -1,0 +1,21 @@
+{
+ "actor": "cyrus",
+ "from": "stand_front",
+ "only_changes": " Only the legs and feet change. Head, face, clothes and arms stay exactly as they are.",
+ "seeds": [
+  1,
+  2
+ ],
+ "poses": {
+  "front_left": "he walks straight toward the viewer. The leg on the left side of the picture is lifted with a bent knee, that shoe is off the ground; the other leg stands straight.",
+  "back_left": {
+   "say": "he walks straight away from the viewer. The leg on the left side of the picture is lifted behind him with a bent knee, the sole of that shoe is seen; the other leg stands straight.",
+   "from": "stand_back"
+  },
+  "talk_side": {
+   "say": "he is speaking with his mouth open.",
+   "from": "stand_side",
+   "only_changes": "Only the mouth changes. Everything else stays exactly as it is."
+  }
+ }
+}

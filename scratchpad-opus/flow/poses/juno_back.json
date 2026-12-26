@@ -1,0 +1,18 @@
+{
+ "actor": "juno",
+ "from": "stand_back",
+ "only_changes": "She is still seen straight from behind and her face is not visible. Everything else stays exactly as in the reference picture: hair bun, green hooded jacket, yellow vest with its grey stripes, dark blue-green trousers with rolled cuffs, brown boots, and their colours. The hands are plain brown skin, with no yellow and no bright highlights.",
+ "seeds": [
+  2,
+  4
+ ],
+ "poses": {
+  "back_right": {
+   "only_changes": "Everything above the hips stays exactly as in the reference picture: hair, face, jacket, vest, arms and satchel. The trousers keep their dark blue-green colour and width with rolled cuffs, the boots stay brown.",
+   "say": "Change only the legs. She walks straight away from the viewer. The leg on the right side of the picture is lifted a little behind her: its knee is bent and the sole of its boot is seen just above the ground. The leg on the left side of the picture stands straight with its boot flat on the ground."
+  },
+  "take_back": "Change only the arm on the right side of the picture. She reaches it up and out to the right, the elbow almost straight, the open hand at the height of her head, to take something from the wall in front of her. The other arm and the legs stay as they are.",
+  "use_back": "Change only the arm on the right side of the picture. Its elbow is bent and points out to the right, and the forearm goes up so that the hand is beside her shoulder, holding something up in front of her. The other arm and the legs stay as they are.",
+  "low_back": "She crouches down low with her back to the viewer: both knees are deeply bent and point out to the sides, her back leans forward, her head is lower than before, and one hand reaches down to the ground at her side. Both boots stay flat on the ground."
+ }
+}

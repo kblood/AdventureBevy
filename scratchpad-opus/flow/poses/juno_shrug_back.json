@@ -1,0 +1,12 @@
+{
+ "actor": "juno",
+ "from": "stand_back",
+ "only_changes": "She is still seen straight from behind and her face is not visible. Everything else stays exactly as in the reference picture: hair bun, green hooded jacket, yellow vest with its grey stripes, dark blue-green trousers with rolled cuffs, brown boots, and their colours. The hands are plain brown skin, with no yellow and no bright highlights.",
+ "seeds": [
+  2,
+  4
+ ],
+ "poses": {
+  "shrug_back": "Change only the shoulders and arms. She shrugs, seen from behind: both shoulders are raised toward her ears, both elbows are bent close to the body, and both forearms point out to the sides with open palms up. The legs stay as they are."
+ }
+}

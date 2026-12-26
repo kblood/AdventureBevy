@@ -1,0 +1,16 @@
+{
+ "actor": "juno",
+ "ref": "stand_side",
+ "fps": 8,
+ "lock_above": 49,
+ "frames": [
+  "t2/cells/a_pass_s1.png",
+  "t2/cells/b_reach_s1.png",
+  "t2/cells/c_contact_s3.png",
+  "t2/cells/d_down_s2.png",
+  "t2/cells/a_pass_s1.png",
+  "t2/cells/b_reach_s1.png",
+  "t2/cells/c_contact_s3.png",
+  "t2/cells/d_down_s2.png"
+ ]
+}

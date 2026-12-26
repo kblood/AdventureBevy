@@ -1,0 +1,17 @@
+{
+ "actor": "wendell",
+ "from": "stand_front",
+ "only_changes": "Everything above the hips stays exactly as in the reference picture: head, face, clothes and arms. Trousers and shoes keep their colours.",
+ "seeds": [
+  2,
+  4
+ ],
+ "poses": {
+  "front_left": "Change only the legs. He walks straight toward the viewer. The leg on the left side of the picture is lifted a little: its knee is bent toward the viewer and its shoe hangs just above the ground, higher than the other shoe. The leg on the right side of the picture stands straight with its shoe flat on the ground.",
+  "talk_side": {
+   "from": "stand_side",
+   "only_changes": "Only the mouth changes. The face keeps its skin colour, and everything else stays exactly as in the reference picture.",
+   "say": "He is speaking: his mouth is open, a small dark opening."
+  }
+ }
+}

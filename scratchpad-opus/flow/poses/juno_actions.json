@@ -1,0 +1,34 @@
+{
+ "actor": "juno",
+ "from": "stand_side",
+ "only_changes": "Everything else stays exactly as in the reference picture: hair bun, face, green hooded jacket, yellow vest, brown satchel, dark blue-green trousers with rolled cuffs, brown boots, and their colours.",
+ "seeds": [
+  2,
+  4
+ ],
+ "poses": {
+  "front_left": {
+   "from": "stand_front",
+   "only_changes": "Everything above the hips stays exactly as in the reference picture: hair, face, jacket, vest, arms and satchel. The trousers keep their dark blue-green colour and width with rolled cuffs, the boots stay brown.",
+   "say": "Change only the legs. She walks straight toward the viewer. The leg on the left side of the picture is lifted a little: its knee is bent toward the viewer and its boot hangs just above the ground, higher than the other boot. The leg on the right side of the picture stands straight with its boot flat on the ground."
+  },
+  "front_right": {
+   "from": "stand_front",
+   "only_changes": "Everything above the hips stays exactly as in the reference picture: hair, face, jacket, vest, arms and satchel. The trousers keep their dark blue-green colour and width with rolled cuffs, the boots stay brown.",
+   "say": "Change only the legs. She walks straight toward the viewer. The leg on the right side of the picture is lifted a little: its knee is bent toward the viewer and its boot hangs just above the ground, higher than the other boot. The leg on the left side of the picture stands straight with its boot flat on the ground."
+  },
+  "talk_front": {
+   "from": "stand_front",
+   "only_changes": "Only the mouth changes. The face keeps its skin colour, and everything else stays exactly as in the reference picture.",
+   "say": "She is speaking: her mouth is open, a small dark opening in the middle of the lower face."
+  },
+  "take_side": "She reaches her near arm straight forward to the right at shoulder height, the hand open to take something. Her legs and boots stay as they are.",
+  "take_half": "She has begun to reach forward: her near elbow is bent and the forearm points forward to the right at waist height, the hand open. Her legs and boots stay as they are.",
+  "low_side": "She crouches down low: both knees are deeply bent, her back leans forward, and one hand touches the ground in front of her boots. Both boots stay flat on the ground.",
+  "use_side": "She holds her near forearm forward to the right at chest height, the elbow bent close to the body, the hand closed as if turning a key. Her legs and boots stay as they are.",
+  "shrug_front": {
+   "from": "stand_front",
+   "say": "She shrugs: both shoulders are raised toward her ears, both elbows are bent close to the body, and both forearms point out to the sides with open palms up. Her legs and boots stay as they are."
+  }
+ }
+}

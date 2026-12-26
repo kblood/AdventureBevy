@@ -1,0 +1,15 @@
+{
+ "actor": "juno",
+ "from": "stand_side",
+ "only_changes": "Everything above the hips stays exactly as in the reference: hair bun, face, green hooded jacket, yellow vest, arms, hand and brown satchel. The trousers keep their dark blue-green colour and width with rolled cuffs, the boots stay brown.",
+ "seeds": [
+  2,
+  4,
+  5
+ ],
+ "poses": {
+  "a_pass": "Change only the legs. She balances on one leg that is straight and vertical under her hips, its boot flat on the ground. The other knee is bent forward and that boot hangs in the air directly behind the standing calf, so the two legs overlap and the whole figure is as narrow as when she stands still. No boot is in front of the standing boot.",
+  "c_contact": "Change only the legs. She takes a very short step to the right: both knees are almost straight, the front boot touches the ground with its heel just ahead of her hips, and the rear boot is just behind her hips with its heel lifted. The gap between the two boots is narrower than one boot, and the legs form a narrow upside-down V.",
+  "d_down": "Change only the legs. The front boot is flat on the ground right under her chest and the front knee is bent, carrying her weight. The rear knee is bent too, close to the front knee, and the rear boot stands on its toe directly behind the front boot, almost touching it."
+ }
+}
