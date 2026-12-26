@@ -1,0 +1,73 @@
+{
+ "clip": "talk_side",
+ "actor": "cyrus",
+ "ref": "stand_side",
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  "stand_side",
+  {
+   "from": "stand_side",
+   "dots": {
+    "#86563e": [
+     [
+      51,
+      18
+     ],
+     [
+      52,
+      18
+     ]
+    ]
+   }
+  },
+  "stand_side",
+  "stand_side",
+  {
+   "from": "stand_side",
+   "dots": {
+    "#86563e": [
+     [
+      51,
+      18
+     ],
+     [
+      52,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "from": "stand_side",
+   "dots": {
+    "#86563e": [
+     [
+      51,
+      18
+     ],
+     [
+      52,
+      18
+     ]
+    ]
+   }
+  },
+  "stand_side",
+  {
+   "from": "stand_side",
+   "dots": {
+    "#86563e": [
+     [
+      51,
+      18
+     ],
+     [
+      52,
+      18
+     ]
+    ]
+   }
+  }
+ ]
+}

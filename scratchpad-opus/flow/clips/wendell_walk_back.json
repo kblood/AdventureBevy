@@ -1,0 +1,17 @@
+{
+ "clip": "walk_back",
+ "actor": "wendell",
+ "ref": "stand_back",
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  "stand_back",
+  "work/wendell_walk_flux3/cells/back_left_s2.png",
+  "work/wendell_walk_flux3/cells/back_left_s2.png",
+  "stand_back",
+  "stand_back",
+  "work/wendell_walk_flux3/cells/back_right_s2.png",
+  "work/wendell_walk_flux3/cells/back_right_s2.png",
+  "stand_back"
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "actor": "wendell",
+ "from": "stand_front",
+ "only_changes": "Everything above the hips stays exactly as in the reference picture: navy blue cap, face, navy uniform shirt with its badge, arms and keyring. Trousers and shoes keep their colours.",
+ "seeds": [
+  2,
+  4
+ ],
+ "poses": {
+  "front_right": "Change only the legs. He is seen straight from the front, walking toward the viewer. The leg on the RIGHT side of the picture is lifted a little: its knee is bent toward the viewer and its shoe hangs just above the ground, higher than the other shoe. The leg on the LEFT side of the picture stands straight with its shoe flat on the ground.",
+  "back_left": {
+   "from": "stand_back",
+   "only_changes": "Only the legs and feet change. He is still seen straight from behind and his face is not visible. Navy cap, navy uniform shirt with its badge, trousers and shoes stay exactly as they are.",
+   "say": "Change only the legs. He is seen straight from behind, walking away from the viewer. The leg on the LEFT side of the picture is lifted behind him with a bent knee, and the sole of that shoe is seen just above the ground. The leg on the RIGHT side of the picture stands straight with its shoe flat on the ground."
+  },
+  "back_right": {
+   "from": "stand_back",
+   "only_changes": "Only the legs and feet change. He is still seen straight from behind and his face is not visible. Navy cap, navy uniform shirt with its badge, trousers and shoes stay exactly as they are.",
+   "say": "Change only the legs. He is seen straight from behind, walking away from the viewer. The leg on the RIGHT side of the picture is lifted behind him with a bent knee, and the sole of that shoe is seen just above the ground. The leg on the LEFT side of the picture stands straight with its shoe flat on the ground."
+  }
+ }
+}

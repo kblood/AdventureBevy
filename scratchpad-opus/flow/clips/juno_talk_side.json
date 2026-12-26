@@ -1,0 +1,89 @@
+{
+ "clip": "talk_side",
+ "actor": "juno",
+ "ref": "stand_side",
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  "stand_side",
+  {
+   "from": "stand_side",
+   "dots": {
+    "#35201a": [
+     [
+      50,
+      15
+     ],
+     [
+      51,
+      15
+     ],
+     [
+      52,
+      15
+     ]
+    ]
+   }
+  },
+  "stand_side",
+  "stand_side",
+  {
+   "from": "stand_side",
+   "dots": {
+    "#35201a": [
+     [
+      50,
+      15
+     ],
+     [
+      51,
+      15
+     ],
+     [
+      52,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "from": "stand_side",
+   "dots": {
+    "#35201a": [
+     [
+      50,
+      15
+     ],
+     [
+      51,
+      15
+     ],
+     [
+      52,
+      15
+     ]
+    ]
+   }
+  },
+  "stand_side",
+  {
+   "from": "stand_side",
+   "dots": {
+    "#35201a": [
+     [
+      50,
+      15
+     ],
+     [
+      51,
+      15
+     ],
+     [
+      52,
+      15
+     ]
+    ]
+   }
+  }
+ ]
+}

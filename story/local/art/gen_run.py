@@ -30,8 +30,12 @@ INPUTS = COMFY / "input" / "advgen"
 def post(path, payload, timeout=120):
     req = urllib.request.Request(API + path, data=json.dumps(payload).encode(),
                                  headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        # ComfyUI says what is wrong in the body; without it every failed job is just "400"
+        raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:3000]}")
 
 
 def get(path, timeout=60):
@@ -70,9 +74,39 @@ def workflow_zimage(job):
     }
 
 
+def workflow_inpaint(job):
+    """Masked inpainting, the route that keeps the rest of the figure. VAEEncodeForInpaint sets the
+    latent noise mask itself (nodes.py:453), so the sampler can only repaint inside the mask; `grow`
+    widens it a few pixels so the seam is not visible, and `denoise` decides how much of what was
+    under the mask survives."""
+    return {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": CKPT}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"text": job["prompt"], "clip": ["1", 1]}},
+        "3": {"class_type": "CLIPTextEncode",
+              "inputs": {"text": "blurry, watermark, text, low quality, extra limbs, deformed hands, "
+                                 "cropped feet, two people, changed clothes, different face",
+                         "clip": ["1", 1]}},
+        "4": {"class_type": "LoadImage", "inputs": {"image": f"advgen/{os.path.basename(job['base'])}"}},
+        "5": {"class_type": "LoadImage", "inputs": {"image": f"advgen/{os.path.basename(job['mask'])}"}},
+        "6": {"class_type": "VAEEncodeForInpaint", "inputs": {
+            "pixels": ["4", 0], "vae": ["1", 2], "mask": ["5", 1],
+            "grow_mask_by": job.get("grow", 6)}},
+        "7": {"class_type": "KSampler", "inputs": {
+            "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["6", 0],
+            "seed": job["seed"], "steps": job["steps"], "cfg": job["cfg"],
+            "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": job["denoise"]}},
+        "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["1", 2]}},
+        "9": {"class_type": "SaveImage",
+              "inputs": {"images": ["8", 0], "filename_prefix": f"advgen/{job['id']}"}},
+    }
+
+
 def workflow(job, model="sdxl"):
     """img2img from the actor's own standing frame, so the clothes and the colours stay;
-    txt2img from nothing but the words, for the frames where the pose has to change more."""
+    txt2img from nothing but the words, for the frames where the pose has to change more;
+    inpaint when the job carries a mask, so only the masked pixels can change at all."""
+    if job.get("mask"):
+        return workflow_inpaint(job)
     if model == "zimage":
         return workflow_zimage(job)
     if job.get("mode", "img2img") == "txt2img":
@@ -151,12 +185,12 @@ def main():
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     INPUTS.mkdir(parents=True, exist_ok=True)
-    bases = sorted({j["base"] for j in jobs if j.get("mode", "img2img") == "img2img"})
+    bases = sorted({j[k] for j in jobs for k in ("base", "mask") if j.get(k)})
     for b in bases:
         src = Path(args.jobs).parent / b
         dst = INPUTS / os.path.basename(b)
         dst.write_bytes(src.read_bytes())
-    print(f"{len(jobs)} jobs, {len(bases)} base frames uploaded", flush=True)
+    print(f"{len(jobs)} jobs, {len(bases)} base and mask frames uploaded", flush=True)
 
     started = None
     lock = None

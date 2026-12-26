@@ -1,0 +1,14 @@
+{
+ "clip": "shrug_back",
+ "actor": "juno",
+ "ref": "stand_back",
+ "fps": 7.7,
+ "loop": false,
+ "frames": [
+  "stand_back",
+  "work/juno_shrug_back_flux3/cells/shrug_back_s2.png",
+  "work/juno_shrug_back_flux3/cells/shrug_back_s2.png",
+  "work/juno_shrug_back_flux3/cells/shrug_back_s2.png",
+  "stand_back"
+ ]
+}

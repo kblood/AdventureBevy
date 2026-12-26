@@ -1,0 +1,17 @@
+{
+ "clip": "walk_front",
+ "actor": "cyrus",
+ "ref": "stand_front",
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  "stand_front",
+  "work/cyrus_test_flux3/cells/front_left_s2.png",
+  "work/cyrus_test_flux3/cells/front_left_s2.png",
+  "stand_front",
+  "stand_front",
+  "work/cyrus_walk_flux3/cells/front_right_s4.png",
+  "work/cyrus_walk_flux3/cells/front_right_s4.png",
+  "stand_front"
+ ]
+}
