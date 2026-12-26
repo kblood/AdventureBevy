@@ -22,4 +22,4 @@ The DOS player's DPMI host: CWSDPMI release 7 (Charles W. Sandmann, 1995 to 2010
 documentation `cwsdpmi.doc` (the licence text). Its licence says: "The files in this binary distribution may be redistributed under the GPL (with source)
 or without the source code provided". The conditions we keep: `CWSDPMI.EXE` is not modified (no CWSPARAM is run on it); users are told they may have the
 source and binary updates; the source is at `https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7s.zip`, and the binary is at
-`https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip`. The DOS player's documentation names both sites. The copy the DOS builds ship is vendored unmodified at `dos/vendor/cwsdpmi/` with its `CWSDPMI.DOC` licence text, `SHA256SUMS` and a README, because delorie.com did not resolve from CI.
+`https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip`. The DOS player's documentation names both sites. The copy the DOS builds ship is kept unmodified in `bare/cwsdpmi/` of https://github.com/kblood/rust-dos with its `CWSDPMI.DOC` licence text, `SHA256SUMS` and a README, because delorie.com did not resolve from CI.

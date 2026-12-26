@@ -60,16 +60,18 @@ jobs:
           cd $KIT/dos/packstory && cargo run --release -q -- $GITHUB_WORKSPACE/story/xmas $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/dos-xmas
           test -s $GITHUB_WORKSPACE/dos-xmas/LANGS.BIN
           test ! -e $GITHUB_WORKSPACE/dos-run/LANGS.BIN
+      - name: The DOS start code, the screen library and the DPMI host, at the commit of rust-dos that the kit names
+        run: BARE=$(python3 $KIT/dos/make.py --bare) && echo "BARE=$BARE" >> "$GITHUB_ENV"
       - name: Install NASM, DOSBox, the virtual screen with its screenshots, and xdotool (the live input)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox xvfb imagemagick xdotool
       - name: Assemble the loader
         # the listing (PLAY.LST) maps each offset to its source line, so a fault's EIP can be checked against a line
-        run: nasm -f bin -l dos-run/PLAY.LST -i $KIT/dos/lib/ -i dos-host/ $KIT/dos/play/play.asm -o dos-run/PLAY.COM
+        run: nasm -f bin -l dos-run/PLAY.LST -i $BARE/lib/ -i dos-host/ $KIT/dos/play/play.asm -o dos-run/PLAY.COM
       - name: Fetch CWSDPMI (the host and its licence text) for the shipping step
         run: |
-          # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
-          mkdir -p dos-host && cp $KIT/dos/vendor/cwsdpmi/CWSDPMI.EXE $KIT/dos/vendor/cwsdpmi/CWSDPMI.DOC dos-host/
-          (cd $KIT/dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
+          # CWSDPMI release 7, unmodified, with its licence text (bare/cwsdpmi/README.md in rust-dos).
+          mkdir -p dos-host && cp $BARE/cwsdpmi/CWSDPMI.EXE $BARE/cwsdpmi/CWSDPMI.DOC dos-host/
+          (cd $BARE/cwsdpmi && sha256sum -c SHA256SUMS)
           sha256sum dos-host/CWSDPMI.EXE dos-host/CWSDPMI.DOC
       - name: Ship the game folder with dos-pack ship (the host unchanged, its licence text, the credit and RUN.BAT)
         run: cd $KIT/dos && cargo run --locked -q -p dos-pack -- ship $GITHUB_WORKSPACE/dos-run $GITHUB_WORKSPACE/dos-host/CWSDPMI.EXE $GITHUB_WORKSPACE/dos-host/CWSDPMI.DOC && cat $GITHUB_WORKSPACE/dos-run/RUN.BAT && cat $GITHUB_WORKSPACE/dos-run/CREDITS.TXT
@@ -227,13 +229,15 @@ jobs:
       - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
         with: { shared-key: dos, workspaces: retro/kits/adventure/dos }
+      - name: The DOS start code, the screen library and the DPMI host, at the commit of rust-dos that the kit names
+        run: BARE=$(python3 $KIT/dos/make.py --bare) && echo "BARE=$BARE" >> "$GITHUB_ENV"
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: Play the walkthrough, pack every room state, assemble the viewer
         run: |
           mkdir -p dos-run dos-out
           (cd $KIT/dos && cargo run --locked -q -p dos-pack -- rooms $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/story/first/walkthrough.txt $GITHUB_WORKSPACE/dos-run --sheet $GITHUB_WORKSPACE/dos-out/rooms.png)
-          nasm -f bin -i $KIT/dos/lib/ $KIT/dos/room/room.asm -o dos-run/ROOM.COM
+          nasm -f bin -i $BARE/lib/ $KIT/dos/room/room.asm -o dos-run/ROOM.COM
           cat dos-run/ROOMS.TXT
       - name: Show each state in DOSBox, one short run each, without window or sound
         # One run per state, as room-show does: the state is copied to ROOM.BIN on the host, and the dump is renamed on the host.
@@ -278,6 +282,8 @@ jobs:
       - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
         with: { shared-key: dos, workspaces: retro/kits/adventure/dos }
+      - name: The DOS start code, the screen library and the DPMI host, at the commit of rust-dos that the kit names
+        run: BARE=$(python3 $KIT/dos/make.py --bare) && echo "BARE=$BARE" >> "$GITHUB_ENV"
       - name: Install NASM and DOSBox
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
       - name: "Walk the hero: pack the quay and the lamp room, assemble the player, copy the orders"
@@ -285,7 +291,7 @@ jobs:
           mkdir -p dos-run dos-run-lamp dos-out/walk dos-out/walk-lamp
           (cd $KIT/dos && cargo run --locked -q -p dos-pack -- walk $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/dos-run)
           (cd $KIT/dos && cargo run --locked -q -p dos-pack -- walk $GITHUB_WORKSPACE/story/first $GITHUB_WORKSPACE/assets $GITHUB_WORKSPACE/dos-run-lamp lamproom 238 160)
-          nasm -f bin -i $KIT/dos/lib/ $KIT/dos/walk/walk.asm -o dos-run/WALK.COM
+          nasm -f bin -i $BARE/lib/ $KIT/dos/walk/walk.asm -o dos-run/WALK.COM
           cp dos-run/WALK.COM dos-run-lamp/WALK.COM
           cp $KIT/dos/walk/orders.txt dos-run/ORDERS.TXT
           cp $KIT/dos/walk/orders-lamp.txt dos-run-lamp/ORDERS.TXT

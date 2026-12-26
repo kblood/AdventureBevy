@@ -21,6 +21,8 @@ jobs:
         with:
           shared-key: dos-player
           workspaces: retro/kits/adventure/dos/player
+      - name: The DOS start code, the screen library and the DPMI host, at the commit of rust-dos that the kit names
+        run: BARE=$(python3 $KIT/dos/make.py --bare) && echo "BARE=$BARE" >> "$GITHUB_ENV"
       - name: Install NASM and the 32-bit x86 target
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm && rustup target add i686-unknown-linux-gnu
       - name: Build the player as a flat image at address 0, and its symbols for the loader
@@ -34,14 +36,14 @@ jobs:
           nm player.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > $GITHUB_WORKSPACE/dos-inc/PLAYER.INC
           test "$(stat -c %s $GITHUB_WORKSPACE/dos-player/PLAYER.BIN)" -le 122880
       - name: Assemble the loader, PLAY.COM
-        run: nasm -f bin -i $KIT/dos/lib/ -i dos-inc/ $KIT/dos/play/play.asm -o dos-player/PLAY.COM
+        run: nasm -f bin -i $BARE/lib/ -i dos-inc/ $KIT/dos/play/play.asm -o dos-player/PLAY.COM
       - name: Fetch CWSDPMI (the host and its licence text), shipped beside the player
         run: |
           set -euo pipefail
           mkdir -p dos-host
-          # CWSDPMI release 7, unmodified, vendored with its licence text (dos/vendor/cwsdpmi/README.md).
-          cp $KIT/dos/vendor/cwsdpmi/CWSDPMI.EXE $KIT/dos/vendor/cwsdpmi/CWSDPMI.DOC dos-player/
-          (cd $KIT/dos/vendor/cwsdpmi && sha256sum -c SHA256SUMS)
+          # CWSDPMI release 7, unmodified, with its licence text (bare/cwsdpmi/README.md in rust-dos).
+          cp $BARE/cwsdpmi/CWSDPMI.EXE $BARE/cwsdpmi/CWSDPMI.DOC dos-player/
+          (cd $BARE/cwsdpmi && sha256sum -c SHA256SUMS)
           sha256sum dos-player/CWSDPMI.EXE dos-player/CWSDPMI.DOC
       - uses: actions/upload-artifact@v4
         with: { name: dos-player, path: dos-player, if-no-files-found: error }
