@@ -241,14 +241,18 @@ async function phone(address, label) {
     await sleep(2_000);
   }
   console.log(`${label}: the page has focus: ${await page.evaluate(() => document.hasFocus())}`);
-  // Rows of the page, from the top: Look, Picture, Sound, Names, Save game, Load game, Help, Back.
-  const row = (nr) => 52 + nr * 15;
+  // Rows of the page, from the top, and the middle of each: as `rows`, `page` and `row` of crates/adv-view/src/menu.rs have them.
+  // A new row there goes in here too.
+  const rows = ['Look', 'Picture', 'Sound', 'Names', 'Text', 'Save game', 'Load game', 'Help', 'Back'];
+  const pageHigh = rows.length * 15 + 24;
+  const pageTop = Math.max(0, Math.min(27, 180 - pageHigh - 1));
+  const row = (name) => pageTop + 19 + rows.indexOf(name) * 15 + 6;
   // A control with the mouse, which the game has always had: the settings button, then Back.
   const wheel = await dotOnPage(page, 309, 20);
   await page.mouse.click(wheel.x, wheel.y);
   await sleep(1_500);
   await page.screenshot({ path: join(shots, `${label}-4a-control-mouse.png`) });
-  const back = await dotOnPage(page, 182, row(7));
+  const back = await dotOnPage(page, 182, row('Back'));
   await page.mouse.click(back.x, back.y);
   await sleep(1_500);
   // The settings, by the same button, now by a finger.
@@ -258,19 +262,19 @@ async function phone(address, label) {
   const seen = await page.evaluate(() => window.__seen);
   console.log(`${label}: the page received touchstart ${seen.touchstart}, pointerdown ${seen.pointerdown}`);
   if (seen.touchstart === 0) problems.push('the page received no touch at all: the test cannot tell what the game did');
-  await tap(182, row(4)); // Save game
+  await tap(182, row('Save game'));
   await sleep(2_000);
   const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('adventure-bevy:saves/')));
-  if (kept.length === 0) problems.push('Save game by a finger did not keep a game (the settings page did not open: by touch, and by the mouse control above; the scene may still be locked)');
+  if (kept.length === 0) problems.push(`Save game by a finger did not keep a game (see ${label}-4-settings.png: is the page open, and are its rows the ones listed in this test?)`);
   await page.screenshot({ path: join(shots, `${label}-5-saved.png`) });
-  await tap(182, row(2)); // Sound: off, then on again below
+  await tap(182, row('Sound')); // Sound: off, then on again below
   await sleep(1_000);
-  await tap(182, row(2));
+  await tap(182, row('Sound'));
   await sleep(1_000);
-  await tap(182, row(3)); // Names
+  await tap(182, row('Names'));
   await sleep(1_500);
   await page.screenshot({ path: join(shots, `${label}-6-names.png`) });
-  await tap(182, row(6)); // Help: the page of help opens and the settings close
+  await tap(182, row('Help')); // Help: the page of help opens and the settings close
   await sleep(1_500);
   await page.screenshot({ path: join(shots, `${label}-7-help.png`) });
   await tap(160, 90); // Any tap closes the page of help
