@@ -114,69 +114,15 @@ jobs:
           test "$(sed -n 's/^checks //p' dos-click/RESULT.TXT)" = "$(sed -n 's/^checks //p' dos-run/RESULT.TXT)"
           cmp dos-click/SAVE.BIN dos-run/SAVE.BIN
           echo "clicks: $(sed -n 's/^steps //p' dos-click/RESULT.TXT) steps, $(sed -n 's/^checks //p' dos-click/RESULT.TXT) checks, the save equal"
-      - name: Play the live screen with real mouse clicks and a key (xdotool on Xvfb) in DOSBox
-        # Live play (task 10d, stage 2): with no ORDERS.TXT the loader waits for a mouse click or a key. xdotool sends real X events
-        # to DOSBox: the first three clicks of CLICKS.TXT, then Esc, which quits. RESULT must show the mouse found, steps given to
-        # the game, and no frame check failing. The keys and the mouse are not otherwise tested here.
+      - name: Play both stories by hand (a mouse and keys on a virtual screen)
+        # The kit's live.py: the pointer, a verb, F5 and F9, the sound card, and the way out. The Christmas story begins with its page of flags.
         run: |
-          rm -rf dos-live && mkdir dos-live && cp -r dos-run/. dos-live/
-          rm -f dos-live/ORDERS.TXT dos-live/SAVE.BIN dos-live/RESULT.TXT dos-live/STAGE.TXT dos-live/SCENE.BIN
-          Xvfb :98 -screen 0 1024x768x24 -nolisten tcp &
-          XVFB=$!
-          sleep 2
-          export DISPLAY=:98 SDL_AUDIODRIVER=dummy
-          timeout 150 dosbox -conf dos-host/dosbox.conf -c "mount c $GITHUB_WORKSPACE/dos-live" -c "c:" -c "RUN.BAT" > dos-shots/dosbox-live.log 2>&1 &
-          DB=$!
-          WIN=$(timeout 60 xdotool search --sync --name DOSBox | head -1)
-          echo "window: $WIN $(xdotool getwindowname "$WIN")"
-          sleep 12
-          import -window root dos-shots/live-00-first.png || true
-          eval "$(xdotool getwindowgeometry --shell "$WIN")"
-          echo "window at $X,$Y size $WIDTH x $HEIGHT"
-          # a dot of the 320 x 240 screen is a part of the window (DOSBox scales the screen to it)
-          click_dot() {
-            px=$(( X + ($1 * WIDTH + WIDTH / 2) / 320 ))
-            py=$(( Y + ($2 * HEIGHT + HEIGHT / 2) / 240 ))
-            xdotool mousemove "$px" "$py" click 1
-            sleep 3
-          }
-          xdotool windowfocus --sync "$WIN" || true
-          while read -r _ x y; do click_dot "$x" "$y"; done < <(grep -m3 '^click ' dos-live/CLICKS.TXT)
-          import -window root dos-shots/live-01-clicks.png || true
-          # no window manager: the key goes to the focused window, so DOSBox is focused again right before it
-          xdotool windowfocus --sync "$WIN" || true
-          sleep 1
-          # F5 saves the game (the loader writes GAME.SAV), F9 reads it back and the saved screen is shown again. By their key codes, 71
-          # and 75: by name, xdotool on Ubuntu 26.04 presses Alt with every F key (its key map has F5 for Alt+F5 too), which is
-          # another key to DOS (scan code 6C, not 3F), and the game rightly does nothing with it.
-          xdotool key 71
-          sleep 3
-          xdotool key 75
-          sleep 3
-          # Esc clears a chosen verb first and quits when none is chosen: the second one is the quit
-          xdotool key Escape
-          sleep 2
-          xdotool key Escape
-          # STAGE.TXT is written at the loader's start too, so the wait is for its final D (after RESULT.TXT is written)
-          for i in $(seq 1 60); do test "$(cat dos-live/STAGE.TXT 2>/dev/null)" = D && break; sleep 1; done
-          echo "--- live STAGE.TXT: $(cat dos-live/STAGE.TXT 2>/dev/null || true)"
-          import -window root dos-shots/live-02-end.png || true
-          kill $DB 2>/dev/null || true
-          kill $XVFB 2>/dev/null || true
-          echo "--- live folder"; ls -la dos-live
-          echo "--- DOSBox log"; cat dos-shots/dosbox-live.log || true
-          echo "--- live RESULT.TXT"; cat dos-live/RESULT.TXT || true
-          test "$(cat dos-live/STAGE.TXT)" = D
-          grep -qx 'status 0' dos-live/RESULT.TXT
-          grep -qx 'mouse 1' dos-live/RESULT.TXT
-          grep -qx 'copy bad 0' dos-live/RESULT.TXT
-          grep -qx 'vga bad 0' dos-live/RESULT.TXT
-          test "$(sed -n 's/^steps //p' dos-live/RESULT.TXT)" -ge 1
-          # the save (F5) was written by the loader, and the load (F9) read it back and took it
-          test -s dos-live/GAME.SAV
-          grep -qx 'saved 1' dos-live/RESULT.TXT
-          grep -qx 'loaded 1' dos-live/RESULT.TXT
-          echo "live: $(sed -n 's/^steps //p' dos-live/RESULT.TXT) steps from the mouse and the key, saved and loaded"
+          python3 $KIT/dos/make.py --story story/xmas --assets assets --out dos-xmas-game
+          for f in dos-run dos-xmas-game; do (python3 $KIT/dos/ci/live.py $f dos-shots/live-$f > live-$f.log 2>&1; echo "exit $?" >> live-$f.log) & done
+          wait
+          cat live-*.log
+          rm -rf dos-shots/live-*/game
+          for f in dos-run dos-xmas-game; do grep -qx 'exit 0' live-$f.log; done
       - name: Check the shipped host, licence, credit and launch file, then take the host out of the folder
         # The host and its licence are not in the artifact (docs/work/DOS.md): they are removed after the check.
         run: |

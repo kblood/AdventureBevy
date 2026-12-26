@@ -86,7 +86,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "adv-art"
 version = "0.1.0"
-source = "git+https://github.com/kblood/bevy-retro?rev=bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5#bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5"
+source = "git+https://github.com/kblood/bevy-retro?rev=d0d6d1bceea177d05d7b780bf54fbe927f078398#d0d6d1bceea177d05d7b780bf54fbe927f078398"
 dependencies = [
  "adv-contract",
  "adv-script",
@@ -99,7 +99,7 @@ dependencies = [
 [[package]]
 name = "adv-contract"
 version = "0.1.0"
-source = "git+https://github.com/kblood/bevy-retro?rev=bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5#bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5"
+source = "git+https://github.com/kblood/bevy-retro?rev=d0d6d1bceea177d05d7b780bf54fbe927f078398#d0d6d1bceea177d05d7b780bf54fbe927f078398"
 dependencies = [
  "serde",
 ]
@@ -107,7 +107,7 @@ dependencies = [
 [[package]]
 name = "adv-core"
 version = "0.1.0"
-source = "git+https://github.com/kblood/bevy-retro?rev=bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5#bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5"
+source = "git+https://github.com/kblood/bevy-retro?rev=d0d6d1bceea177d05d7b780bf54fbe927f078398#d0d6d1bceea177d05d7b780bf54fbe927f078398"
 dependencies = [
  "adv-contract",
  "serde",
@@ -117,7 +117,7 @@ dependencies = [
 [[package]]
 name = "adv-script"
 version = "0.1.0"
-source = "git+https://github.com/kblood/bevy-retro?rev=bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5#bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5"
+source = "git+https://github.com/kblood/bevy-retro?rev=d0d6d1bceea177d05d7b780bf54fbe927f078398#d0d6d1bceea177d05d7b780bf54fbe927f078398"
 dependencies = [
  "adv-contract",
 ]
@@ -4470,7 +4470,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 [[package]]
 name = "retro-pixels"
 version = "0.1.0"
-source = "git+https://github.com/kblood/bevy-retro?rev=bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5#bb6661a4d5ee889765c209a6bfa9ba9b38ab05b5"
+source = "git+https://github.com/kblood/bevy-retro?rev=d0d6d1bceea177d05d7b780bf54fbe927f078398#d0d6d1bceea177d05d7b780bf54fbe927f078398"
 dependencies = [
  "png",
 ]
