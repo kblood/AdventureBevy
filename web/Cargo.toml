@@ -24,8 +24,8 @@ path = "src/bin/pack.rs"
 # Only for the browser. The versions are those of the root Cargo.lock (wasm-bindgen 0.2.130 is what the CI's wasm-bindgen
 # command must match).
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-adv-contract = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
-adv-script = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
+adv-contract = { git = "https://github.com/kblood/bevy-retro", rev = "b80ee440eb28ae5a62d83e54fcca8b02c3ac7885" }
+adv-script = { git = "https://github.com/kblood/bevy-retro", rev = "b80ee440eb28ae5a62d83e54fcca8b02c3ac7885" }
 adv-view = { path = "../crates/adv-view" }
 bevy = { version = "=0.20.1", default-features = false, features = [
     "std", "async_executor", "multi_threaded", "bevy_asset", "bevy_log", "bevy_winit", "bevy_window",

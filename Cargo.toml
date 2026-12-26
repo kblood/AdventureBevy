@@ -23,10 +23,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The story language, its rules and its pictures, from the adventure kit in bevy-retro: at one fixed commit, the same here and in web/.
 # tools/retro.py fetches that commit into retro/, for what builds the players and packers of the old machines.
-adv-art = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
-adv-contract = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
-adv-core = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
-adv-script = { git = "https://github.com/kblood/bevy-retro", rev = "0bca8da1c410dc4fd7c2ee2bb4ba6fb90fdd9567" }
+adv-art = { git = "https://github.com/kblood/bevy-retro", rev = "b80ee440eb28ae5a62d83e54fcca8b02c3ac7885" }
+adv-contract = { git = "https://github.com/kblood/bevy-retro", rev = "b80ee440eb28ae5a62d83e54fcca8b02c3ac7885" }
+adv-core = { git = "https://github.com/kblood/bevy-retro", rev = "b80ee440eb28ae5a62d83e54fcca8b02c3ac7885" }
+adv-script = { git = "https://github.com/kblood/bevy-retro", rev = "b80ee440eb28ae5a62d83e54fcca8b02c3ac7885" }
 adv-view = { path = "crates/adv-view" }
 adventure-web = { path = "web" }
 
