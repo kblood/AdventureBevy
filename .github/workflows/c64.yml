@@ -38,7 +38,7 @@ jobs:
           python3 $KIT/c64/make.py ~/llvm-mos --check > /tmp/play/player.txt 2>&1 && ok=0 || ok=$?
           python3 $KIT/c64/test/show.py /tmp/play/player.txt; cp $KIT/c64/target-player/player.sym /tmp/play; exit $ok
       - run: |
-          cd $KIT/c64 && cargo build -q --release --locked -p c64-pack -p c64-sound && cp target/release/c64-sound test/*.py /tmp/play
+          cd $KIT/c64 && cargo build -q --release --locked -p c64-pack -p c64-sound && cp target/release/c64-sound test/*.py $GITHUB_WORKSPACE/retro/c64/test/vice.py /tmp/play
           target/release/c64-pack --out /tmp/play/story.crt --orders /tmp/play/orders.txt --names /tmp/play/names.txt --columns /tmp/play/columns.bin --people /tmp/play/people.bin
           # The Christmas story (story/xmas): its own cartridge and walkthrough orders, with the pictures named in test/whole-xmas.txt.
           target/release/c64-pack --story $GITHUB_WORKSPACE/story/xmas --out /tmp/play/xmas.crt --more test/whole-xmas.txt --orders /tmp/play/orders-xmas.txt --people /tmp/play/people-xmas.bin
