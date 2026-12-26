@@ -2,3 +2,6 @@
 # With --out test-results/plain the disks are test-results/plain/build/first-1.adf and first-2.adf; a single one would be first.adf.
 build amiga
 shot amiga-plain-built
+# And a hard disk that starts it by itself: first.hdf.
+build hdf
+shot amiga-hdf-built

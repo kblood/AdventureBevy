@@ -106,11 +106,11 @@ Makes a game to give away, as the story is now, into the folder named there.
 | Commodore 64 | a cartridge (CRT for an EasyFlash). Flat rooms only, 16 colours. Needs the folder `c64-tools`, which is in the Windows build too. The panel says which things hide each other there, and shows as bars how full the cartridge is: rules, texts, people, pictures, banks. `Pictures ...` opens the page described below. It refuses the same story things as the Amiga, see below |
 | Web | a folder for any web server, also under a sub-address. Needs the folder `web-player` beside the program (CI builds it into the Windows build). Open the address in a browser with WebGL 2; serve it compressed, the player is large |
 | DOS | a folder for a 486 with VGA; `RUN.BAT` in it starts the game. Flat rooms only. Needs the folders `dos-tools` and `dos-player`, which are in the Windows build and the Linux package too. No sound yet, and tried in DOSBox only: [DOS.md](DOS.md) |
-| Amiga hard disk (HDF) | not ready: the hard disk image still fails its emulator test in CI, so the panel says so and nothing is written |
+| Amiga hard disk (HDF) | the image of a hard disk, `<story>.hdf`, for the A500 and the A1200, that starts the game by itself; there is no floppy, and the game never asks for one. Saved games are on it. Needs the folder `amiga-tools`. Tried in an emulator with the free system AROS only |
 
 Each build's files are checked by CI (the `pictures`, `windows` and `linux-package` jobs in `.github/workflows/build.yml`): each Amiga disk must be exactly 880 KB, the cartridge must begin with the text `C64 CARTRIDGE`, the Linux program must begin with `ELF` and be marked to run, the Windows program must begin with `MZ`, and the folders must have their program. The Linux package checks both folders from a Linux editor; the Windows build checks the Linux folder from a Windows editor (there the mark to run cannot be checked). Other checks, such as the game playing to its end, are in the same jobs.
 
-**What a story may not have, for the Amiga and the Commodore 64.** The same check runs for both (`amiga/pack/src/story.rs` in the adventure kit); the cartridge has its own limits on top. These are refused:
+**What a story may not have, for the Amiga and the Commodore 64.** The same check runs for both (`crates/adv-pack/src/story.rs` in the adventure kit); the cartridge has its own limits on top. These are refused:
 - the first verb must be `look` and the second `use`; at most 4 verbs;
 - at most 32 items and 64 objects;
 - a room in space (3D): `room X is one in space, the Amiga knows only dots` (checked: `story/space` is refused by both packers; `story/first` is not);

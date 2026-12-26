@@ -225,7 +225,7 @@ pub enum Target {
     C64,
     /// A folder for a web server (the browser player is built by CI).
     Web,
-    /// A hard disk image for the Amiga (HDF). Shown, not built: see [`HDF_NOT_READY`].
+    /// A hard disk for the Amiga (HDF), which starts the game by itself.
     Hdf,
 }
 
@@ -240,9 +240,6 @@ pub const LINUX_NOT_READY: &str =
 /// What the panel says about the mark that makes a Linux program run; a copy from Windows cannot make it.
 pub const CHMOD: &str =
     "Built on Windows, the program cannot be marked to run on Linux. On Linux, first run chmod +x on the program in the folder.";
-
-/// Why the hard disk build is not in the panel as a button.
-pub const HDF_NOT_READY: &str = "Not ready: the hard disk image is still failing its emulator test in CI (the Amiga lane's hdf build, docs/AMIGA.md). Nothing is written until it passes.";
 
 pub struct Build {
     pub out: String,
@@ -316,7 +313,7 @@ impl Job {
         let done = match self.target {
             Target::Windows | Target::Linux => self.folder(),
             Target::Web => self.web(),
-            Target::Hdf => Err(HDF_NOT_READY.into()),
+            Target::Hdf => return old(Machine::AmigaHdf),
             Target::Amiga => return old(Machine::Amiga),
             Target::C64 => return old(Machine::C64),
             Target::Dos => return old(Machine::Dos),
@@ -496,7 +493,7 @@ impl Editor {
                 (Target::Linux, "Linux", "A folder with the program, the story and its pictures, for Linux. Built on any system. Built on Windows, the program is not marked to run: on Linux, run chmod +x on it first.", linux),
                 (Target::Amiga, "Amiga", "Disks (ADF, 880 KB each), one or more, for the A500 with 1 MB and the A1200. Only flat rooms of one or more screens; 32 colours a room on the A500. Sounds of yours may take 12 seconds, music 16.", amiga),
                 (Target::Dos, "DOS", "A folder for old PCs: a 486 or better with 4 MB, VGA and a mouse if there is one. Run RUN.BAT in it: it starts the DPMI host (CWSDPMI, shipped with its licence), then the game. Built on any system.", dos),
-                (Target::Hdf, "Amiga hard disk (HDF)", "The same story on a hard disk image, for a story that does not fit one floppy.", Err(HDF_NOT_READY)),
+                (Target::Hdf, "Amiga hard disk (HDF)", "The image of a hard disk (HDF) for both, for an emulator or a card. The game starts by itself and never asks for a disk.", amiga),
                 (Target::C64, "Commodore 64", "A cartridge (CRT, for an EasyFlash). Flat rooms in 16 colours. Its sound chip plays its own version of every sound and tune, also of yours: they will not sound the same.", c64),
                 (Target::Web, "Web", "A folder for any web server, also under a sub-address. The game starts on a click; saves stay in the browser. Serve it compressed (Brotli or gzip): the player is large.", web),
             ];

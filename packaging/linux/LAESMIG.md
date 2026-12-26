@@ -25,10 +25,11 @@ Den første gang laver editoren en kopi af `story/` og `assets/` i mappen `my-ga
 I editoren kan du bygge spillet under **Build**. Resultatet ligger i `my-game/build/`:
 
 - **Windows** og **Linux**: en mappe med programmet og historien. Begge kan bygges, uanset hvilket system editoren kører på. Programmet til Windows ligger i mappen `windows-player/`. Bygger du Linux-mappen fra en Windows-maskine, er programmet ikke markeret som kørbart: kør `chmod +x` på det i mappen, før du starter det.
-- **Amiga**: diskfiler (ADF). Værktøjet ligger i mappen `amiga-tools/`. Hvis historien ikke kan være på én disk, bliver den på flere; at skifte disk, mens spillet kører, er endnu ikke bevist.
+- **Amiga**: diskfiler (ADF). Værktøjet ligger i mappen `amiga-tools/`. Hvis historien ikke kan være på én disk, bliver den på flere; spillet beder selv om den næste. Det er prøvet i en emulator, ikke på en rigtig Amiga.
+- **Amiga harddisk**: et diskbillede (HDF), som starter spillet af sig selv uden diskette. Prøvet i en emulator, ikke på en rigtig Amiga.
 - **Commodore 64**: et kassettebillede (CRT). Værktøjet ligger i mappen `c64-tools/`.
 - **Web**: en mappe til en webserver. Spilleren ligger i mappen `web-player/`.
-- **DOS** og **Amiga harddisk** er ikke klar endnu. Editoren siger hvorfor, og der bliver ikke skrevet noget.
+- **DOS**: en mappe til en 486 med VGA; `RUN.BAT` starter spillet. Værktøjerne ligger i `dos-tools/` og `dos-player/`. Der er ingen lyd endnu.
 
 Værktøjerne skal blive liggende ved siden af `AdventureBevy`.
 

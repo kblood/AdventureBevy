@@ -2,9 +2,9 @@
 
 mod common;
 
-use adv_build::DOS_NOT_READY;
+use adv_build::{AMIGA_NOT_READY, DOS_NOT_READY};
 use adv_edit::project::Project;
-use adv_editor::run::{HDF_NOT_READY, Job, Target};
+use adv_editor::run::{Job, Target};
 use common::*;
 
 /// A folder for Windows and one for Linux: each holds its program (here a stand-in for the player), the story and the licences.
@@ -44,11 +44,11 @@ fn a_folder_for_windows_and_one_for_linux_hold_the_program_for_their_system() {
 }
 
 #[test]
-fn dos_and_the_hard_disk_say_why_they_are_not_ready_and_write_nothing() {
+fn without_their_programs_dos_and_the_hard_disk_say_so_and_write_nothing() {
     let copy = Copy::of("first", "not-ready");
     let project = Project::open(&copy.0.join("story/first"), &copy.0.join("assets")).unwrap();
     let out = copy.0.join("out");
-    for (target, why) in [(Target::Dos, DOS_NOT_READY), (Target::Hdf, HDF_NOT_READY)] {
+    for (target, why) in [(Target::Dos, DOS_NOT_READY), (Target::Hdf, AMIGA_NOT_READY)] {
         let done = Job::new(&project, target, &out, &copy.0.join("assets/icons/oil.png")).run();
         assert!(done.made.is_none(), "{target:?} made something");
         assert_eq!(done.said.len(), 1, "{target:?}: {:?}", done.said);

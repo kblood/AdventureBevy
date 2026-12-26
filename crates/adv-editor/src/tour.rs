@@ -225,6 +225,7 @@ impl Tour {
                     "linux" => Target::Linux,
                     "c64" => Target::C64,
                     "amiga" => Target::Amiga,
+                    "hdf" => Target::Hdf,
                     "dos" => Target::Dos,
                     "web" => Target::Web,
                     _ => return Err(format!("nothing is built for {target}")),

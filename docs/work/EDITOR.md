@@ -36,7 +36,7 @@ State of 2026-12-23, branch `try/editor`. The editor lane took this file over fr
 | Play from here (F5), own game process, unsaved changes | `run.rs` | [C] (a separate window, not inside the editor) |
 | Build targets: `enum Target { Windows, Linux, Amiga, Dos, C64, Web, Hdf }` | `run.rs` (enum about line 239) | [C] (task 18) |
 | Build Windows and Linux folders from the players beside the editor (`windows-player/`, `linux-player/`), on any system | `run.rs` `player()`, `folder()` | [C] (commit `72ea71c`; CI pending, task 18) |
-| Build Amiga ADF via `ami-pack` in `amiga-tools` | `run.rs` `amiga()` ~396, `amiga_in()` ~428 | [C] |
+| Build Amiga ADF via `amiga-pack` in `amiga-tools` | `run.rs` `amiga()` ~396, `amiga_in()` ~428 | [C] |
 | Build C64 cartridge via `c64-pack` in `c64-tools` | `run.rs` `c64()` ~413 | [C] |
 | Build DOS: a label, returns "not made yet" | `run.rs` ~342 and labels ~572–587 | [C] |
 | Build Web | not present | [C] |
@@ -49,7 +49,7 @@ State of 2026-12-23, branch `try/editor`. The editor lane took this file over fr
 - **CI** (`.github/workflows/build.yml`, branches `try/**`; docs-only pushes are ignored by its `paths-ignore`):
   - `rules`: `cargo rules-test`, `cargo test -p adv-view --no-default-features`, `cargo test -p adv-editor`.
   - `check`: `cargo check --workspace`.
-  - `amiga-tools`: builds `ami-pack` (Amiga lane) and `c64-pack`.
+  - `amiga-tools`: builds `amiga-pack` (Amiga lane) and `c64-pack`.
   - `pictures`: Linux build; editor tours write PNGs to `test-results`; then the built game plays `story/first/walkthrough.txt` to its end (`whole.txt`); the job fails if the editor changed `story` or `assets` (`git diff --exit-code -- story assets`). Artifact `pictures`.
   - `windows`: Windows folder; the editor tours run on Windows with `timeout 400` and `timeout 200`. Artifact `pictures-windows`. Its concurrency group does not cancel: a newer push waits. From task 18 it takes its program from `player-windows` (no own build) and the Linux program from `player-linux`.
   - `player-linux` and `player-windows` (task 18): one release build each; artifacts `linux-player` and `windows-player`. Keyed per run, so another lane's push cannot cancel them.
@@ -104,7 +104,7 @@ Its work was NOT committed. The repo had no Test page at `1986abe`. Ideas to tak
 ## Half-finished work
 
 - Nothing in the repo for the Test page, record, film, coverage or live play. See the plan above.
-- Build: see tasks 13–15. the Amiga hard disk (HDF) shows in the Build panel as not ready, with the reason; nothing is written for it. Web, Windows, Linux, Amiga ADF (several disks too), C64 and DOS are built (the last three by `adv-build` of the kit in bevy-retro); CI checks their files.
+- Build: see tasks 13–15. Web, Windows, Linux, Amiga ADF (several disks too) and hard disk (HDF), C64 and DOS are built (those for the old machines by `adv-build` of the kit in bevy-retro); CI checks their files.
 - Logic: some blocks may still fall back to Text. Not yet grepped (task 3).
 
 ## Numbered tasks
@@ -137,7 +137,6 @@ Do one at a time: build, commit, push, check CI, update this file. "Check" names
   - **Why the edit tour makes two disks:** `story/first/edit.txt` changes the story before it builds (an object, a hole, a cut-out layer), and the build then needs `first-1.adf` and `first-2.adf`. The packer is the same one `amiga.yml` calls with auto disks (`make.py disk` has no `--disks`), so the editor is not making extra disks: the edited story is bigger. Which edit tips it over is not measured.
   - **Not proven:** the editor's disks are not played in an emulator. `amiga.yml`'s step for "the same with a story changed in the editor" never ran green: its `disks` job fails earlier, at the Amiga lane's `look.py` split tries (`split-a500`, `split-aga`, `hdf-aga`; run `51440007658`, and `51436917998` on the previous head). Disk swapping is therefore not proven.
   - **Still cannot do (honest list):**
-    - Build: the Amiga hard disk (HDF) is not ready (the panel says why; nothing is written).
     - Build: the Web folder and C64 cartridge are checked for their files in CI, not played in a browser or emulator here.
     - Build: a multi-disk Amiga story is built; the split tries of `amiga.yml` change its disks in an emulator, and pass since 2026-12-25.
     - Tasks 8–12 are not in the repo: the Testing tab, pass/fail per step, coverage, play on from a line, and the live game inside the editor.
@@ -171,7 +170,7 @@ Test: `crates/adv-editor/tests/rebuild.rs`. Each test starts from the new game (
 - CI (in `build.yml`, not yet green on this head): the Windows job checks `first-windows` and `first-linux` (`MZ`, `ELF`); the Linux package checks `first-linux` (`ELF`, `test -x`) and `first-windows` (`MZ`), and carries `windows-player/`.
 - Known gap: the Linux mark cannot be checked from Windows, and the panel says so. Neither side is tested by running the other system's program.
 
-**C64 and Amiga with another story (task 19, 2026-12-24).** Run here, without Bevy: `c64-pack` and `ami-pack disk` (built from `c64/` and `amiga/`, non-Bevy). `story/space`: both refuse it with `room old_lamproom is one in space, the Amiga knows only dots`. `story/first` passes the story check (the Amiga run then stops at its placeholder program, which is expected here). The full list of what is refused, and which messages are hard to read, is in `docs/EDITOR.md` under Build. The messages that belong to the Amiga and C64 lanes (not edited here): `the Amiga knows only dots` (wrong for a cartridge; jargon), `"{v} is too far away"` (no limit), `a text of N letters is too long` (no limit), `more than 8 people` (no count). CI: `tours/new.txt` builds the editor's own new game (`The Mill`) for `build c64` at its end; a refusal ends that tour and fails the job (`pictures`, `windows`).
+**C64 and Amiga with another story (task 19, 2026-12-24).** Run here, without Bevy: `c64-pack` and `amiga-pack disk` (built from `c64/` and `amiga/`, non-Bevy). `story/space`: both refuse it with `room old_lamproom is one in space, the Amiga knows only dots`. `story/first` passes the story check (the Amiga run then stops at its placeholder program, which is expected here). The full list of what is refused, and which messages are hard to read, is in `docs/EDITOR.md` under Build. The messages that belong to the Amiga and C64 lanes (not edited here): `the Amiga knows only dots` (wrong for a cartridge; jargon), `"{v} is too far away"` (no limit), `a text of N letters is too long` (no limit), `more than 8 people` (no count). CI: `tours/new.txt` builds the editor's own new game (`The Mill`) for `build c64` at its end; a refusal ends that tour and fails the job (`pictures`, `windows`).
 - **Amiga on the new game: open, for the Amiga lane.** Run `51579911222` (head `7266d60`): `build c64` on the new game passed, but `build amiga` panicked in the packer (`amiga/pack/src/palette.rs:459`, "attempt to calculate the remainder with a divisor of zero", from `Palette::shake`: `roll(0)` with an empty list, most likely a room without a picture, which a new game has). The editor shows the panic text as the reason and writes nothing. The editor cannot fix it (the packer is `amiga/**`). The Amiga lane should make it a readable refusal or handle an empty palette. Until then `new.txt` does not build the Amiga, so CI does not check it; add the two lines `build amiga` and `shot` back to `tours/new.txt` when the packer passes.
 - **Green (2026-12-24):** run `51588824897` on head `f37c223`: all ten jobs success, including `pictures`, `windows` and `linux-package` (the Linux and Windows folder checks). The Amiga panic above is the only open item from this round.
 - Run `51579911222` also showed `windows` cancelled (by a later push), the same tour.

@@ -32,7 +32,7 @@ rewritten the same day. The chain below was written as a throwaway Danish draft 
 | Builds for Windows, Linux, web, C64, Amiga, DOS | Five targets now; DOS later, from the same story files | `docs/EDITOR.md` Build table; `docs/WEB.md` (touch: first finger counts); `docs/C64.md`; `docs/AMIGA.md`; `docs/DOS.md` | DOS: a test player runs `story/first` in CI, but it has no sound, saving in play fails, and the editor cannot build it (`docs/work/DOS.md`). The other five are fine |
 | Flat rooms only | 3 rooms, all `flat` | `docs/EDITOR.md` (space refused on Amiga) | OK |
 | Verbs: first `look`, second `use`, max 4 | `look`, `use`, `take`, `talk` | `docs/EDITOR.md` ("at most 4 verbs") | OK |
-| Items max 32, objects max 64 | 5 items, 12 objects | `docs/EDITOR.md`, `amiga/rules/src/fits.rs` | OK |
+| Items max 32, objects max 64 | 5 items, 12 objects | `docs/EDITOR.md`, `crates/adv-rules/src/fits.rs` in the adventure kit | OK |
 | At most 4 people besides hero per room | Never more than 1 (Aksel or Lund) plus Ida | `docs/EDITOR.md` | OK |
 | At most 16 options per talk | About 4 per talk | `docs/EDITOR.md` | OK |
 | C64: rules 8 KB (story/first 7 KB) | 1.9 KB | `docs/C64.md` | Measured on the draft with `c64-pack` |
@@ -287,7 +287,7 @@ Aksel and Lund: stand, talk, and their one action (`shrug` or `take`), from G12 
 | Both programs (A500 and A1200) and the boot block | 281 KB (`docs/AMIGA.md`) |
 | Everything else in `story/first`, for both machines | about 580 KB (3 rooms, 3 walking or gesturing people, 8 icons, 3 tunes) |
 | The same for this story | about 270–420 KB: 3 rooms of 320 (no 480 one), smaller casts, 5 icons, 2 or 3 tunes |
-| **Total** | **about 550–700 KB of 869 KB**: one floppy. To check with `ami-pack disk` when the pictures are there |
+| **Total** | **about 550–700 KB of 869 KB**: one floppy. To check with `amiga-pack disk` when the pictures are there |
 
 Memory: each room is 320 wide, the same as the shed in `story/first`, so the chip and other memory budgets there apply.
 

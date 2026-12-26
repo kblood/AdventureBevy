@@ -25,18 +25,8 @@ jobs:
         run: BARE=$(python3 $KIT/dos/make.py --bare) && echo "BARE=$BARE" >> "$GITHUB_ENV"
       - name: Install NASM and the 32-bit x86 target
         run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm && rustup target add i686-unknown-linux-gnu
-      - name: Build the player as a flat image at address 0, and its symbols for the loader
-        run: |
-          set -euo pipefail
-          mkdir -p dos-player dos-inc
-          cd $KIT/dos/player && cargo build --release --target i686-unknown-linux-gnu
-          ld -m elf_i386 -Ttext=0 -e rules_far -u rules_far -u rules_unwind -u rules_panic -u rules_line -u rules_esp -u player_run --gc-sections -o player.elf --whole-archive target/i686-unknown-linux-gnu/release/libdos_player.a
-          # bss is zero-filled in the image: a binary without it would leave the block's zero variables as garbage
-          objcopy -O binary --set-section-flags .bss=alloc,load,contents player.elf $GITHUB_WORKSPACE/dos-player/PLAYER.BIN
-          nm player.elf | awk '$3 ~ /^rules_/ { printf "%s equ 0x%s\n", $3, $1 }' > $GITHUB_WORKSPACE/dos-inc/PLAYER.INC
-          test "$(stat -c %s $GITHUB_WORKSPACE/dos-player/PLAYER.BIN)" -le 122880
-      - name: Assemble the loader, PLAY.COM
-        run: nasm -f bin -i $BARE/lib/ -i dos-inc/ $KIT/dos/play/play.asm -o dos-player/PLAY.COM
+      - name: Build the player and its loader, without the folders of this machine in them
+        run: python3 $KIT/dos/make.py --player dos-player && rm dos-player/PLAYER.MAP dos-player/PLAY.LST
       - name: Fetch CWSDPMI (the host and its licence text), shipped beside the player
         run: |
           set -euo pipefail

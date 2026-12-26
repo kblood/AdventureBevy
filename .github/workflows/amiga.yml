@@ -52,9 +52,11 @@ jobs:
       # The first game as it is shipped, on as many disks as it needs (dist/gannet.adf, or gannet-1.adf, gannet-2.adf ...); the plain tries
       # of look.py start it and change the disks when the game asks.
       - run: AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py disk --out dist
-      # The HDF build (D6): the floppy with the program only (dist/hdf/gannet.adf) and the hard disk image with the story (dist/hdf/game.hdf),
-      # for the HDF tests in T15 and T16. The plain disk above stays as it is.
-      - run: mkdir -p dist/hdf && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py disk --out dist/hdf --hdf dist/hdf/game.hdf
+      # Hard disks that start the game by themselves (the hdf-* tries): the story on as many disks as it needs, and on two.
+      - run: |
+          mkdir -p dist/hdf && export AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4
+          python3 $KIT/amiga/make.py disk --hdf dist/hdf/game.hdf
+          python3 $KIT/amiga/make.py disk --disks 2 --hdf dist/hdf/two.hdf
       # The same story on two disks, for the test that the game asks for disk 2 (amiga/test/look.py, the split tries).
       - run: mkdir -p dist/split && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py disk --disks 2 --out dist/split
       # The same two disks with the program of the two-drive build (`--two`): the game reads disk 2 from drive 1 (the two-* tries).
@@ -62,12 +64,12 @@ jobs:
       # The Christmas story (story/xmas) on its own disk, and its walkthrough orders (amiga/test/whole-xmas.txt),
       # for the xmas tries of look.py.
       - run: mkdir -p dist/xmas && AMIGA_GCC=~/tools/gcc AMIGA_JOBS=4 python3 $KIT/amiga/make.py disk --story story/xmas --out dist/xmas
-      - run: cd $KIT/amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas.txt --story $GITHUB_WORKSPACE/story/xmas --assets $GITHUB_WORKSPACE/assets --out $GITHUB_WORKSPACE/dist/xmas/whole.orders
+      - run: cd $KIT/amiga && cargo run --release --locked -p amiga-pack -- orders --more test/whole-xmas.txt --story $GITHUB_WORKSPACE/story/xmas --assets $GITHUB_WORKSPACE/assets --out $GITHUB_WORKSPACE/dist/xmas/whole.orders
       # The English walkthrough of the same story (story/xmas/walkthrough.en.txt), with the English orders (amiga/test/whole-xmas-en.txt).
-      - run: cd $KIT/amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole-xmas-en.txt --steps $GITHUB_WORKSPACE/story/xmas/walkthrough.en.txt --story $GITHUB_WORKSPACE/story/xmas --assets $GITHUB_WORKSPACE/assets --out $GITHUB_WORKSPACE/dist/xmas/en.orders
+      - run: cd $KIT/amiga && cargo run --release --locked -p amiga-pack -- orders --more test/whole-xmas-en.txt --steps $GITHUB_WORKSPACE/story/xmas/walkthrough.en.txt --story $GITHUB_WORKSPACE/story/xmas --assets $GITHUB_WORKSPACE/assets --out $GITHUB_WORKSPACE/dist/xmas/en.orders
       - uses: actions/upload-artifact@v4
         with: { name: amiga-disks, path: dist }
-      - run: cd $KIT/amiga && cargo run --release --locked -p ami-pack -- orders --more test/whole.txt --out $GITHUB_WORKSPACE/dist/whole.orders
+      - run: cd $KIT/amiga && cargo run --release --locked -p amiga-pack -- orders --more test/whole.txt --out $GITHUB_WORKSPACE/dist/whole.orders
       - run: python3 $KIT/amiga/test/look.py ~/tools/look ~/tools/roms dist test-results
       # The editor changes the story, builds the disk with its own tools, and that game is played to its end too.
       - name: The same with a story changed in the editor
@@ -78,7 +80,7 @@ jobs:
           cd test-results/edited/build
           for d in first*.adf; do mv "$d" "gannet${d#first}"; done
           cp "$GITHUB_WORKSPACE/story/first/walkthrough.txt" first-linux/story/first/
-          "$GITHUB_WORKSPACE/amiga-tools/ami-pack" orders --more "$KIT/amiga/test/whole.txt" --out whole.orders \
+          "$GITHUB_WORKSPACE/amiga-tools/amiga-pack" orders --more "$KIT/amiga/test/whole.txt" --out whole.orders \
             --story first-linux/story/first --assets first-linux/assets
           cd "$GITHUB_WORKSPACE" && python3 $KIT/amiga/test/look.py ~/tools/look ~/tools/roms test-results/edited/build test-results/edited a500 aga
           rm -r test-results/edited/build/first-linux

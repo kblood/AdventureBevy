@@ -130,9 +130,9 @@ jobs:
       - name: The editor
         if: always()
         run: |
-          chmod +x amiga-tools/ami-pack c64-tools/c64-pack && mkdir -p test-results
+          chmod +x amiga-tools/amiga-pack c64-tools/c64-pack && mkdir -p test-results
           timeout 300 ./target/release/AdventureBevy --edit story/first --shots story/first/edit.txt --out test-results
-          # What the Build panel wrote: the PC folder, and the Amiga disks: one or more (first.adf, or first-1.adf, first-2.adf ...), each 880 KB (1760 sectors of 512 bytes, see amiga/contract/src/disk.rs).
+          # What the Build panel wrote: the PC folder, and the Amiga disks: one or more (first.adf, or first-1.adf, first-2.adf ...), each 880 KB (1760 sectors of 512 bytes, see crates/adv-parts/src/disk.rs in the adventure kit).
           test -f "test-results/build/first-linux/The Lamp at Gannet Point" && test -f test-results/build/first-linux/built-by-the-editor.txt
           ls test-results/build/first*.adf
           for d in test-results/build/first*.adf; do test "$(stat -c %s "$d")" = 901120; done
@@ -161,6 +161,8 @@ jobs:
           test ! -e test-results/plain/build/first.adf
           test ! -e test-results/plain/build/first-3.adf
           for d in 1 2; do test "$(stat -c %s "test-results/plain/build/first-$d.adf")" = 901120; done
+          # The hard disk begins with its rigid disk block.
+          test "$(head -c 4 test-results/plain/build/first.hdf)" = RDSK
           rm -r test-results/plain
           mapfile -t new < test-results/new/plays-at-once/args.txt
           printf 'look way_out\nshot new-06-played\nuse way_out\n' > new.txt
@@ -188,7 +190,7 @@ jobs:
         with: { shared-key: windows-tools, workspaces: "retro/kits/adventure/amiga\nretro/kits/adventure/c64" }
       - shell: bash
         run: |
-          (cd $KIT/amiga && cargo build --release --locked -p ami-pack)
+          (cd $KIT/amiga && cargo build --release --locked -p amiga-pack)
           (cd $KIT/c64 && cargo build --release --locked -p c64-pack)
           mkdir dist && cp -r assets story LICENSE-* README.md docs/CREDITS.md docs/EDITOR.md dist/
           printf '@start "" "%%~dp0AdventureBevy.exe" --edit\r\n' > dist/Editor.cmd
@@ -201,7 +203,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: amiga-tools-linux, path: dist/amiga-tools }
       - shell: bash
-        run: rm dist/amiga-tools/ami-pack && cp $KIT/amiga/target/release/ami-pack.exe dist/amiga-tools/
+        run: rm dist/amiga-tools/amiga-pack && cp $KIT/amiga/target/release/amiga-pack.exe dist/amiga-tools/
       - uses: actions/download-artifact@v4
         with: { name: web-player, path: dist/web-player }
       - uses: actions/download-artifact@v4
@@ -280,7 +282,7 @@ jobs:
           cp art/rooms/raw/quay.png $p/art/rooms/raw/
           # The tours, but not sounds.txt: it needs sound files that wav.py makes in CI.
           for f in crates/adv-editor/tours/*.txt; do case "$f" in *sounds.txt) ;; *) cp "$f" $p/tours/ ;; esac; done
-          chmod +x $p/AdventureBevy $p/start-game.sh $p/start-editor.sh $p/amiga-tools/ami-pack $p/c64-tools/c64-pack $p/dos-tools/packstory $p/dos-tools/dos-pack
+          chmod +x $p/AdventureBevy $p/start-game.sh $p/start-editor.sh $p/amiga-tools/amiga-pack $p/c64-tools/c64-pack $p/dos-tools/packstory $p/dos-tools/dos-pack
           tar -czf AdventureBevy-linux.tar.gz -C pkg AdventureBevy-linux
           ls -l AdventureBevy-linux.tar.gz
       # The check: the archive as a user gets it, unpacked into an empty folder.
