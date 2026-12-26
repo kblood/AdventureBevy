@@ -35,7 +35,7 @@ jobs:
         id: tools
         with:
           path: /home/runner/tools
-          key: tools-${{ env.GCC_SHA256 }}-${{ env.VAMIGA_COMMIT }}-${{ hashFiles('retro/kits/adventure/amiga/test/look.cpp', 'retro/kits/adventure/amiga/test/CMakeLists.txt') }}
+          key: tools-${{ env.GCC_SHA256 }}-${{ env.VAMIGA_COMMIT }}-${{ hashFiles('retro/kits/adventure/amiga/test/look.cpp', 'retro/kits/adventure/amiga/test/CMakeLists.txt', 'retro/kits/adventure/amiga/Cargo.toml') }}
       - name: Fetch as and ld, make the emulator
         if: steps.tools.outputs.cache-hit != 'true'
         run: |
