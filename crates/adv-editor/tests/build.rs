@@ -2,8 +2,9 @@
 
 mod common;
 
+use adv_build::DOS_NOT_READY;
 use adv_edit::project::Project;
-use adv_editor::run::{DOS_NOT_READY, HDF_NOT_READY, Job, Target};
+use adv_editor::run::{HDF_NOT_READY, Job, Target};
 use common::*;
 
 /// A folder for Windows and one for Linux: each holds its program (here a stand-in for the player), the story and the licences.

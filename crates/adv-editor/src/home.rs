@@ -363,7 +363,7 @@ fn found_aside(folder: &Path) -> Vec<(File, Vec<u8>)> {
     let mut out = Vec::new();
     for part in ["story", "assets"] {
         let place = folder.join(part);
-        for name in run::files_in(&place).unwrap_or_default() {
+        for name in adv_build::files::files_in(&place).unwrap_or_default() {
             let Ok(bytes) = std::fs::read(place.join(&name)) else { continue };
             out.push((if part == "story" { File::Story(name) } else { File::Asset(name) }, bytes));
         }

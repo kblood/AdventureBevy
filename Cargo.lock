@@ -86,7 +86,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "adv-art"
 version = "0.1.0"
-source = "git+https://github.com/kblood/bevy-retro?rev=b80ee440eb28ae5a62d83e54fcca8b02c3ac7885#b80ee440eb28ae5a62d83e54fcca8b02c3ac7885"
+source = "git+https://github.com/kblood/bevy-retro?rev=73843cdfa87a5b2f8805290f00de15572f1e3af9#73843cdfa87a5b2f8805290f00de15572f1e3af9"
 dependencies = [
  "adv-contract",
  "adv-script",
@@ -97,9 +97,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "adv-build"
+version = "0.1.0"
+source = "git+https://github.com/kblood/bevy-retro?rev=73843cdfa87a5b2f8805290f00de15572f1e3af9#73843cdfa87a5b2f8805290f00de15572f1e3af9"
+dependencies = [
+ "adv-art",
+ "serde_json",
+]
+
+[[package]]
 name = "adv-contract"
 version = "0.1.0"
-source = "git+https://github.com/kblood/bevy-retro?rev=b80ee440eb28ae5a62d83e54fcca8b02c3ac7885#b80ee440eb28ae5a62d83e54fcca8b02c3ac7885"
+source = "git+https://github.com/kblood/bevy-retro?rev=73843cdfa87a5b2f8805290f00de15572f1e3af9#73843cdfa87a5b2f8805290f00de15572f1e3af9"
 dependencies = [
  "serde",
 ]
@@ -107,7 +116,7 @@ dependencies = [
 [[package]]
 name = "adv-core"
 version = "0.1.0"
-source = "git+https://github.com/kblood/bevy-retro?rev=b80ee440eb28ae5a62d83e54fcca8b02c3ac7885#b80ee440eb28ae5a62d83e54fcca8b02c3ac7885"
+source = "git+https://github.com/kblood/bevy-retro?rev=73843cdfa87a5b2f8805290f00de15572f1e3af9#73843cdfa87a5b2f8805290f00de15572f1e3af9"
 dependencies = [
  "adv-contract",
  "serde",
@@ -128,6 +137,7 @@ dependencies = [
 name = "adv-editor"
 version = "0.1.0"
 dependencies = [
+ "adv-build",
  "adv-contract",
  "adv-core",
  "adv-edit",
@@ -145,7 +155,7 @@ dependencies = [
 [[package]]
 name = "adv-script"
 version = "0.1.0"
-source = "git+https://github.com/kblood/bevy-retro?rev=b80ee440eb28ae5a62d83e54fcca8b02c3ac7885#b80ee440eb28ae5a62d83e54fcca8b02c3ac7885"
+source = "git+https://github.com/kblood/bevy-retro?rev=73843cdfa87a5b2f8805290f00de15572f1e3af9#73843cdfa87a5b2f8805290f00de15572f1e3af9"
 dependencies = [
  "adv-contract",
 ]

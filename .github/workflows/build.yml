@@ -19,10 +19,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/retro
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: rules, workspaces: ".\nretro/kits/adventure/c64\nretro/kits/adventure" }
+        with: { shared-key: rules, workspaces: ".\nretro/kits/adventure/c64\nretro/kits/adventure/amiga\nretro/kits/adventure/dos\nretro/kits/adventure" }
       - run: cargo rules-test --locked --no-fail-fast
-      # The language, its rules and its pictures, with the stories that are here.
-      - run: cargo test --manifest-path $KIT/Cargo.toml --locked --no-fail-fast
+      # The adventure kit's tests, with the stories that are here: its language, rules and pictures, and what fits on each old machine.
+      - run: |
+          for part in . amiga c64 dos; do cargo test --manifest-path $KIT/$part/Cargo.toml --locked --no-fail-fast || bad="$bad $part"; done
+          test -z "$bad"
+      # What draws without Bevy, and what is special about these stories.
       - run: cargo test -p adv-view --no-default-features --locked --no-fail-fast
       # The editor shows and brings in pictures for the Commodore 64 with this program.
       - run: (cd $KIT/c64 && cargo build --release --locked -p c64-pack) && mkdir -p c64-tools && cp $KIT/c64/target/release/c64-pack c64-tools/

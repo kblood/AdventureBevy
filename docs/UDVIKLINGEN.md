@@ -96,7 +96,7 @@ Den nat blev alle seks rum tegnet på ny, figurerne lavet om to gange, og kajen 
 
 **1. Automatisk omregning.** Et program lavede PC-billederne om til C64'ens 16 farver. Det gav et komplet spil, men billederne blev grynede, og det var svært at se, hvad der var hvad.
 
-**2. Tegnet til maskinen.** Hvert rum blev tegnet direkte i 160 × 144 brede punkter. I hvert felt på 4 × 8 punkter er der én fælles baggrundsfarve og højst tre andre. Reglerne står i [C64-ART-SPEC.md](work/C64-ART-SPEC.md), og `tools/c64check.ps1` afviser billeder, der bryder dem. Bageriet blev prøvet hos to billedmodeller, og ejeren valgte stilen.
+**2. Tegnet til maskinen.** Hvert rum blev tegnet direkte i 160 × 144 brede punkter. I hvert felt på 4 × 8 punkter er der én fælles baggrundsfarve og højst tre andre. Reglerne står i [C64-ART-SPEC.md](https://github.com/kblood/bevy-retro/blob/main/kits/adventure/docs/work/C64-ART-SPEC.md), og `tools/c64check.ps1` afviser billeder, der bryder dem. Bageriet blev prøvet hos to billedmodeller, og ejeren valgte stilen.
 
 | Omregnet | Tegnet |
 |---|---|
@@ -106,9 +106,9 @@ Den nat blev alle seks rum tegnet på ny, figurerne lavet om to gange, og kajen 
 
 Regler var ikke nok. En orange kat på orange kasser overholdt dem alle, men kunne ikke ses, så katten blev hvid.
 
-**3. Figurer med brede punkter.** Figurerne blev også tegnet efter en beskrivelse, [C64-FIGURE-SPEC.md](work/C64-FIGURE-SPEC.md). Men maskinens farvede figurpunkter er dobbelt så brede som høje, og alle kom til at se tykke og barnlige ud.
+**3. Figurer med brede punkter.** Figurerne blev også tegnet efter en beskrivelse, [C64-FIGURE-SPEC.md](https://github.com/kblood/bevy-retro/blob/main/kits/adventure/docs/work/C64-FIGURE-SPEC.md). Men maskinens farvede figurpunkter er dobbelt så brede som høje, og alle kom til at se tykke og barnlige ud.
 
-**4. Fine punkter oven på brede.** Fire nye formater blev prøvet ved siden af det gamle. Det valgte lægger en figur med fine punkter i én farve oven på to med brede punkter, og farverne skifter på vej ned. Se [C64-FINE-FIGURES.md](work/C64-FINE-FIGURES.md).
+**4. Fine punkter oven på brede.** Fire nye formater blev prøvet ved siden af det gamle. Det valgte lægger en figur med fine punkter i én farve oven på to med brede punkter, og farverne skifter på vej ned. Se [C64-FINE-FIGURES.md](https://github.com/kblood/bevy-retro/blob/main/kits/adventure/docs/work/C64-FINE-FIGURES.md).
 
 ![Ida i fire udgaver](story/figures-ida-front.png)
 ![Nell i fire udgaver](story/figures-nell-side.png)

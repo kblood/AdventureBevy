@@ -9,7 +9,7 @@ use common::*;
 use std::path::Path;
 
 fn there() -> bool {
-    let there = run::c64_tool().is_some();
+    let there = run::tools().c64.is_some();
     assert!(there || std::env::var_os("C64_TOOLS").is_none(), "c64-pack is missing");
     if !there {
         eprintln!("not tested: there is no c64-tools/c64-pack");

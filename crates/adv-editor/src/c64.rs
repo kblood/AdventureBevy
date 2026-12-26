@@ -5,13 +5,19 @@
 
 use crate::{
     Editor, FAULT, GOOD, WARNING, import,
-    run::{Job, Pick, Res, Said, Target, at, c64_tool, fault, run_program, warning, work_folder, write},
+    run::{Job, Pick, Target, tools},
     widgets::{Choice, hint, pick},
 };
-use adv_edit::project::{File, Weight};
+use adv_build::{
+    C64_NOT_READY, Machine, Said, Weight,
+    c64::{Order, Seen, Shot, Slot, folder, make},
+    fault,
+    files::{Res, at},
+};
+use adv_edit::project::File;
 use adv_view::pixels::Pic;
 use egui::{Context, Rect, RichText, Slider, TextureHandle, Ui, pos2, vec2};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{
     path::{Path, PathBuf},
     sync::mpsc::{Receiver, TryRecvError, channel},
@@ -23,43 +29,6 @@ const AROUND: f32 = 16.0;
 /// Of the 720 places of a picture, this many are listed by name.
 const LISTED: usize = 6;
 
-/// A picture that a room can have for the C64.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Slot {
-    /// The file without `.png`: `base`, `oven-lit`.
-    pub name: String,
-    pub of: Option<String>,
-    pub state: Option<String>,
-    /// The files that are taken for it.
-    pub drawn: Vec<String>,
-}
-/// A room in one state, seen from one place.
-#[derive(Clone)]
-pub struct Shot {
-    pub left: i64,
-    pub other: Option<(String, String)>,
-    pub pc: Pic,
-    pub c64: Pic,
-    pub marked: Pic,
-    /// Places with too many colours: the dot at the left and at the top, on the C64, and the colours.
-    pub broken: Vec<(u64, u64, String)>,
-    /// What can hardly be made out.
-    pub hard: Vec<String>,
-}
-/// A room as `c64-pack look` tells it.
-#[derive(Clone, Default)]
-pub struct Seen {
-    pub room: String,
-    pub look: String,
-    /// Dots across that a picture has to have.
-    pub wide: u64,
-    pub by_hand: bool,
-    pub light: f32,
-    pub dots: f32,
-    pub slots: Vec<Slot>,
-    pub shots: Vec<Shot>,
-    pub said: Vec<Said>,
-}
 /// A picture that was made to fit.
 struct Taken {
     room: String,
@@ -108,156 +77,16 @@ impl C64 {
     }
 }
 
-fn folder(look: &str) -> String {
-    format!("rooms/{look}/c64/")
-}
 fn plain(name: &str) -> String {
     name.to_lowercase().replace(['_', ' '], "-")
 }
-fn texts(v: &Value) -> Vec<String> {
-    v.as_array().into_iter().flatten().filter_map(|t| t.as_str().map(str::to_owned)).collect()
-}
-fn colours(names: &[String], v: &Value) -> String {
-    let nrs = v.as_array().into_iter().flatten().filter_map(Value::as_u64);
-    nrs.filter_map(|c| names.get(c as usize).cloned()).collect::<Vec<_>>().join(", ")
-}
-
-/// Asks the packer what a room looks like. What is wrong is told in the answer.
-pub fn look(job: &Job, room: &str, look: &str) -> Seen {
-    let mut out = Seen { room: room.into(), look: look.into(), ..Seen::default() };
-    let own = [format!("rooms/{look}/"), format!("things/{look}/")];
-    let made = c64_tool().ok_or(TOOL.to_owned()).and_then(|packer| {
-        job.staged("c64-look", &|name| own.iter().any(|o| name.starts_with(o)), |work| {
-            let to = work.join("look");
-            let args = ["look".into(), "--room".into(), room.into(), "--to".into(), to.clone().into_os_string()];
-            let (story, assets) = (work.join("story"), work.join("assets"));
-            run_program(&packer, args.into_iter().chain(["--story".into(), story.into(), "--assets".into(), assets.into()]))?;
-            read(&to, &mut out)
-        })
-    });
-    if let Err(e) = made {
-        out.said.extend(e.lines().map(fault));
-    }
-    out
-}
-
-const TOOL: &str = "The program for the Commodore 64 did not come with this copy of the editor (the folder c64-tools beside it)";
-
-fn read(to: &Path, out: &mut Seen) -> Res<()> {
-    let file = to.join("report.json");
-    let told: Value = serde_json::from_slice(&std::fs::read(&file).map_err(|e| at(&file, e))?).map_err(|e| at(&file, e))?;
-    out.said.extend(texts(&told["faults"]).into_iter().map(fault));
-    out.said.extend(texts(&told["warnings"]).into_iter().map(warning));
-    let names = texts(&told["names"]);
-    let Some(room) = told["rooms"].get(0) else { return Ok(()) };
-    let word = |v: &Value| v.as_str().map(str::to_owned);
-    out.wide = room["wide"].as_u64().unwrap_or(160);
-    out.by_hand = room["hand"] == true;
-    let number = |v: &Value| v.as_f64().unwrap_or_default() as f32;
-    (out.light, out.dots) = (number(&room["settings"]["light"]), number(&room["settings"]["dots"]));
-    out.slots = room["files"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|f| Slot {
-            name: word(&f["name"]).unwrap_or_default(),
-            of: word(&f["of"]),
-            state: word(&f["state"]),
-            drawn: texts(&f["drawn"]),
-        })
-        .collect();
-    for shot in room["shots"].as_array().into_iter().flatten() {
-        let name = shot["name"].as_str().unwrap_or_default();
-        let pic = |what: &str| Pic::load(&to.join(format!("{name}-{what}.png")));
-        let broken = shot["broken"].as_array().into_iter().flatten();
-        let cell = |b: &Value, what: &str, size: u64| b[what].as_u64().unwrap_or_default() * size;
-        let clear = shot["clear"].as_object().into_iter().flatten();
-        out.shots.push(Shot {
-            left: shot["left"].as_i64().unwrap_or_default(),
-            other: word(&shot["other"][0]).zip(word(&shot["other"][1])),
-            pc: pic("pc")?,
-            c64: pic("c64")?,
-            marked: pic("marked")?,
-            broken: broken.map(|b| (cell(b, "column", 4), cell(b, "row", 8), colours(&names, &b["colours"]))).collect(),
-            hard: clear.filter(|c| c.1.as_f64() < told["hard"].as_f64()).map(|c| c.0.clone()).collect(),
-        });
-    }
-    Ok(())
-}
-
-/// What is needed to make a picture fit.
-struct Order {
-    room: String,
-    look: String,
-    slot: Slot,
-    pic: Pic,
-    /// The base that is there, for a state.
-    base: Option<Vec<u8>>,
-    only: Option<[f32; 4]>,
-    wide: u64,
-    light: f32,
-    dots: f32,
-}
-
-fn take(order: Order) -> Taken {
+fn take(room: String, order: Order) -> Taken {
     let mut said = Vec::new();
-    let made = make(&order, &mut said).unwrap_or_else(|e| {
+    let made = make(&order, &tools(), &mut said).unwrap_or_else(|e| {
         said.extend(e.lines().map(fault));
         None
     });
-    Taken { made: made.map(|m| (format!("{}{}.png", folder(&order.look), order.slot.name), m)), room: order.room, slot: order.slot, said }
-}
-
-fn make(order: &Order, said: &mut Vec<Said>) -> Res<Option<Vec<u8>>> {
-    let packer = c64_tool().ok_or(TOOL)?;
-    let work = work_folder("c64-paint");
-    let _ = std::fs::remove_dir_all(&work);
-    let made = make_in(&packer, &work, order, said);
-    let _ = std::fs::remove_dir_all(&work);
-    made
-}
-
-fn make_in(packer: &Path, work: &Path, order: &Order, said: &mut Vec<Said>) -> Res<Option<Vec<u8>>> {
-    let (from, to, report, base) = (work.join("from.png"), work.join("to.png"), work.join("report.json"), work.join("base.png"));
-    write(&from, &order.pic.encode()?)?;
-    let mut args = vec!["paint".into(), from.into_os_string(), "--out".into(), to.clone().into_os_string()];
-    args.extend(["--report".into(), report.clone().into_os_string(), "--wide".into(), order.wide.to_string().into()]);
-    args.extend(["--light".into(), order.light.to_string().into(), "--dots".into(), order.dots.to_string().into()]);
-    if let Some(bytes) = &order.base {
-        write(&base, bytes)?;
-        args.extend(["--base".into(), base.into_os_string()]);
-        if let Some([x, y, w, h]) = order.only {
-            args.extend(["--only".into(), format!("{x},{y},{w},{h}").into()]);
-        }
-    }
-    run_program(packer, args)?;
-    let told: Value = serde_json::from_slice(&std::fs::read(&report).map_err(|e| at(&report, e))?).map_err(|e| at(&report, e))?;
-    said.extend(texts(&told["warnings"]).into_iter().map(warning));
-    let count = |what: &str| told[what].as_u64().unwrap_or_default();
-    if order.base.is_some() {
-        let thing = order.slot.of.as_deref().unwrap_or("the thing");
-        if count("outside") > 0 {
-            let text = format!(
-                "Away from {thing} it differs from the picture of the whole room in {} places more. They were left out; take the mark from \"only around the thing\" to have them too.",
-                count("outside")
-            );
-            said.push(warning(text));
-        }
-        if count("other_than_base") == 0 {
-            said.push(fault(format!("Around {thing} it is the same as the picture of the whole room, so it was not taken")));
-            return Ok(None);
-        }
-    }
-    let squeezed = told["squeezed"].as_array().cloned().unwrap_or_default();
-    if !squeezed.is_empty() {
-        let text = format!(
-            "{} places of 4 x 8 dots had more than four colours. They were made to fit: {:.1} % of all dots have another colour now.",
-            squeezed.len(),
-            told["changed"].as_f64().unwrap_or_default()
-        );
-        said.push(warning(text));
-    }
-    Ok(Some(std::fs::read(&to).map_err(|e| at(&to, e))?))
+    Taken { made: made.map(|m| (format!("{}{}.png", folder(&order.look), order.slot.name), m)), room, slot: order.slot, said }
 }
 
 fn texture(ctx: &Context, pic: &Pic) -> TextureHandle {
@@ -302,7 +131,8 @@ impl Editor {
         match made {
             Ok(order) => {
                 let (give, answer) = channel();
-                std::thread::spawn(move || give.send(take(order)));
+                let room = self.room.clone();
+                std::thread::spawn(move || give.send(take(room, order)));
                 self.c64.taking = Some(answer);
             }
             Err(e) => {
@@ -325,7 +155,7 @@ impl Editor {
             Some(bytes.ok_or("First bring in the picture of the whole room: this one shows only what is different from it")?.to_vec())
         };
         let only = if self.c64.near { self.around(&slot) } else { None };
-        Ok(Order { room: self.room.clone(), look: seen.look, slot, pic, base, only, wide: seen.wide, light: seen.light, dots: seen.dots })
+        Ok(Order { look: seen.look, slot, pic, base, only, wide: seen.wide, light: seen.light, dots: seen.dots })
     }
 
     /// All files of this room's folder for the C64 that `which` takes, by their name without the ending.
@@ -383,14 +213,14 @@ impl Editor {
     fn look_at_c64(&mut self) {
         let version = self.project.version;
         let old = self.c64.seen.as_ref().is_none_or(|(v, s)| (*v, &s.room) != (version, &self.room));
-        if !old || self.c64.busy() || self.project.has_faults() || self.room.is_empty() || c64_tool().is_none() {
+        if !old || self.c64.busy() || self.project.has_faults() || self.room.is_empty() || !tools().has(Machine::C64) {
             return;
         }
         let (room, look) = (self.room.clone(), self.look());
         let job = Job::new(&self.project, Target::C64, &PathBuf::new(), &PathBuf::new());
         let (give, answer) = channel();
         let of = room.clone();
-        std::thread::spawn(move || give.send(self::look(&job, &of, &look)));
+        std::thread::spawn(move || give.send(adv_build::c64::look(&job.game, &tools(), &of, &look)));
         self.c64.looking = Some((version, room, answer));
     }
 
@@ -410,8 +240,8 @@ impl Editor {
                 ui.spinner();
             }
         });
-        if c64_tool().is_none() {
-            ui.colored_label(FAULT, TOOL);
+        if !tools().has(Machine::C64) {
+            ui.colored_label(FAULT, C64_NOT_READY);
             return;
         }
         if self.project.has_faults() {

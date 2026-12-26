@@ -13,6 +13,8 @@ publish = false
 window = ["dep:bevy", "dep:bevy_egui", "adv-view/show"]
 
 [dependencies]
+# The packers of the old machines are run by it; the command `cargo retro build` in bevy-retro does the same.
+adv-build.workspace = true
 adv-contract.workspace = true
 adv-core.workspace = true
 adv-edit = { path = "../adv-edit" }
