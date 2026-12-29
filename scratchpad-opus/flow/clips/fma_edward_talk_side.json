@@ -1,0 +1,17 @@
+{
+ "actor": "edward",
+ "clip": "talk_side",
+ "ref": "stand_side",
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  "stand_side",
+  {"from": "stand_side", "dots": {"#5a2018": [[56, 36]]}},
+  "stand_side",
+  "stand_side",
+  {"from": "stand_side", "dots": {"#5a2018": [[56, 36]]}},
+  {"from": "stand_side", "dots": {"#5a2018": [[56, 36]]}},
+  "stand_side",
+  {"from": "stand_side", "dots": {"#5a2018": [[56, 36]]}}
+ ]
+}

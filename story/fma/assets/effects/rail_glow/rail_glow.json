@@ -1,0 +1,11 @@
+{
+ "file": "rail_glow.png",
+ "frames": 6,
+ "fps": 8,
+ "loop": true,
+ "frame": [
+  96,
+  12
+ ],
+ "note": "light travels along a rail line; loop"
+}

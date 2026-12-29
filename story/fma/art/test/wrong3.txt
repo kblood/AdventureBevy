@@ -1,0 +1,16 @@
+# Lane T: wrong-way 3, office: the ticket used on Mustang (target first: use mustang with ticket).
+# The Cobalt Line: the good path, from the briefing to the report. Dark endings are not listed here.
+# Order: office -> platform -> station (relay) -> square (chalk, tin cup) -> teahouse (wet cloth) -> rail yard (music box,
+# spanner, garrick) -> square (house key) -> Venn's house (notebook page) -> cemetery (ribbon) -> mine -> gallery -> cavern.
+
+# --- 1 office: orders, ticket
+expect edward in office
+expect has pocket_watch
+talk mustang
+choose Orders and a ticket, sir.
+choose What are the nine words?
+choose I'll go now.
+expect has orders and has ticket
+use mustang with ticket
+expect has ticket and has orders
+shot wrong3-ticket-mustang

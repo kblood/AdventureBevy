@@ -1,0 +1,18 @@
+{
+ "actor": "edward",
+ "clip": "walk_front",
+ "ref": "stand_front",
+ "fps": 14.7,
+ "loop": true,
+ "pace": 38,
+ "frames": [
+  "work/fma_edward_walk_front_flux3/cells/A_contact_s3.png",
+  "work/fma_edward_walk_front_flux3/cells/A_down_s1.png",
+  "work/fma_edward_walk_front_flux3/cells/A_pass_s1.png",
+  "work/fma_edward_walk_front_flux3/cells/A_up_s1.png",
+  "work/fma_edward_walk_front_flux3/cells/B_contact_s1.png",
+  "work/fma_edward_walk_front_flux3/cells/B_down_s1.png",
+  "work/fma_edward_walk_front_flux3/cells/B_pass_s3.png",
+  "work/fma_edward_walk_front_flux3/cells/B_up_s1.png"
+ ]
+}

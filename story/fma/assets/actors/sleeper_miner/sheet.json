@@ -1,0 +1,19 @@
+{
+ "w": 96,
+ "h": 96,
+ "columns": 8,
+ "foot": [
+  48,
+  92
+ ],
+ "clips": {
+  "sleep_loop": {
+   "frames": [
+    0,
+    0
+   ],
+   "fps": 2.5,
+   "loop": true
+  }
+ }
+}

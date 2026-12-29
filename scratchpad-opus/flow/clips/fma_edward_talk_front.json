@@ -1,0 +1,17 @@
+{
+ "actor": "edward",
+ "clip": "talk_front",
+ "ref": "stand_front",
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  "stand_front",
+  {"from": "stand_front", "dots": {"#5a2018": [[48, 36], [49, 36]]}},
+  "stand_front",
+  "stand_front",
+  {"from": "stand_front", "dots": {"#5a2018": [[48, 36], [49, 36]]}},
+  {"from": "stand_front", "dots": {"#5a2018": [[48, 36], [49, 36]]}},
+  "stand_front",
+  {"from": "stand_front", "dots": {"#5a2018": [[48, 36], [49, 36]]}}
+ ]
+}

@@ -1,0 +1,113 @@
+{
+  "style": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights.",
+  "notes": [
+    "Rooms: 320 x 180, straight on at eye level, no people, no animals. Doors are ordinary height (about two metres). Things that move or can be taken are cutouts, made later, not part of the room.",
+    "Characters: cells 96 x 96 for Edward (figure about 66 px tall, foot line 4 px above the cell bottom) and 96 x 128 for Alphonse (figure about 108 px tall, foot line 4 px above the bottom). Standing pictures are made in three views (front, side facing right, back) with three seeds each, by scratchpad-opus/flow/brothers_jobs.py.",
+    "Characters are keyed out of a flat magenta background (pure #FF00FF); no magenta, and no green, may be left in a cell.",
+    "The brothers' base pictures are the only ones made now. The other characters and the rooms wait for the owner's yes on the two faces."
+  ],
+  "rooms": [
+    {
+      "look": "office",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Military office interior, straight on at eye level: a large plain wooden desk in the centre with a brass desk lamp and two stacks of paper files, a tall window at the left with grey daylight and a wooden sash, a framed wall map behind the desk, a row of hooks with a coat stand at the right, a plain wooden door of ordinary height, about two metres tall, in the right wall, worn floorboards across the bottom sixth. No people."
+    },
+    {
+      "look": "carriage",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway passenger carriage interior, straight on at eye level: pale wooden bench seats with brown leather backs along both walls, brass luggage racks high on the walls, a small oval window in the centre showing grey fields, a folding table between two seats, a sliding door at the far left of ordinary height, dark ribbed floor, two brass lamp brackets. No people."
+    },
+    {
+      "look": "platform",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway platform of a small country station, straight on at eye level: a long wooden platform across the bottom, a wooden bench, a station name board with a blank white plate, an iron lamp post, a brick station building behind with a tall round clock face on its wall, a wooden canopy roof with rusted edges, a dark water tower far off in the mist, the rail track at the platform edge. No people."
+    },
+    {
+      "look": "station",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Station office and telegraph room interior, straight on at eye level: a wooden counter across the front with a brass bell on it, a desk at the right holding a brass telegraph key and a wooden sounder box, a tall rack of pigeonholes on the back wall, a round wall clock, a shelf of ledgers, a bench at the left with a grey relay box and loose wires, a plain wooden door of ordinary height, about two metres tall, in the back wall, dusty floorboards. No people."
+    },
+    {
+      "look": "square",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Small town square, straight on at eye level: a round stone fountain basin, dry and empty, in the centre, rough cobbles across the bottom sixth, a water tower on iron legs at the far right, a row of brick shopfronts behind with shuttered windows, a bare plane tree at the left, slatted benches along the sides, rust stains on the railings. No people."
+    },
+    {
+      "look": "teahouse",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Teahouse interior, straight on at eye level: low wooden tables with cups on them in the centre, a long counter at the back with a copper kettle and a stack of round tins, a large round iron stove with a flue pipe going up, a window at the left with a lace curtain, two lanterns hanging from the beams, a serving hatch in the back wall, a plain wooden door of ordinary height, about two metres tall, at the right. No people."
+    },
+    {
+      "look": "railyard",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway roundhouse and rail yard, straight on at eye level: a large round brick engine shed with a wide open doorway in the centre, a dark boiler shape standing in the centre stall with its wheels on the rails, rails in the foreground curving across the bottom sixth, a stack of sleepers and iron wheels at the left, a coal heap, a tall wooden signal box on stilts at the right, overhead wires on wooden poles. No people."
+    },
+    {
+      "look": "venn_house",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Small brick house parlour, straight on at eye level, lit by one lamp: a writing desk under a window with a stack of papers and brass drawing instruments, shelves of books and rolled drawings, a glass-fronted music box on a side table, a plain patterned rug, an alcove at the right with a half-open door on a small girl's bedroom, a plain wooden door of ordinary height, about two metres tall, at the left, walls covered in pinned paper circles. No people."
+    },
+    {
+      "look": "cemetery",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Hilltop cemetery at dusk, straight on at eye level: a low stone wall with a wrought iron gate at the left, rows of plain grave markers and a few leaning stone crosses, a single bare birch tree at the right with a stone bench under it, a fresh grave mound in the centre-front with a plain wooden cross, grass across the bottom sixth, a thin orange line of a distant town under a blue dusk sky. No people."
+    },
+    {
+      "look": "mine_entrance",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Mine entrance on a hillside, straight on at eye level: a timber portal frame around a black tunnel mouth in the centre, a steel lift shaft housing at the right with a winding wheel on its top, a rail track running into the tunnel, a corrugated iron shed with a faded sign, a stack of ore carts, a coil of cable on the ground, a low lamp on a post at the left, a rocky spoil heap across the bottom sixth. No people."
+    },
+    {
+      "look": "gallery",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Underground mine gallery, straight on at eye level: a long tunnel with timber props and rough stone walls receding into the distance at the centre, a rail track on the floor, a row of hanging oil lamps along the left wall, pale dust drifts in the corners, a canvas and steel ventilation duct hanging from the roof at the right, a cluster of dark red crystals jutting from a rock niche at the right wall. No people."
+    },
+    {
+      "look": "cavern",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Large underground cavern, straight on at eye level: a vast dark rock chamber, its floor covered by a great circle of thin glowing blue-white lines carved into the stone, concentric rings and straight spokes, a high ceiling with hanging stalactites, a rail ramp leading down at the left, a bank of old iron machinery against the far wall, rough rock walls at both sides. No people."
+    }
+  ],
+  "characters": [
+    {
+      "look": "edward",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One very short slight teenage boy, about sixteen years old and small for his age, full body, standing front view, weight on one leg, relaxed but quick: a long blond braid over one shoulder, golden eyes, a long red coat open at the front over a black high-collared top, a black cross-and-snake emblem on the back of the coat, black trousers, black boots, a white glove on his left hand, and his right hand, at the end of the coat sleeve, is a plain steel mechanical hand. Plain flat magenta background, pure magenta, nothing else behind him."
+    },
+    {
+      "look": "alphonse",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing front view, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him."
+    },
+    {
+      "look": "mustang",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One man in his thirties, full body, standing front view, an officer in a dark blue military coat with brass buttons and a high collar, short dark hair, a calm look and a faint half-smile, black trousers, polished black boots, hands relaxed at his sides. Plain flat magenta background, pure magenta, nothing else behind him."
+    },
+    {
+      "look": "hawkeye",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One woman officer in her late twenties, full body, standing front view, very straight posture: blonde hair clipped up at the back of her head, a dark blue military coat fitted at the waist with brass buttons, dark trousers, black boots, a holster on her belt, a calm watchful look. Plain flat magenta background, pure magenta, nothing else behind her."
+    },
+    {
+      "look": "oakes",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One thin tired man in his fifties, full body, standing front view, slightly stooped: grey hair combed flat, a railway stationmaster's peaked cap with a brass badge, a dark navy railway jacket with brass buttons, a waistcoat, dark trousers, black shoes, a pocket watch on a chain. Plain flat magenta background, pure magenta, nothing else behind him."
+    },
+    {
+      "look": "ivo",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One nervous young man of nineteen, slight build, full body, standing front view, shoulders slightly raised: messy brown hair, a grey cardigan over a white shirt with a loose collar and rolled sleeves, brown corduroy trousers, scuffed brown shoes, a pencil tucked behind one ear. Plain flat magenta background, pure magenta, nothing else behind him."
+    },
+    {
+      "look": "nonna",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One small round elderly woman of about seventy, full body, standing front view: white hair in a bun, a warm plump face, a dark flowered dress with a white apron, a knitted shawl over the shoulders, hands folded in front of the apron, sturdy black shoes. Plain flat magenta background, pure magenta, nothing else behind her."
+    },
+    {
+      "look": "garrick",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One broad man in his forties, a mine foreman, full body, standing front view, arms folded, proud and suspicious: close-cropped dark hair, a thick moustache, a heavy canvas work jacket with leather patches on the elbows, a flat leather cap with a miner's lamp clipped to its front, dark wool trousers, heavy black boots. Plain flat magenta background, pure magenta, nothing else behind him."
+    },
+    {
+      "look": "tessa",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One girl of nine, small, full body, standing front view, holding a small tin box of coloured chalk in both hands in front of her: brown plaits tied with ribbons, a plain blue dress with a pinafore, a grey cardigan, white socks and brown ankle boots. Plain flat magenta background, pure magenta, nothing else behind her."
+    },
+    {
+      "look": "dobbs",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One sergeant in his forties, full body, standing front view, stiff and by the book but with a kind face: a short moustache, a neat peaked cap, a dark grey-green military tunic with a stand collar and sergeant's chevrons on the sleeves, a belt and holster, dark trousers, black boots, a clipboard under one arm. Plain flat magenta background, pure magenta, nothing else behind him."
+    },
+    {
+      "look": "venn",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One woman in her fifties, a gentle engineer, slim, full body, standing front view, straight back: grey hair pinned in a low knot, round spectacles on a cord, a long dark wool coat over a grey work dress, one hand holding a folded paper, a calm and certain look. Plain flat magenta background, pure magenta, nothing else behind her."
+    },
+    {
+      "look": "cinder",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One station cat, medium-sized, full body, sitting upright, seen from the front: grey tabby with darker stripes, a white chest and white front paws, the tail curled round the front paws, ears up, eyes half closed. Plain flat magenta background, pure magenta, nothing else behind it."
+    },
+    {
+      "look": "sleeper_miner",
+      "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One miner asleep, full body, sitting upright against a wooden crate, seen from the front: head tipped forward onto his chest, eyes and mouth closed, a grey work jacket, dark trousers, heavy boots, a flat cap resting in his loose lap, dust on his face and hands. Plain flat magenta background, pure magenta, nothing else behind him."
+    }
+  ]
+}

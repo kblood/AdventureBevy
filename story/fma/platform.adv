@@ -1,0 +1,75 @@
+# Room 3: Verrow Junction platform. The clock stopped at 4:12. Oakes, and Cinder the cat. The spring is on the bench.
+# The clock shows 4:12 until the array is closed; the_line_runs (story.adv) starts it.
+room platform "Verrow Junction platform" flat {
+  look "platform"  width 320
+  walk (4,124) (316,124) (316,142) (4,142)
+  scale 124:0.50 142:0.56
+
+  exit pl_to_station "door to the station" {
+    area 190,62,38,64  stand 200,131 back
+    to station 240,128 left
+    on look { if lead_al { alphonse: "The station door. There's a light on in there, and somebody is typing." } else { edward: "The station. Somebody in there is typing, and very slowly." } }
+    on take { if lead_al { alphonse: "It's a door, Ed." } else { edward: "I'm not taking the station, Al." } }
+  }
+
+  object platform_clock "platform clock" {
+    area 180,0,26,32  stand 193,138 back  state stopped  default look
+    on look {
+      if state platform_clock is stopped {
+        if lead_al { alphonse: "The hands of the clock stand at twelve minutes past four. It has done so for three weeks, Oakes says." } else { edward: "The clock says twelve past four. It has said so for three weeks. Clocks don't stop themselves." }
+      } else {
+        if lead_al { alphonse: "The clock runs. It is a little late, but it runs." } else { edward: "The clock runs again. Took long enough." }
+      }
+    }
+    on use with pocket_watch {
+      if lead_al { alphonse: "Ten fourteen. Ed's watch says ten fourteen. The clock says it stopped at four twelve." } else { edward: "Ten fourteen by my watch. The clock says four twelve, and it stopped three weeks ago. Clocks don't do that by themselves." }
+    }
+  }
+
+  object bench "platform bench" {
+    area 116,100,50,28  stand 140,138 back  state sprung  default look
+    on look {
+      if state bench is sprung { if lead_al { alphonse: "A bench. One of its springs has come loose; it creaks when you sit." } else { edward: "A bench with a loose spring under the seat. It creaks when you sit, and it'll creak when I take it." } } else { if lead_al { alphonse: "A bench with no springs in it. It sits crooked, but it will hold." } else { edward: "The bench sits crooked now, without its spring. It'll hold." } }
+    }
+    on take {
+      if state bench is sprung {
+        state bench to bare
+        get spring
+        if lead_al { alphonse: "The spring is out. I'll hold it while you think, Ed." } else { edward: "The spring's out. Good. Relay, here I come." }
+      } else { if lead_al { alphonse: "The bench has nothing else for us." } else { edward: "There's nothing else on that bench, only splinters." } }
+    }
+  }
+
+  object barrier "ticket barrier" {
+    area 244,100,36,32  stand 262,138 back  state closed  default use
+    on look { if lead_al { alphonse: "A ticket barrier. It is shut, with a notice saying TICKETS ONLY." } else { edward: "A ticket barrier. TICKETS ONLY. Shut." } }
+    on use with ticket {
+      if state barrier is open { if lead_al { alphonse: "It's open already. There's nobody to pay." } else { edward: "It's open already. Mustang's paperwork has got us through." } } else {
+        cutscene {
+          state barrier to open
+          if lead_al { alphonse: "Clipped. The barrier lifts. Nowhere to go but the station, which is the only place with a door." } else { edward: "Clipped. The barrier lifts. Good. Nowhere to go but the station, which is the only place with a door." }
+        }
+      }
+    }
+    on use { if state barrier is open { if lead_al { alphonse: "It's open. Go on through, if you're going." } else { edward: "It's open. Go through it or stop poking it." } } else { if lead_al { alphonse: "It needs a ticket, Ed. Mustang's, I'd say." } else { edward: "It needs a ticket. Mustang's, I'd say." } } }
+  }
+
+  object timetable "platform timetable" {
+    area 14,66,40,22  stand 34,138 back  default look
+    on look { if lead_al { alphonse: "A timetable. Every train on the Cobalt Line, and a neat line through the last one." } else { edward: "A timetable with a neat line through the last train. Somebody crossed it out and didn't want to say why." } }
+  }
+
+  enter {
+    put oakes in platform at 210,138 left
+    put cinder in platform at 140,138 front
+    # the other brother waits at 58, clear of the hero who comes in at 90
+    if lead_al {
+      if not array_closed { put edward in platform at 58,138 right }
+    } else {
+      if not array_closed { put alphonse in platform at 58,138 right }
+    }
+    if train_stopped and not met_oakes {
+      if lead_al { alphonse: "Ed, the train has stopped short. We walk the rest. Be polite to the stationmaster." } else { edward: "The train's stopped short. We walk the rest. Be polite to the stationmaster, Al's watching." }
+    }
+  }
+}

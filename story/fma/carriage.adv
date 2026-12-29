@@ -1,0 +1,43 @@
+# Room 2: the Eastern Express, the third carriage. Winry's telegram. The train stops short of the town.
+room carriage "The Eastern Express: third carriage" flat {
+  look "carriage"  width 320
+  walk (4,150) (316,150) (316,178) (4,178)
+  scale 150:1.49 178:1.67
+
+  exit car_to_platform "door to the platform" {
+    area 26,22,56,146  stand 56,172 back
+    to platform 90,140 right
+    on look { if lead_al { alphonse: "The platform. The train goes no further, it seems." } else { edward: "The platform. The train goes no further, it seems, so we walk." } }
+    on take { if lead_al { alphonse: "No, Ed. I'd break it." } else { edward: "The door is attached to the train. Don't be silly." } }
+  }
+
+  object telegram "Winry's telegram" {
+    area 152,98,36,18  stand 170,166 back  default look
+    on look {
+      if lead_al { alphonse: "Winry's telegram: 'Brothers, the new leg is on the freight. Do not break it before you get it. Do not break yourselves either. W.'" } else { edward: "Winry's telegram: 'Brothers, the new leg is on the freight. Do not break it before you get it. Do not break yourselves either. W.' Like I'd break a leg. I'm going to break a train." }
+    }
+    on take { if lead_al { alphonse: "It's hers. I'll keep it where she put it." } else { edward: "It's Winry's. I'm keeping it, she'll never know." } }
+  }
+
+  object window "window" {
+    area 137,44,66,46  stand 170,166 back  default look
+    on look { if lead_al { alphonse: "Grey fields, then a bank of mist that is standing still. Nothing moves in it." } else { edward: "Grey fields, then a bank of mist that doesn't move. Not even the wind moves in it." } }
+    on use { if lead_al { alphonse: "It won't open. I'd rather it didn't." } else { edward: "It's stuck, and the glass has a crack, and I don't want to know why." } }
+  }
+
+  enter {
+    # the other brother waits at 110 (the hero comes in at 40 by the door, and must not be hidden)
+    if lead_al { put edward in carriage at 100,156 front } else { put alphonse in carriage at 110,158 front }
+    if not train_stopped {
+      cutscene {
+        set train_stopped to yes
+        fade in 1
+        alphonse: "Winry's telegram, read aloud. Ed, you'd read it wrong, so I'll do it."
+        alphonse: "'Brothers, the new leg is on the freight. Do not break it before you get it.'"
+        edward: "The brakes. Hear that? The train's stopping short of the town."
+        alphonse: "There is no town in the window, brother. There is only the mist."
+        edward: "Then we walk into it. Come on."
+      }
+    }
+  }
+}

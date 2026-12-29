@@ -1,0 +1,111 @@
+# Room 7: the rail yard and roundhouse. The locomotive is seized in its stall. Alphonse lifts the wheelset,
+# Edward makes the spanner (coupling pin + his pocket watch, a clap) and frees the engine. Garrick then lets them into the mine.
+room railyard "Verrow Junction: the rail yard" flat {
+  look "railyard"  width 320
+  walk (4,140) (316,140) (316,178) (4,178)
+  scale 140:0.74 178:0.83
+
+  exit yard_to_square "road back to the square" {
+    area 296,96,24,46  stand 304,156 back
+    to square 250,156 left
+    on look { if lead_al { alphonse: "The road back to the square." } else { edward: "The road back to the square. Nothing here to get out for." } }
+    on take { if lead_al { alphonse: "It's the road, Ed." } else { edward: "Not that road either." } }
+  }
+
+  exit yard_to_mine "road to the mine" {
+    area 0,96,26,44  stand 34,156 back
+    to mine_entrance 60,140 right
+    on look { if lead_al { alphonse: "The road to the mine. It goes up into the hill, and it is cold." } else { edward: "The road to the mine. It goes up into the hill, and it is colder." } }
+    on take { if lead_al { alphonse: "We can't take a road, Ed." } else { edward: "Roads don't fit in pockets." } }
+  }
+
+  object loco "locomotive" {
+    area 120,96,62,44  stand 150,160 back  state stalled  default look
+    on look {
+      if loco_free { if lead_al { alphonse: "The locomotive is free of its stall. It is ready, and very proud of itself." } else { edward: "The locomotive is free. It looks smug about it." } } else { if lead_al { alphonse: "The locomotive is jammed in its stall. One of its wheels has seized in its bearing." } else { edward: "The locomotive is jammed in its stall. The wheel's seized in the bearing like it's sulking." } }
+    }
+    on use with spanner {
+      if loco_free { if lead_al { alphonse: "It runs already, Ed. Don't wreck it now." } else { edward: "It's free already. Stop hitting it." } } else if state wheelset is seized { if lead_al { alphonse: "The wheel is still jammed. The wheelset has to come up first." } else { edward: "The wheel's still jammed. Al, the wheelset has to come up first. I can't do it alone." } } else {
+        cutscene {
+          state loco to free
+          set loco_free to yes
+          if lead_al { play alphonse use } else { play edward use }
+          if lead_al { alphonse: "The spanner bites, and the bearing gives. The locomotive is free, Ed." } else { edward: "The spanner bites, and the bearing gives. Free. Told you it would be." }
+        }
+      }
+    }
+  }
+
+  object wheelset "seized wheelset" {
+    area 52,114,34,30  stand 70,160 back  state seized  default use
+    on look { if state wheelset is seized { if lead_al { alphonse: "The wheelset is wedged under the engine. It is far too heavy for one person to lift without a lever." } else { edward: "The wheelset's wedged under the engine. Way too heavy for me. Al, it's your job." } } else { if lead_al { alphonse: "The wheelset is up on its blocks, held by my own two arms a moment ago." } else { edward: "The wheelset's up. Al lifted it. Showoff." } } }
+    on use {
+      if state wheelset is seized {
+        if lead_al {
+          cutscene {
+            play alphonse lift
+            state wheelset to lifted
+            alphonse: "There. Up it goes. Ed, do the spanner now, I'm not going to hold it forever."
+          }
+        } else {
+          edward: "Too heavy for me. Al, you'll have to lift it."
+        }
+      } else {
+        if lead_al { alphonse: "It's up already. I'm not holding it for a minute longer than I must." } else { edward: "It's up already. Al's doing the holding." }
+      }
+    }
+  }
+
+  object loco_cab "locomotive cab" {
+    area 150,100,28,26  stand 164,160 back  state full  default look
+    on look {
+      if state loco_cab is full { if lead_al { alphonse: "The cab has dials and a cold stove, and a music box on the seat, left as if someone was coming back for it." } else { edward: "The cab has dials and a cold stove, and a music box on the seat. Somebody left it. Careless." } } else { if lead_al { alphonse: "The cab is empty now, except for the dials." } else { edward: "The cab's empty now, except for the dials. Nothing to see." } }
+    }
+    on take {
+      if state loco_cab is full {
+        cutscene {
+          state loco_cab to empty
+          get music_box
+          if lead_al { alphonse: "A music box, brass and small. It plays nothing, yet. We'll need a tune." } else { edward: "A music box. Brass, small, and silent until somebody gives it a tune. Pocket it, Al." }
+        }
+      } else { if lead_al { alphonse: "The cab has nothing more for us." } else { edward: "Nothing else in the cab. I checked twice." } }
+    }
+  }
+
+  object roundhouse_bench "roundhouse bench" {
+    area 236,118,36,24  stand 250,158 back  state full  default look
+    on look {
+      if state roundhouse_bench is full { if lead_al { alphonse: "A workbench in the roundhouse. A steel coupling pin lies on it, waiting." } else { edward: "A workbench. A steel coupling pin lies on it, waiting for me." } } else { if lead_al { alphonse: "The bench is bare now." } else { edward: "The bench is bare. Good, I've got what I need." } }
+    }
+    on take {
+      if state roundhouse_bench is full {
+        cutscene {
+          state roundhouse_bench to empty
+          get coupling_pin
+          if lead_al { alphonse: "A steel pin, heavy and cold. Ed will want it." } else { edward: "A steel coupling pin. Heavy. Good." }
+        }
+      } else { if lead_al { alphonse: "Nothing left on the bench." } else { edward: "Nothing on the bench but dust." } }
+    }
+  }
+
+  object roundhouse_hook "roundhouse hook" {
+    area 92,62,18,28  stand 100,160 back  state full  default look
+    on look {
+      if state roundhouse_hook is full { if lead_al { alphonse: "A hook in the rafters with a coil of rope on it." } else { edward: "A hook in the rafters with a coil of rope. Somebody's planning to hang a stationmaster." } } else { if lead_al { alphonse: "The hook is bare." } else { edward: "Bare hook. The rope's with me." } }
+    }
+    on take {
+      if state roundhouse_hook is full {
+        cutscene {
+          state roundhouse_hook to empty
+          get rope
+          if lead_al { alphonse: "Good rope. It might come in useful in the mine, Ed." } else { edward: "Good rope. It might come in handy in the mine. Don't say I never plan." }
+        }
+      } else { if lead_al { alphonse: "The hook is bare." } else { edward: "The hook is bare now." } }
+    }
+  }
+
+  enter {
+    put garrick in railyard at 250,150 left
+    if lead_al { put edward in railyard at 100,160 front } else { put alphonse in railyard at 100,160 front }
+  }
+}

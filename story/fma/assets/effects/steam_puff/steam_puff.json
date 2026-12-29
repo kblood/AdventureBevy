@@ -1,0 +1,11 @@
+{
+ "file": "steam_puff.png",
+ "frames": 6,
+ "fps": 6,
+ "loop": true,
+ "frame": [
+  40,
+  40
+ ],
+ "note": "a puff of steam rising, loop (platform, carriage)"
+}

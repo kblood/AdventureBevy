@@ -1,0 +1,33 @@
+# Room 1: Eastern Command, Mustang's office. The briefing. Orders and the ticket come from Mustang.
+room office "Eastern Command: Mustang's office" flat {
+  look "office"  width 320
+  walk (4,150) (316,150) (316,178) (4,178)
+  scale 150:1.38 178:1.55
+
+  exit train_door "door to the train" {
+    area 268,30,40,136  stand 290,172 back
+    to carriage 40,156 front
+    on look { if lead_al { alphonse: "The door to the train. Steam is already coming out from under it." } else { edward: "The door to the train. Steam under it already. They don't wait for anyone." } }
+    on take { if lead_al { alphonse: "It's a door, brother. It stays on its hinges." } else { edward: "I can't take a door. I can barely take a hint." } }
+  }
+
+  object desk "Mustang's desk" {
+    area 58,100,174,60  stand 150,166 back  default look
+    on look {
+      if lead_al { alphonse: "A desk under forms. One of them has a coffee ring round the word 'urgent'." } else { edward: "Mustang's desk. Forms, a coffee ring, and a pen that has never been used for anything useful." }
+    }
+    on take { if lead_al { alphonse: "It's the colonel's, Ed. He'd notice." } else { edward: "It's bolted to the floor. He's thorough, I'll give him that." } }
+  }
+
+  object wall_map "map of the East" {
+    area 120,25,75,55  stand 150,166 back  default look
+    on look {
+      if lead_al { alphonse: "The line to Verrow Junction is drawn in black. Past the junction, a red pencil line goes nowhere at all." } else { edward: "The Cobalt Line, drawn in black to Verrow Junction. Past it, someone has drawn a red line that goes nowhere. Lovely." }
+    }
+    on use { if lead_al { alphonse: "It's a map, Ed. It doesn't do anything when you use it." } else { edward: "Using a map. I'm going to need to clap the wall, aren't I." } }
+  }
+
+  enter {
+    if lead_al { put edward in office at 40,156 right } else { put alphonse in office at 66,158 right }
+  }
+}

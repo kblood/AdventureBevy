@@ -1,0 +1,15 @@
+# Juno stands, then walks to the right; one picture every 0.15 s
+skip
+wait 4
+shot 00-stand
+go 260 152
+wait 0.4
+shot 01-walk
+wait 0.15
+shot 02-walk
+wait 0.15
+shot 03-walk
+wait 0.15
+shot 04-walk
+wait 0.15
+shot 05-walk

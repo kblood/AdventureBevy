@@ -19,7 +19,7 @@ STYLE = " Same size, same position, same pixel art with large square pixels, sam
 
 def main():
     path = sys.argv[1]
-    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
+    only = tuple(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else ("",)   # --only A_contact,A_down
     spec = json.load(open(path, encoding="utf-8")); name = os.path.basename(path)[:-5]
     model = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else spec.get("model", "flux3")
     if model != "qwen": name += "_" + model

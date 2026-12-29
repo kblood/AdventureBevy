@@ -1,0 +1,74 @@
+[
+ {
+  "id": "room_mine_entrance_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Mine entrance on a hillside, straight on at eye level: a timber portal frame around a black tunnel mouth in the centre, a steel lift shaft housing at the right with a winding wheel on its top, a rail track running into the tunnel, a corrugated iron shed with a faded sign, a stack of ore carts, a coil of cable on the ground, a low lamp on a post at the left, a rocky spoil heap across the bottom sixth. Half past seven in the evening, cold blue night, one lamp on a post. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_mine_entrance_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Mine entrance on a hillside, straight on at eye level: a timber portal frame around a black tunnel mouth in the centre, a steel lift shaft housing at the right with a winding wheel on its top, a rail track running into the tunnel, a corrugated iron shed with a faded sign, a stack of ore carts, a coil of cable on the ground, a low lamp on a post at the left, a rocky spoil heap across the bottom sixth. Half past seven in the evening, cold blue night, one lamp on a post. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_mine_entrance_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Mine entrance on a hillside, straight on at eye level: a timber portal frame around a black tunnel mouth in the centre, a steel lift shaft housing at the right with a winding wheel on its top, a rail track running into the tunnel, a corrugated iron shed with a faded sign, a stack of ore carts, a coil of cable on the ground, a low lamp on a post at the left, a rocky spoil heap across the bottom sixth. Half past seven in the evening, cold blue night, one lamp on a post. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_gallery_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Underground mine gallery, straight on at eye level: a long tunnel with timber props and rough stone walls receding into the distance at the centre, a rail track on the floor, a row of hanging oil lamps along the left wall, pale dust drifts in the corners, a canvas and steel ventilation duct hanging from the roof at the right, a bare rock niche in the right wall. Nine at night, cold blue dark, lit only by the hanging oil lamps. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_gallery_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Underground mine gallery, straight on at eye level: a long tunnel with timber props and rough stone walls receding into the distance at the centre, a rail track on the floor, a row of hanging oil lamps along the left wall, pale dust drifts in the corners, a canvas and steel ventilation duct hanging from the roof at the right, a bare rock niche in the right wall. Nine at night, cold blue dark, lit only by the hanging oil lamps. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_gallery_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Underground mine gallery, straight on at eye level: a long tunnel with timber props and rough stone walls receding into the distance at the centre, a rail track on the floor, a row of hanging oil lamps along the left wall, pale dust drifts in the corners, a canvas and steel ventilation duct hanging from the roof at the right, a bare rock niche in the right wall. Nine at night, cold blue dark, lit only by the hanging oil lamps. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_cavern_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Large underground cavern, straight on at eye level: a vast dark rock chamber, its floor a plain dark rock slab, bare and worn, a high ceiling with hanging stalactites, a rail ramp leading down at the left, a bank of old iron machinery against the far wall, rough rock walls at both sides. Half past ten at night, cold blue dark, no light but from above. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_cavern_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Large underground cavern, straight on at eye level: a vast dark rock chamber, its floor a plain dark rock slab, bare and worn, a high ceiling with hanging stalactites, a rail ramp leading down at the left, a bank of old iron machinery against the far wall, rough rock walls at both sides. Half past ten at night, cold blue dark, no light but from above. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_cavern_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Large underground cavern, straight on at eye level: a vast dark rock chamber, its floor a plain dark rock slab, bare and worn, a high ceiling with hanging stalactites, a rail ramp leading down at the left, a bank of old iron machinery against the far wall, rough rock walls at both sides. Half past ten at night, cold blue dark, no light but from above. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ }
+]

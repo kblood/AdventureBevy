@@ -1,0 +1,2 @@
+{"actor": "edward", "clip": "clap_front", "ref": "stand_front", "fps": 8, "loop": false,
+ "frames": ["stand_front", "work/fma_edward_clap_flux3/cells/clap_open_front_s1.png", "work/fma_edward_clap_flux3/cells/clap_touch_front_s3.png", "work/fma_edward_clap_flux3/cells/clap_touch_front_s3.png", "work/fma_edward_clap_flux3/cells/clap_open_front_s1.png", "stand_front"]}

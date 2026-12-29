@@ -10,17 +10,17 @@
   {
    "from": "stand_back",
    "move_above": [
-    18,
+    16,
     0,
-    1
+    2
    ]
   },
   {
    "from": "stand_back",
    "move_above": [
-    18,
+    16,
     0,
-    1
+    2
    ]
   },
   "stand_back",
@@ -29,9 +29,9 @@
   {
    "from": "stand_back",
    "move_above": [
-    18,
+    16,
     0,
-    1
+    2
    ]
   }
  ]

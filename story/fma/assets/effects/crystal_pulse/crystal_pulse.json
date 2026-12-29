@@ -1,0 +1,11 @@
+{
+ "file": "crystal_pulse.png",
+ "frames": 4,
+ "fps": 4,
+ "loop": true,
+ "frame": [
+  48,
+  48
+ ],
+ "note": "red light pulsing from the crystals, loop (gallery, cavern)"
+}

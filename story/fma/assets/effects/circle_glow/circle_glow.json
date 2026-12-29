@@ -1,0 +1,11 @@
+{
+ "file": "circle_glow.png",
+ "frames": 8,
+ "fps": 10,
+ "loop": false,
+ "frame": [
+  64,
+  64
+ ],
+ "note": "chalk circle fills with light and dies; play once on the floor under the circle"
+}

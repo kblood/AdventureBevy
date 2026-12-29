@@ -1,0 +1,11 @@
+{
+ "file": "dust_cloud.png",
+ "frames": 6,
+ "fps": 5,
+ "loop": true,
+ "frame": [
+  80,
+  40
+ ],
+ "note": "sleeping dust drifting, loop (gallery; rooms 7 and 10 when used)"
+}

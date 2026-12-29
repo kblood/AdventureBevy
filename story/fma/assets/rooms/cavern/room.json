@@ -1,0 +1,43 @@
+{
+  "layers": [
+    {
+      "file": "cavern.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "array_line.png",
+      "at": [
+        110,
+        94
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "array",
+      "state": "open",
+      "frames": 8,
+      "fps": 10.0
+    },
+    {
+      "file": "circle_glow.png",
+      "at": [
+        128,
+        112
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "array",
+      "state": "countered",
+      "frames": 8,
+      "fps": 10.0
+    }
+  ]
+}

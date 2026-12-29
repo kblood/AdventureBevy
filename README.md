@@ -10,7 +10,7 @@ It is written from scratch. It contains no code and no data from other adventure
   `python tools/retro.py` fetches all of it into `retro/`
 - `crates/adv-view` shows it with Bevy
 - `crates/adv-editor` the editor, `crates/adv-edit` changes story files without touching the rest of them
-- `story/` the stories: `first` is the game, `space` a small one in a room of models (`--story story/space`)
+- `story/` the stories (`fma` is an unofficial free fan story, see its README): `first` is the game, `space` a small one in a room of models (`--story story/space`)
 - `art/` the programs that draw it, `assets/` what they drew
 
 Play: `cargo run --release`, or take `AdventureBevy-windows` from the last run under Actions. Left click does the likely

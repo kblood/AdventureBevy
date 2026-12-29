@@ -1,0 +1,85 @@
+# Room 12: the cavern under the town. The great array. Alphonse is taken by it on arrival.
+# Good path: Lena's ribbon ties the array (Venn's notebook comes out), the notebook page is read against it, the chalk
+# counter-circle (Edward) is drawn, Edward hands the lead to Alphonse ("Al, hold the line"), and Alphonse closes the array.
+# Dark paths: Venn's two answers close it too (how_it_ends 1 or 2). Nothing here locks the player in.
+room cavern "The cavern under the town" flat {
+  look "cavern"  width 320
+  walk (4,128) (316,128) (316,178) (4,178)
+  scale 128:0.80 178:0.90
+
+  object array "the great array" {
+    area 70,116,180,56  stand 160,176 back  state open  default use
+    on look {
+      if state array is open { if lead_al { alphonse: "The great array. A ring of light round the cavern floor, lines and letters, and the lines are climbing up Ed's coat." } else { edward: "The great array. A ring of light round the cavern floor, and it's climbing up Al, the bastard." } } else if state array is countered { if lead_al { alphonse: "The array is turned back on itself. Its light is going the wrong way, and it is afraid." } else { edward: "The array's turned back on itself. Its light is going the wrong way. It's afraid, and so am I." } } else { if lead_al { alphonse: "The array is quiet. It is shut." } else { edward: "The array is quiet now. Shut. Done." } }
+    }
+    on use {
+      if state array is countered {
+        if al_held { edward: "Al is held by the array. He cannot reach it, and neither can I. Not yet." } else if lead_al {
+          cutscene {
+            set how_it_ends to 3
+            alphonse: "I hold the line, Ed. Here it goes."
+          }
+          call close_array
+        } else { edward: "Al is the one who closes it. Al, take the lead, and hold the line." }
+      } else {
+        if lead_al { alphonse: "The array hums under my hands, and it will not be used by a suit of armour without a plan." } else { edward: "The array hums. I'm not touching it until I know what it does." }
+      }
+    }
+    on use with lena_ribbon {
+      if array_anchored { if lead_al { alphonse: "The ribbon is tied already, Ed." } else { edward: "The ribbon's tied already. Keep moving." } } else {
+        cutscene {
+          set array_anchored to yes
+          lose lena_ribbon
+          get venn_notebook
+          venn: "She tied it herself, every time she came down here. Now it knows whose it is."
+          edward: "It's holding. Venn, what's in the notebook?"
+          venn: "The array, backwards. Take it, and read it. Everything else is in my notes."
+        }
+      }
+    }
+    on use with notebook_page {
+      if not array_anchored { if lead_al { alphonse: "The page means nothing to the array until it is tied to something." } else { edward: "The page means nothing until the array is tied to something. Ribbon first." } } else if page_read { if lead_al { alphonse: "The page is read already." } else { edward: "I've read the page. It's burned into my head." } } else {
+        cutscene {
+          set page_read to yes
+          lose notebook_page
+          if lead_al { alphonse: "The page goes into the light of the array, and the circle on it lines up with the one on the floor. Ed, the counter is the reverse of this." } else { edward: "The page goes into the light of the array, and the circle on it lines up with the one on the floor. The counter is the reverse of this. Good." }
+        }
+      }
+    }
+    on use with counter_circle {
+      if array_anchored and page_read {
+        cutscene {
+          state array to countered
+          if lead_al { alphonse: "The counter-circle catches the light. The array turns round on itself and hums the wrong way." } else { edward: "The counter-circle catches the light. The array turns round on itself and hums the wrong way. Beautiful. Hideous." }
+          venn: "No. No, no, that is not how it is meant to go."
+        }
+      } else {
+        if lead_al { alphonse: "The circle needs something to hold it. Tie it to the array first, and read the page." } else { edward: "The circle won't take until the array's tied and the page is read. Patience, me." }
+      }
+    }
+    on use with crystal_shard {
+      if lead_al { alphonse: "The shard hums against the array, and the array hums back. They are the same song." } else { edward: "The shard hums against the array, and the array hums back. Same tune. Not useful, not yet." }
+    }
+    on use with red_dust {
+      if lead_al { alphonse: "The dust in the jar turns in the light and settles. It does not like the array, or the array does not like it." } else { edward: "The dust turns in the jar and settles, sulking. The array doesn't like it, or it doesn't like the array." }
+    }
+  }
+
+  enter {
+    if lead_al { put edward in cavern at 96,156 front } else { put alphonse in cavern at 96,156 front }
+    put venn in cavern at 220,156 left
+  }
+}
+
+# Arrival: Alphonse is taken by the array, held in place. The hero is Edward from now until the array is countered.
+script cavern_arrival {
+  call lead_to_edward
+  cutscene {
+    set al_held to yes
+    play alphonse lift hold
+    edward: "Al! Al, the floor's pulling you in!"
+    alphonse: "I cannot move my arms, Ed. It holds me the way a child holds a doll."
+    venn: "Do not struggle. It will keep you until the song is over. It is meant to."
+    play venn draw hold
+  }
+}

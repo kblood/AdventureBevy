@@ -1,0 +1,12 @@
+{
+ "actor": "juno",
+ "from": "stand_front",
+ "only_changes": "Everything else stays exactly as in the reference picture: the hair bun, the green hooded jacket, the yellow vest with its grey stripes, the dark blue-green trousers with rolled cuffs, the brown boots, and their colours. Her hands and her face are plain brown skin -- no yellow on the hands. One head, two arms, two legs.",
+ "seeds": [2, 4],
+ "poses": {
+  "low_front": {
+   "from": "stand_front",
+   "say": "She squats all the way down. Her knees bend deeply and her hips come down low, close to her heels, so that her whole body is much shorter than in the reference picture and her head comes down with them. She is seen straight from the front, her face turned to the viewer, and both her boots stay flat on the ground in the same place. Both her arms reach down between her knees with the plain brown hands open near the ground."
+  }
+ }
+}

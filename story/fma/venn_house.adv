@@ -1,0 +1,58 @@
+# Room 8: Dr. Venn's house. The notes that explain the array, a circle drawn as a stave, a child's room (no name yet:
+# nobody in this room names Lena; only Tessa and Nonna may name her before the cemetery). The notebook page is in the desk.
+room venn_house "Dr. Venn's house" flat {
+  look "venn_house"  width 320
+  walk (4,146) (316,146) (316,178) (4,178)
+  scale 146:1.14 178:1.28
+
+  exit vh_to_square "door out to the square" {
+    area 26,26,58,122  stand 50,162 back
+    to square 84,156 front
+    on look { if lead_al { alphonse: "The front door, back to the square." } else { edward: "The front door, back to the square. Nothing to be done about it." } }
+    on take { if lead_al { alphonse: "It's a door, Ed." } else { edward: "I'm not taking a door from a house I just broke into." } }
+  }
+
+  object venn_desk "Venn's desk" {
+    area 116,108,80,42  stand 156,164 back  state full  default look
+    on look {
+      if state venn_desk is full { if lead_al { alphonse: "A desk with a drawer, and a page torn from an engineer's book, with a circle drawn on it." } else { edward: "A desk with a drawer, and a page torn from an engineer's book with a circle on it. Not a finished circle. An incomplete one." } } else { if lead_al { alphonse: "The desk is bare, except for the ink." } else { edward: "The desk is bare except for the ink. She kept her good paper somewhere else." } }
+    }
+    on take {
+      if state venn_desk is full {
+        cutscene {
+          state venn_desk to empty
+          get notebook_page
+          if lead_al { alphonse: "The page. A circle, drawn as a stave, with numbers in each of the lines." } else { edward: "The page. A circle drawn as a stave, with numbers in the lines. That's the array, backwards. Lovely." }
+        }
+      } else { if lead_al { alphonse: "The desk has nothing more for us." } else { edward: "The desk's empty now." } }
+    }
+  }
+
+  object notes "pinned notes" {
+    area 8,22,28,100  stand 22,164 back  default look
+    on look {
+      if lead_al { alphonse: "Notes in a fine hand. 'The counter must be the same circle reversed.' 'The lullaby is the key, not the lock.' 'They will ask me to say her name. I will not.'" } else { edward: "Notes in a fine hand. 'The counter must be the same circle reversed.' 'The lullaby is the key, not the lock.' 'They will ask me to say her name. I will not.'" }
+    }
+  }
+
+  object staff_circle "circle drawn as a stave" {
+    area 92,24,22,100  stand 104,164 back  default look
+    on look { if lead_al { alphonse: "A circle, drawn as five lines with notes sitting on them. A musical stave, bent round into a ring." } else { edward: "A circle drawn as five lines with notes on them. A musical stave bent into a ring. Clever, if you're a bit mad." } }
+  }
+
+  object child_bed "small bed" {
+    area 292,104,28,42  stand 296,164 back  default look
+    on look { if lead_al { alphonse: "A small bed made up very tight, with a toy horse on the pillow. Someone has kept it dusted." } else { edward: "A small bed, made up very tight, with a toy horse on the pillow. Someone's kept it dusted." } }
+    on take { if lead_al { alphonse: "It's a child's bed. Some things are not ours to take." } else { edward: "It's a child's bed, Al. Obviously not." } }
+  }
+
+  object lamp_wall "oil lamp" {
+    area 124,64,22,40  stand 135,164 back  default look
+    on look { if lead_al { alphonse: "A lamp on the wall, still warm. Somebody is still coming home here." } else { edward: "A lamp on the wall, still warm. She has been away from home, and yet she keeps the lamp lit." } }
+  }
+
+  enter {
+    # the other brother waits at 80; the hero comes in at 120 by the square door
+    if lead_al { put edward in venn_house at 80,160 front } else { put alphonse in venn_house at 80,160 front }
+  }
+}

@@ -1,0 +1,17 @@
+{
+ "actor": "edward",
+ "clip": "talk_back",
+ "ref": "stand_back",
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  "stand_back",
+  "stand_back",
+  {"from": "stand_back", "move_above": [36, 0, 1]},
+  {"from": "stand_back", "move_above": [36, 0, 1]},
+  "stand_back",
+  "stand_back",
+  "stand_back",
+  {"from": "stand_back", "move_above": [36, 0, 1]}
+ ]
+}

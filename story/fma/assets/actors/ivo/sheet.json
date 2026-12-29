@@ -1,0 +1,126 @@
+{
+ "w": 96,
+ "h": 96,
+ "columns": 8,
+ "foot": [
+  48,
+  92
+ ],
+ "clips": {
+  "stand_side": {
+   "frames": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "fps": 2.5,
+   "loop": true
+  },
+  "stand_front": {
+   "frames": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "fps": 2.5,
+   "loop": true
+  },
+  "stand_back": {
+   "frames": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "fps": 2.5,
+   "loop": true
+  },
+  "walk_side": {
+   "frames": [
+    3,
+    4,
+    5,
+    6,
+    3,
+    4,
+    5,
+    6
+   ],
+   "fps": 8.0,
+   "loop": true
+  },
+  "walk_front": {
+   "frames": [
+    1,
+    7,
+    7,
+    1,
+    1,
+    8,
+    8,
+    1
+   ],
+   "fps": 8.0,
+   "loop": true
+  },
+  "walk_back": {
+   "frames": [
+    2,
+    9,
+    9,
+    2,
+    2,
+    10,
+    10,
+    2
+   ],
+   "fps": 8.0,
+   "loop": true
+  },
+  "talk_front": {
+   "frames": [
+    1,
+    11,
+    1,
+    1,
+    11,
+    11,
+    1,
+    11
+   ],
+   "fps": 8.0,
+   "loop": true
+  },
+  "talk_side": {
+   "frames": [
+    0,
+    12,
+    0,
+    0,
+    12,
+    12,
+    0,
+    12
+   ],
+   "fps": 8.0,
+   "loop": true
+  },
+  "talk_back": {
+   "frames": [
+    2,
+    2,
+    13,
+    13,
+    2,
+    2,
+    2,
+    13
+   ],
+   "fps": 8.0,
+   "loop": true
+  }
+ },
+ "pace": 40
+}

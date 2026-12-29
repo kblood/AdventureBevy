@@ -1,0 +1,345 @@
+# The people of the Cobalt Line. The brothers take turns being the hero; whoever is not leading is a person in the room.
+# Their talks: a talk option's text is said by the hero; the lines under it are said by whoever answers.
+
+actor edward "Edward Elric" {
+  look "edward"  color "f0c040"  speed 70  default look
+  on look {
+    if lead_al { alphonse: "Ed is in the room. He is short, and he would like you to say it quietly." } else { edward: "I am not short. The room is tall." }
+  }
+  on use { if lead_al { alphonse: "Ed would want that answered by Ed. Ask him." } else { edward: "I am working fine. There is grit in my left boot, and that stays." } }
+  on take { if lead_al { alphonse: "You can't take a brother, Ed would never let me hear the end of it." } else { edward: "I'm not a suitcase. Leave it." } }
+  on talk { if lead_al { talk ed_talk } else { edward: "Talking to myself now. Brilliant." } }
+}
+
+actor alphonse "Alphonse Elric" {
+  look "alphonse"  color "b8c8e0"  speed 55  default look
+  on look {
+    if lead_al { alphonse: "I am a suit of armour with a helmet, and I am quite comfortable, thank you." } else { edward: "Al is the tall one. He has a helmet with horns and a voice like a kind teacher." }
+  }
+  on use { if lead_al { alphonse: "I'll be fine, Ed. Stop checking on me." } else { edward: "Al's fine. He's always fine. It's annoying." } }
+  on take { if lead_al { alphonse: "I'd only drop him. Ed, I'm sorry." } else { edward: "He weighs more than the locomotive. Leave him standing." } }
+  on talk { if lead_al { alphonse: "I'm listening to myself. It's a very quiet conversation." } else { talk al_talk } }
+  on use with pocket_watch { if lead_al { alphonse: "Ed's watch. He gave it to me to hold when we were little. Keep it safe." } else { edward: "Al, don't offer him my watch." } }
+}
+
+# Edward talks to Alphonse while Alphonse is the hero.
+talk ed_talk {
+  open { edward: "Al. Something has gone wrong with your hands, hasn't it?" }
+  option "Ed, you take the lead." {
+    call lead_to_edward
+    end talk
+  }
+  option "Are you all right?" once {
+    edward: "I'm fine. I've had worse days than this, and you were there for most of them."
+  }
+  option "Let's split the work." once {
+    edward: "Right. You hold things. I hit things. Good."
+  }
+  option "Back to it." silent {
+    end talk
+  }
+}
+
+# Alphonse talks to Edward while Edward is the hero.
+talk al_talk {
+  open { alphonse: "Brother. You have that face on again." }
+  option "Al, you take the lead." if not al_held {
+    call lead_to_alphonse
+    end talk
+  }
+  option "Al, hold the line." if al_held and state array is countered {
+    set al_held to no
+    call lead_to_alphonse
+    end talk
+  }
+  option "Is the dust bothering you?" once {
+    alphonse: "No lungs, Ed. The dust and I get on rather well."
+  }
+  option "Are you all right?" once {
+    alphonse: "I am. You are the one who keeps walking into doors."
+  }
+  option "Back to it." silent {
+    end talk
+  }
+}
+
+actor mustang "Colonel Roy Mustang" {
+  look "mustang"  color "e0e0e0"  speed 45  default talk
+  on look { mustang: "Sharp, in a fine coat, and pretending not to read your report while he does." }
+  on use { mustang: "Don't." }
+  on take { mustang: "He is not a file, Fullmetal." }
+  on talk { talk mustang_brief }
+}
+
+talk mustang_brief {
+  open { mustang: "Sit. The Cobalt Line has gone quiet, and I want to know why before the newspapers do." }
+  option "Orders and a ticket, sir." once {
+    mustang: "Here. The telegraph from Verrow Junction has been sending the same nine words for three days. Eastern Command would rather not say which nine."
+    get orders
+    get ticket
+  }
+  option "What are the nine words?" once {
+    hawkeye: "A verse, sir. Not a code. The clerk swears it is a lullaby."
+    mustang: "Find out which lullaby, Fullmetal. Then find out who sings it."
+  }
+  option "Do not break the town, sir?" once {
+    mustang: "I said do not break the town. I did not say do not break a window."
+  }
+  option "I'll go now." silent {
+    end talk
+  }
+}
+
+actor hawkeye "Lieutenant Riza Hawkeye" {
+  look "hawkeye"  color "d0c0a0"  speed 45  default talk
+  on look { hawkeye: "Standing straight, watching both brothers and the door at once." }
+  on use { hawkeye: "I would not use me, Lieutenant. Use your common sense." }
+  on take { hawkeye: "Hands off, unless you want to explain that to the colonel." }
+  on talk { hawkeye: "Keep your head down, Fullmetal. And your temper, if you can." }
+}
+
+actor oakes "Bram Oakes" {
+  look "oakes"  color "c8a878"  speed 45  default talk
+  on look {
+    if met_oakes { oakes: "Still the same tired stationmaster. The clock behind him is still at twelve past four." } else { oakes: "A tired stationmaster in a cap, with a clock behind him that has stopped at twelve past four." }
+  }
+  on use { if lead_al { alphonse: "I'll ask first. I always do." } else { edward: "Oakes, don't make me use you. I can't reach you anyway." } }
+  on take { oakes: "The station is mine. Not the clock." }
+  on talk { talk oakes_talk }
+}
+
+talk oakes_talk {
+  open { oakes: "Three weeks the clock has stood. Same as the town. Can I help you with something?" }
+  option "How long has the line been quiet?" once {
+    oakes: "Three weeks. The trains stop at the bend, and the drivers won't go round it, not even for money."
+  }
+  option "What happened three weeks ago?" once {
+    oakes: "Dr. Venn came down from the hill and asked us to stop the trains. We did. She thanked us. That was the worst of it."
+    set met_oakes to yes
+  }
+  option "Can you get your clock going again?" once {
+    oakes: "If you can start it, I'll tell the whole platform you're a miracle. Otherwise, it's got the best seat in the house."
+  }
+  option "Thank you, Bram." silent {
+    end talk
+  }
+}
+
+actor ivo "Ivo Marsh" {
+  look "ivo"  color "a0d0a0"  speed 50  default talk
+  on look { ivo: "Nineteen and nervous, with ink up to both elbows." }
+  on use { if lead_al { alphonse: "I'd rather not give you anything, Ivo, not yet." } else { edward: "Ivo, I'd rather use the telegraph. It's more honest than you." } }
+  on take { ivo: "Please don't. It's the only thing in here I'm still allowed to hold." }
+  on talk { talk ivo_talk }
+}
+
+talk ivo_talk {
+  open {
+    if met_ivo { ivo: "Oh, it's you again. The relay is still broken. I'm still sorry." } else { ivo: "Don't look at the relay. Please. I'm fixing it. I'm not fixing it." }
+  }
+  option "Can I see the relay?" once {
+    set met_ivo to yes
+    ivo: "It's broken. It was broken before the Line stopped, I think I broke it, the nights are very long."
+  }
+  option "Where is the drawer key?" once {
+    set met_ivo to yes
+    set key_found to yes
+    ivo: "Under the telegraph key. I hid it there because I'm not clever enough to remember where I put things."
+  }
+  option "Could I take the relay? I can mend it." once {
+    set met_ivo to yes
+    get relay
+    ivo: "You mean it? Take it. Please. I can't look at it any more."
+  }
+  option "I'll leave you to it." silent {
+    end talk
+  }
+}
+
+actor nonna "Nonna Pell" {
+  look "nonna"  color "e8a0a0"  speed 40  default talk
+  on look { nonna: "A little old lady in a shawl, and her teahouse in her pocket." }
+  on use { if lead_al { alphonse: "Nonna, I'd not like to use you. You'd use me back." } else { edward: "Nonna, I'm not using you. I'd lose a finger." } }
+  on take { nonna: "Take me home and you'll get my cooking. Mm, you'd regret it." }
+  on use with tin_cup {
+    if cup_filled {
+      cutscene {
+        lose tin_cup
+        get wet_cloth
+        nonna: "Filled and given back, and a wet cloth for a sensible boy. Hold it over your face in the dust."
+      }
+    } else {
+      nonna: "That cup is empty. I'm not wetting a cloth for an empty cup, however sad it looks."
+    }
+  }
+  on talk { talk nonna_talk }
+}
+
+talk nonna_talk {
+  open { nonna: "Sit, sit. You look like two hungry boys. Tea?" }
+  option "Tea, please." once {
+    nonna: "The kettle's up on the hook. Too high for a little one. Al, can you reach it?"
+  }
+  option "Who was Lena?" once {
+    nonna: "Dr. Venn's girl. She sang that lullaby on the hill every evening, before the trains stopped. Don't go up there tonight."
+  }
+  option "The town is sleeping. Why?" once {
+    nonna: "Because the rails sing to them, love, and nobody with any sense listens to that."
+  }
+  option "Thank you, Nonna." silent {
+    end talk
+  }
+}
+
+actor garrick "Garrick Dunne" {
+  look "garrick"  color "d09060"  speed 50  default talk
+  on look { garrick: "Mine foreman. Arms like a crane, and a bunch of keys he wants you to notice." }
+  on use { if lead_al { alphonse: "We aren't going to get anywhere by using him, Ed." } else { edward: "Garrick, I'd sooner use the locomotive. It's more cooperative." } }
+  on take { garrick: "The keys stay on the chain. The chain stays on me." }
+  on talk { talk garrick_talk }
+}
+
+talk garrick_talk {
+  open { garrick: "Military. I know the coat. I want you off my line." }
+  option "Who says we're military?" once {
+    garrick: "The coat, the cross, the face. You're State Alchemists, the lot of you, and you break things."
+  }
+  option "The locomotive is stuck. We can help." once {
+    garrick: "Nobody helps. Get the engine out of its stall and I'll talk to you about it."
+  }
+  option "Let us into the mine, Garrick." if loco_free and not garrick_ok {
+    set garrick_ok to yes
+    garrick: "Fine. The lift's yours, my key's yours. Don't break my lift."
+  }
+  option "I'll be going." silent {
+    end talk
+  }
+}
+
+actor tessa "Tessa" {
+  look "tessa"  color "f0a0d0"  speed 60  default talk
+  on look { tessa: "A girl of nine with a chalk-smudged face and a basket of drawings, selling them for a penny." }
+  on use { tessa: "Don't use me, I'm not a tool. I'm a customer." }
+  on take { tessa: "Is that a penny? Oh. You can't take me." }
+  on talk { talk tessa_talk }
+}
+
+talk tessa_talk {
+  open { tessa: "Want a drawing? One penny. Or chalk. I've got loads." }
+  option "I'd like some chalk." once {
+    tessa: "Take it. Draw something nice. The hill's cold, though. Lena liked the hill."
+    get chalk
+  }
+  option "Do you know a lullaby?" if heard_lullaby_words and not lullaby_sheet_given once {
+    set lullaby_sheet_given to yes
+    tessa: "Everybody knows that one. Here, I drew the notes so you wouldn't forget them."
+    get lullaby_sheet
+  }
+  option "Do you know a lullaby?" if not heard_lullaby_words {
+    tessa: "Maybe. I can't give you a tune without words, mister. Words first."
+  }
+  option "I'll see you later." silent {
+    end talk
+  }
+}
+
+actor dobbs "Sergeant Dobbs" {
+  look "dobbs"  color "a0a0c0"  speed 45  default talk
+  on look { dobbs: "Eastern Command liaison. Form forty-one, in triplicate, and a pen he is afraid to use." }
+  on use with orders { dobbs: "Stamped and countersigned. Eastern Command now permits you to be anywhere. Congratulations." }
+  on use { dobbs: "I can't use anything, I'm waiting for a signature." }
+  on take { dobbs: "Sir. I'm not allowed to be taken." }
+  # once the array is shut, talking to Dobbs is the report (so "Hold on, Sergeant." can be taken back, and the story can end)
+  on talk { if array_closed { talk dobbs_report } else { talk dobbs_talk } }
+}
+
+talk dobbs_talk {
+  open { dobbs: "Form forty-one. Name, rank, reason for presence. Quickly, please." }
+  option "Edward Elric, Fullmetal, State Alchemist. Put that down." once {
+    dobbs: "Put down. Elric. Fullmetal. ...I'll write Elric and leave the rest for the colonel."
+  }
+  option "Reason for presence: the telegraph is saying nine words." once {
+    dobbs: "Nine words, sir? Oh. That's not on the form. Write it on the back, then."
+  }
+  option "I'll come back to you." silent {
+    end talk
+  }
+}
+
+# The report, after the array has closed. Whatever the brothers chose, it ends here: the story ends with this choice.
+talk dobbs_report {
+  open {
+    if how_it_ends is 3 { dobbs: "The engineer's notes are on my desk, sir. The line has run. The town is awake." } else if how_it_ends is 2 { dobbs: "The town paid for the array, sir. Every man in the mine. I can't write that on form forty-one." } else if how_it_ends is 1 { dobbs: "Fullmetal took the power into himself, sir. He still has his arm. Nobody can say how long." } else { dobbs: "The line runs again, sir. I don't know what did it." }
+    dobbs: "Your report, Fullmetal. Dictate it, and I'll make it official."
+  }
+  option "Write it down: a fault in the rails, repaired. No stone." {
+    dobbs: "A fault in the rails, repaired. No stone. Writing it down."
+    end story
+  }
+  option "Hold on, Sergeant." silent {
+    end talk
+  }
+}
+
+actor venn "Dr. Orsolya Venn" {
+  look "venn"  color "90c0e0"  speed 40  default talk
+  on look { venn: "Fifties, a grey coat, and a face that has not slept properly in three years." }
+  on use { venn: "Please don't. My hands are needed." }
+  on take { venn: "I am not a tool. I am the array's engineer, and I am not finished." }
+  on talk {
+    if venn in cavern { talk venn_cavern } else { talk venn_grave }
+  }
+}
+
+# At the grave: Edward can be gentle (and get Lena's ribbon) or cruel (and lose her). Gentle stays on offer.
+talk venn_grave {
+  open { play venn kneel hold  venn: "Please, keep your voices down. She is sleeping." }
+  option "I'm sorry about your daughter." if not ribbon_given {
+    cutscene {
+      set venn_trust to yes
+      set ribbon_given to yes
+      get lena_ribbon
+      venn: "Thank you. Nobody says her name up here. Take this. She would have liked you, I think."
+    }
+  }
+  option "Your array is taking the town apart." once {
+    set venn_trust to no
+    venn: "The town is a price, not a victim. You will understand, or you won't."
+  }
+  option "I'll go now." silent {
+    end talk
+  }
+}
+
+# In the cavern: every answer here is about the array. The dark answers are always on offer.
+talk venn_cavern {
+  open {
+    if saw_crystals { venn: "The crystals were the leftovers. You saw them. Good. Now you know what I have been paying with." } else { venn: "You came down. Both of you. Good. Do you see the circle now?" }
+    if venn_trust { venn: "You were kind to me at the grave. I have not forgotten it." }
+    play venn draw hold
+  }
+  option "What is the array doing to him?" once {
+    venn: "Taking him for the price of a girl's voice. A soul bound to armour is a very good price."
+  }
+  option "How do we stop it? A fair exchange?" once {
+    venn: "Something of equal value, from your side. From mine, my notes. That is the only fair way."
+  }
+  option "Ed takes the power. His arm and Al's seal pay for it." {
+    set how_it_ends to 1
+    call close_array
+  }
+  option "Let the town pay. They will not feel much." {
+    set how_it_ends to 2
+    call close_array
+  }
+  option "I'll go back up." silent {
+    end talk
+  }
+}
+
+actor cinder "Cinder" {
+  look "cinder"  color "b0a090"  speed 40  default look
+  on look { if lead_al { alphonse: "The station cat. She looks at me as if I owe her a fish." } else { edward: "The station cat. She looks at me like I owe her a fish." } }
+  on use { if lead_al { play alphonse pet  alphonse: "There. She likes me. Animals always know a good heart." } else { edward: "Cats don't like me. Al, you do the cat." } }
+  on take { if lead_al { alphonse: "She would scratch me, and she'd be right to." } else { edward: "She'd take my arm off with a claw. Leave her." } }
+}

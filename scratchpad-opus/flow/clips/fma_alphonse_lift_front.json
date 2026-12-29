@@ -1,0 +1,2 @@
+{"actor": "alphonse", "clip": "lift_front", "ref": "stand_front", "fps": 6.5, "loop": false,
+ "frames": ["stand_front", "work/fma_alphonse_lift_flux3/cells/lift_half_front_s2.png", "work/fma_alphonse_lift_flux3/cells/lift_up_front_s1.png", "work/fma_alphonse_lift_flux3/cells/lift_up_front_s1.png", "work/fma_alphonse_lift_flux3/cells/lift_half_front_s2.png", "stand_front"]}

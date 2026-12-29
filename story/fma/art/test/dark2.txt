@@ -1,0 +1,161 @@
+# Lane T: dark ending 2 (the town pays).
+# The Cobalt Line: the good path, from the briefing to the report. Dark endings are not listed here.
+# Order: office -> platform -> station (relay) -> square (chalk, tin cup) -> teahouse (wet cloth) -> rail yard (music box,
+# spanner, garrick) -> square (house key) -> Venn's house (notebook page) -> cemetery (ribbon) -> mine -> gallery -> cavern.
+
+# --- 1 office: orders, ticket
+expect edward in office
+expect has pocket_watch
+talk mustang
+choose Orders and a ticket, sir.
+choose What are the nine words?
+choose I'll go now.
+expect has orders and has ticket
+click train_door
+expect edward in carriage
+
+# --- 2 carriage: the telegram, the train stops short
+click car_to_platform
+expect edward in platform
+expect train_stopped
+
+# --- 3 platform: the spring, Oakes, the clock
+take bench
+expect has spring
+use barrier with ticket
+expect state barrier is open
+talk oakes
+choose What happened three weeks ago?
+choose Thank you, Bram.
+expect met_oakes
+use platform_clock with pocket_watch
+click pl_to_station
+expect edward in station
+
+# --- 4 station: Ivo's key and relay, the nine words, Dobbs
+talk ivo
+choose Where is the drawer key?
+choose Could I take the relay? I can mend it.
+choose I'll leave you to it.
+expect has relay and key_found
+take drawer
+expect has copper_wire
+use copper_wire with relay
+expect relay_wired
+use spring with relay
+expect relay_fixed
+use telegraph with relay
+expect heard_lullaby_words
+talk dobbs
+choose I'll come back to you.
+use dobbs with orders
+click st_to_square
+expect edward in square
+
+# --- 5 square: chalk, the lullaby sheet, the tin cup
+talk tessa
+choose I'd like some chalk.
+choose Do you know a lullaby?
+choose I'll see you later.
+expect has chalk and has lullaby_sheet
+take fountain_basin
+expect has tin_cup
+click sq_to_teahouse
+expect edward in teahouse
+
+# --- 6 teahouse: Alphonse holds the tray, the tea, the wet cloth
+talk alphonse
+choose Al, you take the lead.
+expect lead_al
+take counter
+expect has tea_tray
+use kettle with tea_tray
+expect has tea
+talk edward
+choose Ed, you take the lead.
+expect not lead_al
+use tin_cup with tea
+expect cup_filled and not has tea
+use nonna with tin_cup
+expect has wet_cloth and not has tin_cup
+click tea_to_square
+expect edward in square
+
+# --- 7 rail yard: the wheelset, the music box, the spanner, Garrick
+click sq_to_railyard
+expect edward in railyard
+talk alphonse
+choose Al, you take the lead.
+expect lead_al
+take loco_cab
+expect has music_box
+take roundhouse_hook
+expect has rope
+take roundhouse_bench
+expect has coupling_pin
+click wheelset
+expect state wheelset is lifted
+talk edward
+choose Ed, you take the lead.
+expect not lead_al
+use coupling_pin with pocket_watch
+expect has spanner and not has pocket_watch
+use loco with spanner
+expect loco_free
+talk garrick
+choose Let us into the mine, Garrick.
+choose I'll be going.
+expect garrick_ok
+click yard_to_square
+expect edward in square
+
+# --- 8 square: the house door opens with the music box and Tessa's tune
+use house_door with music_box
+expect has house_key
+click house_door
+expect edward in venn_house
+
+# --- 9 Venn's house: the notebook page
+take venn_desk
+expect has notebook_page
+click vh_to_square
+expect edward in square
+
+# --- 10 cemetery: gentle words, Lena's ribbon
+click sq_to_cemetery
+expect edward in cemetery
+talk venn
+choose I'm sorry about your daughter.
+choose I'll go now.
+expect has lena_ribbon and venn_trust
+click cem_to_square
+click sq_to_railyard
+click yard_to_mine
+expect edward in mine_entrance
+
+# --- 11 mine entrance: the lamp, the brake, the lift
+take mine_hut
+expect has lamp
+use lift_brake with spanner
+expect lift_on
+click lift
+expect edward in gallery
+
+# --- 12 gallery: Edward over by the vent, Alphonse over the dust
+take dust
+expect has red_dust
+use vent with wet_cloth
+expect ed_far and lead_al
+use dust
+expect al_far
+look crystals
+take crystals
+expect has crystal_shard
+click cavern_way
+expect edward in cavern and alphonse in cavern
+talk venn
+choose Let the town pay.
+expect how_it_ends is 2 and array_closed
+shot dark2-report-open
+choose Write it down: a fault in the rails, repaired. No stone.
+shot dark2-after-report

@@ -1,0 +1,11 @@
+{
+ "file": "water_fountain.png",
+ "frames": 6,
+ "fps": 9,
+ "loop": true,
+ "frame": [
+  24,
+  30
+ ],
+ "note": "water falling into the fountain basin, loop (after the array closes)"
+}

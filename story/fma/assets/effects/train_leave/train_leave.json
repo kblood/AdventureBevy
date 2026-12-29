@@ -1,0 +1,11 @@
+{
+ "file": "train_leave.png",
+ "frames": 8,
+ "fps": 8,
+ "loop": false,
+ "frame": [
+  200,
+  80
+ ],
+ "note": "train slides out to the right, 8 frames"
+}

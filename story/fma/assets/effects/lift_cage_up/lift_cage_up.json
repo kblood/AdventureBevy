@@ -1,0 +1,11 @@
+{
+ "file": "lift_cage_up.png",
+ "frames": 8,
+ "fps": 6,
+ "loop": false,
+ "frame": [
+  60,
+  80
+ ],
+ "note": "lift cage going up the shaft: the cage moves from the bottom of the frame to the top, 8 frames"
+}

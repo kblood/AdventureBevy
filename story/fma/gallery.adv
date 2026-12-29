@@ -1,0 +1,114 @@
+# Room 11: the mine gallery. Two floors, split by a bank of sleeping dust that the hero cannot walk through.
+#   Alphonse walks across the dust (no lungs). Edward needs the wet cloth over his face and climbs the vent.
+# Both must be across before the cavern way opens. Crossing is a fade and a put: the walk route cannot reach the far floor.
+# The near floor and the far floor are two walk outlines. A walk to the far side stops at the nearest reachable point.
+room gallery "Mine gallery" flat {
+  look "gallery"  width 320
+  walk (4,140) (150,140) (150,160) (170,160) (170,140) (316,140) (316,178) (4,178)
+  walk (4,140) (150,140) (150,160) (170,160) (170,140) (316,140) (316,178) (4,178)
+  scale 140:1.22 178:1.37
+
+  exit gal_to_mine "back to the lift" {
+    area 0,60,30,90  stand 22,162 back
+    to mine_entrance 170,138 front
+    on look { if lead_al { alphonse: "The lift cage, up to the mine entrance." } else { edward: "The lift cage. Up to daylight, if there is any." } }
+    on take { if lead_al { alphonse: "It's a cage, not a thing to be taken." } else { edward: "Not taking the lift. It's not fond of me." } }
+  }
+
+  object dust "sleeping dust" {
+    area 0,118,44,58  stand 60,170 back  state full  default use
+    on look { if lead_al { alphonse: "Red-grey dust lies on the floor like snow. Where it drifts, the air is very still." } else { edward: "Red-grey dust lies on the floor like snow. Where it drifts, everything goes still. Miners sleep on their feet in it." } }
+    on use {
+      if al_far { if lead_al { alphonse: "I am across. The dust did not mind me." } else { edward: "Al is across already. Stop poking the dust." } } else if lead_al { call cross_dust } else { edward: "I'd choke in that. Al walks through it, I have to go round by the vent." }
+    }
+    on take {
+      if state dust is full {
+        cutscene {
+          state dust to empty
+          get red_dust
+          if lead_al { alphonse: "A jar of the dust. It is warm, and it hums very softly against the glass." } else { edward: "A jar of the dust. Warm, and humming very softly against the glass. Don't open it, Al." }
+        }
+      } else { if lead_al { alphonse: "The dust has been scooped already." } else { edward: "I scooped what I could. The rest is sleeping." } }
+    }
+  }
+
+  object vent "vent in the wall" {
+    area 186,8,126,62  stand 250,154 back  default use
+    on look { if lead_al { alphonse: "A vent grille high in the rock. A draught comes through it, and the draught is warm." } else { edward: "A vent grille high in the rock. A draught comes through it, warm as a kitchen. I could fit. Al couldn't in a month." } }
+    on use with wet_cloth {
+      if lead_al { alphonse: "The vent is far too narrow for me, Ed. Use the cloth yourself, and I'll wait for you on the other side." } else { call ed_vent }
+    }
+    on use {
+      if lead_al { alphonse: "Too small for me, and I'd only jam it." } else { edward: "I'd choke before I got in. I need something over my face, a wet cloth, something." }
+    }
+  }
+
+  object crystals "red crystals" {
+    area 268,72,44,52  stand 286,160 back  state full  default look
+    on look {
+      set saw_crystals to yes
+      if lead_al { alphonse: "Red crystal, growing out of the rock in clusters. It pulses, slowly, in no rhythm I know." } else { edward: "Red crystal, growing out of the rock in clusters. It pulses. Not the Stone. Obviously not the Stone." }
+    }
+    on take {
+      if state crystals is full {
+        cutscene {
+          state crystals to empty
+          get crystal_shard
+          if lead_al { alphonse: "A shard of red crystal. It is warm, and it is pulsing against my palm." } else { edward: "A shard of red crystal. Warm, and pulsing against my palm. Not the Stone. I said that already." }
+        }
+      } else { if lead_al { alphonse: "No more shards here." } else { edward: "There's nothing left worth carrying." } }
+    }
+  }
+
+  # the far end of the tunnel, where the rails run out of sight (the picture has no crack; this is where the dark end is)
+  object cavern_way "crack in the far wall" {
+    area 152,86,30,22  stand 172,142 back  default use
+    on look { if lead_al { alphonse: "A dark crack in the far wall, breathing warm air. The array's line runs down it into the rock." } else { edward: "A dark crack in the far wall, breathing warm air. The array's line runs down it into the rock. Lovely." } }
+    on use {
+      if ed_far and al_far { call enter_cavern } else if lead_al { alphonse: "Ed has to come across first. He is on the other side of the dust." } else { edward: "Al has to be across first. He's on the other side of the dust, so go over and get him." }
+    }
+  }
+
+  enter {
+    if lead_al {
+      if not ed_far { put edward in gallery at 104,156 front }
+    } else {
+      if not al_far { put alphonse in gallery at 104,156 front }
+    }
+  }
+}
+
+# Alphonse walks through the dust: a fade, then he is on the far floor. Then Edward, the other brother, is called across by switching the lead.
+script cross_dust {
+  cutscene {
+    fade out 0.6
+    put alphonse in gallery at 262,150 front
+    set al_far to yes
+    fade in 0.6
+    alphonse: "The dust does not mind me. Ed, come across by the vent, and call me if you need me."
+  }
+  if not ed_far { call lead_to_edward }
+}
+
+# Edward climbs the vent with the wet cloth over his face. Then the lead goes back to Alphonse, on the near floor.
+script ed_vent {
+  cutscene {
+    play edward climb_vent
+    fade out 0.4
+    put edward in gallery at 226,150 front
+    set ed_far to yes
+    fade in 0.4
+    edward: "Through the vent, with a wet cloth in my teeth. Al, come on, the far side is clear."
+  }
+  if not al_far { call lead_to_alphonse }
+}
+
+# Both brothers are across: the crack opens. The hero is put in the cavern; the enter of the cavern puts the other one.
+script enter_cavern {
+  cutscene {
+    fade out 1
+    if lead_al { put alphonse in cavern at 60,150 front } else { put edward in cavern at 60,150 front }
+    fade in 1
+  }
+  call cavern_arrival
+}

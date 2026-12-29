@@ -1,0 +1,74 @@
+[
+ {
+  "id": "room_office_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Military office interior, straight on at eye level: a large plain wooden desk in the centre with a brass desk lamp and two stacks of paper files, a tall window at the left with grey daylight and a wooden sash, a framed wall map behind the desk, a row of hooks with a coat stand at the right, a plain wooden door of ordinary height, about two metres tall, in the right wall, worn floorboards across the bottom sixth. Half past seven in the morning, grey daylight. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_office_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Military office interior, straight on at eye level: a large plain wooden desk in the centre with a brass desk lamp and two stacks of paper files, a tall window at the left with grey daylight and a wooden sash, a framed wall map behind the desk, a row of hooks with a coat stand at the right, a plain wooden door of ordinary height, about two metres tall, in the right wall, worn floorboards across the bottom sixth. Half past seven in the morning, grey daylight. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_office_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Military office interior, straight on at eye level: a large plain wooden desk in the centre with a brass desk lamp and two stacks of paper files, a tall window at the left with grey daylight and a wooden sash, a framed wall map behind the desk, a row of hooks with a coat stand at the right, a plain wooden door of ordinary height, about two metres tall, in the right wall, worn floorboards across the bottom sixth. Half past seven in the morning, grey daylight. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_carriage_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway passenger carriage interior, straight on at eye level: pale wooden bench seats with brown leather backs along both walls, brass luggage racks high on the walls, a small oval window in the centre showing grey fields, a folding table between two seats, a sliding door at the far left of ordinary height, dark ribbed floor, two brass lamp brackets. Morning on a train, grey light through the windows. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_carriage_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway passenger carriage interior, straight on at eye level: pale wooden bench seats with brown leather backs along both walls, brass luggage racks high on the walls, a small oval window in the centre showing grey fields, a folding table between two seats, a sliding door at the far left of ordinary height, dark ribbed floor, two brass lamp brackets. Morning on a train, grey light through the windows. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_carriage_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway passenger carriage interior, straight on at eye level: pale wooden bench seats with brown leather backs along both walls, brass luggage racks high on the walls, a small oval window in the centre showing grey fields, a folding table between two seats, a sliding door at the far left of ordinary height, dark ribbed floor, two brass lamp brackets. Morning on a train, grey light through the windows. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_platform_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway platform of a small country station, straight on at eye level: a long wooden platform across the bottom, a wooden bench, a station name board with a blank white plate, an iron lamp post, a brick station building behind with a tall round clock face on its wall, a wooden canopy roof with rusted edges, a dark water tower far off in the mist, the rail track at the platform edge. Ten in the morning, grey mist and flat grey light. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_platform_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway platform of a small country station, straight on at eye level: a long wooden platform across the bottom, a wooden bench, a station name board with a blank white plate, an iron lamp post, a brick station building behind with a tall round clock face on its wall, a wooden canopy roof with rusted edges, a dark water tower far off in the mist, the rail track at the platform edge. Ten in the morning, grey mist and flat grey light. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_platform_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway platform of a small country station, straight on at eye level: a long wooden platform across the bottom, a wooden bench, a station name board with a blank white plate, an iron lamp post, a brick station building behind with a tall round clock face on its wall, a wooden canopy roof with rusted edges, a dark water tower far off in the mist, the rail track at the platform edge. Ten in the morning, grey mist and flat grey light. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ }
+]

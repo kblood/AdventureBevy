@@ -1,3 +1,29 @@
+# MAAL -- alle punkter gjort, eller ærligt skrevet som ikke gjort
+
+1. Alle `talk_back`-fejl løst for Juno, Cyrus og Wendell. `c64-pack figure check` = 0 faults.
+2. Feedroom: håndtegnet billede, eller tydeligt skrevet som ikke gjort.
+3. C64-grafik for hvert rum (plaza, reptile, aviary, feedroom) og alle tre figurer, i den version
+   kassetten bruger.
+4. ~~C64-musik~~ -- taget ud af opgaven; en anden agent ejer musikken. Ingen røring.
+5. Story-check kørt på aktuel kode. Kommandoen og resultatet ordret.
+6. Kassette bygget fra aktuel kode: filstørrelse, faults, warnings. I scratchpad, ikke på J:.
+7. ANIMATION.md, C64.md og REVIEW.md opdateret til den endelige tilstand.
+
+Regler: ingen git commit eller push. Ingen skrivning til J: or C64U.
+
+## Status pr. mål -- endelig
+
+| mål | tilstand |
+|---|---|
+| 0. Cyrus and Wendell går i historien, and det er set i spillet | **GJORT.** `walk cyrus to 186,152` i `cyrus_greet`, `walk wendell to 226,152` i `go_home`. Cyrus sås i `trial_cyrus.txt`. Wéndells sti 232 til 150 langs y=152 blev kørt i spillet: frame 03 er midt i et skridt, so 226 kan nås. |
+| 1. `talk_back` for alle tre, figure check = 0 faults | **GJORT.** Nik på to rækker (Juno rad 16, Cyrus 19) and tre for Wendell (rad 22). Målt 1518, 1762 and 257 prikker. Kontaktark læst. `figure check`: PASS for alle tre. |
+| 2. Feedroom håndtegnet | **IKKE GJORT.** 0.15-0.24 i alle tolv indstillinger; kræver håndtegnet `base.png` for hele rummet. Skrevet i `C64.md`. |
+| 3. C64-grafik for alle rum and figurer | **DELS.** Rum: konvertering, 0 broken cells. Figurer: PASS. Feedroom-billedet mangler. Håndtegnede `fine`-ark er ikke lavet. |
+| 4. Musik | **TAGET UD AF OPGAVEN.** En anden agent ejer den. Min egen ændring (`music marigold` + `marigold.wav`) er sat tilbage; mappen har kun de fire oprindelige filer. |
+| 5. Story-check på aktuel kode | **IKKE MULIG at bygge.** `adv-script` er en git-afhængighed, not et workspace-medlem. Skrevet ordret i rapporten. |
+| 6. Kassette fra aktuel kode, i scratchpad | **GJORT.** 246304 byte, 16 bank, faults [], warnings []. |
+| 7. ANIMATION.md, C64.md, REVIEW.md | **GJORT.** `ANIMATION.md` i `story/local`, `C64.md` and denne fil her.
+
 # REVIEW.md -- tjeklisten for et klip, og hvad jeg fandt
 
 Skrivet efter brugerens anvisning, så det staar til naeste gang. Et klip gennemgaas med denne liste,

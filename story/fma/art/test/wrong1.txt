@@ -1,0 +1,21 @@
+# Lane T: wrong-way 1, office: Edward uses the pocket watch with the two wrong papers.
+# The Cobalt Line: the good path, from the briefing to the report. Dark endings are not listed here.
+# Order: office -> platform -> station (relay) -> square (chalk, tin cup) -> teahouse (wet cloth) -> rail yard (music box,
+# spanner, garrick) -> square (house key) -> Venn's house (notebook page) -> cemetery (ribbon) -> mine -> gallery -> cavern.
+
+# --- 1 office: orders, ticket
+expect edward in office
+expect has pocket_watch
+talk mustang
+choose Orders and a ticket, sir.
+choose What are the nine words?
+choose I'll go now.
+expect has orders and has ticket
+click train_door
+expect edward in carriage
+
+use pocket_watch with orders
+expect has pocket_watch and has orders
+use pocket_watch with ticket
+expect has pocket_watch and has ticket
+shot wrong1-office-after

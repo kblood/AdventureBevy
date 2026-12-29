@@ -1,0 +1,18 @@
+{
+ "actor": "alphonse",
+ "clip": "walk_front",
+ "ref": "stand_front",
+ "fps": 6.5,
+ "loop": true,
+ "frames": [
+  "work/fma_alphonse_walk_front_flux3/cells/A_contact_s1.png",
+  "work/fma_alphonse_walk_front_flux3/cells/A_down_s1.png",
+  "work/fma_alphonse_walk_front_flux3/cells/A_pass_s3.png",
+  "work/fma_alphonse_walk_front_flux3/cells/A_up_s1.png",
+  "work/fma_alphonse_walk_front_flux3/cells/B_contact_s1.png",
+  "work/fma_alphonse_walk_front_flux3/cells/B_down_s1.png",
+  "work/fma_alphonse_walk_front_flux3/cells/B_pass_s3.png",
+  "work/fma_alphonse_walk_front_flux3/cells/B_up_s1.png"
+ ],
+ "pace": 68
+}

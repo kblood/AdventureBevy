@@ -1,0 +1,41 @@
+{
+ "clip": "talk_side",
+ "loop": false,
+ "fps": 8,
+ "actor": "wendell",
+ "ref": "stand_side",
+ "frames": [
+  "stand_side",
+  {
+   "from": "stand_side",
+   "dots": {
+    "#4a1a16": [
+     [
+      54,
+      16
+     ],
+     [
+      55,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "from": "stand_side",
+   "dots": {
+    "#4a1a16": [
+     [
+      54,
+      16
+     ],
+     [
+      55,
+      16
+     ]
+    ]
+   }
+  },
+  "stand_side"
+ ]
+}

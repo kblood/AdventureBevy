@@ -12,3 +12,17 @@ __pycache__/
 
 # Check renders written beside the C64 art (c64 pack -check.png); generated, not source
 *-check.png
+
+# Cobalt Line: big working files stay out of git
+/story/fma/art/brothers/raw/
+/story/fma/art/cast/raw/
+/story/fma/art/**/raw/
+/story/fma/art/**/work/
+/story/fma/art/shots/
+/story/fma/art/test/out/
+/scratchpad-opus/flow/work/
+/scratchpad-opus/flow/t1/
+/scratchpad-opus/flow/t2/
+/scratchpad-opus/flow/t3/
+/story/fma/art/contact/
+/story/fma/art/preview/

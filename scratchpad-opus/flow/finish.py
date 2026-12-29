@@ -29,7 +29,7 @@ def biggest(c):
 def main(d, actor="juno"):
     os.makedirs(f"{d}/cells", exist_ok=True)
     kinds = json.load(open(f"{d}/refs.json")) if os.path.exists(f"{d}/refs.json") else {}
-    foot = sheet(actor)[0]["foot"][1]
+    foot = sheet(actor)[0]["foot"][1]; hip = sheet(actor)[0].get("hip", 49)     # hip: the row where the upper body ends (Juno 49)
     files = sorted(glob.glob(f"{d}/out/*.png")); n = len(files); W = 6
     show = Image.new("RGB", (max(1, min(n, W)) * 300, max(1, (n + W - 1) // W) * 320), (150, 150, 160)); draw = ImageDraw.Draw(show)
     print(f"{'picture':<24}{'foot span':>10}{'overlap':>9}{'upper':>7}{'floor':>7}")
@@ -43,7 +43,7 @@ def main(d, actor="juno"):
         a = np.zeros_like(np.array(c)); h = c.height
         a[max(0, move):h + min(0, move)] = np.array(c)[max(0, -move):h - max(0, move)]
         c = Image.fromarray(a); c.save(f"{d}/cells/{name}.png")
-        print(f"{name:<24}{span(c):>10}{iou(c, ref):>9.2f}{upper(c, ref):>7.2f}{move:>+7}{'  TOP CUT OFF, do not use' if cut else ''}")
+        print(f"{name:<24}{span(c):>10}{iou(c, ref):>9.2f}{upper(c, ref, hip):>7.2f}{move:>+7}{'  TOP CUT OFF, do not use' if cut else ''}")
         x, y = i % W * 300, i // W * 320
         up = c.resize((288, 288 * c.height // c.width), Image.NEAREST); show.paste(up, (x + 6, y + 6), up); draw.text((x + 8, y + 302), name, "black")
     show.save(f"{d}/contact.png"); print("look at", os.path.abspath(f"{d}/contact.png"))

@@ -1,0 +1,77 @@
+# Room 4: the station office and telegraph room. Ivo and the broken relay; Dobbs filling a form.
+# Puzzle: Ivo's drawer (copper wire, the key is under the telegraph key), and the relay (wire, then spring) -> the nine words.
+room station "Verrow Junction: station office" flat {
+  look "station"  width 320
+  walk (4,122) (316,122) (316,134) (110,134) (110,178) (4,178)
+  scale 122:0.91 178:1.02
+
+  exit st_to_square "door to the square" {
+    area 100,36,46,86  stand 122,130 back
+    to square 270,156 left
+    on look { if lead_al { alphonse: "The door to the town square. The fountain is visible through it, and it isn't running." } else { edward: "The square. The fountain's dry. Somebody should tell it." } }
+    on take { if lead_al { alphonse: "It's on its hinges, Ed. I'd like it to stay there." } else { edward: "No taking doors. I've said that already." } }
+  }
+
+  exit st_to_platform "door to the platform" {
+    area 282,50,38,70  stand 296,130 back
+    to platform 90,140 right
+    on look { if lead_al { alphonse: "Back to the platform, and the stopped clock." } else { edward: "Back to the platform, and the stopped clock." } }
+    on take { if lead_al { alphonse: "No." } else { edward: "No." } }
+  }
+
+  object telegraph "telegraph machine" {
+    area 236,96,44,34  stand 252,130 back  state broken  default use
+    on look {
+      if heard_lullaby_words { if lead_al { alphonse: "The machine is quiet now. Its nine words are written on the pad beside it." } else { edward: "The machine is quiet now. The nine words are written on the pad, in pencil." } } else { if lead_al { alphonse: "The machine taps the same nine words over and over, in a broken rhythm. The relay is scorched." } else { edward: "Tap, tap, the same nine words, over and over, in a broken rhythm. The relay inside is scorched black." } }
+    }
+    on use with relay {
+      if heard_lullaby_words { if lead_al { alphonse: "The nine words are already written down. We know them now." } else { edward: "The nine words are already written down. We've got them. Stop tapping it." } } else if not relay_fixed { if lead_al { alphonse: "The relay sparks and does nothing. It needs mending first." } else { edward: "It sparks, and then it sulks. Needs mending first. Obviously." } } else {
+        cutscene {
+          set heard_lullaby_words to yes
+          if lead_al { alphonse: "The relay clicks, and the words come clear. Nine words, the first is SLEEP." } else { edward: "The relay clicks, and the words come clear. Nine words. Al, write them down." }
+          alphonse: "SLEEP. MY. LAMP. THE. RAILS. ARE. WARM. COME. HOME."
+          edward: "A lullaby. It's a lullaby. Somebody has been singing down the wire for three weeks."
+        }
+      }
+    }
+    on use { if lead_al { alphonse: "I'd rather not press the keys. It's the sort of thing that answers back." } else { edward: "I'm not tapping it. It's already tapping me." } }
+  }
+
+  object telegraph_key "telegraph key" {
+    area 254,104,22,16  stand 262,128 back  default take
+    on look { if lead_al { alphonse: "A telegraph key, worn smooth where a clerk's thumb has pressed it for years." } else { edward: "A telegraph key, worn smooth where a clerk's thumb has pressed it for years. There's a gap under it." } }
+    on take {
+      if key_found { if lead_al { alphonse: "The drawer key is already in my hand, Ed. You've got it." } else { edward: "I've got the drawer key already. Ivo told us where." } } else {
+        cutscene {
+          set key_found to yes
+          if lead_al { alphonse: "Under the key, a small brass key for the drawer. Ivo hid it there, poor boy." } else { edward: "Under the key, a small brass key. Ivo hid it there. Poor boy, can't remember where he puts anything." }
+        }
+      }
+    }
+  }
+
+  object drawer "Ivo's drawer" {
+    area 180,88,60,34  stand 200,130 back  state full  default look
+    on look { if state drawer is full { if lead_al { alphonse: "A locked drawer. There is a coil of bright copper wire in it." } else { edward: "A locked drawer with a coil of bright copper wire inside. Not for pretty decoration, I'd say." } } else { if lead_al { alphonse: "The drawer is empty now. The wire is out." } else { edward: "Empty. The wire's out, so I've got it." } } }
+    on take {
+      if not key_found { if lead_al { alphonse: "It's locked, Ed. The key is somewhere in this room." } else { edward: "Locked. I'll need the key from somewhere in this room." } } else if state drawer is full {
+        cutscene {
+          state drawer to empty
+          get copper_wire
+          if lead_al { alphonse: "Copper wire, the bright kind that doesn't rust. Ed, it's yours." } else { edward: "Copper wire. The bright kind that doesn't rust. Mine now." }
+        }
+      } else { if lead_al { alphonse: "Empty, brother." } else { edward: "Empty. Already done that." } }
+    }
+  }
+
+  object form "Dobbs' form" {
+    area 6,96,44,16  stand 30,150 back  default look
+    on look { if lead_al { alphonse: "Form forty-one, in triplicate. Nobody has got past the first line." } else { edward: "Form forty-one, in triplicate. Nobody has got past the first line, and it's been an hour." } }
+  }
+
+  enter {
+    put dobbs in station at 90,158 right
+    put ivo in station at 212,128 left
+    if lead_al { put edward in station at 60,158 front } else { put alphonse in station at 60,158 front }
+  }
+}

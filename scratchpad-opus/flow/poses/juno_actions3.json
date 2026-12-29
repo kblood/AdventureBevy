@@ -1,0 +1,24 @@
+{
+ "actor": "juno",
+ "from": "stand_front",
+ "only_changes": "Everything else stays exactly as in the reference picture: the hair bun, the green hooded jacket, the yellow vest with its grey stripes, the dark blue-green trousers with rolled cuffs, the brown boots, and their colours. The hands are plain brown skin, with no yellow and no bright highlights. No extra arm, no extra leg, one head, and nothing cut off at the top.",
+ "seeds": [2, 4],
+ "poses": {
+  "low_front": {
+   "from": "stand_front",
+   "say": "She crouches down low, seen straight from the front: both knees are deeply bent and point out to the sides, her torso leans forward a little, her head is lower than before and her face is still turned to the viewer, and one hand reaches down to the ground at her side. Both boots stay flat on the ground."
+  },
+  "take_front": {
+   "from": "stand_front",
+   "say": "Change only the arm on the right side of the picture. She reaches it up and out to the right, the elbow almost straight, the open hand at the height of her head, to take something from a shelf in front of her. Her face is turned to the viewer. The other arm and the legs stay as they are."
+  },
+  "use_front": {
+   "from": "stand_front",
+   "say": "Change only the arm on the right side of the picture. Its elbow is bent and points out to the right, and the forearm goes up so that the hand is beside her shoulder, holding something up in front of her. Her face is turned to the viewer. The other arm and the legs stay as they are."
+  },
+  "shrug_side": {
+   "from": "stand_side",
+   "say": "She shrugs, seen straight from the side and facing to the right. Both arms are bent at the elbow and lifted so that the open hands are at the height of her shoulders with the palms turned up, and both shoulders are raised a little. Her head stays level and her legs stay as they are, both boots flat on the ground."
+  }
+ }
+}

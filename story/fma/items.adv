@@ -1,0 +1,169 @@
+# The 24 things the brothers carry (DESIGN.md section 6). Each is got in one place and used in at least one other.
+# Pairs are written on one side only: the item, or the object or person that is the second thing.
+
+# Given by Mustang at the briefing.
+item orders "sealed orders" {
+  on look { if lead_al { alphonse: "Eastern Command orders. Red wax, and Mustang's thumbprint in the corner." } else { edward: "Eastern Command orders. Red wax, and Mustang's thumbprint in the corner. Read them, Al, I'm not reading them twice." } }
+}
+
+# Given by Mustang at the briefing. The barrier at the platform takes it.
+item ticket "platform ticket" {
+  on look { if lead_al { alphonse: "A platform ticket, valid for one train, one way. The train is the thing that is wrong." } else { edward: "A platform ticket, valid for one train, one way. The train is the thing that is wrong, not the ticket." } }
+}
+
+# Tessa sells them for a penny, and gives this one away.
+item chalk "piece of chalk" {
+  on look { if lead_al { alphonse: "Chalk. Plain white, from a bag of Tessa's. It squeaks when you draw with it." } else { edward: "Chalk. Plain white, from a bag of Tessa's. Good for drawing circles on a floor, if you know what you're doing." } }
+}
+
+# Out of Ivo's locked drawer, under the telegraph key.
+item copper_wire "copper wire" {
+  on look { if lead_al { alphonse: "A coil of copper wire, the bright kind that doesn't rust. Ivo keeps it under lock and key." } else { edward: "A coil of copper wire, the bright kind that doesn't rust. Ivo keeps it under lock and key, which is the only thing he does properly." } }
+}
+
+# Off the bench on the platform.
+item spring "coil spring" {
+  on look { if lead_al { alphonse: "A coil spring from the platform bench. The bench does not need it. We do." } else { edward: "A coil spring off the platform bench. The bench doesn't need it. We do." } }
+}
+
+# Ivo gives this, once he trusts you. It is broken.
+item relay "telegraph relay" {
+  on look { if lead_al { alphonse: "A telegraph relay, scorched on one side, with the contact burnt through. Ivo can't bear to look at it." } else { edward: "A telegraph relay, scorched on one side, with the contact burnt through. Ivo can't bear to look at it, which tells you everything." } }
+  on use with copper_wire {
+    if relay_wired { edward: "It's wired already. Now it needs a spring." } else {
+      cutscene {
+        set relay_wired to yes
+        lose copper_wire
+        if lead_al { alphonse: "The wire is on, all the way round. Now the spring." } else { edward: "Wired. The wire is on all the way round. Now it needs a spring." }
+      }
+    }
+  }
+  on use with spring {
+    if not relay_wired { if lead_al { alphonse: "It won't take a spring until it is wired." } else { edward: "It won't take a spring until it is wired. Obviously." } } else {
+      cutscene {
+        set relay_fixed to yes
+        lose spring
+        if lead_al { alphonse: "Repaired. Ed, press it in." } else { edward: "Repaired. Press it in, Al. No, don't, I'll do it." }
+      }
+    }
+  }
+}
+
+# Off the dry fountain basin in the square.
+item tin_cup "tin cup" {
+  on look { if lead_al { alphonse: "A tin cup, dented on one side. It is the only thing left in the basin." } else { edward: "A tin cup, dented on one side. It's the only thing left in the basin, and it looks like it fell in on purpose." } }
+  on use with tea {
+    if cup_filled { if lead_al { alphonse: "It is already full. Don't drink it." } else { edward: "It's already full. Don't drink it, Al." } } else {
+      cutscene {
+        set cup_filled to yes
+        lose tea
+        if lead_al { alphonse: "Filled. It's warm in my hands, which is more than I can say for the rest of this town." } else { edward: "Filled. Hot. I'd drink it, but I'd only spill it, and I want it for Nonna." }
+      }
+    }
+  }
+}
+
+# Nonna wets it for the dust, in exchange for the full tin cup. Alphonse needs it to walk through the gallery.
+item wet_cloth "wet cloth" {
+  on look { if lead_al { alphonse: "A cloth, damp and cold. Nonna says to hold it over your mouth in the dust." } else { edward: "A cloth, damp and cold. Nonna says to hold it over your mouth in the dust. Mouth, nose, whatever you've got." } }
+}
+
+# Nonna's tray, from the counter. Too heavy for Edward to hold while the kettle is lifted.
+item tea_tray "tea tray" {
+  on look { if lead_al { alphonse: "A brass tray with two handles, polished. It would hold a teapot and a hundred years of gossip." } else { edward: "A brass tray with two handles, polished. Light enough. Not light enough to hold up a kettle for me." } }
+}
+
+# Made by the kettle, when Alphonse holds the tray under it.
+item tea "pot of tea" {
+  on look { if lead_al { alphonse: "Strong, sweet, and hot. Nonna poured it herself, on the condition that someone drinks it." } else { edward: "Strong, sweet, and hot. Nonna poured it herself. I'm not drinking it, it's for the cup." } }
+}
+
+# Edward's own clap: coupling pin and pocket watch. The watch goes in the making.
+item spanner "spanner" {
+  on look { if lead_al { alphonse: "A spanner, made out of a coupling pin and a watch. Ed made it in the time it takes to say so." } else { edward: "A spanner. Made out of a coupling pin and my watch, which is a fair exchange, and I'm not sorry." } }
+}
+
+# Off the roundhouse bench.
+item coupling_pin "coupling pin" {
+  on look { if lead_al { alphonse: "A heavy steel pin, the kind that holds a coupling on. It would make a good spanner, if it had a handle." } else { edward: "A heavy steel pin, the kind that holds a coupling on. It would make a good spanner, if it had a handle, and if you were any good at this." } }
+}
+
+# Out of the locomotive cab.
+item music_box "music box" {
+  on look { if lead_al { alphonse: "A small brass music box, the kind that needs a tune and a turn of the key. It was left in the cab." } else { edward: "A small brass music box, the kind that needs a tune and a turn of the key. Somebody left it in the cab with the engine. Nice priorities." } }
+}
+
+# Tessa's sheet, once the telegraph has said the words.
+item lullaby_sheet "lullaby sheet" {
+  on look { if lead_al { alphonse: "A child's drawing of the notes of a lullaby, in pencil. The words are written under it, in a neat hand." } else { edward: "A child's drawing of the notes of a lullaby, in pencil. The words are written under it, in a neat hand. Tessa's hand." } }
+}
+
+# The key that drops out of the music box lock at Venn's house.
+item house_key "house key" {
+  on look { if lead_al { alphonse: "A small iron key, warm from the lock. It belongs to the house in the square." } else { edward: "A small iron key, warm from the lock. It belongs to the house in the square. Somebody's proud of their lock." } }
+}
+
+# In Venn's desk, inside the house.
+item notebook_page "notebook page" {
+  on look { if lead_al { alphonse: "A page torn from an engineer's book. A circle, drawn as a stave, with numbers in the staves." } else { edward: "A page torn from an engineer's book. A circle, drawn as a stave, with numbers in the staves. That's a transmutation circle with the bits cut off." } }
+}
+
+# From Venn, at the grave, if Edward is gentle with her.
+item lena_ribbon "faded ribbon" {
+  on look { if lead_al { alphonse: "A faded blue ribbon, tied in a bow that somebody tied again and again." } else { edward: "A faded blue ribbon, tied in a bow that somebody tied again and again. Don't ask me whose it is. I know whose it is." } }
+}
+
+# From the mine hut's hook.
+item lamp "carbide lamp" {
+  on look { if lead_al { alphonse: "A carbide lamp with a good flint. Light enough to see by, if you can get it to burn." } else { edward: "A carbide lamp with a good flint. Light enough to see by, if you can get it to burn. Some of us need light for our work." } }
+}
+
+# From the roundhouse hook.
+item rope "coil of rope" {
+  on look { if lead_al { alphonse: "Good rope, dry and strong. It would hold a man, if the man were not me." } else { edward: "Good rope, dry and strong. It would hold a man, if the man were not me, and if the man were not too tall." } }
+}
+
+# Taken from the far wall of the gallery.
+item crystal_shard "red crystal shard" {
+  on look { if lead_al { alphonse: "A shard of red crystal. It pulses, slowly, in time with something under the floor." } else { edward: "A shard of red crystal. It pulses, slowly, in time with something under the floor. Not the Stone. Obviously not the Stone." } }
+  on use with venn_notebook { if lead_al { alphonse: "The notebook is warm where it touches the crystal. Interesting, and not comforting." } else { edward: "The notebook goes warm where it touches the crystal. Interesting. Not comforting." } }
+}
+
+# A sample from the dust bank, in a jar.
+item red_dust "jar of red dust" {
+  on look { if lead_al { alphonse: "A jar of dust, red as rust. It's the sleeping dust. I can feel it pull at me through the glass." } else { edward: "A jar of dust, red as rust. It's the sleeping dust. Al can feel it pull at him through the glass, I can tell." } }
+  on use with lullaby_sheet { if lead_al { alphonse: "The dust does not care about the tune. It is the tune that cares about the dust." } else { edward: "The dust doesn't care about the tune. The tune cares about the dust. Don't ask me to make sense of it." } }
+}
+
+# Venn's own notes. Given in the cavern, when Lena's ribbon is tied to the array.
+item venn_notebook "Venn's notebook" {
+  on look { if lead_al { alphonse: "Dr. Venn's notebook. Every page of the array, in her hand, and the last page is for the town." } else { edward: "Dr. Venn's notebook. Every page of the array, in her hand, and the last page is for the town. Brilliant, and horrifying." } }
+  on use with chalk {
+    cutscene {
+      lose chalk
+      get counter_circle
+      play edward use
+      if lead_al { alphonse: "Ed has copied the circle from her last page, backwards. It will reverse her array." } else { edward: "Copied the circle from her last page, backwards, in chalk. It will reverse her array. Hopefully." }
+    }
+  }
+}
+
+# Made from the chalk and Venn's notes. It runs the array in reverse.
+item counter_circle "counter-circle" {
+  on look { if lead_al { alphonse: "Ed's counter-circle. Chalk on the cavern floor, copied backwards from Venn's notes, humming faintly." } else { edward: "My counter-circle. Chalk on the cavern floor, copied backwards from Venn's notes, humming faintly. It hums because I got it right." } }
+}
+
+# Edward's own pocket watch, from the start. It shows the time, which the platform clock does not.
+item pocket_watch "pocket watch" {
+  on look { if lead_al { alphonse: "Ed's pocket watch, silver, with a dent. It shows the time properly, which is more than the platform clock does." } else { edward: "My pocket watch. Silver, with a dent from Mustang's desk. It keeps better time than the platform clock, which is saying nothing." } }
+  on use with coupling_pin {
+    cutscene {
+      play edward clap
+      lose coupling_pin
+      lose pocket_watch
+      get spanner
+      if lead_al { alphonse: "Clap, and the pin and the watch are gone. In their place, a spanner. Ed, I hope you know what you are doing." } else { edward: "Clap. The pin and the watch are gone, and in their place, a spanner. Exchange rate: one watch. Fine." }
+    }
+  }
+}
+# The watch is used on the platform clock: see platform.adv.

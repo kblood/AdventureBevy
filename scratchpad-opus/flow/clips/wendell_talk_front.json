@@ -1,0 +1,41 @@
+{
+ "clip": "talk_front",
+ "loop": false,
+ "fps": 8,
+ "actor": "wendell",
+ "ref": "stand_front",
+ "frames": [
+  "stand_front",
+  {
+   "from": "stand_front",
+   "dots": {
+    "#4a1a16": [
+     [
+      49,
+      17
+     ],
+     [
+      50,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "from": "stand_front",
+   "dots": {
+    "#4a1a16": [
+     [
+      49,
+      17
+     ],
+     [
+      50,
+      17
+     ]
+    ]
+   }
+  },
+  "stand_front"
+ ]
+}

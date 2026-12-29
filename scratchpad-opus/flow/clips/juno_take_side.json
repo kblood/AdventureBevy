@@ -1,0 +1,13 @@
+{
+ "clip": "take_side",
+ "loop": false,
+ "fps": 8,
+ "actor": "juno",
+ "ref": "stand_side",
+ "frames": [
+  "stand_side",
+  "work/juno_actions_flux3/cells/take_side_s2.png",
+  "work/juno_actions_flux3/cells/take_side_s2.png",
+  "stand_side"
+ ]
+}

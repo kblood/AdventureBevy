@@ -1,0 +1,14 @@
+{
+ "actor": "alphonse",
+ "from": "stand_front",
+ "only_changes": "Change only the arms, hands and the slight bend of the body. The helmet with its horns and eye-slits, the grey steel plates with their rivets, the red mark on the back plate, the gauntlets, the legs and the steel boots keep their shape and colour. No skin and no face appear anywhere. Both boots stay flat on the ground.",
+ "seeds": [1, 2, 3],
+ "poses": {
+  "lift_half_front": {"from": "stand_front", "say": "He stands facing the viewer, leaning slightly forward with his knees a little bent. Both gauntleted arms reach down in front of his body and grip a heavy weight at waist height, the elbows bent."},
+  "lift_up_front": {"from": "stand_front", "say": "He stands facing the viewer, upright, legs straight. Both gauntleted arms are held out in front of his chest, the elbows bent, lifting a heavy weight up to chest height."},
+  "lift_half_side": {"from": "stand_side", "say": "He is seen from the side and facing right, leaning slightly forward with his knees a little bent. Both arms reach down in front of his body and grip a heavy weight at waist height, the elbows bent."},
+  "lift_up_side": {"from": "stand_side", "say": "He is seen from the side and facing right, upright, legs straight. Both arms are held out in front of his chest, the elbows bent, lifting a heavy weight up to chest height."},
+  "lift_half_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible, leaning slightly forward with his knees a little bent. Both arms reach down at his sides and grip a heavy weight at waist height, the elbows bent out to the sides."},
+  "lift_up_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible, upright, legs straight. Both elbows are bent out to the sides and both arms lift a heavy weight up to chest height."}
+ }
+}

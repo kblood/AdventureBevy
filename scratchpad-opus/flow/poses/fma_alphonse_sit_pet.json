@@ -1,0 +1,10 @@
+{
+ "actor": "alphonse",
+ "from": "stand_side",
+ "only_changes": "Keep the helmet with its horns and eye-slits, the grey steel plates with their rivets, the red mark, the gauntlets, the steel boots and their colours and shapes. No skin and no face appear anywhere. Nothing else changes except what is described.",
+ "seeds": [1, 2, 3],
+ "poses": {
+  "sit_side": {"from": "stand_side", "say": "He is seen from the side and facing right, sitting on a low bench: his hips rest on the bench, his knees bent forward at a right angle, his steel boots on the floor in front of him, and his gauntlets rest on his knees."},
+  "pet_side": {"from": "stand_side", "say": "He is seen from the side and facing right, kneeling on one knee: the near knee is on the floor, the far leg is bent with its steel boot flat on the ground, and the near arm reaches forward and down with the gauntlet open, as if to stroke something low in front of him."}
+ }
+}

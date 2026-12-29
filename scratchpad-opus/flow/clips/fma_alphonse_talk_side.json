@@ -1,0 +1,17 @@
+{
+ "actor": "alphonse",
+ "clip": "talk_side",
+ "ref": "stand_side",
+ "fps": 6.5,
+ "loop": true,
+ "frames": [
+  "stand_side",
+  {"from": "stand_side", "move_above": [35, 1, 0]},
+  "stand_side",
+  "stand_side",
+  {"from": "stand_side", "move_above": [35, 1, 0]},
+  {"from": "stand_side", "move_above": [35, 1, 0]},
+  "stand_side",
+  {"from": "stand_side", "move_above": [35, 1, 0]}
+ ]
+}

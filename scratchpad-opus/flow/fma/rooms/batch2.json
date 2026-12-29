@@ -1,0 +1,74 @@
+[
+ {
+  "id": "room_station_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Station office and telegraph room interior, straight on at eye level: a wooden counter across the front with a brass bell on it, a desk at the right holding a brass telegraph key and a wooden sounder box, a tall rack of pigeonholes on the back wall, a round wall clock, a shelf of ledgers, a bench at the left with a grey relay box and loose wires, a plain wooden door of ordinary height, about two metres tall, in the back wall, dusty floorboards. Late morning, hard white daylight through the windows. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_station_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Station office and telegraph room interior, straight on at eye level: a wooden counter across the front with a brass bell on it, a desk at the right holding a brass telegraph key and a wooden sounder box, a tall rack of pigeonholes on the back wall, a round wall clock, a shelf of ledgers, a bench at the left with a grey relay box and loose wires, a plain wooden door of ordinary height, about two metres tall, in the back wall, dusty floorboards. Late morning, hard white daylight through the windows. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_station_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Station office and telegraph room interior, straight on at eye level: a wooden counter across the front with a brass bell on it, a desk at the right holding a brass telegraph key and a wooden sounder box, a tall rack of pigeonholes on the back wall, a round wall clock, a shelf of ledgers, a bench at the left with a grey relay box and loose wires, a plain wooden door of ordinary height, about two metres tall, in the back wall, dusty floorboards. Late morning, hard white daylight through the windows. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_square_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Small town square, straight on at eye level: a round stone fountain basin, dry and empty, in the centre, rough cobbles across the bottom sixth, a water tower on iron legs at the far right, a row of brick shopfronts behind with shuttered windows, a bare plane tree at the left, slatted benches along the sides, rust stains on the railings. Noon, hard overhead sunlight, short hard shadows. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_square_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Small town square, straight on at eye level: a round stone fountain basin, dry and empty, in the centre, rough cobbles across the bottom sixth, a water tower on iron legs at the far right, a row of brick shopfronts behind with shuttered windows, a bare plane tree at the left, slatted benches along the sides, rust stains on the railings. Noon, hard overhead sunlight, short hard shadows. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_square_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Small town square, straight on at eye level: a round stone fountain basin, dry and empty, in the centre, rough cobbles across the bottom sixth, a water tower on iron legs at the far right, a row of brick shopfronts behind with shuttered windows, a bare plane tree at the left, slatted benches along the sides, rust stains on the railings. Noon, hard overhead sunlight, short hard shadows. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_teahouse_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Teahouse interior, straight on at eye level: low wooden tables with cups on them in the centre, a long counter at the back with a copper kettle and a stack of round tins, a large round iron stove with a flue pipe going up, a window at the left with a lace curtain, two lanterns hanging from the beams, a serving hatch in the back wall, a plain wooden door of ordinary height, about two metres tall, at the right. Noon, hard sunlight through the window, short shadows. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_teahouse_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Teahouse interior, straight on at eye level: low wooden tables with cups on them in the centre, a long counter at the back with a copper kettle and a stack of round tins, a large round iron stove with a flue pipe going up, a window at the left with a lace curtain, two lanterns hanging from the beams, a serving hatch in the back wall, a plain wooden door of ordinary height, about two metres tall, at the right. Noon, hard sunlight through the window, short shadows. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_teahouse_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Teahouse interior, straight on at eye level: low wooden tables with cups on them in the centre, a long counter at the back with a copper kettle and a stack of round tins, a large round iron stove with a flue pipe going up, a window at the left with a lace curtain, two lanterns hanging from the beams, a serving hatch in the back wall, a plain wooden door of ordinary height, about two metres tall, at the right. Noon, hard sunlight through the window, short shadows. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ }
+]

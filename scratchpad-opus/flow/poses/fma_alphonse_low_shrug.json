@@ -1,0 +1,14 @@
+{
+ "actor": "alphonse",
+ "from": "stand_front",
+ "only_changes": "Keep the helmet with its horns and eye-slits, the grey steel plates with their rivets, the red mark on the back plate, the gauntlets, the steel boots and their colours and shapes. No skin and no face appear anywhere. Nothing else changes except what is described.",
+ "seeds": [1, 2, 3],
+ "poses": {
+  "low_front": {"from": "stand_front", "say": "He crouches down low, facing the viewer: both knees are deeply bent and point out to the sides, his back leans slightly forward, his helmet is lower than before, and one gauntlet reaches down toward the floor at his side. Both steel boots stay flat on the ground."},
+  "low_side": {"from": "stand_side", "say": "He is seen from the side and facing right. He crouches down low: both knees are deeply bent, his back leans forward, his helmet is lower than before, and one gauntlet reaches down toward the floor in front of his boots. Both steel boots stay flat on the ground."},
+  "low_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible. He crouches down low: both knees are deeply bent and point out to the sides, his back leans forward, his helmet is lower than before, and one gauntlet reaches down toward the floor at his side. Both steel boots stay flat on the ground."},
+  "shrug_front": {"from": "stand_front", "say": "He shrugs, facing the viewer: both shoulder plates are raised toward his helmet, both elbows are bent close to the body, and both gauntlets point out to the sides with open palms up. His legs stay as they are."},
+  "shrug_side": {"from": "stand_side", "say": "He is seen from the side and facing right. He shrugs: both shoulder plates are raised toward his helmet, the elbows are bent close to the body, and the gauntlets point forward with open palms up. His legs stay as they are."},
+  "shrug_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible. He shrugs: both shoulder plates are raised toward his helmet, both elbows are bent close to the body, and both gauntlets point out to the sides. His legs stay as they are."}
+ }
+}

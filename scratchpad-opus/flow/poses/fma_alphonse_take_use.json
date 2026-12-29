@@ -1,0 +1,17 @@
+{
+ "actor": "alphonse",
+ "from": "stand_front",
+ "only_changes": "Change only the arm described. The helmet with its horns and eye-slits, the grey steel plates with their rivets, the red mark on the back plate, the gauntlets, the legs and the steel boots keep their shape and colour. No skin and no face appear anywhere. The other arm and the legs stay as they are.",
+ "seeds": [1, 2, 3],
+ "poses": {
+  "use_out_front": {"from": "stand_front", "say": "He stands facing the viewer. Change only the arm on the right side of the picture: its elbow is bent and the forearm comes up across his chest to the right, the gauntlet closed as if turning a heavy wheel or valve at chest height."},
+  "take_half_front": {"from": "stand_front", "say": "He stands facing the viewer. Change only the arm on the right side of the picture: he has begun to reach out, the elbow bent and the forearm pointing forward at waist height, the gauntlet open."},
+  "take_out_front": {"from": "stand_front", "say": "He stands facing the viewer. Change only the arm on the right side of the picture: he reaches it out to the right and forward, the elbow almost straight, the open gauntlet at shoulder height, to take something."},
+  "use_out_side": {"from": "stand_side", "say": "He is seen from the side and facing right. Change only his near arm: its elbow is bent and the forearm comes forward at chest height, the gauntlet closed as if turning a heavy wheel or valve."},
+  "take_half_side": {"from": "stand_side", "say": "He is seen from the side and facing right. Change only his near arm: he has begun to reach forward, the elbow bent and the forearm pointing forward at waist height, the gauntlet open."},
+  "take_out_side": {"from": "stand_side", "say": "He is seen from the side and facing right. Change only his near arm: he reaches it straight forward at shoulder height, the gauntlet open, to take something."},
+  "use_out_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible. Change only the arm on the right side of the picture: its elbow is bent out to the side and the forearm comes up to shoulder height, the gauntlet closed as if turning a heavy valve."},
+  "take_half_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible. Change only the arm on the right side of the picture: its elbow is bent out to the side and the forearm lifts to waist height, the gauntlet open."},
+  "take_out_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible. Change only the arm on the right side of the picture: it reaches up and out to the side, the elbow almost straight, the open gauntlet at shoulder height, to take something."}
+ }
+}

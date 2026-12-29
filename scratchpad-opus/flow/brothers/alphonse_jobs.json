@@ -1,0 +1,74 @@
+[
+ {
+  "id": "alphonse_front_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing front view, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "alphonse_front_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing front view, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "alphonse_front_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing front view, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "alphonse_side_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing side view, seen from the side and facing right, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "alphonse_side_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing side view, seen from the side and facing right, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "alphonse_side_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing side view, seen from the side and facing right, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "alphonse_back_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing back view, seen straight from behind, the face not visible, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "alphonse_back_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing back view, seen straight from behind, the face not visible, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "alphonse_back_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. One tall hollow suit of grey-steel plate armour, full body, standing back view, seen straight from behind, the face not visible, upright kind posture with the head tilted slightly to one side: a horned helmet with two dark eye-slits and nothing visible behind them, shoulder plates and a breastplate of grey steel with fine rivets, a small red mark on the back plate, steel gauntlets, plate legs and steel boots, no skin and no face anywhere. Plain flat magenta background, pure magenta, nothing else behind him.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ }
+]

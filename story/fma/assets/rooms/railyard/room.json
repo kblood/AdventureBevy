@@ -1,0 +1,43 @@
+{
+  "layers": [
+    {
+      "file": "railyard.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "wheelset_seized.png",
+      "at": [
+        52,
+        114
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "wheelset",
+      "state": "seized",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "rail_glow.png",
+      "at": [
+        110,
+        152
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 6,
+      "fps": 8.0
+    }
+  ]
+}

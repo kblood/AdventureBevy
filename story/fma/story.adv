@@ -1,0 +1,111 @@
+# The Cobalt Line: frame of the story. Verbs, the day's memory, the beginning, the shared scripts and the endings.
+# A private fan story. Nothing from the series is copied: the story, the names of the rail line and the cast are new.
+story "The Cobalt Line" hero edward
+
+verb look "Look at"
+verb use "Use" joiner "with"
+verb take "Take"
+verb talk "Talk to"
+
+# Who leads. yes = Alphonse is the hero. Every room's `enter` puts the other brother in the room, near the door.
+var lead_al = no
+
+# What the brothers have learned (TIMELINE.md)
+var train_stopped = no
+var met_oakes = no
+var met_ivo = no
+var key_found = no          # Ivo's drawer key is under the telegraph key
+var relay_wired = no        # relay + copper wire
+var relay_fixed = no        # relay + spring: repaired
+var heard_lullaby_words = no
+var loco_free = no          # the locomotive is free of its stall
+var garrick_ok = no         # Garrick lets them into the mine
+var venn_trust = no         # yes if Edward was gentle at the grave
+var ribbon_given = no       # Lena's ribbon taken at the grave
+var lullaby_sheet_given = no # Tessa has drawn the lullaby sheet
+var cup_filled = no         # the tin cup holds Nonna's tea
+var lift_on = no            # the rail hum powers the cage
+var saw_crystals = no
+var array_anchored = no     # Lena's ribbon is tied to the array
+var page_read = no          # Venn's page is read against the array
+var al_held = no            # the array holds Alphonse still
+var al_far = no             # Alphonse is across the dust
+var ed_far = no             # Edward is across the dust, by the vent
+var array_closed = no       # the array is shut: the line runs
+var how_it_ends = 0         # 0 not yet, 1 Edward takes the power, 2 the town pays, 3 the exchange
+
+start {
+  put mustang in office at 250,152 left
+  put hawkeye in office at 290,152 left
+  put edward in office at 40,156 right
+  cutscene {
+    fade in 1.5
+    get pocket_watch
+    walk edward to 90,156
+    edward: "Fullmetal, reporting. ...Sir, you moved the clock."
+    mustang: "I moved the clock because you are late, Fullmetal."
+    hawkeye: "He is not late, sir. He is early for the first time since spring."
+  }
+}
+
+# The shared scripts. The hero is changed here and nowhere else.
+script lead_to_alphonse {
+  if lead_al { return }
+  cutscene {
+    set lead_al to yes
+    hero alphonse
+  }
+}
+
+script lead_to_edward {
+  if not lead_al { return }
+  cutscene {
+    set lead_al to no
+    hero edward
+  }
+}
+
+# The line runs: the array is shut, the clock goes, both brothers are put on the platform, and the report is written.
+script the_line_runs {
+  cutscene {
+    fade out 1
+    sound whistle
+    music morning
+    state platform_clock to running
+    put edward in platform at 70,140 front
+    put alphonse in platform at 104,140 front
+    put dobbs in platform at 230,140 left
+    wait 0.5
+    fade in 1.5
+  }
+  talk dobbs_report
+}
+
+# Every way to shut the array ends here: the good exchange and both dark answers in the cavern.
+script close_array {
+  set array_closed to yes
+  call the_line_runs
+}
+
+# The answers when a thing has none of its own. Every spoken line is voiced by whichever brother leads.
+fallback look {
+  { if lead_al { alphonse: "Nothing I need to do about that. I am only looking." } else { edward: "Just a thing. Nothing here that needs me." } }
+  { if lead_al { alphonse: "It is what it looks like. Ed would have said something rude by now." } else { edward: "I have looked. It is what it looks like." } }
+  { if lead_al { alphonse: "Nothing there for us to use right now." } else { edward: "Nothing there I can use today." } }
+}
+fallback use {
+  { if lead_al { alphonse: "That does nothing here. Ed, it doesn't do anything." } else { edward: "That does nothing here." } }
+  { if lead_al { alphonse: "No. Those two have nothing to do with each other." } else { edward: "No. Those two have nothing to do with each other, and neither do I." } }
+  { if lead_al { alphonse: "I won't force it. Some things have to be asked." } else { edward: "I won't force it. Al would tell me off." } }
+  { play edward shrug nowait  if lead_al { alphonse: "Nothing happened. Let me try something else." } else { edward: "Nothing happened. Let me try something else." } }
+}
+fallback take {
+  { if lead_al { alphonse: "Better left where it is." } else { edward: "Better left where it is." } }
+  { if lead_al { alphonse: "I'd need a bigger pocket, and I have no pockets. I'll leave it." } else { edward: "There's no room in my coat for that. Come on." } }
+  { if lead_al { alphonse: "That isn't ours to take." } else { edward: "I'd have to write that up in triplicate. I'd rather not." } }
+}
+fallback talk {
+  { if lead_al { alphonse: "Good morning. ...Nothing back? Right, then." } else { edward: "Hello? ...Nothing back. Typical." } }
+  { if lead_al { alphonse: "It isn't saying anything. Nor am I, yet." } else { edward: "It isn't saying anything. Nor am I, which is the only sensible thing here." } }
+  { if lead_al { alphonse: "I talk to people, not to that. Let's get on." } else { edward: "I talk to people, not to that. Let's get back to the case." } }
+}

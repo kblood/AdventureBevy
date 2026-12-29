@@ -1,0 +1,17 @@
+{
+ "actor": "edward",
+ "from": "stand_front",
+ "only_changes": "Change only the arm described. The head, face, golden eyes, long blond braid, long red coat, black high-collared top, black trousers and black boots keep their shape and colours. The white glove and the steel mechanical hand keep their look. The other arm and the legs stay as they are.",
+ "seeds": [1, 2, 3],
+ "poses": {
+  "use_out_front": {"from": "stand_front", "say": "He stands facing the viewer. Change only the arm on the right side of the picture: its elbow is bent and the forearm comes up across his chest to the right, the white glove closed as if turning a small key or valve at chest height."},
+  "take_half_front": {"from": "stand_front", "say": "He stands facing the viewer. Change only the arm on the right side of the picture: he has begun to reach out, the elbow is bent and the forearm points forward at waist height, the white glove open."},
+  "take_out_front": {"from": "stand_front", "say": "He stands facing the viewer. Change only the arm on the right side of the picture: he reaches it out to the right and forward, the elbow almost straight, the open white glove at shoulder height, to take something."},
+  "use_out_side": {"from": "stand_side", "say": "He is seen from the side and facing right. Change only his near arm: its elbow is bent and the forearm comes forward at chest height, the hand closed as if turning a key or a valve."},
+  "take_half_side": {"from": "stand_side", "say": "He is seen from the side and facing right. Change only his near arm: he has begun to reach forward, the elbow bent and the forearm pointing forward at waist height, the hand open."},
+  "take_out_side": {"from": "stand_side", "say": "He is seen from the side and facing right. Change only his near arm: he reaches it straight forward at shoulder height, the hand open, to take something."},
+  "use_out_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible. Change only the arm on the right side of the picture: its elbow is bent out to the side and the forearm comes up to shoulder height, the hand closed as if turning a small valve."},
+  "take_half_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible. Change only the arm on the right side of the picture: its elbow is bent out to the side and the forearm lifts to waist height, the hand open."},
+  "take_out_back": {"from": "stand_back", "say": "He is seen straight from behind and his face is not visible. Change only the arm on the right side of the picture: it reaches up and out to the side, the elbow almost straight, the open hand at shoulder height, to take something."}
+ }
+}

@@ -1,0 +1,74 @@
+[
+ {
+  "id": "room_railyard_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway roundhouse and rail yard, straight on at eye level: a large round brick engine shed with a wide open doorway in the centre, a dark boiler shape standing in the centre stall with its wheels on the rails, rails in the foreground curving across the bottom sixth, a stack of sleepers and iron wheels at the left, a coal heap, a tall wooden signal box on stilts at the right, overhead wires on wooden poles. Three in the afternoon, low amber sunlight across the yard, long shadows. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_railyard_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway roundhouse and rail yard, straight on at eye level: a large round brick engine shed with a wide open doorway in the centre, a dark boiler shape standing in the centre stall with its wheels on the rails, rails in the foreground curving across the bottom sixth, a stack of sleepers and iron wheels at the left, a coal heap, a tall wooden signal box on stilts at the right, overhead wires on wooden poles. Three in the afternoon, low amber sunlight across the yard, long shadows. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_railyard_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Railway roundhouse and rail yard, straight on at eye level: a large round brick engine shed with a wide open doorway in the centre, a dark boiler shape standing in the centre stall with its wheels on the rails, rails in the foreground curving across the bottom sixth, a stack of sleepers and iron wheels at the left, a coal heap, a tall wooden signal box on stilts at the right, overhead wires on wooden poles. Three in the afternoon, low amber sunlight across the yard, long shadows. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_venn_house_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Small brick house parlour, straight on at eye level, lit by one lamp: a writing desk under a window with a stack of papers and brass drawing instruments, shelves of books and rolled drawings, a glass-fronted music box on a side table, a plain patterned rug, an alcove at the right with a half-open door on a small girl's bedroom, a plain wooden door of ordinary height, about two metres tall, at the left, walls covered in pinned paper circles. Five in the evening, the window grey-orange, one lamp lit inside. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_venn_house_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Small brick house parlour, straight on at eye level, lit by one lamp: a writing desk under a window with a stack of papers and brass drawing instruments, shelves of books and rolled drawings, a glass-fronted music box on a side table, a plain patterned rug, an alcove at the right with a half-open door on a small girl's bedroom, a plain wooden door of ordinary height, about two metres tall, at the left, walls covered in pinned paper circles. Five in the evening, the window grey-orange, one lamp lit inside. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_venn_house_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Small brick house parlour, straight on at eye level, lit by one lamp: a writing desk under a window with a stack of papers and brass drawing instruments, shelves of books and rolled drawings, a glass-fronted music box on a side table, a plain patterned rug, an alcove at the right with a half-open door on a small girl's bedroom, a plain wooden door of ordinary height, about two metres tall, at the left, walls covered in pinned paper circles. Five in the evening, the window grey-orange, one lamp lit inside. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_cemetery_s1",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Hilltop cemetery at dusk, straight on at eye level: a low stone wall with a wrought iron gate at the left, rows of plain grave markers and a few leaning stone crosses, a single bare birch tree at the right with a stone bench under it, a fresh grave mound in the centre-front with a plain wooden cross, grass across the bottom sixth, a thin orange line of a distant town under a blue dusk sky. Dusk at half past six, low orange sun, dark blue sky. No people.",
+  "seed": 1,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_cemetery_s2",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Hilltop cemetery at dusk, straight on at eye level: a low stone wall with a wrought iron gate at the left, rows of plain grave markers and a few leaning stone crosses, a single bare birch tree at the right with a stone bench under it, a fresh grave mound in the centre-front with a plain wooden cross, grass across the bottom sixth, a thin orange line of a distant town under a blue dusk sky. Dusk at half past six, low orange sun, dark blue sky. No people.",
+  "seed": 2,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ },
+ {
+  "id": "room_cemetery_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. Hilltop cemetery at dusk, straight on at eye level: a low stone wall with a wrought iron gate at the left, rows of plain grave markers and a few leaning stone crosses, a single bare birch tree at the right with a stone bench under it, a fresh grave mound in the centre-front with a plain wooden cross, grass across the bottom sixth, a thin orange line of a distant town under a blue dusk sky. Dusk at half past six, low orange sun, dark blue sky. No people.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 576
+ }
+]

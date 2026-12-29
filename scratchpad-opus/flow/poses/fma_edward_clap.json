@@ -1,0 +1,32 @@
+{
+ "actor": "edward",
+ "from": "stand_front",
+ "only_changes": "Change only the arms and hands. The head, face, golden eyes, long blond braid, long red coat, black high-collared top, black trousers and black boots keep their shape and colours. The white glove and the steel mechanical hand keep their look.",
+ "seeds": [1, 2, 3],
+ "poses": {
+  "clap_open_front": {
+   "from": "stand_front",
+   "say": "He stands facing the viewer. Both arms are bent at the elbows and raised in front of his chest, forearms up, the hands open and apart on either side of his chest, palms facing each other."
+  },
+  "clap_touch_front": {
+   "from": "stand_front",
+   "say": "He stands facing the viewer. Both arms are bent at the elbows and raised in front of his chest, the white glove and the steel hand pressed together in front of his chest, palms touching, as if clapping once."
+  },
+  "clap_open_side": {
+   "from": "stand_side",
+   "say": "He is seen from the side and facing right. Both arms are bent at the elbows and raised in front of his chest, forearms up, the hands apart in front of his chest."
+  },
+  "clap_touch_side": {
+   "from": "stand_side",
+   "say": "He is seen from the side and facing right. Both arms are bent and raised in front of his chest, the hands pressed together at the middle of his chest, palms touching."
+  },
+  "clap_open_back": {
+   "from": "stand_back",
+   "say": "He is seen straight from behind and his face is not visible. Both elbows are bent out to the sides at chest height, the forearms raised, the hands hidden behind his body."
+  },
+  "clap_touch_back": {
+   "from": "stand_back",
+   "say": "He is seen straight from behind and his face is not visible. Both elbows are bent out to the sides at chest height, the forearms raised a little closer together in front of his body, the hands hidden."
+  }
+ }
+}

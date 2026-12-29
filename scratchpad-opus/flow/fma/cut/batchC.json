@@ -1,0 +1,66 @@
+[
+ {
+  "id": "icon_ticket_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. a small rectangular paper railway ticket with a punched hole Single object, seen straight on, centred, filling the picture, plain flat magenta background, pure magenta, nothing else, no shadow, no text.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "icon_lullaby_sheet_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. a sheet of paper with pencil notes drawn on five lines Single object, seen straight on, centred, filling the picture, plain flat magenta background, pure magenta, nothing else, no shadow, no text.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "icon_notebook_page_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. a torn sheet of engineer's graph paper with a drawn circle Single object, seen straight on, centred, filling the picture, plain flat magenta background, pure magenta, nothing else, no shadow, no text.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "icon_lena_ribbon_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. a faded blue ribbon tied in a bow Single object, seen straight on, centred, filling the picture, plain flat magenta background, pure magenta, nothing else, no shadow, no text.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "icon_venn_notebook_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. a leather notebook closed with a strap Single object, seen straight on, centred, filling the picture, plain flat magenta background, pure magenta, nothing else, no shadow, no text.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "icon_relay_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. a small grey telegraph relay box with a brass lever and two terminals Single object, seen straight on, centred, filling the picture, plain flat magenta background, pure magenta, nothing else, no shadow, no text.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "icon_music_box_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. a small brass music box, a wooden box with a crank key on one side Single object, seen straight on, centred, filling the picture, plain flat magenta background, pure magenta, nothing else, no shadow, no text.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ },
+ {
+  "id": "icon_tin_cup_s3",
+  "prompt": "painted 2D adventure game illustration, flat shapes with soft edges, muted early-1900s industrial palette of slate, brass, rust and soot, warm lamp highlights. a dented tin cup with a handle Single object, seen straight on, centred, filling the picture, plain flat magenta background, pure magenta, nothing else, no shadow, no text.",
+  "seed": 3,
+  "refs": [],
+  "w": 1024,
+  "h": 1024
+ }
+]

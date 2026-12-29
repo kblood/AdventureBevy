@@ -1,0 +1,233 @@
+# Lane T (test): the good path, with a settled picture of each room (the people standing) and a few stills of motion.
+# Run by adv-view's `still` example (no Bevy, no window, no sound) from story/fma:
+#   still <story folder> <this file> <folder for pictures>
+# `shot` takes the moment as it is. Motion is a `go`, then `wait`s, then `shot`: stills, not a film.
+
+# --- 1 office: Edward walks along the front, then the briefing
+expect edward in office
+skip
+wait 2
+shot 01-office
+go 300 170
+wait 0.4
+shot 01a-office-edward-walk-1
+wait 1.2
+shot 01b-office-edward-walk-2
+talk mustang
+shot 01c-office-mustang-talk
+choose Orders and a ticket, sir.
+choose What are the nine words?
+choose I'll go now.
+expect has orders and has ticket
+click train_door
+expect edward in carriage
+
+# --- 2 carriage: the telegram has been read; Edward walks the aisle
+wait 1
+shot 02-carriage
+go 300 170
+wait 0.5
+shot 02a-carriage-edward-walk
+wait 1.5
+shot 02b-carriage-edward-walk-end
+click car_to_platform
+expect edward in platform
+
+# --- 3 platform: Oakes and Cinder, the bench, the barrier
+wait 2
+shot 03-platform
+take bench
+expect has spring
+wait 0.2
+shot 03a-platform-take-bench-mid
+wait 1
+shot 03b-platform-bench-taken
+use barrier with ticket
+expect state barrier is open
+shot 03c-platform-barrier-open
+talk oakes
+choose What happened three weeks ago?
+choose Thank you, Bram.
+expect met_oakes
+use platform_clock with pocket_watch
+click pl_to_station
+expect edward in station
+
+# --- 4 station: Ivo, the relay, the telegraph words, Dobbs
+wait 2
+shot 04-station
+talk ivo
+choose Where is the drawer key?
+choose Could I take the relay? I can mend it.
+choose I'll leave you to it.
+expect has relay and key_found
+take drawer
+expect has copper_wire
+use copper_wire with relay
+expect relay_wired
+use spring with relay
+expect relay_fixed
+shot 04a-station-relay-fixed
+use telegraph with relay
+expect heard_lullaby_words
+shot 04b-station-telegraph-words
+talk dobbs
+choose I'll come back to you.
+use dobbs with orders
+click st_to_square
+expect edward in square
+
+# --- 5 square: Tessa, the chalk, the lullaby sheet, the tin cup
+wait 2
+shot 05-square
+talk tessa
+choose I'd like some chalk.
+choose Do you know a lullaby?
+choose I'll see you later.
+expect has chalk and has lullaby_sheet
+take fountain_basin
+expect has tin_cup
+shot 05a-square-cup-taken
+click sq_to_teahouse
+expect edward in teahouse
+
+# --- 6 teahouse: Alphonse leads and walks the room, then holds the tray
+talk alphonse
+choose Al, you take the lead.
+expect lead_al
+wait 2
+shot 06-teahouse-alphonse-hero
+go 300 170
+wait 0.6
+shot 06a-teahouse-alphonse-walk-1
+wait 1.4
+shot 06b-teahouse-alphonse-walk-2
+take counter
+expect has tea_tray
+use kettle with tea_tray
+expect has tea
+shot 06c-teahouse-tea
+talk edward
+choose Ed, you take the lead.
+expect not lead_al
+use tin_cup with tea
+expect cup_filled and not has tea
+use nonna with tin_cup
+expect has wet_cloth and not has tin_cup
+click tea_to_square
+expect edward in square
+
+# --- 7 rail yard: Alphonse lifts the wheelset, Edward makes the spanner (a clap), Garrick
+click sq_to_railyard
+expect edward in railyard
+wait 2
+shot 07-railyard
+talk alphonse
+choose Al, you take the lead.
+expect lead_al
+take loco_cab
+expect has music_box
+take roundhouse_hook
+expect has rope
+take roundhouse_bench
+expect has coupling_pin
+click wheelset
+expect state wheelset is lifted
+shot 07a-railyard-wheelset-lifted
+talk edward
+choose Ed, you take the lead.
+expect not lead_al
+use coupling_pin with pocket_watch
+wait 0.15
+shot 07b-railyard-clap-a
+wait 0.2
+shot 07c-railyard-clap-b
+wait 0.5
+shot 07d-railyard-clap-c
+expect has spanner and not has pocket_watch
+use loco with spanner
+expect loco_free
+talk garrick
+choose Let us into the mine, Garrick.
+choose I'll be going.
+expect garrick_ok
+click yard_to_square
+expect edward in square
+
+# --- 8 square: the house door, the music box
+use house_door with music_box
+expect has house_key
+click house_door
+expect edward in venn_house
+
+# --- 9 Venn's house: the notebook page
+wait 2
+shot 08-venn-house
+take venn_desk
+expect has notebook_page
+click vh_to_square
+expect edward in square
+
+# --- 10 cemetery: Venn kneels at the grave; the ribbon
+click sq_to_cemetery
+expect edward in cemetery
+wait 2
+shot 09-cemetery
+talk venn
+choose I'm sorry about your daughter.
+choose I'll go now.
+expect has lena_ribbon and venn_trust
+shot 09a-cemetery-ribbon
+click cem_to_square
+click sq_to_railyard
+click yard_to_mine
+expect edward in mine_entrance
+
+# --- 11 mine entrance: the lamp, the brake, the lift
+wait 2
+shot 10-mine-entrance
+take mine_hut
+expect has lamp
+use lift_brake with spanner
+expect lift_on
+click lift
+expect edward in gallery
+
+# --- 12 gallery: Alphonse across the dust, Edward over the vent
+wait 2
+shot 11-gallery
+take dust
+expect has red_dust
+use vent with wet_cloth
+expect ed_far and lead_al
+use dust
+expect al_far
+shot 11a-gallery-both-across
+look crystals
+take crystals
+expect has crystal_shard
+click cavern_way
+expect edward in cavern and alphonse in cavern
+
+# --- 13 cavern: the ribbon, the page, the counter-circle, the hand-over
+wait 2
+shot 12-cavern-arrival
+use array with lena_ribbon
+expect array_anchored and has venn_notebook
+use array with notebook_page
+expect page_read
+use chalk with venn_notebook
+expect has counter_circle
+use array with counter_circle
+expect state array is countered
+talk alphonse
+choose Al, hold the line.
+expect lead_al and not al_held
+use array
+expect array_closed and how_it_ends is 3
+shot 12a-cavern-array-closed
+
+# --- 14 the line runs: the report talk starts by itself
+wait 2
+shot 13-platform-line-runs
+choose Write it down: a fault in the rails, repaired. No stone.

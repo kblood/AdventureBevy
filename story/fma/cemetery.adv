@@ -1,0 +1,33 @@
+# Room 9: the cemetery on the hill. Venn kneels at her daughter's grave. Gentle words give Lena's ribbon; cruel words do not.
+# The gentle answer stays on offer until the ribbon is given, so the ribbon can never be lost for good.
+room cemetery "The hill cemetery" flat {
+  look "cemetery"  width 320
+  walk (4,152) (316,152) (316,176) (4,176)
+  scale 152:0.74 176:0.83
+
+  exit cem_to_square "path down the hill" {
+    area 44,62,58,58  stand 72,156 back
+    to square 160,150 front
+    on look { if lead_al { alphonse: "The path down the hill. The town is quiet from up here, and that is the worst of it." } else { edward: "The path down the hill. From up here, the whole town looks asleep." } }
+    on take { if lead_al { alphonse: "It's a path, Ed." } else { edward: "You can't take a hill. I've tried." } }
+  }
+
+  object grave "grave" {
+    area 100,74,130,76  stand 160,166 back  default look
+    on look {
+      if lead_al { alphonse: "A grave with fresh flowers on it. The stone says LENA VENN, and under the name, SHE SANG ON THE HILL." } else { edward: "A grave with fresh flowers on it. The stone says LENA VENN, and under the name, SHE SANG ON THE HILL." }
+    }
+    on use { if lead_al { alphonse: "I won't touch a grave, Ed. Not even to be helpful." } else { edward: "I won't touch a grave. Not even for a ribbon." } }
+    on take { if lead_al { alphonse: "It's a grave, brother." } else { edward: "Grave's not coming with me." } }
+  }
+
+  object candles "candles" {
+    area 214,84,30,30  stand 228,156 back  default look
+    on look { if lead_al { alphonse: "Candles in jam jars, lit, and a new one lit just now." } else { edward: "Candles in jam jars, lit. Somebody lit a new one just now, while we walked up." } }
+  }
+
+  enter {
+    put venn in cemetery at 200,158 left
+    if lead_al { put edward in cemetery at 120,160 front } else { put alphonse in cemetery at 120,160 front }
+  }
+}

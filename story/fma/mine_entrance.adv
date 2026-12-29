@@ -1,0 +1,118 @@
+# Room 10: the mine entrance. Two ways down into the gallery.
+#   (a) the lift: Garrick's permission (garrick_ok) and the power (lift_on, set by the spanner on the brake);
+#   (b) the old shaft: Edward only. The rope is rigged across it (rope is spent), then the lamp lights it, then Edward climbs down.
+# The lamp and the rope both come from this room or the rail yard, so neither route is a dead end.
+room mine_entrance "Verrow Junction: mine entrance" flat {
+  look "mine_entrance"  width 320
+  walk (4,126) (316,126) (316,150) (4,150)
+  scale 126:0.76 150:0.86
+
+  exit mine_to_yard "road back to the rail yard" {
+    area 0,96,26,44  stand 34,144 back
+    to railyard 200,158 front
+    on look { if lead_al { alphonse: "The road back down to the rail yard." } else { edward: "The road back down to the rail yard. Cold, and getting colder." } }
+    on take { if lead_al { alphonse: "It's a road. We'll not be taking it anywhere." } else { edward: "No taking roads, Al." } }
+  }
+
+  object mine_hut "watchman's hut" {
+    area 262,80,58,72  stand 290,146 back  state full  default look
+    on look {
+      if state mine_hut is full { if lead_al { alphonse: "A watchman's hut. A carbide lamp hangs on a hook by the door, with a good flint." } else { edward: "A watchman's hut. A carbide lamp on a hook by the door, with a good flint. Mine, if you ask nicely." } } else { if lead_al { alphonse: "The hut is empty now. The hook is bare." } else { edward: "The hut's empty. The lamp's with me, and I'm not sorry." } }
+    }
+    on take {
+      if state mine_hut is full {
+        cutscene {
+          state mine_hut to empty
+          get lamp
+          if lead_al { alphonse: "The lamp. It will want a light, Ed." } else { edward: "The lamp. Good. Now I can see where I'm going to fall." }
+        }
+      } else { if lead_al { alphonse: "The hut has nothing more." } else { edward: "The hut's empty." } }
+    }
+  }
+
+  object mine_gate "mine gate" {
+    area 116,58,84,80  stand 150,146 back  default use
+    on look { if garrick_ok { if lead_al { alphonse: "The mine gate. Its chain is off, and the foreman has left the key on the post." } else { edward: "The mine gate. Its chain is off. Garrick left the key on the post for us." } } else { if lead_al { alphonse: "The mine gate. A chain and a padlock, and a sign: FOREMAN'S PERMISSION ONLY." } else { edward: "The mine gate. A chain, a padlock, and a sign: FOREMAN'S PERMISSION ONLY. Lovely." } } }
+    on use { if garrick_ok { if lead_al { alphonse: "It swings open. We are allowed in now." } else { edward: "It swings open. Garrick said we could. Don't gloat, Al." } } else { if lead_al { alphonse: "It's chained. We need Garrick's word." } else { edward: "It's chained. We need Garrick's word first. Typical." } } }
+  }
+
+  object lift_brake "lift brake" {
+    area 206,104,34,36  stand 222,146 back  default use
+    on look { if lift_on { if lead_al { alphonse: "The brake is off. The rails hum under it, and the cage has power." } else { edward: "The brake's off. The rails hum under it. The cage has power." } } else { if lead_al { alphonse: "The lift brake is jammed with a seized ratchet. It needs a spanner." } else { edward: "The lift brake's jammed with a seized ratchet. It needs a spanner, which I haven't got yet." } } }
+    on use { if lift_on { if lead_al { alphonse: "It's already off." } else { edward: "It's off already." } } else { if lead_al { alphonse: "It needs a spanner, Ed." } else { edward: "It needs a spanner. I haven't got one." } } }
+    on use with spanner {
+      if lift_on { if lead_al { alphonse: "It's off already." } else { edward: "Off already. Nicely done, me." } } else {
+        cutscene {
+          set lift_on to yes
+          if lead_al { play alphonse use } else { play edward use }
+          if lead_al { alphonse: "The spanner turns the ratchet, and the brake lets go with a clunk. The rails hum. The cage has power." } else { edward: "The spanner turns the ratchet. The brake lets go with a clunk, and the rails hum. The cage has power." }
+        }
+      }
+    }
+  }
+
+  object lift "lift cage" {
+    area 212,70,38,50  stand 232,146 back  default use
+    on look { if lead_al { alphonse: "A rusty cage on a steel cable, hanging over a black pit. It goes down into the gallery." } else { edward: "A rusty cage on a steel cable. Down, into a black pit. Lovely. What a way to start a day." } }
+    on use {
+      if not lift_on { if lead_al { alphonse: "No power. The cage won't move." } else { edward: "No power. The cage won't move. We need the brake off." } } else if not garrick_ok { if lead_al { alphonse: "The foreman's lift. We need his permission before we ride it." } else { edward: "The foreman's lift. We need his permission before we ride it, which is annoying." } } else {
+        call ride_lift
+      }
+    }
+  }
+
+  object shaft "old shaft" {
+    area 62,143,26,14  stand 74,142 back  state closed  default use
+    on look {
+      if state shaft is closed { if lead_al { alphonse: "An old shaft with rungs going down into the dark. Too dark to see the bottom." } else { edward: "An old shaft with rungs going down into the dark. Too dark to see the bottom. Good time to bring a lamp." } } else if state shaft is rigged { if lead_al { alphonse: "The rope is rigged across the shaft. It holds, but I would not trust it with my weight." } else { edward: "The rope's rigged across the shaft. It holds. It'll hold me, anyway." } } else { if lead_al { alphonse: "The lamp is lit over the shaft. Down there, a floor of the gallery shows red in the light." } else { edward: "The lamp's lit over the shaft. Down there, a floor shows red in the light. Gallery, I'd say." } }
+    }
+    on use with rope {
+      if state shaft is closed {
+        cutscene {
+          state shaft to rigged
+          lose rope
+          if lead_al { alphonse: "The rope goes round the beam and over the lip, and it holds. Ed, it's your way down." } else { edward: "The rope goes round the beam and over the lip, and it holds. My way down, then." }
+        }
+      } else { if lead_al { alphonse: "The rope is rigged already." } else { edward: "The rope's up already. I did that." } }
+    }
+    on use with lamp {
+      if state shaft is rigged {
+        cutscene {
+          state shaft to lit
+          if lead_al { alphonse: "The lamp throws its light down the shaft. Ed, you'll want to go first." } else { edward: "The lamp throws its light down the shaft. Right. I'll go first, as usual." }
+        }
+      } else if state shaft is closed { if lead_al { alphonse: "Rope first, Ed. A lamp won't hold anything up." } else { edward: "Rope first. A lamp won't hold anything up." } } else { if lead_al { alphonse: "It's lit already." } else { edward: "It's lit already. I'm not wasting oil." } }
+    }
+    on use {
+      if state shaft is lit {
+        if lead_al { alphonse: "Too narrow for me, Ed. You go on. I'll be less useful up here, but I'll wait." } else { call descend_shaft }
+      } else {
+        if lead_al { alphonse: "Too dark, and nothing rigged. We need the rope, and a light." } else { edward: "Too dark, and nothing rigged. I need a rope and a light before I'm going down there." }
+      }
+    }
+  }
+
+  enter {
+    # the other brother waits at 100; the hero comes in at 60 from the rail yard
+    if lead_al { put edward in mine_entrance at 100,140 front } else { put alphonse in mine_entrance at 100,140 front }
+  }
+}
+
+# The lift: the hero rides down. Both brothers come out at the top of the gallery, the non-hero by the gallery's enter.
+script ride_lift {
+  cutscene {
+    fade out 0.6
+    if lead_al { put alphonse in gallery at 60,150 front } else { put edward in gallery at 60,150 front }
+    fade in 0.6
+  }
+}
+
+# The shaft: Edward alone climbs down.
+script descend_shaft {
+  cutscene {
+    fade out 0.6
+    put edward in gallery at 60,150 front
+    fade in 0.6
+    edward: "Down we go. Mind the rungs, and mind the rope."
+  }
+}

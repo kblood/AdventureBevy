@@ -1,0 +1,95 @@
+{
+  "layers": [
+    {
+      "file": "gallery.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "crystals_full.png",
+      "at": [
+        268,
+        72
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "crystals",
+      "state": "full",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "crystal_pulse.png",
+      "at": [
+        266,
+        74
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "crystals",
+      "state": "full",
+      "frames": 4,
+      "fps": 4.0
+    },
+    {
+      "file": "dust_cloud.png",
+      "at": [
+        0,
+        118
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "dust",
+      "state": "full",
+      "frames": 6,
+      "fps": 5.0
+    },
+    {
+      "file": "dust_cloud.png",
+      "at": [
+        262,
+        132
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "dust",
+      "state": "full",
+      "frames": 6,
+      "fps": 5.0
+    },
+    {
+      "file": "lamp_flicker.png",
+      "at": [
+        24,
+        32
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 4,
+      "fps": 7.0
+    },
+    {
+      "file": "lamp_flicker.png",
+      "at": [
+        64,
+        46
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 4,
+      "fps": 7.0
+    }
+  ]
+}

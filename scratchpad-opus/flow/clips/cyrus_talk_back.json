@@ -1,0 +1,38 @@
+{
+ "clip": "talk_back",
+ "actor": "cyrus",
+ "ref": "stand_back",
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  "stand_back",
+  "stand_back",
+  {
+   "from": "stand_back",
+   "move_above": [
+    19,
+    0,
+    2
+   ]
+  },
+  {
+   "from": "stand_back",
+   "move_above": [
+    19,
+    0,
+    2
+   ]
+  },
+  "stand_back",
+  "stand_back",
+  "stand_back",
+  {
+   "from": "stand_back",
+   "move_above": [
+    19,
+    0,
+    2
+   ]
+  }
+ ]
+}

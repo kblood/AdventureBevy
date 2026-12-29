@@ -1,0 +1,17 @@
+{
+ "actor": "alphonse",
+ "clip": "talk_front",
+ "ref": "stand_front",
+ "fps": 6.5,
+ "loop": true,
+ "frames": [
+  "stand_front",
+  {"from": "stand_front", "move_above": [35, 1, 0]},
+  "stand_front",
+  "stand_front",
+  {"from": "stand_front", "move_above": [35, -1, 0]},
+  {"from": "stand_front", "move_above": [35, -1, 0]},
+  "stand_front",
+  {"from": "stand_front", "move_above": [35, 1, 0]}
+ ]
+}

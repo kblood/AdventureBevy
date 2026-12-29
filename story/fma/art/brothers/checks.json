@@ -1,0 +1,20 @@
+{
+ "edward_front_s1": "bg (178, 80, 105)  pieces kept 1 dropped 2  figure 66x30  green 0  pink 0",
+ "edward_front_s2": "bg (182, 84, 106)  pieces kept 1 dropped 24  figure 66x29  green 0  pink 0",
+ "edward_front_s3": "bg (182, 80, 104)  pieces kept 1 dropped 2  figure 66x24  green 0  pink 0",
+ "edward_side_s1": "bg (180, 83, 106)  pieces kept 1 dropped 27  figure 66x30  green 0  pink 0",
+ "edward_side_s2": "bg (179, 79, 103)  pieces kept 1 dropped 73  figure 66x27  green 0  pink 0",
+ "edward_side_s3": "bg (178, 79, 103)  pieces kept 1 dropped 45  figure 66x33  green 0  pink 0",
+ "edward_back_s1": "bg (176, 83, 106)  pieces kept 1 dropped 11  figure 66x26  green 0  pink 0",
+ "edward_back_s2": "bg (183, 85, 108)  pieces kept 1 dropped 41  figure 66x27  green 0  pink 0",
+ "edward_back_s3": "bg (181, 80, 104)  pieces kept 1 dropped 113  figure 66x25  green 0  pink 0",
+ "alphonse_front_s1": "bg (179, 82, 104)  pieces kept 1 dropped 0  figure 108x41  green 0  pink 0",
+ "alphonse_front_s2": "bg (182, 81, 102)  pieces kept 1 dropped 1  figure 108x44  green 0  pink 0",
+ "alphonse_front_s3": "bg (183, 82, 103)  pieces kept 1 dropped 0  figure 108x44  green 0  pink 0",
+ "alphonse_side_s1": "bg (178, 79, 101)  pieces kept 1 dropped 0  figure 108x29  green 0  pink 0",
+ "alphonse_side_s2": "bg (184, 82, 103)  pieces kept 1 dropped 0  figure 108x35  green 0  pink 0",
+ "alphonse_side_s3": "bg (185, 82, 106)  pieces kept 1 dropped 0  figure 108x28  green 0  pink 0",
+ "alphonse_back_s1": "bg (182, 80, 105)  pieces kept 1 dropped 0  figure 107x41  green 0  pink 0",
+ "alphonse_back_s2": "bg (186, 80, 103)  pieces kept 1 dropped 0  figure 108x43  green 0  pink 0",
+ "alphonse_back_s3": "bg (184, 79, 102)  pieces kept 1 dropped 3  figure 108x43  green 0  pink 0"
+}

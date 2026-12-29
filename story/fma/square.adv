@@ -1,0 +1,101 @@
+# Room 5: the town square. The dry fountain (the tin cup), sleepers on the benches, Tessa and her chalk.
+# The house door is an object, not an exit: an exit cannot be locked. Its lock is a music box, and it needs Tessa's lullaby.
+room square "Verrow Junction: the square" flat {
+  look "square"  width 320
+  walk (4,138) (316,138) (316,178) (4,178)
+  scale 138:0.87 178:0.98
+
+  exit sq_to_station "road to the station" {
+    area 280,120,40,40  stand 296,152 back
+    to station 60,156 right
+    on look { if lead_al { alphonse: "The road back to the station. The stationmaster will want to be told about the clock." } else { edward: "Back to the station. Oakes will want to talk about his clock. Lovely." } }
+    on take { if lead_al { alphonse: "It's a road, brother." } else { edward: "I'm not taking the road. Be serious." } }
+  }
+
+  exit sq_to_teahouse "teahouse door" {
+    area 0,100,30,40  stand 36,150 back
+    to teahouse 240,158 left
+    on look { if lead_al { alphonse: "The teahouse. Its window is steaming, which is the only warm thing in this town." } else { edward: "The teahouse. Its window is steamed up, which is the only warm thing in town." } }
+    on take { if lead_al { alphonse: "No. Nonna would be cross." } else { edward: "Nonna would have something to say about that." } }
+  }
+
+  exit sq_to_railyard "road to the rail yard" {
+    area 286,36,34,60  stand 300,150 back
+    to railyard 60,158 right
+    on look { if lead_al { alphonse: "The rail yard. Two rails run into it and do not come out." } else { edward: "The rail yard. Two rails run in and don't come out. Like my patience." } }
+    on take { if lead_al { alphonse: "That is a road, Ed." } else { edward: "It's a road. Don't pick it up." } }
+  }
+
+  exit sq_to_cemetery "path up the hill" {
+    area 130,0,60,30  stand 160,150 back
+    to cemetery 160,158 front
+    on look { if lead_al { alphonse: "The path up the hill. There are candles at the top, and they are lit." } else { edward: "The path up the hill. Candles at the top, and someone's lit them. Not a good sign." } }
+    on take { if lead_al { alphonse: "It's a hill, Ed. We can't take it." } else { edward: "Hills don't come off." } }
+  }
+
+  object house_door "house door" {
+    area 104,66,18,36  stand 112,140 back  default use
+    on look {
+      if has house_key { if lead_al { alphonse: "Dr. Venn's house. The key has already turned in its lock." } else { edward: "Dr. Venn's house. The key already turned in the lock, and the door knows it." } } else { if lead_al { alphonse: "A plain wooden door, painted green. Where a lock should be there is a small brass music box, screwed into the wood." } else { edward: "A plain wooden door, painted green. Where a lock should be, there's a small brass music box screwed into the wood. Very clever. Very annoying." } }
+    }
+    on use {
+      if has house_key {
+        call enter_venn
+      } else {
+        if lead_al { alphonse: "Locked. The music box wants a tune before it will let go." } else { edward: "Locked. The music box wants a tune. I don't sing, Al, you do it." }
+      }
+    }
+    on use with music_box {
+      if has lullaby_sheet {
+        cutscene {
+          sound music_box
+          if lead_al { alphonse: "The box plays the notes from the sheet, one at a time. A small bolt slides, and a key drops out of the box into my hand." } else { edward: "The box plays the notes from the sheet, one at a time. A small bolt slides, and a key drops out of the box into my hand. Clever, clever Venn." }
+          get house_key
+        }
+      } else {
+        if lead_al { alphonse: "The box needs a tune. We don't know it yet." } else { edward: "The box needs a tune. I don't know it, and neither do you, Al." }
+      }
+    }
+  }
+
+  object fountain_basin "dry fountain basin" {
+    area 72,106,164,42  stand 154,160 back  state dry  default look
+    on look {
+      if state fountain_basin is dry { if lead_al { alphonse: "The fountain is dry. Something rusty sits at the bottom, a cup, perhaps." } else { edward: "A dry fountain. Something rusty at the bottom: a cup, if I squint." } } else { if lead_al { alphonse: "The basin is empty. Just dust." } else { edward: "Nothing left in it. Just dust, and my dignity." } }
+    }
+    on take {
+      if state fountain_basin is dry {
+        cutscene {
+          state fountain_basin to empty
+          get tin_cup
+          if lead_al { alphonse: "A tin cup, dented. I'll take it, Ed, and you can say something sensible about it." } else { edward: "A tin cup, dented on one side. Took long enough to find it." }
+        }
+      } else { if lead_al { alphonse: "Nothing left to take, brother." } else { edward: "The basin's empty. Nothing left to take." } }
+    }
+  }
+
+  object sleepers "sleeping miners on the benches" {
+    area 0,96,72,38  stand 40,150 back  default look
+    on look { if lead_al { alphonse: "Miners asleep on the benches, on their feet and their backs. Their breathing is very slow." } else { edward: "Miners asleep on the benches. Breathing slow. Not one of them is dreaming, which is almost worse." } }
+    on take { if lead_al { alphonse: "They're asleep. Let them be." } else { edward: "I'm not waking the miners to lift them. Leave them." } }
+  }
+
+  object water_tower "water tower" {
+    area 254,6,66,130  stand 282,150 back  default look
+    on look { if lead_al { alphonse: "A water tower with no water in it. Its rust is a tidy sort of rust, as if it had been planned." } else { edward: "A water tower with no water in it. Rusted tidily, as though somebody planned it." } }
+  }
+
+  enter {
+    put tessa in square at 190,158 front
+    if lead_al { put edward in square at 60,160 front } else { put alphonse in square at 60,160 front }
+  }
+}
+
+# Going into Venn's house: the hero and the other brother both step through the door.
+script enter_venn {
+  cutscene {
+    fade out 0.5
+    if lead_al { put alphonse in venn_house at 120,158 front } else { put edward in venn_house at 120,158 front }
+    fade in 0.5
+  }
+}

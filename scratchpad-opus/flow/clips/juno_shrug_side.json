@@ -1,0 +1,13 @@
+{
+ "clip": "shrug_side",
+ "loop": false,
+ "fps": 8,
+ "actor": "juno",
+ "ref": "stand_side",
+ "frames": [
+  "stand_side",
+  "work/juno_actions3_flux3/cells/shrug_side_s2.png",
+  "work/juno_actions3_flux3/cells/shrug_side_s2.png",
+  "stand_side"
+ ]
+}

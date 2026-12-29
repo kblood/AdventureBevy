@@ -1,0 +1,34 @@
+# Lane T: wrong-way 2, platform: talk to Cinder (no talk of her own; the fallback talk).
+# The Cobalt Line: the good path, from the briefing to the report. Dark endings are not listed here.
+# Order: office -> platform -> station (relay) -> square (chalk, tin cup) -> teahouse (wet cloth) -> rail yard (music box,
+# spanner, garrick) -> square (house key) -> Venn's house (notebook page) -> cemetery (ribbon) -> mine -> gallery -> cavern.
+
+# --- 1 office: orders, ticket
+expect edward in office
+expect has pocket_watch
+talk mustang
+choose Orders and a ticket, sir.
+choose What are the nine words?
+choose I'll go now.
+expect has orders and has ticket
+click train_door
+expect edward in carriage
+
+# --- 2 carriage: the telegram, the train stops short
+click car_to_platform
+expect edward in platform
+expect train_stopped
+
+# --- 3 platform: the spring, Oakes, the clock
+take bench
+expect has spring
+use barrier with ticket
+expect state barrier is open
+talk oakes
+choose What happened three weeks ago?
+choose Thank you, Bram.
+expect met_oakes
+use platform_clock with pocket_watch
+talk cinder
+expect edward in platform
+shot wrong2-cinder-talk

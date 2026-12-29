@@ -1,0 +1,2 @@
+{"actor": "alphonse", "clip": "lift_back", "ref": "stand_back", "fps": 6.5, "loop": false,
+ "frames": ["stand_back", "work/fma_alphonse_lift_flux3/cells/lift_half_back_s1.png", "work/fma_alphonse_lift_flux3/cells/lift_up_back_s2.png", "work/fma_alphonse_lift_flux3/cells/lift_up_back_s2.png", "work/fma_alphonse_lift_flux3/cells/lift_half_back_s1.png", "stand_back"]}

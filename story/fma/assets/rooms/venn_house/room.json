@@ -1,0 +1,30 @@
+{
+  "layers": [
+    {
+      "file": "venn_house.png",
+      "at": [
+        0,
+        0
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "lamp_flicker.png",
+      "at": [
+        108,
+        54
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 4,
+      "fps": 7.0
+    }
+  ]
+}

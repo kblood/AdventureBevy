@@ -1,0 +1,11 @@
+{
+ "file": "train_arrive.png",
+ "frames": 8,
+ "fps": 8,
+ "loop": false,
+ "frame": [
+  200,
+  80
+ ],
+ "note": "train slides in from the left into its stop, 8 frames; the last frame is the stop; no wheel cycle drawn"
+}

@@ -1,0 +1,11 @@
+{
+ "file": "lamp_flicker.png",
+ "frames": 4,
+ "fps": 7,
+ "loop": true,
+ "frame": [
+  48,
+  48
+ ],
+ "note": "lamp light round a lamp: a small flicker, loop (Venn's house, gallery)"
+}

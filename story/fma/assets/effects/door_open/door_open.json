@@ -1,0 +1,11 @@
+{
+ "file": "door_open.png",
+ "frames": 2,
+ "fps": 1,
+ "loop": false,
+ "frame": [
+  36,
+  64
+ ],
+ "note": "door: frame 0 closed, frame 1 swung open (2 states; a door, not a window)"
+}

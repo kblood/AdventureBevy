@@ -8,8 +8,13 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ACTORS = os.path.normpath(os.path.join(HERE, "..", "..", "story", "local", "assets", "actors"))
+ACTORS = os.environ.get("ACTORS_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "story", "local", "assets", "actors"))
 K, BIG, KEY = 10, 1024, (255, 0, 255)
+
+
+def kof(w, h):
+    """Dots of picture per dot of cell: 10 for 96 wide cells, smaller for taller ones, so the figure fits the 1024 picture."""
+    return min(K, BIG // max(w, h))
 
 
 def sheet(actor):
@@ -26,7 +31,8 @@ def cell(actor, clip, i=0):
 
 def big(c):
     out = Image.new("RGB", (BIG, BIG), KEY)
-    up = c.resize((c.width * K, c.height * K), Image.NEAREST)
+    k = kof(*c.size)
+    up = c.resize((c.width * k, c.height * k), Image.NEAREST)
     out.paste(up.convert("RGB"), ((BIG - up.width) // 2, (BIG - up.height) // 2), up.split()[3])
     return out
 
@@ -34,7 +40,7 @@ def big(c):
 def small(pic, actor):
     s, im = sheet(actor)
     a = np.array(im); pal = np.unique(a[a[..., 3] > 0][:, :3], axis=0).astype(int)
-    w, h = s["w"], s["h"]
+    w, h = s["w"], s["h"]; K = kof(w, h)
     p = np.array(pic.convert("RGB").resize((BIG, BIG), Image.LANCZOS)).astype(int)
     ox, oy = (BIG - w * K) // 2, (BIG - h * K) // 2
     p = p[oy:oy + h * K, ox:ox + w * K]

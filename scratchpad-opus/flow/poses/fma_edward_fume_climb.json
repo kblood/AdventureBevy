@@ -1,0 +1,10 @@
+{
+ "actor": "edward",
+ "from": "stand_front",
+ "only_changes": "Keep the long blond braid, long red coat, black high-collared top, black trousers, black boots, the white glove and the steel mechanical hand with their shapes and colours. Nothing else changes except what is described.",
+ "seeds": [1, 2, 3],
+ "poses": {
+  "fume_front": {"from": "stand_front", "say": "He stands facing the viewer, shouting in anger: his head is tilted back a little, his mouth is open wide, both fists are clenched at his sides and his shoulders are raised. His legs stay as they are."},
+  "climb_vent_back": {"from": "stand_back", "only_changes": "Keep the long blond braid, long red coat, black top, black trousers, black boots and the hands' colours. Nothing else changes except what is described.", "say": "He is seen straight from behind and his face is not visible. He reaches up with both arms, the hands gripping an edge above his head, and lifts one knee up toward his hip, that boot off the ground. The other boot stands flat on the ground."}
+ }
+}
