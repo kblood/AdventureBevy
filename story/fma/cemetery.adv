@@ -27,6 +27,7 @@ room cemetery "The hill cemetery" flat {
   }
 
   enter {
+    music hillside
     put venn in cemetery at 200,158 left
     if lead_al { put edward in cemetery at 120,160 front } else { put alphonse in cemetery at 120,160 front }
   }

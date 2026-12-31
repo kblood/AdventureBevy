@@ -13,8 +13,8 @@ room station "Verrow Junction: station office" flat {
   }
 
   exit st_to_platform "door to the platform" {
-    area 282,50,38,70  stand 296,130 back
-    to platform 90,140 right
+    area 296,58,22,64  stand 296,130 back
+    to platform 100,140 right
     on look { if lead_al { alphonse: "Back to the platform, and the stopped clock." } else { edward: "Back to the platform, and the stopped clock." } }
     on take { if lead_al { alphonse: "No." } else { edward: "No." } }
   }
@@ -27,6 +27,7 @@ room station "Verrow Junction: station office" flat {
     on use with relay {
       if heard_lullaby_words { if lead_al { alphonse: "The nine words are already written down. We know them now." } else { edward: "The nine words are already written down. We've got them. Stop tapping it." } } else if not relay_fixed { if lead_al { alphonse: "The relay sparks and does nothing. It needs mending first." } else { edward: "It sparks, and then it sulks. Needs mending first. Obviously." } } else {
         cutscene {
+          sound telegraph
           set heard_lullaby_words to yes
           if lead_al { alphonse: "The relay clicks, and the words come clear. Nine words, the first is SLEEP." } else { edward: "The relay clicks, and the words come clear. Nine words. Al, write them down." }
           alphonse: "SLEEP. MY. LAMP. THE. RAILS. ARE. WARM. COME. HOME."
@@ -51,7 +52,7 @@ room station "Verrow Junction: station office" flat {
   }
 
   object drawer "Ivo's drawer" {
-    area 180,88,60,34  stand 200,130 back  state full  default look
+    area 180,112,60,26  stand 200,130 back  state full  default look
     on look { if state drawer is full { if lead_al { alphonse: "A locked drawer. There is a coil of bright copper wire in it." } else { edward: "A locked drawer with a coil of bright copper wire inside. Not for pretty decoration, I'd say." } } else { if lead_al { alphonse: "The drawer is empty now. The wire is out." } else { edward: "Empty. The wire's out, so I've got it." } } }
     on take {
       if not key_found { if lead_al { alphonse: "It's locked, Ed. The key is somewhere in this room." } else { edward: "Locked. I'll need the key from somewhere in this room." } } else if state drawer is full {
@@ -70,8 +71,10 @@ room station "Verrow Junction: station office" flat {
   }
 
   enter {
+    music station
+    sound door
     put dobbs in station at 90,158 right
-    put ivo in station at 212,128 left
+    put ivo in station at 166,128 left
     if lead_al { put edward in station at 60,158 front } else { put alphonse in station at 60,158 front }
   }
 }

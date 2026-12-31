@@ -90,6 +90,32 @@
       "state": null,
       "frames": 4,
       "fps": 7.0
+    },
+    {
+      "file": "vent_grille_open.png",
+      "at": [
+        170,
+        48
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "vent",
+      "state": "open",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "vent_grille_shut.png",
+      "at": [
+        170,
+        48
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "vent",
+      "state": "shut",
+      "frames": 1,
+      "fps": 1.0
     }
   ]
 }

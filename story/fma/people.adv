@@ -2,7 +2,7 @@
 # Their talks: a talk option's text is said by the hero; the lines under it are said by whoever answers.
 
 actor edward "Edward Elric" {
-  look "edward"  color "f0c040"  speed 70  default look
+  look "edward"  color "f0c040"  speed 44  default look
   on look {
     if lead_al { alphonse: "Ed is in the room. He is short, and he would like you to say it quietly." } else { edward: "I am not short. The room is tall." }
   }
@@ -209,6 +209,7 @@ talk garrick_talk {
   }
   option "Let us into the mine, Garrick." if loco_free and not garrick_ok {
     set garrick_ok to yes
+    state mine_gate to open
     garrick: "Fine. The lift's yours, my key's yours. Don't break my lift."
   }
   option "I'll be going." silent {
@@ -326,10 +327,12 @@ talk venn_cavern {
   }
   option "Ed takes the power. His arm and Al's seal pay for it." {
     set how_it_ends to 1
+    music debt
     call close_array
   }
   option "Let the town pay. They will not feel much." {
     set how_it_ends to 2
+    music debt
     call close_array
   }
   option "I'll go back up." silent {

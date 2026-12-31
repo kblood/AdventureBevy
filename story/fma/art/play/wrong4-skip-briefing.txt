@@ -1,0 +1,130 @@
+# PLAY wrong 4 (extended to the good ending): the briefing is skipped at first. Without the ticket the office door refuses,
+# so the run goes back and takes the briefing, then plays on to the good ending. Barrier and Dobbs are the checks.
+# Without the ticket the platform cannot be reached at all (the office door refuses), so the barrier is only shown open here.
+expect edward in office
+click train_door
+expect edward in office
+wait 3
+shot wrong4-office-door-refused
+talk mustang
+choose Orders and a ticket, sir.
+choose What are the nine words?
+choose I'll go now.
+expect has orders and has ticket
+click train_door
+expect edward in carriage
+click car_to_platform
+expect edward in platform
+expect train_stopped
+shot wrong4-platform-with-ticket
+take bench
+expect has spring
+use barrier with ticket
+expect state barrier is open
+shot wrong4-barrier-open
+talk oakes
+choose What happened three weeks ago?
+choose Thank you, Bram.
+expect met_oakes
+use platform_clock with pocket_watch
+click pl_to_station
+expect edward in station
+talk ivo
+choose Where is the drawer key?
+choose Could I take the relay? I can mend it.
+choose I'll leave you to it.
+expect has relay and key_found
+take drawer
+use copper_wire with relay
+use spring with relay
+expect relay_fixed
+use telegraph with relay
+expect heard_lullaby_words
+talk dobbs
+choose I'll come back to you.
+click st_to_square
+expect edward in square
+talk tessa
+choose I'd like some chalk.
+choose Do you know a lullaby?
+choose I'll see you later.
+take fountain_basin
+click sq_to_teahouse
+expect edward in teahouse
+talk alphonse
+choose Al, you take the lead.
+take counter
+use kettle with tea_tray
+talk edward
+choose Ed, you take the lead.
+use tin_cup with tea
+use nonna with tin_cup
+click tea_to_square
+click sq_to_railyard
+expect edward in railyard
+talk alphonse
+choose Al, you take the lead.
+take loco_cab
+take roundhouse_hook
+take roundhouse_bench
+click wheelset
+talk edward
+choose Ed, you take the lead.
+use coupling_pin with pocket_watch
+use loco with spanner
+talk garrick
+choose Let us into the mine, Garrick.
+choose I'll be going.
+click yard_to_square
+use house_door with music_box
+click house_door
+take venn_desk
+click vh_to_square
+click sq_to_cemetery
+talk venn
+choose I'm sorry about your daughter.
+choose I'll go now.
+click cem_to_square
+click sq_to_railyard
+click yard_to_mine
+take mine_hut
+use lift_brake with spanner
+click lift
+expect edward in gallery
+take dust
+use vent with wet_cloth
+use dust
+look crystals
+take crystals
+click cavern_way
+expect edward in cavern and alphonse in cavern
+shot wrong4-cavern-no-orders
+# --- 13 cavern, then the line runs: the same steps as the good path (orders never used)
+wait 2
+shot 13-cavern-entry
+go 200 160
+wait 0.4
+shot 13-cavern-walk
+expect al_held and not lead_al
+use array with lena_ribbon
+expect array_anchored and has venn_notebook
+use array with notebook_page
+expect page_read
+use chalk with venn_notebook
+expect has counter_circle
+use array with counter_circle
+expect state array is countered
+shot 13-cavern-array-countered
+talk alphonse
+choose Al, hold the line.
+expect lead_al and not al_held
+shot 13-cavern-before-close
+use array
+expect array_closed and how_it_ends is 3
+
+# --- 14 the line runs (the platform again; the report talk starts by itself)
+wait 2
+shot 14-platform-line-runs
+choose Write it down: a fault in the rails, repaired. No stone.
+wait 1
+shot 14-platform-after-report

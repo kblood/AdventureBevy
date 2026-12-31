@@ -19,6 +19,7 @@ room cavern "The cavern under the town" flat {
             set how_it_ends to 3
             alphonse: "I hold the line, Ed. Here it goes."
           }
+          music returning
           call close_array
         } else { edward: "Al is the one who closes it. Al, take the lead, and hold the line." }
       } else {
@@ -49,6 +50,7 @@ room cavern "The cavern under the town" flat {
     on use with counter_circle {
       if array_anchored and page_read {
         cutscene {
+          sound reverse
           state array to countered
           if lead_al { alphonse: "The counter-circle catches the light. The array turns round on itself and hums the wrong way." } else { edward: "The counter-circle catches the light. The array turns round on itself and hums the wrong way. Beautiful. Hideous." }
           venn: "No. No, no, that is not how it is meant to go."
@@ -58,6 +60,7 @@ room cavern "The cavern under the town" flat {
       }
     }
     on use with crystal_shard {
+      sound crystals
       if lead_al { alphonse: "The shard hums against the array, and the array hums back. They are the same song." } else { edward: "The shard hums against the array, and the array hums back. Same tune. Not useful, not yet." }
     }
     on use with red_dust {
@@ -66,6 +69,7 @@ room cavern "The cavern under the town" flat {
   }
 
   enter {
+    music depths
     if lead_al { put edward in cavern at 96,156 front } else { put alphonse in cavern at 96,156 front }
     put venn in cavern at 220,156 left
   }
@@ -75,6 +79,7 @@ room cavern "The cavern under the town" flat {
 script cavern_arrival {
   call lead_to_edward
   cutscene {
+    sound array
     set al_held to yes
     play alphonse lift hold
     edward: "Al! Al, the floor's pulling you in!"

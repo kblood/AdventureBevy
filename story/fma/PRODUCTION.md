@@ -1,7 +1,7 @@
 # PRODUCTION: The Cobalt Line
 
 Read first: DESIGN.md, TIMELINE.md, ANIMATION.md, ../AUTHORING.md. Examples: ../local/ (a finished 3-room game).
-Rule for every lane: this folder is excluded from git. Do not commit or push anything from here, and do not publish.
+Rule for every lane: do not commit, push or publish anything from here without the owner's yes. The folder is not excluded from git: commit 9f0dba1 on `try/editor` holds 361 of its files, and most later files are still uncommitted.
 
 ## Lanes
 | lane | does | needs | GPU |

@@ -41,7 +41,9 @@ item relay "telegraph relay" {
   on use with spring {
     if not relay_wired { if lead_al { alphonse: "It won't take a spring until it is wired." } else { edward: "It won't take a spring until it is wired. Obviously." } } else {
       cutscene {
+        sound spring
         set relay_fixed to yes
+        state telegraph to repaired
         lose spring
         if lead_al { alphonse: "Repaired. Ed, press it in." } else { edward: "Repaired. Press it in, Al. No, don't, I'll do it." }
       }
@@ -55,6 +57,7 @@ item tin_cup "tin cup" {
   on use with tea {
     if cup_filled { if lead_al { alphonse: "It is already full. Don't drink it." } else { edward: "It's already full. Don't drink it, Al." } } else {
       cutscene {
+        sound pour
         set cup_filled to yes
         lose tea
         if lead_al { alphonse: "Filled. It's warm in my hands, which is more than I can say for the rest of this town." } else { edward: "Filled. Hot. I'd drink it, but I'd only spill it, and I want it for Nonna." }
@@ -142,6 +145,7 @@ item venn_notebook "Venn's notebook" {
     cutscene {
       lose chalk
       get counter_circle
+      sound chalk
       play edward use
       if lead_al { alphonse: "Ed has copied the circle from her last page, backwards. It will reverse her array." } else { edward: "Copied the circle from her last page, backwards, in chalk. It will reverse her array. Hopefully." }
     }
@@ -158,6 +162,7 @@ item pocket_watch "pocket watch" {
   on look { if lead_al { alphonse: "Ed's pocket watch, silver, with a dent. It shows the time properly, which is more than the platform clock does." } else { edward: "My pocket watch. Silver, with a dent from Mustang's desk. It keeps better time than the platform clock, which is saying nothing." } }
   on use with coupling_pin {
     cutscene {
+      sound clap
       play edward clap
       lose coupling_pin
       lose pocket_watch

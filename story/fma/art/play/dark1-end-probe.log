@@ -1,0 +1,5 @@
+warning: art/test/dark1-end-probe.txt: `kettle` can not be clicked in teahouse at this moment
+warning: art/test/dark1-end-probe.txt: `venn` can not be clicked in cavern at this moment
+art/test/dark1-end-probe.txt:165: this does not hold
+  at that moment: room platform, items ["orders", "ticket", "relay", "chalk", "lullaby_sheet", "tea_tray", "wet_cloth", "music_box", "rope", "spanner", "house_key", "notebook_page", "lena_ribbon", "lamp", "red_dust", "crystal_shard"], choices [], saying [], locked true, ended true
+EXIT 1

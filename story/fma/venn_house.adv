@@ -6,7 +6,7 @@ room venn_house "Dr. Venn's house" flat {
   scale 146:1.14 178:1.28
 
   exit vh_to_square "door out to the square" {
-    area 26,26,58,122  stand 50,162 back
+    area 36,26,48,122  stand 50,162 back
     to square 84,156 front
     on look { if lead_al { alphonse: "The front door, back to the square." } else { edward: "The front door, back to the square. Nothing to be done about it." } }
     on take { if lead_al { alphonse: "It's a door, Ed." } else { edward: "I'm not taking a door from a house I just broke into." } }
@@ -52,6 +52,8 @@ room venn_house "Dr. Venn's house" flat {
   }
 
   enter {
+    music house
+    sound door
     # the other brother waits at 80; the hero comes in at 120 by the square door
     if lead_al { put edward in venn_house at 80,160 front } else { put alphonse in venn_house at 80,160 front }
   }

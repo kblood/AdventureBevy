@@ -5,14 +5,15 @@
 room gallery "Mine gallery" flat {
   look "gallery"  width 320
   walk (4,140) (150,140) (150,160) (170,160) (170,140) (316,140) (316,178) (4,178)
-  walk (4,140) (150,140) (150,160) (170,160) (170,140) (316,140) (316,178) (4,178)
   scale 140:1.22 178:1.37
 
   exit gal_to_mine "back to the lift" {
-    area 0,60,30,90  stand 22,162 back
-    to mine_entrance 170,138 front
+    area 0,60,30,58  stand 22,162 back  default use
+    to mine_entrance 232,146 front
     on look { if lead_al { alphonse: "The lift cage, up to the mine entrance." } else { edward: "The lift cage. Up to daylight, if there is any." } }
     on take { if lead_al { alphonse: "It's a cage, not a thing to be taken." } else { edward: "Not taking the lift. It's not fond of me." } }
+    # The way up is walked to, then ridden, as the way down is (mine_entrance: ride_lift).
+    on use { call ride_up }
   }
 
   object dust "sleeping dust" {
@@ -33,7 +34,7 @@ room gallery "Mine gallery" flat {
   }
 
   object vent "vent in the wall" {
-    area 186,8,126,62  stand 250,154 back  default use
+    area 176,50,30,36  stand 250,154 back  state shut  default use
     on look { if lead_al { alphonse: "A vent grille high in the rock. A draught comes through it, and the draught is warm." } else { edward: "A vent grille high in the rock. A draught comes through it, warm as a kitchen. I could fit. Al couldn't in a month." } }
     on use with wet_cloth {
       if lead_al { alphonse: "The vent is far too narrow for me, Ed. Use the cloth yourself, and I'll wait for you on the other side." } else { call ed_vent }
@@ -52,6 +53,7 @@ room gallery "Mine gallery" flat {
     on take {
       if state crystals is full {
         cutscene {
+          sound crystals
           state crystals to empty
           get crystal_shard
           if lead_al { alphonse: "A shard of red crystal. It is warm, and it is pulsing against my palm." } else { edward: "A shard of red crystal. Warm, and pulsing against my palm. Not the Stone. I said that already." }
@@ -70,6 +72,7 @@ room gallery "Mine gallery" flat {
   }
 
   enter {
+    music depths
     if lead_al {
       if not ed_far { put edward in gallery at 104,156 front }
     } else {
@@ -81,6 +84,7 @@ room gallery "Mine gallery" flat {
 # Alphonse walks through the dust: a fade, then he is on the far floor. Then Edward, the other brother, is called across by switching the lead.
 script cross_dust {
   cutscene {
+    sound steps
     fade out 0.6
     put alphonse in gallery at 262,150 front
     set al_far to yes
@@ -93,6 +97,8 @@ script cross_dust {
 # Edward climbs the vent with the wet cloth over his face. Then the lead goes back to Alphonse, on the near floor.
 script ed_vent {
   cutscene {
+    sound vent
+    state vent to open
     play edward climb_vent
     fade out 0.4
     put edward in gallery at 226,150 front
@@ -101,6 +107,16 @@ script ed_vent {
     edward: "Through the vent, with a wet cloth in my teeth. Al, come on, the far side is clear."
   }
   if not al_far { call lead_to_alphonse }
+}
+
+# Up the lift: the cage sound, then the hero is put at the lift in the mine entrance. The other brother comes by that room's enter.
+script ride_up {
+  cutscene {
+    sound lift
+    fade out 0.6
+    if lead_al { put alphonse in mine_entrance at 232,146 front } else { put edward in mine_entrance at 232,146 front }
+    fade in 0.6
+  }
 }
 
 # Both brothers are across: the crack opens. The hero is put in the cavern; the enter of the cavern puts the other one.

@@ -1,0 +1,38 @@
+# PLAY wrong 6: at the house door with items that are not the lock's (no music box yet, a wrong item in the satchel).
+expect edward in office
+talk mustang
+choose Orders and a ticket, sir.
+choose What are the nine words?
+choose I'll go now.
+click train_door
+click car_to_platform
+take bench
+use barrier with ticket
+talk oakes
+choose What happened three weeks ago?
+choose Thank you, Bram.
+use platform_clock with pocket_watch
+click pl_to_station
+talk ivo
+choose Where is the drawer key?
+choose Could I take the relay? I can mend it.
+choose I'll leave you to it.
+take drawer
+use copper_wire with relay
+use spring with relay
+use telegraph with relay
+talk dobbs
+choose I'll come back to you.
+click st_to_square
+talk tessa
+choose I'd like some chalk.
+choose Do you know a lullaby?
+choose I'll see you later.
+click house_door
+expect edward in square
+use house_door with chalk
+expect edward in square and not has house_key
+use house_door with lullaby_sheet
+expect edward in square and not has house_key
+click sq_to_railyard
+expect edward in railyard

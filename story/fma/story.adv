@@ -36,10 +36,12 @@ var how_it_ends = 0         # 0 not yet, 1 Edward takes the power, 2 the town pa
 
 start {
   put mustang in office at 250,152 left
-  put hawkeye in office at 290,152 left
+  put hawkeye in office at 214,152 left
   put edward in office at 40,156 right
   cutscene {
+    music morning
     fade in 1.5
+    sound clock
     get pocket_watch
     walk edward to 90,156
     edward: "Fullmetal, reporting. ...Sir, you moved the clock."
@@ -70,13 +72,13 @@ script the_line_runs {
   cutscene {
     fade out 1
     sound whistle
-    music morning
     state platform_clock to running
     put edward in platform at 70,140 front
     put alphonse in platform at 104,140 front
     put dobbs in platform at 230,140 left
     wait 0.5
     fade in 1.5
+    sound clock
   }
   talk dobbs_report
 }

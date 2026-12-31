@@ -5,10 +5,19 @@ room office "Eastern Command: Mustang's office" flat {
   scale 150:1.38 178:1.55
 
   exit train_door "door to the train" {
-    area 268,30,40,136  stand 290,172 back
+    area 268,30,40,136  stand 290,172 back  default use
     to carriage 40,156 front
     on look { if lead_al { alphonse: "The door to the train. Steam is already coming out from under it." } else { edward: "The door to the train. Steam under it already. They don't wait for anyone." } }
     on take { if lead_al { alphonse: "It's a door, brother. It stays on its hinges." } else { edward: "I can't take a door. I can barely take a hint." } }
+    # Without the ticket from Mustang the platform barrier would strand us, so the way out waits for the briefing.
+    on use {
+      if has ticket {
+        sound door
+        if lead_al { put alphonse in carriage at 40,156 front } else { put edward in carriage at 40,156 front }
+      } else {
+        if lead_al { alphonse: "Not without Mustang's ticket, Ed. The platform will not let us through without one." } else { edward: "Not without Mustang's ticket. The platform won't let us through without one." }
+      }
+    }
   }
 
   object desk "Mustang's desk" {
@@ -28,6 +37,6 @@ room office "Eastern Command: Mustang's office" flat {
   }
 
   enter {
-    if lead_al { put edward in office at 40,156 right } else { put alphonse in office at 66,158 right }
+    if lead_al { put edward in office at 40,156 right } else { put alphonse in office at 58,158 right }
   }
 }

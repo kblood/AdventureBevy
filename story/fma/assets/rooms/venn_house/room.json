@@ -25,6 +25,32 @@
       "state": null,
       "frames": 4,
       "fps": 7.0
+    },
+    {
+      "file": "desk_empty.png",
+      "at": [
+        112,
+        99
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "venn_desk",
+      "state": "empty",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "desk_page.png",
+      "at": [
+        124,
+        94
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "venn_desk",
+      "state": "full",
+      "frames": 1,
+      "fps": 1.0
     }
   ]
 }

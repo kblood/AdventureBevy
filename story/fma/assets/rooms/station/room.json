@@ -12,6 +12,84 @@
       "state": null,
       "frames": 1,
       "fps": 1.0
+    },
+    {
+      "file": "form.png",
+      "at": [
+        10,
+        101
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "form",
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "platform_door.png",
+      "at": [
+        297,
+        60
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": null,
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "drawer_closed.png",
+      "at": [
+        182,
+        119
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "drawer",
+      "state": "full",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "drawer_open_empty.png",
+      "at": [
+        182,
+        119
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "drawer",
+      "state": "empty",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "telegraph_relay_dead.png",
+      "at": [
+        233,
+        91
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "telegraph",
+      "state": "broken",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "telegraph_relay_live.png",
+      "at": [
+        233,
+        91
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "telegraph",
+      "state": "repaired",
+      "frames": 1,
+      "fps": 1.0
     }
   ]
 }

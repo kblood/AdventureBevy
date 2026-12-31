@@ -1,0 +1,12 @@
+{
+ "about": "Garrick, side walk. Dots of garrick_side.png (1024 x 1024), a copy of art/cast/raw/garrick/garrick_side_s1.png. Heavy: long stride, two dots of drop, no arm swing because his arms are folded.",
+ "picture": "garrick_side.png", "cell": [96, 96], "foot": [48, 92], "tall": 80, "hip": [500, 560],
+ "stride": 48, "frames": 12, "speed": 50, "drop": [2.4, 0.2], "lift": 5.6,
+ "leg": {"thigh": 15.6, "shin": 15.0, "ankle": 4.2, "heel": -3.6, "ball": 4.6, "toe": 8.8, "widths": [10.4, 8.8, 8.6], "apart": 1.2,
+  "near": {"dark": [33, 39, 32], "mid": [47, 49, 43], "light": [61, 60, 52], "boot": [28, 28, 29], "shine": [66, 66, 65], "sole": [12, 12, 13]},
+  "far": {"dark": [18, 21, 17], "mid": [25, 26, 23], "light": [31, 31, 27], "boot": [15, 15, 16], "shine": [33, 33, 33], "sole": [7, 7, 8]}},
+ "pieces": [
+  {"name": "coat", "over_legs": true, "poly": [[360, 150], [470, 190], [560, 190], [700, 290], [690, 390], [630, 400], [632, 552], [590, 566], [480, 566], [388, 548], [370, 300]]},
+  {"name": "head", "over_legs": true, "lag": 0.06, "owns": false, "poly": [[400, 20], [600, 20], [600, 196], [560, 212], [520, 222], [455, 190], [430, 168], [400, 130]]}
+ ]
+}

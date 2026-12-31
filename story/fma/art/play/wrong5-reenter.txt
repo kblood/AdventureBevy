@@ -1,0 +1,33 @@
+# PLAY wrong 5: go back through rooms already done (platform, station, square) and look at each re-entry.
+# The enter blocks put people again; the pictures should show each NPC once, not twice, and in the right place.
+expect edward in office
+talk mustang
+choose Orders and a ticket, sir.
+choose What are the nine words?
+choose I'll go now.
+click train_door
+click car_to_platform
+expect edward in platform
+take bench
+use barrier with ticket
+talk oakes
+choose What happened three weeks ago?
+choose Thank you, Bram.
+click pl_to_station
+expect edward in station
+click st_to_platform
+expect edward in platform
+wait 2
+shot wrong5-platform-reentry
+click pl_to_station
+expect edward in station
+wait 2
+shot wrong5-station-reentry
+click st_to_square
+expect edward in square
+wait 2
+shot wrong5-square-reentry
+click sq_to_station
+expect edward in station
+click st_to_square
+expect edward in square

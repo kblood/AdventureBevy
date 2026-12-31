@@ -6,10 +6,22 @@ room platform "Verrow Junction platform" flat {
   scale 124:0.50 142:0.56
 
   exit pl_to_station "door to the station" {
-    area 190,62,38,64  stand 200,131 back
+    area 190,62,38,64  stand 200,131 back  default use
     to station 240,128 left
     on look { if lead_al { alphonse: "The station door. There's a light on in there, and somebody is typing." } else { edward: "The station. Somebody in there is typing, and very slowly." } }
     on take { if lead_al { alphonse: "It's a door, Ed." } else { edward: "I'm not taking the station, Al." } }
+    # The barrier gate: the door opens only once the ticket has been shown at the barrier, or shown here.
+    on use {
+      if state barrier is open {
+        if lead_al { put alphonse in station at 240,128 left } else { put edward in station at 240,128 left }
+      } else if has ticket {
+        sound barrier
+        state barrier to open
+        if lead_al { put alphonse in station at 240,128 left } else { put edward in station at 240,128 left }
+      } else {
+        oakes: "Ticket first, please. I'm not letting anyone through to the station without the ticket Colonel Mustang's office gave you."
+      }
+    }
   }
 
   object platform_clock "platform clock" {
@@ -22,6 +34,7 @@ room platform "Verrow Junction platform" flat {
       }
     }
     on use with pocket_watch {
+      sound clock
       if lead_al { alphonse: "Ten fourteen. Ed's watch says ten fourteen. The clock says it stopped at four twelve." } else { edward: "Ten fourteen by my watch. The clock says four twelve, and it stopped three weeks ago. Clocks don't do that by themselves." }
     }
   }
@@ -33,6 +46,7 @@ room platform "Verrow Junction platform" flat {
     }
     on take {
       if state bench is sprung {
+        sound spring
         state bench to bare
         get spring
         if lead_al { alphonse: "The spring is out. I'll hold it while you think, Ed." } else { edward: "The spring's out. Good. Relay, here I come." }
@@ -46,6 +60,7 @@ room platform "Verrow Junction platform" flat {
     on use with ticket {
       if state barrier is open { if lead_al { alphonse: "It's open already. There's nobody to pay." } else { edward: "It's open already. Mustang's paperwork has got us through." } } else {
         cutscene {
+          sound barrier
           state barrier to open
           if lead_al { alphonse: "Clipped. The barrier lifts. Nowhere to go but the station, which is the only place with a door." } else { edward: "Clipped. The barrier lifts. Good. Nowhere to go but the station, which is the only place with a door." }
         }

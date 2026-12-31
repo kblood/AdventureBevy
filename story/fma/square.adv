@@ -3,7 +3,7 @@
 room square "Verrow Junction: the square" flat {
   look "square"  width 320
   walk (4,138) (316,138) (316,178) (4,178)
-  scale 138:0.87 178:0.98
+  scale 138:0.74 178:0.83
 
   exit sq_to_station "road to the station" {
     area 280,120,40,40  stand 296,152 back
@@ -13,9 +13,9 @@ room square "Verrow Junction: the square" flat {
   }
 
   exit sq_to_teahouse "teahouse door" {
-    area 0,100,30,40  stand 36,150 back
+    area 188,46,48,58  stand 210,150 back
     to teahouse 240,158 left
-    on look { if lead_al { alphonse: "The teahouse. Its window is steaming, which is the only warm thing in this town." } else { edward: "The teahouse. Its window is steamed up, which is the only warm thing in town." } }
+    on look { if lead_al { alphonse: "The teahouse door. Nonna's window is steaming in there, the only warm thing in this town." } else { edward: "The teahouse door. Nonna's window is steamed up in there, the only warm thing in town." } }
     on take { if lead_al { alphonse: "No. Nonna would be cross." } else { edward: "Nonna would have something to say about that." } }
   }
 
@@ -27,19 +27,20 @@ room square "Verrow Junction: the square" flat {
   }
 
   exit sq_to_cemetery "path up the hill" {
-    area 130,0,60,30  stand 160,150 back
+    area 0,140,22,38  stand 26,156 back
     to cemetery 160,158 front
     on look { if lead_al { alphonse: "The path up the hill. There are candles at the top, and they are lit." } else { edward: "The path up the hill. Candles at the top, and someone's lit them. Not a good sign." } }
     on take { if lead_al { alphonse: "It's a hill, Ed. We can't take it." } else { edward: "Hills don't come off." } }
   }
 
   object house_door "house door" {
-    area 104,66,18,36  stand 112,140 back  default use
+    area 102,58,18,40  stand 112,140 back  state closed  default use
     on look {
       if has house_key { if lead_al { alphonse: "Dr. Venn's house. The key has already turned in its lock." } else { edward: "Dr. Venn's house. The key already turned in the lock, and the door knows it." } } else { if lead_al { alphonse: "A plain wooden door, painted green. Where a lock should be there is a small brass music box, screwed into the wood." } else { edward: "A plain wooden door, painted green. Where a lock should be, there's a small brass music box screwed into the wood. Very clever. Very annoying." } }
     }
     on use {
       if has house_key {
+        state house_door to open
         call enter_venn
       } else {
         if lead_al { alphonse: "Locked. The music box wants a tune before it will let go." } else { edward: "Locked. The music box wants a tune. I don't sing, Al, you do it." }
@@ -76,7 +77,7 @@ room square "Verrow Junction: the square" flat {
 
   object sleepers "sleeping miners on the benches" {
     area 0,96,72,38  stand 40,150 back  default look
-    on look { if lead_al { alphonse: "Miners asleep on the benches, on their feet and their backs. Their breathing is very slow." } else { edward: "Miners asleep on the benches. Breathing slow. Not one of them is dreaming, which is almost worse." } }
+    on look { if lead_al { alphonse: "Miners asleep on the benches, curled up on the seats. Their breathing is very slow." } else { edward: "Miners asleep on the benches. Breathing slow. Not one of them is dreaming, which is almost worse." } }
     on take { if lead_al { alphonse: "They're asleep. Let them be." } else { edward: "I'm not waking the miners to lift them. Leave them." } }
   }
 
@@ -86,8 +87,9 @@ room square "Verrow Junction: the square" flat {
   }
 
   enter {
+    music hillside
     put tessa in square at 190,158 front
-    if lead_al { put edward in square at 60,160 front } else { put alphonse in square at 60,160 front }
+    if lead_al { put edward in square at 60,160 front } else { put alphonse in square at 104,162 front }
   }
 }
 

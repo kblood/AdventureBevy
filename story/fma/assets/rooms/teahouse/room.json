@@ -12,6 +12,58 @@
       "state": null,
       "frames": 1,
       "fps": 1.0
+    },
+    {
+      "file": "tea_tray_on_counter.png",
+      "at": [
+        112,
+        76
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "counter",
+      "state": "full",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "kettle_hanging.png",
+      "at": [
+        156,
+        58
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "kettle",
+      "state": "hanging",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "kettle_poured.png",
+      "at": [
+        156,
+        58
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "kettle",
+      "state": "poured",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "kettle_steam.png",
+      "at": [
+        174,
+        62
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "kettle",
+      "state": "hanging",
+      "frames": 6,
+      "fps": 6.0
     }
   ]
 }

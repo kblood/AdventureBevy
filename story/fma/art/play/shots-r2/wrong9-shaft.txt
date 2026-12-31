@@ -1,0 +1,46 @@
+# PLAY R2 wrong 9 (scratch, not a game file): the old shaft route, Edward alone. Rope from the roundhouse hook,
+# lamp from the watchman's hut, rope rigged, lamp lit, then down the shaft into the gallery.
+# Path: office (ticket) -> carriage -> platform (ticket at the barrier) -> station -> square -> rail yard -> mine.
+# Run from story/fma:  still . art/play/shots-r2/wrong9-shaft.txt art/play/shots-r2/wrong9-shaft
+expect edward in office
+talk mustang
+choose Orders and a ticket, sir.
+choose What are the nine words?
+choose I'll go now.
+expect has orders and has ticket
+click train_door
+expect edward in carriage
+click car_to_platform
+expect edward in platform
+take bench
+use barrier with ticket
+expect state barrier is open
+click pl_to_station
+expect edward in station
+click st_to_square
+expect edward in square
+click sq_to_railyard
+expect edward in railyard
+wait 2
+shot 07-railyard-entry
+take roundhouse_hook
+expect has rope
+shot r9-railyard-hook-rope
+click yard_to_mine
+expect edward in mine_entrance
+wait 2
+shot 11-mine-entrance-entry
+take mine_hut
+expect has lamp
+shot r9-mine-hut-lamp
+use shaft with rope
+expect state shaft is rigged
+shot r9-shaft-rigged
+use shaft with lamp
+expect state shaft is lit
+shot r9-shaft-lit
+click shaft
+wait 2
+shot r9-after-descend
+expect edward in gallery
+shot 12-gallery-entry

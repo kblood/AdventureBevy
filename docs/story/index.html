@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="da" data-l="da">
+<html lang="en" data-l="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AdventureBevy: én historie, fem slags maskiner</title>
-<meta name="description" content="Hvordan en motor til pege-og-klik-eventyr blev bygget i Rust og Bevy på fire dage: med editor, to spil og udgaver til PC, browser, Amiga, C64 og DOS.">
+<title>AdventureBevy: one story, five kinds of machine</title>
+<meta name="description" content="How a point-and-click adventure engine was built in Rust and Bevy in four days: with an editor, games, and versions for PC, browser, Amiga, C64 and DOS.">
 <meta name="claude:search" content="The story of AdventureBevy, an engine for point-and-click adventures written in Rust on Bevy. It shows with real screenshots how one story file becomes a game on PC, in the browser, on Amiga, Commodore 64 and DOS, how the C64 graphics were redrawn several times, and what went wrong. Two games can be played in the browser from the page. Danish and English.">
-<meta property="og:title" content="AdventureBevy: én historie, fem slags maskiner">
-<meta property="og:description" content="En motor til pege-og-klik-eventyr i Rust og Bevy. Spil de to spil i browseren, og se hvordan de blev til.">
-<meta property="og:image" content="https://www.dionysus.dk/test/AdventureBevy-motor/pc-quay-lit.png">
+<meta property="og:title" content="AdventureBevy: one story, five kinds of machine">
+<meta property="og:description" content="An engine for point-and-click adventures in Rust and Bevy. Play the games in the browser, and see how they were made.">
+<meta property="og:image" content="https://www.dionysus.dk/adventure/pc-quay-lit.png">
 <link rel="icon" href="icon.png">
 <style>
 @font-face{font-family:Gannet;src:url(data:font/woff2;base64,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) format("woff2");font-display:block}
@@ -37,7 +37,8 @@ figcaption b{color:var(--ink)}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:12px;padding-bottom:12px}
 .bar strong{font:400 20px Gannet,system-ui,sans-serif}
 .lang{display:flex}
-.lang button{min-width:48px;min-height:44px;border:2px solid #fff;background:none;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer}
+.lang button{min-width:48px;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border:2px solid #fff;background:none;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer}
+.lang svg{width:26px;height:18px;flex:none;box-shadow:0 0 0 1px #ffffff99}
 .lang button+button{border-left:0}
 .lang button[aria-pressed=true]{background:#fff;color:var(--teal)}
 .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center;padding-top:28px;padding-bottom:52px}
@@ -85,17 +86,17 @@ footer{background:var(--teal);color:#e3f0ed;padding:32px 0;font-size:15px}footer
 </head>
 <body>
 <header class="top">
-<div class="wrap bar"><strong>AdventureBevy</strong><div class="lang" role="group" aria-label="Sprog / Language"><button type="button" data-set="da" aria-pressed="true" aria-label="Dansk">DA</button><button type="button" data-set="en" aria-pressed="false" aria-label="English">EN</button></div></div>
+<div class="wrap bar"><strong>AdventureBevy</strong><div class="lang" role="group" aria-label="Language / Sprog"><button type="button" data-set="en" aria-pressed="true" aria-label="English"><svg viewBox="0 0 60 30" aria-hidden="true" focusable="false"><clipPath id="fgbS"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="fgbT"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#fgbS)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#fgbT)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg><span>English</span></button><button type="button" data-set="da" aria-pressed="false" aria-label="Dansk"><svg viewBox="0 0 37 28" aria-hidden="true" focusable="false"><rect width="37" height="28" fill="#C8102E"/><rect x="12" width="5" height="28" fill="#fff"/><rect y="11.5" width="37" height="5" fill="#fff"/></svg><span>Dansk</span></button></div></div>
 <div class="wrap hero">
 <div>
 <h1><span lang="da">Én historie, fem slags maskiner</span><span lang="en">One story, five kinds of machine</span></h1>
 <p><span lang="da">AdventureBevy er en motor til pege-og-klik-eventyr, skrevet fra bunden i Rust med spilmotoren Bevy. Historien skrives som tekst, og derfra bliver den til et spil på PC, i browseren, på Amiga og på Commodore 64. En udgave til DOS er på vej.</span><span lang="en">AdventureBevy is an engine for point-and-click adventures, written from scratch in Rust on the Bevy game engine. The story is written as text, and from there it becomes a game on PC, in the browser, on Amiga and on the Commodore 64. A DOS version is on its way.</span></p>
-<div class="go"><a class="btn" href="https://www.dionysus.dk/test/AdventureBevy/"><span lang="da">Spil The Lamp at Gannet Point</span><span lang="en">Play The Lamp at Gannet Point</span></a><a class="btn" href="https://www.dionysus.dk/test/AdventureBevy-jul/"><span lang="da">Spil julespillet</span><span lang="en">Play the Christmas game</span></a><a class="btn b" href="https://github.com/kblood/AdventureBevy"><span lang="da">Koden på GitHub</span><span lang="en">Code on GitHub</span></a><a class="btn b" href="https://github.com/kblood/AdventureBevy/releases"><span lang="da">Hent spillene</span><span lang="en">Downloads</span></a></div>
+<div class="go"><a class="btn" href="/adventure/marigold/"><span lang="da">Spil Marigold at Midnight</span><span lang="en">Play Marigold at Midnight</span></a><a class="btn" href="/adventure/gannet-point/"><span lang="da">Spil The Lamp at Gannet Point</span><span lang="en">Play The Lamp at Gannet Point</span></a><a class="btn" href="/adventure/stjernen/"><span lang="da">Spil julespillet</span><span lang="en">Play the Christmas game</span></a><a class="btn b" href="https://github.com/kblood/AdventureBevy"><span lang="da">Koden på GitHub</span><span lang="en">Code on GitHub</span></a><a class="btn b" href="https://github.com/kblood/AdventureBevy/releases"><span lang="da">Hent spillene</span><span lang="en">Downloads</span></a></div>
 </div>
 <figure><img class="px" src="pc-quay-lit.png" width="320" height="180" alt="Natlig kaj med tændt fyrtårn i baggrunden, Nell i gul regnfrakke og færgemanden Barnaby" data-en="A quay at night with the lighthouse lit, Nell in a yellow oilskin and Barnaby the ferryman"><figcaption><span lang="da">Slutningen af det første spil på PC: lyset i fyret brænder igen.</span><span lang="en">The end of the first game on PC: the lighthouse is lit again.</span></figcaption></figure>
 </div>
 </header>
-<nav class="scroll" tabindex="0" aria-label="Afsnit" data-en="Sections"><div class="wrap"><a href="#maskiner"><span lang="da">Samme rum</span><span lang="en">Same room</span></a><a href="#tekst"><span lang="da">Fra tekst til spil</span><span lang="en">From text to game</span></a><a href="#editor">Editor</a><a href="#rum">2D & 3D</a><a href="#dage"><span lang="da">Fire dage</span><span lang="en">Four days</span></a><a href="#c64">C64</a><a href="#galt"><span lang="da">Det gik galt</span><span lang="en">What went wrong</span></a><a href="#arbejde"><span lang="da">Arbejdet</span><span lang="en">The work</span></a><a href="#status"><span lang="da">Afprøvet</span><span lang="en">Tested</span></a><a href="#hent"><span lang="da">Spil og hent</span><span lang="en">Play and download</span></a></div></nav>
+<nav class="scroll" tabindex="0" aria-label="Afsnit" data-en="Sections"><div class="wrap"><a href="#maskiner"><span lang="da">Samme rum</span><span lang="en">Same room</span></a><a href="#tekst"><span lang="da">Fra tekst til spil</span><span lang="en">From text to game</span></a><a href="#editor">Editor</a><a href="#rum">2D & 3D</a><a href="#dage"><span lang="da">Fire dage</span><span lang="en">Four days</span></a><a href="#c64">C64</a><a href="#galt"><span lang="da">Det gik galt</span><span lang="en">What went wrong</span></a><a href="#arbejde"><span lang="da">Arbejdet</span><span lang="en">The work</span></a><a href="#marigold">Marigold at Midnight</a><a href="#ai"><span lang="da">Lokal AI</span><span lang="en">Local AI</span></a><a href="#status"><span lang="da">Afprøvet</span><span lang="en">Tested</span></a><a href="#sheets"><span lang="da">Spritesheets</span><span lang="en">Sprite sheets</span></a><a href="#hent"><span lang="da">Spil og hent</span><span lang="en">Play and download</span></a></div></nav>
 <main>
 <section class="first" id="maskiner"><div class="wrap">
 <h2><span lang="da">Samme sted i historien på fire maskiner</span><span lang="en">The same point in the story on four machines</span></h2>
@@ -221,23 +222,103 @@ footer{background:var(--teal);color:#e3f0ed;padding:32px 0;font-size:15px}footer
 <p><span lang="da">Mennesket bestemte retningen, spillede spillene og valgte. Det var et menneske, der så, at 3D-rummet brød stilen, at C64-figurerne så barnlige ud, og hvilken af to tegnestile bageriet skulle have. Ingen af testene kunne have sagt det.</span><span lang="en">The person set the direction, played the games and chose. It was a person who saw that the 3D room broke the style, that the C64 people looked childish, and which of two drawing styles the bakery should have. None of the tests could have said so.</span></p></div></div>
 </div></section>
 
+<section id="ai"><div class="wrap">
+<h2><span lang="da">Lokal AI i arbejdet</span><span lang="en">Local AI in the work</span></h2>
+<div class="g2 tp"><div>
+<p><span lang="da">Til Marigold at Midnight blev bevægelserne for Juno, Cyrus og Wendell tegnet af en billedmodel, som kører på en pc med grafikkort på hjemmenetværket. En sprogmodel skriver ordene, der beskriver kroppen, og vælger billederne. Et menneske ser hvert billede i et ark, og et klip bliver først lagt i spillet, når ejeren har sagt ja.</span><span lang="en">For Marigold at Midnight, the walks of Juno, Cyrus and Wendell were drawn by an image model that runs on a PC with a graphics card on the home network. A language model writes the words that describe the body, and chooses the pictures. A person looks at every picture in a sheet, and a clip goes into the game only after the owner has said yes.</span></p></div><div>
+<p><span lang="da">Der er også en lokal model til C64-kassetten, som bygger kassetten af den aktuelle historie og kontrollerer den. Hvad der virkede, og hvad der ikke gjorde, står i dokumentationen: rækkefølgen, målingerne, fejlene og licenserne. Billedmodellen FLUX.3 må bruges i et spil, der sælges, men modellen Qwen-Image må ikke.</span><span lang="en">A local model also builds the C64 cartridge from the current story and checks it. What worked and what did not, the order of the steps, the measurements, the faults and the licences are in the documentation. The FLUX.3 image model may be used in a game that is sold; the Qwen-Image model may not.</span></p>
+<p><a href="/adventure/docs/LOCAL-AI.html"><span lang="da">Læs hele processen</span><span lang="en">Read the whole process</span></a></p></div></div>
+</div></section>
+
 <section id="status"><div class="wrap">
 <h2><span lang="da">Hvad der er afprøvet</span><span lang="en">What has been tested</span></h2>
-<p><span lang="da">Status den 25. december 2026.</span><span lang="en">As of 25 December 2026.</span></p>
+<p><span lang="da">Status den 28. december 2026.</span><span lang="en">As of 28 December 2026.</span></p>
 <table class="st"><thead><tr><th><span lang="da">Maskine</span><span lang="en">Machine</span></th><th><span lang="da">Det virker</span><span lang="en">Works</span></th><th><span lang="da">Ikke afprøvet eller ikke færdigt</span><span lang="en">Untested or unfinished</span></th></tr></thead><tbody>
 <tr><th scope="row">PC</th><td><span lang="da">Begge spil og editoren på Windows og Linux.</span><span lang="en">Both games and the editor on Windows and Linux.</span></td><td><span lang="da">Linux-pakken er ikke spillet i hånden. 3D-rum kan ikke bygges med musen i editoren.</span><span lang="en">The Linux package has not been played by hand. 3D rooms cannot be built with the mouse in the editor.</span></td></tr>
-<tr><th scope="row">Browser</th><td><span lang="da">Begge spil er prøvet i Chrome, også som telefon med tryk.</span><span lang="en">Both games have been tried in Chrome, also as a phone with taps.</span></td><td><span lang="da">Telefonen var efterlignet. Vi har ikke noteret prøver i andre browsere.</span><span lang="en">The phone was simulated. We have no record of tests in other browsers.</span></td></tr>
+<tr><th scope="row">Browser</th><td><span lang="da">De to spil fra før er prøvet i Chrome, også som telefon med tryk.</span><span lang="en">The two earlier games have been tried in Chrome, also as a phone with taps.</span></td><td><span lang="da">Telefonen var efterlignet. Marigold at Midnight er bygget til browseren, men ikke prøvet der endnu. Vi har ikke noteret prøver i andre browsere.</span><span lang="en">The phone was simulated. Marigold at Midnight is built for the browser but not yet tried there. We have no record of tests in other browsers.</span></td></tr>
 <tr><th scope="row">Amiga</th><td><span lang="da">Det første spil er gennemført i emulator og på en MiSTer, der efterligner maskinen i en chip, som A1200 med Kickstart 3.1. Med 3.0, og som A500 med 1.3, starter det og kan spilles.</span><span lang="en">The first game has been completed in an emulator and on a MiSTer, which rebuilds the machine in a chip, as an A1200 with Kickstart 3.1. With 3.0, and as an A500 with 1.3, it starts and plays.</span></td><td><span lang="da">Ingen har prøvet det på en rigtig Amiga endnu. Julespillet er spillet til ende i emulator, men ikke prøvet med Commodores egen Kickstart. Skift mellem to disketter virker i emulator, men er ikke prøvet på en rigtig maskine, og en udgave til harddisk er ikke klar.</span><span lang="en">Nobody has tried it on a real Amiga yet. The Christmas game has been played to the end in an emulator, but not tried with Commodore's own Kickstart. Changing between two disks works in an emulator but is untried on a real machine, and a hard disk version is not ready.</span></td></tr>
 <tr><th scope="row">Commodore 64</th><td><span lang="da">Begge spil gennemføres i VICE. Tidligere udgaver er prøvet på en C64 Ultimate, og en af dem startede på en MiSTer, hvor tasterne virkede.</span><span lang="en">Both games are completed in VICE. Earlier versions have been tried on a C64 Ultimate, and one of them started on a MiSTer, where the keys worked.</span></td><td><span lang="da">De nye udgaver med den nye grafik er kun kørt i VICE. De automatiske test bruger ikke rigtig mus og rigtigt joystick. En af to personer kan stå en linje for højt eller lavt.</span><span lang="en">The new versions, with the new graphics, have only run in VICE. The automatic tests do not use a real mouse and joystick. One of two people may stand a line too high or low.</span></td></tr>
 <tr><th scope="row">DOS</th><td><span lang="da">Det første spil gennemføres i DOSBox.</span><span lang="en">The first game is completed in DOSBox.</span></td><td><span lang="da">Ikke prøvet på en rigtig PC fra dengang. At gemme og hente undervejs virker i DOSBox. Der er ingen lyd, og der er intet at hente endnu. Vi har heller ikke noget skærmbillede til denne side.</span><span lang="en">Not tried on a real PC of the time. Saving and loading during play work in DOSBox. There is no sound, and there is nothing to download yet. We also have no screenshot for this page.</span></td></tr>
 </tbody></table>
 </div></section>
 
+<section id="marigold"><div class="wrap">
+<h2><span lang="da">Marigold at Midnight</span><span lang="en">Marigold at Midnight</span></h2>
+<div class="g2 tp"><div>
+<p><span lang="da">Det nye spil har tre rum: pladsen om natten, krybdyrshuset og voliéren. Spilleren møder Juno, Cyrus og Wendell. Juno går, tager ting, bruger ting og taler i spillet, og Cyrus taler med en mund, der bevæger sig. Spillet kører i browseren, og det er bygget af den samme historie, som bruges til PC.</span><span lang="en">The new game has three rooms: the plaza at night, the reptile house and the aviary. The player meets Juno, Cyrus and Wendell. Juno walks, takes things, uses things and talks in the game, and Cyrus talks with a moving mouth. It runs in the browser, built from the same story as the PC version.</span></p></div><div>
+<p><span lang="da">Bevægelserne er tegnet med den lokale billedmodel og ligger i spillet. De er set i skærmbilleder og i en testkørsel, men de er ikke set i bevægelse af et menneske endnu, og spillet er ikke prøvet i andre browsere end Chrome.</span><span lang="en">The movements were drawn with the local image model and are in the game. They have been checked in screenshots and in a test run, but no person has watched them in motion yet, and the game has only been tried in Chrome.</span></p>
+<p><a class="btn" href="/adventure/marigold/"><span lang="da">Spil Marigold at Midnight i browseren</span><span lang="en">Play Marigold at Midnight in the browser</span></a></p></div></div>
+<div class="g2 tp" style="margin-top:32px">
+<figure><img src="pc-marigold-plaza.png" width="1280" height="720" loading="lazy" alt="Pladsen om natten i Marigold at Midnight" data-en="The plaza at night in Marigold at Midnight"><figcaption><span lang="da">Pladsen om natten, på PC.</span><span lang="en">The plaza at night, on PC.</span></figcaption></figure>
+<figure><img src="pc-marigold-reptile.png" width="1280" height="720" loading="lazy" alt="Krybdyrshuset i Marigold at Midnight" data-en="The reptile house in Marigold at Midnight"><figcaption><span lang="da">Krybdyrshuset, på PC.</span><span lang="en">The reptile house, on PC.</span></figcaption></figure>
+<figure><img src="pc-marigold-aviary.png" width="1280" height="720" loading="lazy" alt="Voliéren i Marigold at Midnight" data-en="The aviary in Marigold at Midnight"><figcaption><span lang="da">Voliéren, på PC.</span><span lang="en">The aviary, on PC.</span></figcaption></figure>
+</div>
+</div></section>
+
+<section id="sheets"><div class="wrap">
+<h2><span lang="da">Spritesheets i Marigold at Midnight</span><span lang="en">Sprite sheets in Marigold at Midnight</span></h2>
+<p><span lang="da">Hver figur har ét billede med alle sine rammer. Rammerne står i et gitter med 8 kolonner. Juno og Cyrus bruger 96 × 96 pixels pr. ramme, og Wendell bruger 100 × 100. Hver række er en stillingstype: gang, stå, tale, tage, bruge og trække på skuldrene. Filen <code>sheet.json</code> siger, hvilke rammer der hører til hvilken animation, med hvor hurtigt den afspilles, og om den gentager sig.</span><span lang="en">Each figure has one picture with all its frames. The frames sit in a grid with 8 columns. Juno and Cyrus use 96 × 96 pixels per frame, and Wendell uses 100 × 100. Each row is a kind of pose: walking, standing, talking, taking, using and shrugging. The file <code>sheet.json</code> says which frames belong to which animation, how fast it plays, and whether it repeats.</span></p>
+<div class="g3 tp">
+<figure><img src="marigold-sheet-juno.png" width="768" height="2016" loading="lazy" alt="Junos spritesheet, 8 kolonner og 21 rækker" data-en="Juno's sprite sheet, 8 columns and 21 rows"><figcaption><span lang="da"><b>Juno.</b> 768 × 2016 pixels. Hele arket.</span><span lang="en"><b>Juno.</b> 768 × 2016 pixels. The whole sheet.</span></figcaption></figure>
+<figure><img src="marigold-sheet-cyrus.png" width="768" height="864" loading="lazy" alt="Cyrus spritesheet" data-en="Cyrus sprite sheet"><figcaption><span lang="da"><b>Cyrus.</b> 768 × 864 pixels.</span><span lang="en"><b>Cyrus.</b> 768 × 864 pixels.</span></figcaption></figure>
+<figure><img src="marigold-sheet-wendell.png" width="800" height="900" loading="lazy" alt="Wendell spritesheet" data-en="Wendell sprite sheet"><figcaption><span lang="da"><b>Wendell.</b> 800 × 900 pixels.</span><span lang="en"><b>Wendell.</b> 800 × 900 pixels.</span></figcaption></figure>
+</div>
+<h3 style="margin-top:32px"><span lang="da">Juno: animationerne i sheet.json</span><span lang="en">Juno: the animations in sheet.json</span></h3>
+<table class="st"><thead><tr><th><span lang="da">Animation</span><span lang="en">Animation</span></th><th><span lang="da">Rammer (nummer i gitteret)</span><span lang="en">Frames (grid numbers)</span></th><th>fps</th><th><span lang="da">Gentages</span><span lang="en">Loops</span></th></tr></thead><tbody>
+<tr><th scope="row">walk_side</th><td>32, 33, 34, 35, 32, 33, 34, 35</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">stand_side</th><td>8, 9, 10, 11</td><td>2.5</td><td>ja</td></tr>
+<tr><th scope="row">stand_front</th><td>16, 17, 18, 19</td><td>2.5</td><td>ja</td></tr>
+<tr><th scope="row">stand_back</th><td>24, 25, 26, 27</td><td>2.5</td><td>ja</td></tr>
+<tr><th scope="row">walk_front</th><td>16, 40, 40, 16, 16, 41, 41, 16</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">walk_back</th><td>24, 48, 48, 24, 24, 49, 49, 24</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">talk_front</th><td>16, 56, 16, 16, 56, 56, 16, 56</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">talk_side</th><td>8, 64, 8, 8, 64, 64, 8, 64</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">take_back</th><td>24, 72, 73, 73, 72, 24</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">low_back</th><td>24, 80, 80, 80, 80, 24</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">use_back</th><td>24, 72, 72, 24</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">shrug_back</th><td>24, 88, 88, 88, 24</td><td>7.7</td><td>nej</td></tr>
+<tr><th scope="row">take_front</th><td>16, 96, 96, 16</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">use_front</th><td>16, 104, 104, 16</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">shrug_side</th><td>8, 112, 112, 8</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">low_front</th><td>16, 120, 120, 16</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">low_side</th><td>8, 128, 128, 8</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">take_side</th><td>8, 136, 136, 8</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">use_side</th><td>8, 144, 144, 8</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">shrug_front</th><td>16, 152, 152, 16</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">talk_back</th><td>24, 24, 160, 160, 24, 24, 24, 160</td><td>8</td><td>ja</td></tr>
+</tbody></table>
+<h3 id="sheet-cyrus" style="margin-top:32px"><span lang="da">Cyrus: animationerne i sheet.json</span><span lang="en">Cyrus: the animations in sheet.json</span></h3>
+<table class="st"><thead><tr><th><span lang="da">Animation</span><span lang="en">Animation</span></th><th><span lang="da">Rammer (nummer i gitteret)</span><span lang="en">Frames (grid numbers)</span></th><th>fps</th><th><span lang="da">Gentages</span><span lang="en">Loops</span></th></tr></thead><tbody>
+<tr><th scope="row">walk_side</th><td>0, 1, 2, 3, 4, 5, 6, 7</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">stand_side</th><td>8, 9, 10, 11</td><td>2.5</td><td>ja</td></tr>
+<tr><th scope="row">stand_front</th><td>16, 17, 18, 19</td><td>2.5</td><td>ja</td></tr>
+<tr><th scope="row">stand_back</th><td>24, 25, 26, 27</td><td>2.5</td><td>ja</td></tr>
+<tr><th scope="row">talk_side</th><td>8, 32, 8, 8, 32, 32, 8, 32</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">walk_front</th><td>16, 40, 40, 16, 16, 41, 41, 16</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">walk_back</th><td>24, 48, 48, 24, 24, 49, 49, 24</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">talk_front</th><td>16, 56, 56, 16</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">talk_back</th><td>24, 24, 64, 64, 24, 24, 24, 64</td><td>8</td><td>ja</td></tr>
+</tbody></table>
+<h3 id="sheet-wendell" style="margin-top:32px"><span lang="da">Wendell: animationerne i sheet.json</span><span lang="en">Wendell: the animations in sheet.json</span></h3>
+<table class="st"><thead><tr><th><span lang="da">Animation</span><span lang="en">Animation</span></th><th><span lang="da">Rammer (nummer i gitteret)</span><span lang="en">Frames (grid numbers)</span></th><th>fps</th><th><span lang="da">Gentages</span><span lang="en">Loops</span></th></tr></thead><tbody>
+<tr><th scope="row">walk_side</th><td>0, 1, 2, 3, 4, 5, 6, 7</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">stand_side</th><td>8, 9, 10, 11</td><td>2.5</td><td>ja</td></tr>
+<tr><th scope="row">stand_front</th><td>16, 17, 18, 19</td><td>2.5</td><td>ja</td></tr>
+<tr><th scope="row">stand_back</th><td>24, 25, 26, 27</td><td>2.5</td><td>ja</td></tr>
+<tr><th scope="row">walk_front</th><td>16, 32, 32, 16, 16, 33, 33, 16</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">walk_back</th><td>24, 40, 40, 24, 24, 41, 41, 24</td><td>8</td><td>ja</td></tr>
+<tr><th scope="row">talk_front</th><td>16, 48, 48, 16</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">talk_side</th><td>8, 56, 56, 8</td><td>8</td><td>nej</td></tr>
+<tr><th scope="row">talk_back</th><td>24, 24, 64, 64, 24, 24, 24, 64</td><td>8</td><td>ja</td></tr>
+</tbody></table>
+<p style="margin-top:16px"><span lang="da">Eksempel fra Juno: <code>walk_side</code> bruger rammerne 32–35 to gange efter hinanden, ved 8 billeder i sekundet. Stående figurer er langsommere, 2,5 billeder i sekundet. Animationer som <code>take_front</code> og <code>use_side</code> spiller én gang og stopper.</span><span lang="en">Example from Juno: <code>walk_side</code> uses frames 32–35 twice in a row, at 8 frames per second. Standing figures are slower, at 2.5 frames per second. Animations such as <code>take_front</code> and <code>use_side</code> play once and stop.</span></p>
+</div></section>
+
 <section id="hent"><div class="wrap">
 <h2><span lang="da">Spil og hent</span><span lang="en">Play and download</span></h2>
 <div class="g2 tp">
-<figure><a href="https://www.dionysus.dk/test/AdventureBevy/"><img src="web-gannet.png" width="1280" height="720" loading="lazy" alt="Det første spil i browseren" data-en="The first game in the browser"></a><figcaption><span lang="da"><b>The Lamp at Gannet Point</b> i browseren. På engelsk.</span><span lang="en"><b>The Lamp at Gannet Point</b> in the browser. In English.</span> <a href="https://www.dionysus.dk/test/AdventureBevy/"><span lang="da">Spil</span><span lang="en">Play</span></a></figcaption></figure>
-<figure><a href="https://www.dionysus.dk/test/AdventureBevy-jul/"><img src="web-jul.png" width="1280" height="720" loading="lazy" alt="Julespillet i browseren" data-en="The Christmas game in the browser"></a><figcaption><span lang="da"><b>Stjernen på Enebærtorvet</b> i browseren. På dansk eller engelsk, cirka et kvarter.</span><span lang="en"><b>The Star on Juniper Square</b> in the browser. In Danish or English, about a quarter of an hour.</span> <a href="https://www.dionysus.dk/test/AdventureBevy-jul/"><span lang="da">Spil</span><span lang="en">Play</span></a></figcaption></figure>
+<figure><a href="/adventure/gannet-point/"><img src="web-gannet.png" width="1280" height="720" loading="lazy" alt="Det første spil i browseren" data-en="The first game in the browser"></a><figcaption><span lang="da"><b>The Lamp at Gannet Point</b> i browseren. På engelsk.</span><span lang="en"><b>The Lamp at Gannet Point</b> in the browser. In English.</span> <a href="/adventure/gannet-point/"><span lang="da">Spil</span><span lang="en">Play</span></a></figcaption></figure>
+<figure><a href="/adventure/stjernen/"><img src="web-jul.png" width="1280" height="720" loading="lazy" alt="Julespillet i browseren" data-en="The Christmas game in the browser"></a><figcaption><span lang="da"><b>Stjernen på Enebærtorvet</b> i browseren. På dansk eller engelsk, cirka et kvarter.</span><span lang="en"><b>The Star on Juniper Square</b> in the browser. In Danish or English, about a quarter of an hour.</span> <a href="/adventure/stjernen/"><span lang="da">Spil</span><span lang="en">Play</span></a></figcaption></figure>
 </div>
 <table class="st" style="margin-top:32px"><thead><tr><th><span lang="da">Udgivelse</span><span lang="en">Release</span></th><th><span lang="da">Indhold</span><span lang="en">Contents</span></th></tr></thead><tbody>
 <tr><th scope="row"><a href="https://github.com/kblood/AdventureBevy/releases/tag/jul-0.2">jul-0.2</a></th><td><span lang="da">»Stjernen på Enebærtorvet« til Windows, Linux, Amiga og C64. Editoren og det første spil er med til Windows og Linux</span><span lang="en">“The Star on Juniper Square” for Windows, Linux, Amiga and C64. The Windows and Linux packages include the editor and the first game</span></td></tr>
@@ -251,15 +332,16 @@ footer{background:var(--teal);color:#e3f0ed;padding:32px 0;font-size:15px}footer
 <footer><div class="wrap"><p><span lang="da">AdventureBevy er skrevet fra bunden og indeholder ingen kode eller data fra andre eventyrmotorer eller spil. <a href="https://github.com/kblood/AdventureBevy/blob/try/editor/docs/UDVIKLINGEN.md">Hele udviklingshistorien</a> ligger i kodelageret.</span><span lang="en">AdventureBevy is written from scratch and contains no code or data from other adventure engines or games. <a href="https://github.com/kblood/AdventureBevy/blob/try/editor/docs/UDVIKLINGEN.md">The full development story</a> is in the repository (in Danish).</span></p></div></footer>
 <script>
 {
-const root=document.documentElement,titles={da:document.title,en:'AdventureBevy: one story, five kinds of machine'};
+const root=document.documentElement,titles={da:'AdventureBevy: én historie, fem slags maskiner',en:'AdventureBevy: one story, five kinds of machine'};
 const alts=[...document.querySelectorAll('[data-en]')].map(e=>{const k=e.hasAttribute('alt')?'alt':'aria-label';return{e,k,da:e.getAttribute(k),en:e.dataset.en}});
 const go=document.getElementById('go'),gif=document.getElementById('gif'),cmp=document.getElementById('cmp'),rng=document.getElementById('rng');
 const set=(l,keep)=>{root.dataset.l=root.lang=l;document.title=titles[l];for(const a of alts)a.e.setAttribute(a.k,a[l]);
  for(const b of document.querySelectorAll('[data-set]'))b.setAttribute('aria-pressed',b.dataset.set===l);if(keep)try{localStorage.setItem('adventure-story-lang',l)}catch{}};
 for(const b of document.querySelectorAll('[data-set]'))b.addEventListener('click',()=>set(b.dataset.set,true));
 let want=null;try{want=localStorage.getItem('adventure-story-lang')}catch{}
+if(location.hash==='#da')want='da';
 if(location.hash==='#en')want='en';
-if(want==='en')set('en');
+set(want==='da'?'da':'en');
 const at=()=>cmp.style.setProperty('--at',rng.value+'%');rng.addEventListener('input',at);at();
 const drag=e=>{if(e.type==='pointerdown'||e.buttons){const r=cmp.getBoundingClientRect();rng.value=(e.clientX-r.left)/r.width*100;at()}};
 cmp.addEventListener('pointerdown',drag);cmp.addEventListener('pointermove',drag);cmp.addEventListener('dragstart',e=>e.preventDefault());

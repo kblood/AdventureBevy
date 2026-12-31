@@ -61,6 +61,8 @@ script cyrus_greet {
   if met_cyrus { return }
   cutscene {
     set met_cyrus to yes
+    # He steps towards the door where Juno comes in, so that his walk_side is seen and not only his standing.
+    walk cyrus to 186,152
     cyrus: "The reptile house at midnight. You'll want a torch."
     juno: "I don't have one. Somebody stole it."
     cyrus: "Cyrus Pike. Twenty-two years with the scales. You must be the new night warden."

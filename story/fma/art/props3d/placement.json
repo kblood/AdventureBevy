@@ -1,0 +1,566 @@
+{
+ "cemetery": [
+  {
+   "file": "candle_jars.png",
+   "at": [
+    208,
+    90
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "candles",
+   "state": null,
+   "frames": 4,
+   "fps": 6.0
+  }
+ ],
+ "mine_entrance": [
+  {
+   "file": "lift_cage_jammed.png",
+   "at": [
+    224,
+    80
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "lift",
+   "state": "jammed",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "lift_cage_running.png",
+   "at": [
+    224,
+    80
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "lift",
+   "state": "running",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "lift_brake_jammed.png",
+   "at": [
+    196,
+    104
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "lift_brake",
+   "state": "jammed",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "lift_brake_released.png",
+   "at": [
+    196,
+    104
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "lift_brake",
+   "state": "released",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "mine_gate_chained.png",
+   "at": [
+    130,
+    66
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "mine_gate",
+   "state": "chained",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "mine_gate_open.png",
+   "at": [
+    130,
+    66
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "mine_gate",
+   "state": "open",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "hut_hook_bare.png",
+   "at": [
+    278,
+    101
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "mine_hut",
+   "state": "empty",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "hut_lamp_on_hook.png",
+   "at": [
+    278,
+    101
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "mine_hut",
+   "state": "full",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "shaft_closed.png",
+   "at": [
+    52,
+    124
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "shaft",
+   "state": "closed",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "shaft_lit.png",
+   "at": [
+    52,
+    124
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "shaft",
+   "state": "lit",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "shaft_rigged.png",
+   "at": [
+    52,
+    124
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "shaft",
+   "state": "rigged",
+   "frames": 1,
+   "fps": 1.0
+  }
+ ],
+ "platform": [
+  {
+   "file": "bench_bare.png",
+   "at": [
+    126,
+    114
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "bench",
+   "state": "bare",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "bench_sprung.png",
+   "at": [
+    138,
+    122
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "bench",
+   "state": "sprung",
+   "frames": 1,
+   "fps": 1.0
+  }
+ ],
+ "railyard": [
+  {
+   "file": "loco_free.png",
+   "at": [
+    126,
+    50
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "loco",
+   "state": "free",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "loco_stalled.png",
+   "at": [
+    126,
+    50
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "loco",
+   "state": "stalled",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "loco_steam.png",
+   "at": [
+    118,
+    26
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "loco",
+   "state": "free",
+   "frames": 6,
+   "fps": 7.0
+  },
+  {
+   "file": "cab_seat_empty.png",
+   "at": [
+    152,
+    101
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "loco_cab",
+   "state": "empty",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "cab_seat_music_box.png",
+   "at": [
+    152,
+    101
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "loco_cab",
+   "state": "full",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "yard_bench_bare.png",
+   "at": [
+    232,
+    112
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "roundhouse_bench",
+   "state": "empty",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "yard_bench_pin.png",
+   "at": [
+    232,
+    112
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "roundhouse_bench",
+   "state": "full",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "yard_hook_bare.png",
+   "at": [
+    89,
+    63
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "roundhouse_hook",
+   "state": "empty",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "yard_hook_rope.png",
+   "at": [
+    89,
+    63
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "roundhouse_hook",
+   "state": "full",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "wheelset_on_blocks.png",
+   "at": [
+    44,
+    101
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "wheelset",
+   "state": "lifted",
+   "frames": 1,
+   "fps": 1.0
+  }
+ ],
+ "square": [
+  {
+   "file": "fountain_tin_cup.png",
+   "at": [
+    118,
+    112
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "fountain_basin",
+   "state": "dry",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "house_door_closed.png",
+   "at": [
+    100,
+    56
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "house_door",
+   "state": "closed",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "house_door_open.png",
+   "at": [
+    100,
+    56
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "house_door",
+   "state": "open",
+   "frames": 1,
+   "fps": 1.0
+  }
+ ],
+ "station": [
+  {
+   "file": "drawer_closed.png",
+   "at": [
+    182,
+    119
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "drawer",
+   "state": "full",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "drawer_open_empty.png",
+   "at": [
+    182,
+    119
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "drawer",
+   "state": "empty",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "drawer_open_wire.png",
+   "at": [
+    182,
+    119
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "drawer",
+   "state": "full",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "telegraph_relay_dead.png",
+   "at": [
+    233,
+    91
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "telegraph",
+   "state": "broken",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "telegraph_relay_live.png",
+   "at": [
+    233,
+    91
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "telegraph",
+   "state": null,
+   "frames": 1,
+   "fps": 1.0
+  }
+ ],
+ "teahouse": [
+  {
+   "file": "tea_tray_on_counter.png",
+   "at": [
+    112,
+    76
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "counter",
+   "state": "full",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "kettle_hanging.png",
+   "at": [
+    156,
+    58
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "kettle",
+   "state": "hanging",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "kettle_poured.png",
+   "at": [
+    156,
+    58
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "kettle",
+   "state": "poured",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "kettle_steam.png",
+   "at": [
+    174,
+    62
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "kettle",
+   "state": "hanging",
+   "frames": 6,
+   "fps": 6.0
+  }
+ ],
+ "venn_house": [
+  {
+   "file": "desk_empty.png",
+   "at": [
+    112,
+    99
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "venn_desk",
+   "state": "empty",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "desk_page.png",
+   "at": [
+    124,
+    94
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "venn_desk",
+   "state": "full",
+   "frames": 1,
+   "fps": 1.0
+  }
+ ],
+ "gallery": [
+  {
+   "file": "far_wall_crack_dark.png",
+   "at": [
+    134,
+    66
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "cavern_way",
+   "state": "before crossing",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "far_wall_crack_lit.png",
+   "at": [
+    134,
+    66
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "cavern_way",
+   "state": "after both crossed",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "vent_grille_open.png",
+   "at": [
+    170,
+    48
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "vent",
+   "state": "open",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "file": "vent_grille_shut.png",
+   "at": [
+    170,
+    48
+   ],
+   "baseline": null,
+   "drift": 1.0,
+   "of": "vent",
+   "state": "shut",
+   "frames": 1,
+   "fps": 1.0
+  }
+ ]
+}

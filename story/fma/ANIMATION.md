@@ -70,23 +70,25 @@ view (one round of words each), so no clip has reached the three-round stop.
 | oakes | stand s/f/b, walk s/f/b (8 frames), talk s/f/b | none in class B. Talk dots provisional. |
 | ivo | stand s/f/b, walk s/f/b, talk s/f/b | none in class B. Talk dots provisional. |
 | nonna | stand s/f/b, walk s/f/b, talk s/f/b | none in class B. Long skirt hides the leg steps; walks read as a sway. Figure 80 px (brief said small). |
-| garrick | stand s/f/b, walk s/f/b, talk s/f/b | none in class B. Build reads average, not broad as briefed (owner's call). |
+| garrick | stand s/f/b, walk s/f/b, talk s/f/b | In use: the older sheet (`sheet.json`). Its `walk_side` is 12 frames from the cut rig, seen in the engine; front and back walks are the old ones. The 2026-12-30 sheet (new front and side pictures) is saved as `sheet.v2.*`, not in use; see `art/CAST_ANIM_V2.md`. Build reads average, not broad as briefed (owner's call). |
 | tessa | stand s/f/b, walk s/f/b, talk s/f/b, chalk_side | none in class B. Figure 50 px (child). Talk dots provisional. |
 | dobbs | stand s/f/b, walk s/f/b, talk s/f/b | none in class B. Pace 50, the highest of the sheets: check in motion. Talk dots provisional. |
-| venn | stand s/f/b, walk s/f/b, talk s/f/b, kneel_side, draw_side | none in class B. Talk dots provisional. |
+| venn | stand s/f/b, walk s/f/b, talk s/f/b, kneel_side, draw_side | `kneel_side` and `draw_side` are new, made from her own cells, seen in the engine. Talk dots provisional. |
 | mustang | stand s/f/b, walk s/f/b, talk s/f/b | none in class B. Talk dots provisional. |
 | hawkeye | stand s/f/b, walk s/f/b, talk s/f/b | none in class B. Contact stride (seed 1) weaker than seed 2; talk dots provisional. |
-| cinder | stand s/f/b, walk s/f/b, sit_front, sleep_side | none in the brief's set. Figure 20 px: walks are stiff, readable as a cat, not as drawn animation. No talk (no mouth), as briefed. |
+| cinder | stand s/f/b, walk s/f/b, sit_front, sleep_side | none in the brief's set. Figure 20 px. In use since 2026-12-30: the new sheet from the approved front and side pictures (see `art/CAST_ANIM_V2.md`). Walks 10 frames, pace 20; the back walk is coded from an outline. No talk (no mouth), as briefed. |
 | sleeper_miner | sleep_loop (2 frames, identical) | the two frames are identical: a 1 px breathing shift left seams on the other sheets. No walk or talk (scenery). |
 
 Class C and sleepers as in the tables above: cinder's `walk_front` and `walk_back` are built (the list above names them).
 
-## Lane S status: Edward and Alphonse (2026-12-29)
+## Lane S status: Edward and Alphonse (2026-12-29, updated 2026-12-30)
+
+2026-12-30: Edward and Alphonse `walk_side` are rebuilt with the cut-out rig (`art/rig/`): 12 frames each, fps 12. The sheet metadata now says Edward pace 48 and Alphonse pace 70, hip 82. The rows below are as of 2026-12-29 unless marked.
 
 Sheets: `assets/actors/edward/sheet.{png,json}` (96x96 cells, foot [48,92], hip 63, pace 38) and `assets/actors/alphonse/sheet.{png,json}`
 (96x128 cells, foot [48,124], hip 76, pace 68). Figure heights are 66 px (Edward) and 108 px (Alphonse), not the 80 px above.
 Model for every drawn picture: FLUX.3 klein edit flow (`scratchpad-opus/flow`, `comfy_edit.py`). Stand breathing frames are made by code
-(upper body shifted one row). Walks: pace from drawn stride (2 x (widest foot span - stand span)), fps = 8 x speed / pace
+(upper body shifted one row). Walks: pace from drawn stride (2 x (widest foot span - stand span)), fps = 8 x speed / pace (WRONG, see docs/ANIMATION-TEST-LOG.md: fps must be the number of frames)
 (Edward speed 70 -> 14.7, Alphonse 55 -> 6.5).
 
 Per clip. "Looked at" means the contact sheet was viewed before the picture was used; nobody has seen any clip in motion.
@@ -94,7 +96,7 @@ Per clip. "Looked at" means the contact sheet was viewed before the picture was 
 | who | clip | has it | model | looked at (contact sheet) | notes |
 |---|---|---|---|---|---|
 | edward | stand_side/front/back | yes (4 frames, 2.5 fps) | flux3 base + code breath | base cells only | breath is a one-row code shift, not drawn |
-| edward | walk_side | yes (8 frames) | flux3 | yes, 3 seeds x 8 poses | loop jump 0.6x mean |
+| edward | walk_side | yes (12 frames, fps 12) | cut-out rig, 2026-12-30 (replaces the flux3 8-frame walk) | not seen in motion | the 0.6x loop jump below was measured on the old walk |
 | edward | walk_front | yes (8 frames) | flux3 | yes, 2 wordings | legs hidden by long coat, weak leg movement; right boot lift only 1-9 px |
 | edward | walk_back | yes (8 frames) | flux3 | yes | one frame swapped (B_up_s3 -> B_up_s1) for a loop jump of 2.9x -> 1.1x |
 | edward | talk_front/side/back | yes (8 frames, 8 fps, code only, no FLUX) | code: mouth dots on base cell (front 48-49,36; side 56,36), back nod 1 dot | front 12x crop checked; side and back only 3x sheet and numbers | open mouth = 2 dark dots; not seen in motion |
@@ -106,7 +108,7 @@ Per clip. "Looked at" means the contact sheet was viewed before the picture was 
 | edward | fume_front | yes (4 frames, 8 fps, no loop: stand, shout, shout, stand) | flux3 | contact sheet of 6 pictures looked at; pick s2 (open mouth, fists) | not played by the script; not seen in motion |
 | edward | climb_vent_back | yes (4 frames, 6.5 fps, no loop: stand, climb, climb, stand) | flux3 | same contact sheet; pick s3 (arms up, one knee lifted) | foot span only 4 px: the figure is narrow; check in motion |
 | alphonse | stand_side/front/back | yes (4 frames, 2.5 fps) | flux3 base + code breath | base cells only | breath is a one-row code shift |
-| alphonse | walk_side | yes (8 frames) | flux3 | yes, 3 seeds x 8 poses | loop jump 1.3x; B_up_s3 has a very high knee |
+| alphonse | walk_side | yes (12 frames, fps 12, pace 70) | cut-out rig, 2026-12-30 (replaces the flux3 8-frame walk) | not seen in motion | the 1.3x loop jump below was measured on the old walk |
 | alphonse | walk_front | yes (8 frames) | flux3 | yes, 3 seeds x 8 poses | loop jump 1.1x |
 | alphonse | walk_back | yes (8 frames) | flux3 | yes, 3 seeds x 8 poses | loop jump 1.5x (limit), last frame B_up_s1 |
 | alphonse | talk_front/side/back | yes (8 frames, 6.5 fps, code only) | code: head shifted 1 dot (front/side, rows above 35), nod 1 dot (back) | front 8x crop checked; side and back only 3x sheet and numbers | no mouth; no shoulder move; not seen in motion |

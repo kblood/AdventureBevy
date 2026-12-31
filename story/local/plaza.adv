@@ -179,6 +179,8 @@ script go_home {
     sound macaw
     wait 0.5
     juno: "There you are. The clever one. Home."
+    # Wendell shifts where he stands, so that his walk is seen before he wakes and talks.
+    walk wendell to 226,152
     wendell: "Fnnnh. Was that... an earthquake? Or the snack machine?"
     juno: "Neither, Wendell. Just our last tenant, checking in."
     wendell: "...Mm. Five. Six. Keys. All present."

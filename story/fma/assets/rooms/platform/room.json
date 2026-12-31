@@ -64,6 +64,32 @@
       "state": "open",
       "frames": 1,
       "fps": 1.0
+    },
+    {
+      "file": "bench_bare.png",
+      "at": [
+        126,
+        114
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "bench",
+      "state": "bare",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "bench_sprung.png",
+      "at": [
+        138,
+        122
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "bench",
+      "state": "sprung",
+      "frames": 1,
+      "fps": 1.0
     }
   ]
 }

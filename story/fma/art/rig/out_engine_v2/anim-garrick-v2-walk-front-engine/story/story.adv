@@ -1,0 +1,21 @@
+story "Clip test" hero garrick
+verb look "Look at"
+verb use "Use" joiner "with"
+verb take "Take"
+verb talk "Talk to"
+start { put garrick in railyard at 160,141 front }
+actor cinder "Cinder" { look "cinder" color "b0a090" speed 40 default look }
+actor garrick "Garrick Dunne" { look "garrick" color "d09060" speed 50 default look }
+actor venn "Dr. Orsolya Venn" { look "venn" color "90c0e0" speed 40 default look
+  on look { play venn kneel hold }
+  on take { play venn draw hold } }
+room platform "Platform" flat { look "platform" width 320
+  walk (4,124) (316,124) (316,142) (4,142)
+  scale 124:0.50 142:0.56 }
+room railyard "The rail yard" flat { look "railyard" width 320
+  walk (4,140) (316,140) (316,178) (4,178)
+  scale 140:0.74 178:0.83 }
+room cemetery "The hill cemetery" flat { look "cemetery" width 320
+  walk (4,152) (316,152) (316,176) (4,176)
+  scale 152:0.74 176:0.83
+  enter { put venn in cemetery at 200,158 left } }

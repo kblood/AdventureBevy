@@ -38,6 +38,136 @@
       "state": null,
       "frames": 6,
       "fps": 8.0
+    },
+    {
+      "file": "loco_free.png",
+      "at": [
+        126,
+        50
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "loco",
+      "state": "free",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "loco_stalled.png",
+      "at": [
+        126,
+        50
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "loco",
+      "state": "stalled",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "loco_steam.png",
+      "at": [
+        118,
+        26
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "loco",
+      "state": "free",
+      "frames": 6,
+      "fps": 7.0
+    },
+    {
+      "file": "cab_seat_empty.png",
+      "at": [
+        152,
+        101
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "loco_cab",
+      "state": "empty",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "cab_seat_music_box.png",
+      "at": [
+        152,
+        101
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "loco_cab",
+      "state": "full",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "yard_bench_bare.png",
+      "at": [
+        232,
+        112
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "roundhouse_bench",
+      "state": "empty",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "yard_bench_pin.png",
+      "at": [
+        232,
+        112
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "roundhouse_bench",
+      "state": "full",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "yard_hook_bare.png",
+      "at": [
+        89,
+        63
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "roundhouse_hook",
+      "state": "empty",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "yard_hook_rope.png",
+      "at": [
+        89,
+        63
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "roundhouse_hook",
+      "state": "full",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "wheelset_on_blocks.png",
+      "at": [
+        44,
+        101
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "wheelset",
+      "state": "lifted",
+      "frames": 1,
+      "fps": 1.0
     }
   ]
 }

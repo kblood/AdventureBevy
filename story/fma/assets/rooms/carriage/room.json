@@ -12,6 +12,19 @@
       "state": null,
       "frames": 1,
       "fps": 1.0
+    },
+    {
+      "file": "telegram.png",
+      "at": [
+        158,
+        106
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "telegram",
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
     }
   ]
 }

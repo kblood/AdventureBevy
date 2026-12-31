@@ -12,6 +12,58 @@
       "state": null,
       "frames": 1,
       "fps": 1.0
+    },
+    {
+      "file": "sleepers.png",
+      "at": [
+        4,
+        97
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "sleepers",
+      "state": null,
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "fountain_tin_cup.png",
+      "at": [
+        118,
+        112
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "fountain_basin",
+      "state": "dry",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "house_door_closed.png",
+      "at": [
+        100,
+        56
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "house_door",
+      "state": "closed",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "house_door_open.png",
+      "at": [
+        100,
+        56
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "house_door",
+      "state": "open",
+      "frames": 1,
+      "fps": 1.0
     }
   ]
 }

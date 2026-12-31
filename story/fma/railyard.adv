@@ -27,6 +27,7 @@ room railyard "Verrow Junction: the rail yard" flat {
     on use with spanner {
       if loco_free { if lead_al { alphonse: "It runs already, Ed. Don't wreck it now." } else { edward: "It's free already. Stop hitting it." } } else if state wheelset is seized { if lead_al { alphonse: "The wheel is still jammed. The wheelset has to come up first." } else { edward: "The wheel's still jammed. Al, the wheelset has to come up first. I can't do it alone." } } else {
         cutscene {
+          sound steam
           state loco to free
           set loco_free to yes
           if lead_al { play alphonse use } else { play edward use }
@@ -43,6 +44,7 @@ room railyard "Verrow Junction: the rail yard" flat {
       if state wheelset is seized {
         if lead_al {
           cutscene {
+            sound wheel
             play alphonse lift
             state wheelset to lifted
             alphonse: "There. Up it goes. Ed, do the spanner now, I'm not going to hold it forever."
@@ -73,9 +75,9 @@ room railyard "Verrow Junction: the rail yard" flat {
   }
 
   object roundhouse_bench "roundhouse bench" {
-    area 236,118,36,24  stand 250,158 back  state full  default look
+    area 232,122,34,24  stand 250,158 back  state full  default look
     on look {
-      if state roundhouse_bench is full { if lead_al { alphonse: "A workbench in the roundhouse. A steel coupling pin lies on it, waiting." } else { edward: "A workbench. A steel coupling pin lies on it, waiting for me." } } else { if lead_al { alphonse: "The bench is bare now." } else { edward: "The bench is bare. Good, I've got what I need." } }
+      if state roundhouse_bench is full { if lead_al { alphonse: "A workbench by the coal heap. A steel coupling pin lies on it, waiting." } else { edward: "A workbench. A steel coupling pin lies on it, waiting for me." } } else { if lead_al { alphonse: "The bench is bare now." } else { edward: "The bench is bare. Good, I've got what I need." } }
     }
     on take {
       if state roundhouse_bench is full {
@@ -89,9 +91,9 @@ room railyard "Verrow Junction: the rail yard" flat {
   }
 
   object roundhouse_hook "roundhouse hook" {
-    area 92,62,18,28  stand 100,160 back  state full  default look
+    area 93,67,16,28  stand 100,160 back  state full  default look
     on look {
-      if state roundhouse_hook is full { if lead_al { alphonse: "A hook in the rafters with a coil of rope on it." } else { edward: "A hook in the rafters with a coil of rope. Somebody's planning to hang a stationmaster." } } else { if lead_al { alphonse: "The hook is bare." } else { edward: "Bare hook. The rope's with me." } }
+      if state roundhouse_hook is full { if lead_al { alphonse: "A hook on the lamp post with a coil of rope on it." } else { edward: "A hook on the lamp post with a coil of rope. Somebody's planning to hang a stationmaster." } } else { if lead_al { alphonse: "The hook is bare." } else { edward: "Bare hook. The rope's with me." } }
     }
     on take {
       if state roundhouse_hook is full {
@@ -105,6 +107,7 @@ room railyard "Verrow Junction: the rail yard" flat {
   }
 
   enter {
+    music iron
     put garrick in railyard at 250,150 left
     if lead_al { put edward in railyard at 100,160 front } else { put alphonse in railyard at 100,160 front }
   }

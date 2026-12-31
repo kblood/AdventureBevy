@@ -14,10 +14,140 @@
       "fps": 1.0
     },
     {
-      "file": "shaft_rope.png",
+      "file": "lift_cage_jammed.png",
+      "at": [
+        224,
+        80
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "lift",
+      "state": "jammed",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "lift_cage_running.png",
+      "at": [
+        224,
+        80
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "lift",
+      "state": "running",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "lift_brake_jammed.png",
       "at": [
         196,
-        122
+        104
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "lift_brake",
+      "state": "jammed",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "lift_brake_released.png",
+      "at": [
+        196,
+        104
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "lift_brake",
+      "state": "released",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "mine_gate_chained.png",
+      "at": [
+        130,
+        66
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "mine_gate",
+      "state": "chained",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "mine_gate_open.png",
+      "at": [
+        130,
+        66
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "mine_gate",
+      "state": "open",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "hut_hook_bare.png",
+      "at": [
+        278,
+        101
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "mine_hut",
+      "state": "empty",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "hut_lamp_on_hook.png",
+      "at": [
+        278,
+        101
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "mine_hut",
+      "state": "full",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "shaft_closed.png",
+      "at": [
+        52,
+        124
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "shaft",
+      "state": "closed",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "shaft_lit.png",
+      "at": [
+        52,
+        124
+      ],
+      "baseline": null,
+      "drift": 1.0,
+      "of": "shaft",
+      "state": "lit",
+      "frames": 1,
+      "fps": 1.0
+    },
+    {
+      "file": "shaft_rigged.png",
+      "at": [
+        52,
+        124
       ],
       "baseline": null,
       "drift": 1.0,
@@ -25,32 +155,6 @@
       "state": "rigged",
       "frames": 1,
       "fps": 1.0
-    },
-    {
-      "file": "shaft_rope.png",
-      "at": [
-        196,
-        122
-      ],
-      "baseline": null,
-      "drift": 1.0,
-      "of": "shaft",
-      "state": "lit",
-      "frames": 1,
-      "fps": 1.0
-    },
-    {
-      "file": "lamp_flicker.png",
-      "at": [
-        196,
-        108
-      ],
-      "baseline": null,
-      "drift": 1.0,
-      "of": "shaft",
-      "state": "lit",
-      "frames": 4,
-      "fps": 7.0
     }
   ]
 }

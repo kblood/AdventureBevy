@@ -1,0 +1,17 @@
+You are drawing a sprite sheet for a 2D point-and-click adventure game. Use the attached pictures like this:
+- 1_character.png is the character. Keep exactly this person: blond hair with a long braid, long worn red coat with brown trim, black shirt, black trousers, dark brown boots, a steel hand on the arm nearest to us.
+- 2_poses.png shows the eight poses of the walk cycle, numbered 1 to 8. Follow the leg and arm positions EXACTLY. ORANGE is the leg and arm nearest to us (in front). BLUE is the leg and arm farthest from us (partly hidden behind).
+- 3_layout.png is the layout: 4 columns, 2 rows, with the floor line of each cell.
+- 4_current_walk.png is our current version of the same walk. Its poses, size and positions are right. Improve the drawing, not the poses.
+
+Draw ONE picture, landscape, 1536 x 1024: eight frames of ONE seamless walk cycle, 4 columns x 2 rows, read left to right, then the second row.
+
+Rules:
+1. Strict side view. The character walks to the RIGHT and faces RIGHT in every frame.
+2. The legs must alternate and pass each other. Frame 1: the near (orange) leg is in front, heel on the floor. Frame 3: the legs pass, the far leg swings. Frame 5: the FAR (blue) leg is in front. Frame 7: the legs pass, the near leg swings. Frames 5 to 8 are the same poses as 1 to 4 with the two legs and the two arms swapped.
+3. Make it easy to see which leg is in front: the near leg is clearly lighter (dark grey trousers, brown boot), the far leg is almost black.
+4. The arms swing against the legs. The coat tail and the braid swing a little and follow the movement.
+5. The same size in every frame: same head, same body, same colours. The head stays in the same place in its cell, moving only a little up and down. The lowest foot stands on the floor line of its cell.
+6. The whole figure is inside its cell with empty space around it. Nothing crosses into another cell.
+7. Pixel art with large, hard, square pixels, like 1_character.png. No blur, no outlines around the figure, no glow.
+8. The background is one flat colour, pure magenta #FF00FF. No floor, no shadow, no grid lines, no numbers, no text.

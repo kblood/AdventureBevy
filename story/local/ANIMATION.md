@@ -18,20 +18,53 @@ of the same look instead.
 | who or what | action | clip | when it plays | has it? |
 |---|---|---|---|---|
 | Juno, Cyrus, Wendell | walks, to the side | `walk_side` | every `walk` whose way is mostly left or right | **yes**, 8 frames |
-| Juno, Cyrus, Wendell | walks, toward or away from the viewer | `walk_front`, `walk_back` | a `walk` whose way is mostly up or down | **no** → `stand_front` / `stand_back`: the feet stand still while she slides |
+| Juno, Cyrus, Wendell | walks, toward or away from the viewer | `walk_front`, `walk_back` | a `walk` whose way is mostly up or down | **yes**, 8 frames, for all three |
 | Juno, Cyrus, Wendell | stands | `stand_side`, `stand_front`, `stand_back` | whenever nothing else plays | **yes** |
-| Juno, Cyrus, Wendell | talks | `talk_side`, `talk_front`, `talk_back` | while a line of theirs is heard (`Game::pose` sets it) | **no** → stand |
-| Juno | takes | `take_side`, `take_front`, `take_back` | `play juno take` — the umbrella at the stand (plaza), the hook off its peg (reptile) | **no** → stand |
-| Juno | bends down | `low_…` | `play juno low` — fishing the coin out of the fountain (plaza), `fetch_ladder` (reptile), `fetch_seed` (aviary) | **no** → stand |
-| Juno | uses | `use_…` | `play juno use` — `marigold_down` (plaza), `catch_duchess` (reptile) | **no** → stand |
-| Juno | shrugs | `shrug_…` | the fourth block of `fallback use` in `story.adv`, `nowait` | **no** → stand |
-| Cyrus, Wendell | (nothing but talking) | — | they never get a `play`; their only clip is the one `talk` would need | — |
+| Juno | talks | `talk_side`, `talk_front` | while a line of hers is heard | **yes**, two dots in the face |
+| Juno, Cyrus, Wendell | talks, seen from behind | `talk_back` | — | **yes**, a nod of two rows (Wendell three): the head above the shoulders moves down, which is what can be seen from behind |
+| Cyrus | talks | `talk_side`, `talk_front` | `cyrus default talk`, and he stands facing left | **yes**, two dots |
+| Wendell | talks | `talk_front`, `talk_side` | he is put `front` and never turned | **yes**, two dots |
+| Juno | takes | `take_side`, `take_front`, `take_back` | `play juno take` — the umbrella at the stand (plaza), the hook off its peg (reptile) | **yes**, all three |
+| Juno | bends down | `low_side`, `low_front`, `low_back` | `play juno low` — fishing the coin out of the fountain (plaza), `fetch_ladder` (reptile), `fetch_seed` (aviary) | **yes**, all three |
+| Juno | uses | `use_side`, `use_front`, `use_back` | `play juno use` — `marigold_down` (plaza), `catch_duchess` (reptile) | **yes**, all three |
+| Juno | shrugs | `shrug_side`, `shrug_front`, `shrug_back` | the fourth block of `fallback use` in `story.adv`, `nowait` | **yes**, all three |
+| Cyrus | walks | `walk_side`, `walk_front`, `walk_back` | `walk cyrus to 186,152` at the start of `cyrus_greet` in `people.adv` | **yes** |
+| Wendell | walks | `walk_side`, `walk_front`, `walk_back` | `walk wendell to 226,152` in `go_home` in `plaza.adv`, before he wakes | **yes** |
 
-**Missing, and not drawn on purpose:** `talk`, `take`, `low`, `use`, `shrug` in all
-three directions, and `walk_front` and `walk_back`. Nothing in the story depends on
-them: every `play` waits for its length (`clip_seconds`: take and low 0.75 s, use
-0.5 s, shrug 0.65 s) and then goes on, so the story plays to the end with a
-standing figure for each of them. What is lost is only the picture of the action.
+**Nothing is missing any more.** Juno has 21 clips, Cyrus 9 and Wendell 9, and
+`c64-pack figure check` says **PASS** for all three sheets with no faults. The talk clips
+from behind are a nod rather than a mouth, because a mouth cannot be seen from behind: the
+rows above the shoulders move down two rows (Juno and Cyrus, cut at row 16 and 19) or three
+(Wendell, cut at row 22, whose head is smaller). Measured, the nod moves 1518, 1762 and
+257 dots, and the contact sheets were looked at before each was approved.
+
+Note that `Stmt::Say` does not set a clip — only `Stmt::Play` does — so a spoken line never
+starts a talk clip and the idle clip simply goes on. The talk clips are there because
+`c64-pack figure check` reads the story and wants every clip an actor could be asked for.
+
+**Why every direction of an action is drawn, not only the one the story uses.** The fourth
+block of `fallback use` in `story.adv` plays `play juno shrug nowait`, and a `fallback`
+fires whenever the player tries the verb on anything at all — with Juno turned whichever
+way she happens to stand. The same goes for `fallback take`. So `shrug_front`,
+`shrug_side`, `take_front` and `take_side` are reachable in play even though no
+`play` statement in the story names them with Juno facing that way.
+
+**How they were drawn and judged.** Every clip was measured with `clip.py` and `review.py`
+(foot span, overlap with the standing frame, frame to frame, the jump at the loop, and the
+lowest row, which must be the same in every frame) and every contact sheet was looked at
+before the clip was approved. The numbers alone never decided anything. The crouches
+(`low_*`) change the silhouette on purpose: `low_back` keeps 0.35 of the standing figure
+and `low_side` spans 13 to 32 dots, because that is what bending down does. The talk clips
+are two dots painted into the face after `zoom.py` showed where the skin is; they are clear
+at 4x and borderline at 1x.
+
+The walking cycle from the side is four poses in the order `pass, reach, contact, down`,
+each repeated once: `clips/juno_walk_side_flux3b.json`. Measured: foot span 11, 41, 36, 18;
+the loop jump is 0.63 of the mean; the lowest row is 83 in all eight frames; pace 54. One
+caveat that was measured and not hidden: **in a side view the front boot stays on the right
+in both stride frames**, so what changes through the cycle is how far apart the legs are,
+not which leg is forward. In `walk_front` and `walk_back` the lifted foot does change side,
+and that is where the criterion can be measured literally.
 
 ## What moves as a picture
 

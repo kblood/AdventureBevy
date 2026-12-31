@@ -6,7 +6,7 @@ room carriage "The Eastern Express: third carriage" flat {
 
   exit car_to_platform "door to the platform" {
     area 26,22,56,146  stand 56,172 back
-    to platform 90,140 right
+    to platform 100,140 right
     on look { if lead_al { alphonse: "The platform. The train goes no further, it seems." } else { edward: "The platform. The train goes no further, it seems, so we walk." } }
     on take { if lead_al { alphonse: "No, Ed. I'd break it." } else { edward: "The door is attached to the train. Don't be silly." } }
   }
@@ -31,9 +31,12 @@ room carriage "The Eastern Express: third carriage" flat {
     if not train_stopped {
       cutscene {
         set train_stopped to yes
+        music wheels
         fade in 1
         alphonse: "Winry's telegram, read aloud. Ed, you'd read it wrong, so I'll do it."
         alphonse: "'Brothers, the new leg is on the freight. Do not break it before you get it.'"
+        sound brakes
+        music station
         edward: "The brakes. Hear that? The train's stopping short of the town."
         alphonse: "There is no town in the window, brother. There is only the mist."
         edward: "Then we walk into it. Come on."

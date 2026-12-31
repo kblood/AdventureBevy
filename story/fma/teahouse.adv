@@ -13,7 +13,7 @@ room teahouse "Nonna's teahouse" flat {
   }
 
   object kettle "kettle on its hook" {
-    area 150,82,28,20  stand 164,150 back  state hanging  default use
+    area 154,56,34,46  stand 164,150 back  state hanging  default use
     on look {
       if state kettle is hanging { if lead_al { alphonse: "A copper kettle on a high hook, steaming gently. It is out of reach for Ed." } else { edward: "A copper kettle on a high hook, steaming. It's out of my reach. Al, you're the tall one." } } else { if lead_al { alphonse: "The kettle has been emptied into the pot. It is spent, for now." } else { edward: "The kettle's empty now. Nonna has poured it all into a pot." } }
     }
@@ -23,6 +23,7 @@ room teahouse "Nonna's teahouse" flat {
         if lead_al {
           cutscene {
             play alphonse use
+            sound pour
             state kettle to poured
             get tea
             alphonse: "I hold the tray, the kettle tips, and Nonna's tea comes out in one neat stream. Lovely, Ed. Here."
@@ -59,7 +60,9 @@ room teahouse "Nonna's teahouse" flat {
   }
 
   enter {
-    put nonna in teahouse at 218,156 left
+    music tea
+    sound door
+    put nonna in teahouse at 196,156 left
     if lead_al { put edward in teahouse at 120,160 front } else { put alphonse in teahouse at 120,160 front }
   }
 }
