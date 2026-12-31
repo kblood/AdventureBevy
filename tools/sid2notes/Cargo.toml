@@ -1,0 +1,14 @@
+[package]
+name = "sid2notes"
+version = "0.1.0"
+edition = "2024"
+description = "Læser PSID-filer (Commodore 64 SID), kører 6502-koden i m6502 og udsender noder (JSON) og en standard MIDI-fil."
+publish = false
+
+[dependencies]
+# Eneste afhængighed: 6502/6510-kernen (MIT OR Apache-2.0, ingen påkrævede afhængigheder).
+m6502 = "=0.4.2"
+
+# Eget workspace: dette værktøj hører IKKE til AdventureBevy's workspace (crates/*)
+# og bygges ikke som del af spillet.
+[workspace]

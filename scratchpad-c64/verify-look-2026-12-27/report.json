@@ -1,0 +1,653 @@
+{
+  "names": [
+    "black",
+    "white",
+    "red",
+    "cyan",
+    "purple",
+    "green",
+    "blue",
+    "yellow",
+    "orange",
+    "brown",
+    "light red",
+    "dark grey",
+    "grey",
+    "light green",
+    "light blue",
+    "light grey"
+  ],
+  "hard": 0.65,
+  "faults": [],
+  "warnings": [],
+  "rooms": [
+    {
+      "id": "aviary",
+      "look": "aviary",
+      "wide": 160,
+      "hand": false,
+      "settings": {
+        "light": 0.5,
+        "dots": 0.0
+      },
+      "whole_pictures": 1,
+      "parts": 1,
+      "parts_most": 32,
+      "files": [
+        {
+          "name": "base",
+          "frames": 1,
+          "of": null,
+          "state": null,
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "seedshelf-climbed",
+          "frames": 1,
+          "of": "seedshelf",
+          "state": "climbed",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "seedshelf-high",
+          "frames": 1,
+          "of": "seedshelf",
+          "state": "high",
+          "there": false,
+          "drawn": []
+        }
+      ],
+      "shots": [
+        {
+          "name": "aviary",
+          "left": 0,
+          "other": null,
+          "broken": [],
+          "clear": {
+            "aviary_door": 0.6193081,
+            "mirror": 0.76298463,
+            "perch": 0.7427308,
+            "seedshelf": 0.739252,
+            "window": 0.7903401
+          },
+          "change": null,
+          "dots": null,
+          "things": {
+            "aviary_door": [
+              15,
+              68,
+              45,
+              80
+            ],
+            "mirror": [
+              206,
+              68,
+              46,
+              68
+            ],
+            "perch": [
+              152,
+              64,
+              45,
+              85
+            ],
+            "seedshelf": [
+              272,
+              42,
+              44,
+              22
+            ],
+            "window": [
+              77,
+              43,
+              73,
+              97
+            ]
+          }
+        },
+        {
+          "name": "aviary-seedshelf-climbed",
+          "left": 0,
+          "other": [
+            "seedshelf",
+            "climbed"
+          ],
+          "broken": [],
+          "clear": {
+            "aviary_door": 0.6193081,
+            "mirror": 0.76298463,
+            "perch": 0.7427308,
+            "seedshelf": 0.739252,
+            "window": 0.7903401
+          },
+          "change": 0.9649123,
+          "dots": 117,
+          "things": {
+            "aviary_door": [
+              15,
+              68,
+              45,
+              80
+            ],
+            "mirror": [
+              206,
+              68,
+              46,
+              68
+            ],
+            "perch": [
+              152,
+              64,
+              45,
+              85
+            ],
+            "seedshelf": [
+              272,
+              42,
+              44,
+              22
+            ],
+            "window": [
+              77,
+              43,
+              73,
+              97
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "plaza",
+      "look": "plaza",
+      "wide": 160,
+      "hand": false,
+      "settings": {
+        "light": 0.5,
+        "dots": 0.0
+      },
+      "whole_pictures": 1,
+      "parts": 2,
+      "parts_most": 32,
+      "files": [
+        {
+          "name": "base",
+          "frames": 1,
+          "of": null,
+          "state": null,
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "bandit-perched",
+          "frames": 1,
+          "of": "bandit",
+          "state": "perched",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "marigold-high",
+          "frames": 1,
+          "of": "marigold",
+          "state": "high",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "gatestand-empty",
+          "frames": 1,
+          "of": "gatestand",
+          "state": "empty",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "gatestand-full",
+          "frames": 1,
+          "of": "gatestand",
+          "state": "full",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "marigold-close",
+          "frames": 1,
+          "of": "marigold",
+          "state": "close",
+          "there": false,
+          "drawn": []
+        }
+      ],
+      "shots": [
+        {
+          "name": "plaza",
+          "left": 0,
+          "other": null,
+          "broken": [],
+          "clear": {
+            "aviary_gate": 0.95561695,
+            "bandit": 0.91463846,
+            "fountain": 0.7081769,
+            "gatestand": 0.76915795,
+            "guarddesk": 0.8238124,
+            "marigold": 0.9006356,
+            "noticeboard": 0.8557911,
+            "oak": 0.7967469,
+            "reptile_door": 0.85126054
+          },
+          "change": null,
+          "dots": null,
+          "things": {
+            "aviary_gate": [
+              288,
+              58,
+              32,
+              79
+            ],
+            "bandit": [
+              76,
+              58,
+              16,
+              17
+            ],
+            "fountain": [
+              141,
+              94,
+              47,
+              54
+            ],
+            "gatestand": [
+              100,
+              70,
+              38,
+              73
+            ],
+            "guarddesk": [
+              195,
+              76,
+              37,
+              69
+            ],
+            "marigold": [
+              263,
+              13,
+              19,
+              17
+            ],
+            "noticeboard": [
+              74,
+              76,
+              27,
+              36
+            ],
+            "oak": [
+              228,
+              2,
+              58,
+              136
+            ],
+            "reptile_door": [
+              8,
+              52,
+              54,
+              82
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "reptile",
+      "look": "reptile",
+      "wide": 160,
+      "hand": false,
+      "settings": {
+        "light": 1.0,
+        "dots": 0.0
+      },
+      "whole_pictures": 1,
+      "parts": 6,
+      "parts_most": 32,
+      "files": [
+        {
+          "name": "base",
+          "frames": 1,
+          "of": null,
+          "state": null,
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "duchess-coiled",
+          "frames": 1,
+          "of": "duchess",
+          "state": "coiled",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "pythontank-snake",
+          "frames": 1,
+          "of": "pythontank",
+          "state": "snake",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "snake-hook",
+          "frames": 1,
+          "of": "snake_hook",
+          "state": null,
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "feedroom-open",
+          "frames": 1,
+          "of": "feedroom",
+          "state": "open",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "feedroom-emptied",
+          "frames": 1,
+          "of": "feedroom",
+          "state": "emptied",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "feedroom-open",
+          "frames": 1,
+          "of": "feedroom",
+          "state": "open",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "duchess-caught",
+          "frames": 1,
+          "of": "duchess",
+          "state": "caught",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "feedroom-locked",
+          "frames": 1,
+          "of": "feedroom",
+          "state": "locked",
+          "there": false,
+          "drawn": []
+        },
+        {
+          "name": "pythontank-open",
+          "frames": 1,
+          "of": "pythontank",
+          "state": "open",
+          "there": false,
+          "drawn": []
+        }
+      ],
+      "shots": [
+        {
+          "name": "reptile",
+          "left": 0,
+          "other": null,
+          "broken": [],
+          "clear": {
+            "cabinet": 0.7266721,
+            "door": 0.59772,
+            "duchess": 0.7756241,
+            "feedroom": 0.23365599,
+            "heatlamp": 0.6706643,
+            "pythontank": 0.81063694,
+            "snake_hook": 0.83392847
+          },
+          "change": null,
+          "dots": null,
+          "things": {
+            "cabinet": [
+              128,
+              43,
+              66,
+              106
+            ],
+            "door": [
+              38,
+              25,
+              32,
+              124
+            ],
+            "duchess": [
+              152,
+              33,
+              18,
+              10
+            ],
+            "feedroom": [
+              206,
+              44,
+              56,
+              105
+            ],
+            "heatlamp": [
+              88,
+              12,
+              25,
+              55
+            ],
+            "pythontank": [
+              79,
+              105,
+              46,
+              44
+            ],
+            "snake_hook": [
+              264,
+              50,
+              44,
+              44
+            ]
+          }
+        },
+        {
+          "name": "reptile-pythontank-snake",
+          "left": 0,
+          "other": [
+            "pythontank",
+            "snake"
+          ],
+          "broken": [],
+          "clear": {
+            "cabinet": 0.7266721,
+            "door": 0.59772,
+            "duchess": 0.7756241,
+            "feedroom": 0.23365599,
+            "heatlamp": 0.6706643,
+            "pythontank": 0.8028217,
+            "snake_hook": 0.83392847
+          },
+          "change": 0.9350649,
+          "dots": 93,
+          "things": {
+            "cabinet": [
+              128,
+              43,
+              66,
+              106
+            ],
+            "door": [
+              38,
+              25,
+              32,
+              124
+            ],
+            "duchess": [
+              152,
+              33,
+              18,
+              10
+            ],
+            "feedroom": [
+              206,
+              44,
+              56,
+              105
+            ],
+            "heatlamp": [
+              88,
+              12,
+              25,
+              55
+            ],
+            "pythontank": [
+              79,
+              105,
+              46,
+              44
+            ],
+            "snake_hook": [
+              264,
+              50,
+              44,
+              44
+            ]
+          }
+        },
+        {
+          "name": "reptile-feedroom-open",
+          "left": 0,
+          "other": [
+            "feedroom",
+            "open"
+          ],
+          "broken": [],
+          "clear": {
+            "cabinet": 0.7266721,
+            "door": 0.59772,
+            "duchess": 0.7756241,
+            "feedroom": 0.40192297,
+            "heatlamp": 0.6706643,
+            "pythontank": 0.81063694,
+            "snake_hook": 0.83392847
+          },
+          "change": 0.53349674,
+          "dots": 921,
+          "things": {
+            "cabinet": [
+              128,
+              43,
+              66,
+              106
+            ],
+            "door": [
+              38,
+              25,
+              32,
+              124
+            ],
+            "duchess": [
+              152,
+              33,
+              18,
+              10
+            ],
+            "feedroom": [
+              206,
+              44,
+              56,
+              105
+            ],
+            "heatlamp": [
+              88,
+              12,
+              25,
+              55
+            ],
+            "pythontank": [
+              79,
+              105,
+              46,
+              44
+            ],
+            "snake_hook": [
+              264,
+              50,
+              44,
+              44
+            ]
+          }
+        },
+        {
+          "name": "reptile-feedroom-emptied",
+          "left": 0,
+          "other": [
+            "feedroom",
+            "emptied"
+          ],
+          "broken": [],
+          "clear": {
+            "cabinet": 0.7266721,
+            "door": 0.59772,
+            "duchess": 0.7756241,
+            "feedroom": 0.36953008,
+            "heatlamp": 0.6706643,
+            "pythontank": 0.81063694,
+            "snake_hook": 0.83392847
+          },
+          "change": 0.70379144,
+          "dots": 1234,
+          "things": {
+            "cabinet": [
+              128,
+              43,
+              66,
+              106
+            ],
+            "door": [
+              38,
+              25,
+              32,
+              124
+            ],
+            "duchess": [
+              152,
+              33,
+              18,
+              10
+            ],
+            "feedroom": [
+              206,
+              44,
+              56,
+              105
+            ],
+            "heatlamp": [
+              88,
+              12,
+              25,
+              55
+            ],
+            "pythontank": [
+              79,
+              105,
+              46,
+              44
+            ],
+            "snake_hook": [
+              264,
+              50,
+              44,
+              44
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

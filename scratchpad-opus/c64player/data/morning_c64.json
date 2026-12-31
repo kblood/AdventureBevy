@@ -1,0 +1,14 @@
+{
+  "source": "morning_c64.regs.csv",
+  "frames_50hz": 6014,
+  "seconds_pal": 119.981,
+  "writes_raw": 42894,
+  "writes_after_dedupe": 33186,
+  "frames_empty": 2214,
+  "max_writes_per_frame": 17,
+  "stream_bytes": 11855,
+  "stream_bytes_no_loop": 70791,
+  "loop_start_frame": 4,
+  "loop_frames": 1002,
+  "loop_repeats_played": 6
+}

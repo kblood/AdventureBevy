@@ -1,0 +1,585 @@
+
+; 64tass Turbo Assembler Macro V1.60.3243 listing file
+; 64tass.exe --cbm-prg -q -o C:\Devstuff\GameDev\AdventureBevy\scratchpad-opus\c64player\build\marigold.prg -l C:\Devstuff\GameDev\AdventureBevy\scratchpad-opus\c64player\build\marigold.lbl -L C:\Devstuff\GameDev\AdventureBevy\scratchpad-opus\c64player\build\marigold.lst C:\Devstuff\GameDev\AdventureBevy\scratchpad-opus\c64player\player.asm
+; Sun Dec 27 08:37:16 2026
+
+;Offset	;Hex		;Monitor	;Source
+
+;******  Processing input file: C:\Devstuff\GameDev\AdventureBevy\scratchpad-opus\c64player\player.asm
+
+=$d020					VIC_BORDER  = $d020
+=$d021					VIC_BG      = $d021
+=$d011					VIC_CR1     = $d011
+=$d012					VIC_RASTER  = $d012
+=$d019					VIC_IRQSTAT = $d019
+=$d01a					VIC_IRQEN   = $d01a
+=$d400					SID_BASE    = $d400
+=$18					SID_LAST    = $18            ; $D400..$D418 = 25 registre (index 0..24)
+=$dc00					CIA1_PA     = $dc00          ; tastatur-matrix: kolonne (ud)
+=$dc01					CIA1_PB     = $dc01          ; tastatur-matrix: række (ind)
+=$dc02					CIA1_DDRA   = $dc02
+=$dc0d					CIA1_ICR    = $dc0d
+=$dd0d					CIA2_ICR    = $dd0d
+=$01					CPU_PORT    = $01
+=$fffa					NMI_VEC     = $fffa          ; RAM under KERNAL når $01 = $35
+=$fffe					IRQ_VEC     = $fffe
+=$fb					ptr         = $fb            ; $fb/$fc: læsepointer i registerstrømmen
+=$fd					skip        = $fd            ; tomme frames der stadig skal ventes
+=$fe					op          = $fe            ; seneste skrivnings-op (bit 7 = sidste i frame)
+>0801	0b 08 0a 00			        .word _link, 10
+>0805	9e				        .byte $9e
+>0806	32 30 36 31			        .text "2061"
+>080a	00				        .byte 0
+>080b	00 00				_link   .word 0
+.080d	78		sei		start   sei
+.080e	a5 01		lda $01		        lda CPU_PORT
+.0810	8d 88 09	sta $0988	        sta cpu_save
+.0813	a9 35		lda #$35	        lda #$35                 ; I/O synligt, BASIC- og KERNAL-ROM væk (RAM under)
+.0815	85 01		sta $01		        sta CPU_PORT
+.0817	ad 20 d0	lda $d020	        lda VIC_BORDER
+.081a	8d 89 09	sta $0989	        sta border_save
+.081d	ad 21 d0	lda $d021	        lda VIC_BG
+.0820	8d 8a 09	sta $098a	        sta bg_save
+.0823	ad 02 dc	lda $dc02	        lda CIA1_DDRA
+.0826	8d 8b 09	sta $098b	        sta ddra_save
+.0829	20 db 08	jsr $08db	        jsr sid_clear            ; alle SID-registre = 0
+.082c	a9 00		lda #$00	        lda #$00
+.082e	8d 20 d0	sta $d020	        sta VIC_BORDER           ; sort ramme og baggrund
+.0831	8d 21 d0	sta $d021	        sta VIC_BG
+.0834	a9 ff		lda #$ff	        lda #$ff
+.0836	8d 02 dc	sta $dc02	        sta CIA1_DDRA            ; port A til udgang (tastatur-matrix)
+.0839	a9 7f		lda #$7f	        lda #$7f
+.083b	8d 0d dc	sta $dc0d	        sta CIA1_ICR             ; CIA1: alle IRQ fra
+.083e	8d 0d dd	sta $dd0d	        sta CIA2_ICR             ; CIA2: alle NMI fra
+.0841	ad 0d dc	lda $dc0d	        lda CIA1_ICR             ; kvittér evt. ventende
+.0844	ad 0d dd	lda $dd0d	        lda CIA2_ICR
+.0847	a9 e6		lda #$e6	        lda #<irq                ; IRQ-vektor (RAM under KERNAL)
+.0849	8d fe ff	sta $fffe	        sta IRQ_VEC
+.084c	a9 08		lda #$08	        lda #>irq
+.084e	8d ff ff	sta $ffff	        sta IRQ_VEC+1
+.0851	a9 f9		lda #$f9	        lda #<nmi
+.0853	8d fa ff	sta $fffa	        sta NMI_VEC
+.0856	a9 08		lda #$08	        lda #>nmi
+.0858	8d fb ff	sta $fffb	        sta NMI_VEC+1
+.085b	ad 11 d0	lda $d011	        lda VIC_CR1
+.085e	29 7f		and #$7f	        and #$7f                 ; raster-bit 8 = 0 (linje 0)
+.0860	8d 11 d0	sta $d011	        sta VIC_CR1
+.0863	a9 00		lda #$00	        lda #$00
+.0865	8d 12 d0	sta $d012	        sta VIC_RASTER           ; raster-IRQ ved linje 0 = én pr. billede
+.0868	a9 01		lda #$01	        lda #$01
+.086a	8d 19 d0	sta $d019	        sta VIC_IRQSTAT          ; kvittér
+.086d	8d 1a d0	sta $d01a	        sta VIC_IRQEN            ; VIC: raster-IRQ til
+.0870	ad 8c 09	lda $098c	        lda stream
+.0873	8d 83 09	sta $0983	        sta left
+.0876	ad 8d 09	lda $098d	        lda stream+1
+.0879	8d 84 09	sta $0984	        sta left+1
+.087c	a9 8e		lda #$8e	        lda #<(stream+2)
+.087e	85 fb		sta $fb		        sta ptr
+.0880	a9 09		lda #$09	        lda #>(stream+2)
+.0882	85 fc		sta $fc		        sta ptr+1
+.0884	a9 00		lda #$00	        lda #$00
+.0886	85 fd		sta $fd		        sta skip
+.0888	8d 87 09	sta $0987	        sta done
+.088b	8d 85 09	sta $0985	        sta bstart
+.088e	8d 86 09	sta $0986	        sta bstart+1
+.0891	58		cli		        cli
+.0892	ad 87 09	lda $0987	wait    lda done
+.0895	d0 18		bne $08af	        bne shutdown
+.0897	a9 7f		lda #$7f	        lda #$7f                 ; RUN/STOP = kolonne 7, række 7
+.0899	8d 00 dc	sta $dc00	        sta CIA1_PA
+.089c	ad 01 dc	lda $dc01	        lda CIA1_PB
+.089f	48		pha		        pha
+.08a0	a9 ff		lda #$ff	        lda #$ff
+.08a2	8d 00 dc	sta $dc00	        sta CIA1_PA
+.08a5	68		pla		        pla
+.08a6	29 80		and #$80	        and #$80                 ; bit 7 lav = trykket
+.08a8	d0 e8		bne $0892	        bne wait
+.08aa	a9 01		lda #$01	        lda #$01
+.08ac	8d 87 09	sta $0987	        sta done                 ; brugerstop
+.08af					shutdown
+.08af	78		sei		        sei
+.08b0	a9 00		lda #$00	        lda #$00
+.08b2	8d 1a d0	sta $d01a	        sta VIC_IRQEN            ; VIC-IRQ fra
+.08b5	a9 01		lda #$01	        lda #$01
+.08b7	8d 19 d0	sta $d019	        sta VIC_IRQSTAT
+.08ba	20 db 08	jsr $08db	        jsr sid_clear            ; stilhed
+.08bd	ad 89 09	lda $0989	        lda border_save
+.08c0	8d 20 d0	sta $d020	        sta VIC_BORDER
+.08c3	ad 8a 09	lda $098a	        lda bg_save
+.08c6	8d 21 d0	sta $d021	        sta VIC_BG
+.08c9	ad 8b 09	lda $098b	        lda ddra_save
+.08cc	8d 02 dc	sta $dc02	        sta CIA1_DDRA
+.08cf	a9 81		lda #$81	        lda #$81
+.08d1	8d 0d dc	sta $dc0d	        sta CIA1_ICR             ; CIA1 timer-IRQ til igen (KERNAL-jiffy)
+.08d4	ad 88 09	lda $0988	        lda cpu_save
+.08d7	85 01		sta $01		        sta CPU_PORT             ; BASIC/KERNAL tilbage ($37)
+.08d9	58		cli		        cli
+.08da	60		rts		        rts
+.08db					sid_clear
+.08db	a9 00		lda #$00	        lda #$00
+.08dd	a2 18		ldx #$18	        ldx #SID_LAST
+.08df	9d 00 d4	sta $d400,x	sidloop sta SID_BASE,x
+.08e2	ca		dex		        dex
+.08e3	10 fa		bpl $08df	        bpl sidloop
+.08e5	60		rts		        rts
+.08e6	48		pha		irq     pha
+.08e7	8a		txa		        txa
+.08e8	48		pha		        pha
+.08e9	98		tya		        tya
+.08ea	48		pha		        pha
+.08eb	a9 01		lda #$01	        lda #$01
+.08ed	8d 19 d0	sta $d019	        sta VIC_IRQSTAT          ; kvittér raster-IRQ
+.08f0	20 fa 08	jsr $08fa	        jsr play
+.08f3	68		pla		        pla
+.08f4	a8		tay		        tay
+.08f5	68		pla		        pla
+.08f6	aa		tax		        tax
+.08f7	68		pla		        pla
+.08f8	40		rti		        rti
+.08f9	40		rti		nmi     rti
+.08fa	ad 87 09	lda $0987	play    lda done
+.08fd	d0 24		bne $0923	        bne play_ret
+.08ff	a5 fd		lda $fd		        lda skip
+.0901	f0 05		beq $0908	        beq play_frame
+.0903	c6 fd		dec $fd		        dec skip                 ; del af en tom run: intet at skrive
+.0905	4c 0b 09	jmp $090b	        jmp play_count
+.0908					play_frame
+.0908	20 24 09	jsr $0924	        jsr readframe
+.090b					play_count
+.090b	ad 83 09	lda $0983	        lda left                 ; left -= 1 (16 bit)
+.090e	d0 03		bne $0913	        bne play_dec
+.0910	ce 84 09	dec $0984	        dec left+1
+.0913					play_dec
+.0913	ce 83 09	dec $0983	        dec left
+.0916	ad 83 09	lda $0983	        lda left
+.0919	0d 84 09	ora $0984	        ora left+1
+.091c	d0 05		bne $0923	        bne play_ret
+.091e	a9 01		lda #$01	        lda #$01
+.0920	8d 87 09	sta $0987	        sta done                 ; sidste billede er spillet
+.0923					play_ret
+.0923	60		rts		        rts
+.0924					readframe
+.0924	a0 00		ldy #$00	rf_next ldy #$00
+.0926	b1 fb		lda ($fb),y	        lda (ptr),y
+.0928	20 7c 09	jsr $097c	        jsr adv
+.092b	c9 ff		cmp #$ff	        cmp #$ff                 ; stream-slut
+.092d	f0 47		beq $0976	        beq rf_end
+.092f	c9 fd		cmp #$fd	        cmp #$fd                 ; loop-start
+.0931	f0 1c		beq $094f	        beq rf_bstart
+.0933	c9 fc		cmp #$fc	        cmp #$fc                 ; loop-slut: hop tilbage
+.0935	f0 25		beq $095c	        beq rf_bend
+.0937	c9 1f		cmp #$1f	        cmp #$1f                 ; tom run: N frames
+.0939	f0 2e		beq $0969	        beq rf_run
+.093b	85 fe		sta $fe		        sta op                   ; skrivning: bit 0-6 = register, bit 7 = sidste
+.093d	29 7f		and #$7f	        and #$7f
+.093f	aa		tax		        tax
+.0940	a0 00		ldy #$00	        ldy #$00
+.0942	b1 fb		lda ($fb),y	        lda (ptr),y
+.0944	20 7c 09	jsr $097c	        jsr adv
+.0947	9d 00 d4	sta $d400,x	        sta SID_BASE,x
+.094a	a5 fe		lda $fe		        lda op
+.094c	10 d6		bpl $0924	        bpl rf_next              ; bit 7 lav: flere skrivninger i samme frame
+.094e	60		rts		        rts
+.094f					rf_bstart
+.094f	a5 fb		lda $fb		        lda ptr
+.0951	8d 85 09	sta $0985	        sta bstart
+.0954	a5 fc		lda $fc		        lda ptr+1
+.0956	8d 86 09	sta $0986	        sta bstart+1
+.0959	4c 24 09	jmp $0924	        jmp rf_next
+.095c					rf_bend
+.095c	ad 85 09	lda $0985	        lda bstart
+.095f	85 fb		sta $fb		        sta ptr
+.0961	ad 86 09	lda $0986	        lda bstart+1
+.0964	85 fc		sta $fc		        sta ptr+1
+.0966	4c 24 09	jmp $0924	        jmp rf_next
+.0969					rf_run
+.0969	a0 00		ldy #$00	        ldy #$00
+.096b	b1 fb		lda ($fb),y	        lda (ptr),y
+.096d	20 7c 09	jsr $097c	        jsr adv
+.0970	38		sec		        sec
+.0971	e9 01		sbc #$01	        sbc #$01                 ; denne frame tæller som én af N
+.0973	85 fd		sta $fd		        sta skip
+.0975	60		rts		        rts
+.0976					rf_end
+.0976	a9 01		lda #$01	        lda #$01
+.0978	8d 87 09	sta $0987	        sta done
+.097b	60		rts		        rts
+.097c	e6 fb		inc $fb		adv     inc ptr
+.097e	d0 02		bne $0982	        bne adv_ok
+.0980	e6 fc		inc $fc		        inc ptr+1
+.0982	60		rts		adv_ok  rts
+>0983	00 00				left        .word 0
+>0985	00 00				bstart      .word 0
+>0987	00				done        .byte 0
+>0988	00				cpu_save    .byte 0
+>0989	00				border_save .byte 0
+>098a	00				bg_save     .byte 0
+>098b	00				ddra_save   .byte 0
+
+;******  Processing file: C:\Devstuff\GameDev\AdventureBevy\scratchpad-opus\c64player\build/stream.inc
+
+>098c	7f 17 98 0f 13 80 14 f0		stream    .binary "../data/marigold_c64.bin"
+>0994	12 11 07 37 08 08 0c 90 0d f8 0b 21 00 37 01 08
+>09a4	03 03 05 50 06 f0 84 41 fd 0e d0 0f 0d 12 21 06
+>09b4	f3 84 40 14 f4 12 20 07 6c 08 0e 0c a0 0d f1 0b
+>09c4	20 05 80 84 41 0e e8 0f 06 14 fb 12 10 00 a2 01
+>09d4	0e 05 b0 84 21 07 04 08 3e 0a 08 0c 60 0d fc 0b
+>09e4	40 85 c0 0e 51 0f 07 13 a0 92 11 0e 36 13 e0 14
+>09f4	f6 0c e0 0d ff 05 80 06 f9 84 20 1f 01 13 10 14
+>0a04	f9 12 10 0c d0 0d f8 0b 41 05 e0 06 f0 84 21 1f
+>0a14	01 13 e0 14 f6 12 11 07 37 08 08 0a 01 0c b0 0d
+>0a24	f6 00 d8 05 90 06 f9 84 20 1f 01 0e 1c 14 fa 07
+>0a34	d4 0a 02 0c d0 0d f4 00 a2 05 e0 06 fa 84 21 1f
+>0a44	01 0e cf 0f 06 13 a0 14 fe 12 10 07 b4 0c 20 0b
+>0a54	40 86 f9 0e 1c 0f 07 13 90 14 ff 07 a2 08 0e 8d
+>0a64	f9 14 fd 0d fa 05 70 06 fd 84 20 1f 01 13 c0 14
+>0a74	f8 12 11 05 f0 06 f9 84 21 1f 01 13 90 14 fc 12
+>0a84	10 0d f4 05 40 06 fd 84 20 1f 01 0e 51 13 a0 14
+>0a94	fd 0c c0 0d f8 8b 41 1f 01 0e 36 13 e0 14 f8 12
+>0aa4	11 0c 00 0d ff 8b 40 1f 01 0e 51 13 f0 14 f7 0c
+>0ab4	d0 8d fc 05 00 86 fe 13 d0 14 ff 0c e0 0d fa 05
+>0ac4	e0 06 fb 84 21 1f 01 13 30 14 fc 12 10 0c 50 0d
+>0ad4	fd 05 00 06 fe 84 20 1f 01 13 00 14 ff 0d fb 86
+>0ae4	fd 05 f0 06 f9 84 21 8d fe 1f 01 13 f0 14 fc 12
+>0af4	11 0d fb 05 30 06 fb 84 20 1f 01 0e 36 13 e0 0d
+>0b04	ff 05 d0 06 ff 84 21 06 f9 84 20 0e 1c 85 10 1f
+>0b14	01 0e 36 13 40 14 fb 12 10 05 c0 86 f3 1f 01 14
+>0b24	fc 07 80 08 0a 0c f0 0d f1 0b 80 03 05 06 f9 84
+>0b34	40 1f 01 0e 51 13 e0 14 fa 12 11 07 3a 08 10 0d
+>0b44	fa 0b 81 00 0f 01 0f 05 d0 06 f2 84 20 1f 01 13
+>0b54	10 14 f9 12 10 07 bb 08 0f 0a 08 0c 90 0d f1 0b
+>0b64	41 00 a2 01 0e 05 c0 86 f8 1f 01 0e 1c 07 36 08
+>0b74	07 0c b0 0d fb 0b 10 00 67 01 11 05 50 84 21 07
+>0b84	51 0c c0 0d f1 0b 11 00 a8 06 fd 84 20 13 a0 94
+>0b94	f4 1f 01 0e 51 13 f0 14 f8 07 36 0c b0 0d fa 00
+>0ba4	67 05 f0 06 ff 84 21 1f 01 0e 36 13 a0 14 f6 0c
+>0bb4	c0 06 fe 84 20 0e 17 0f 34 11 08 13 e0 14 fd 92
+>0bc4	41 13 f0 0c d0 0d fc 0b 10 86 ff 1f 01 13 c0 14
+>0bd4	f9 0c a0 0d f9 05 c0 06 f5 84 21 1f 01 11 05 13
+>0be4	70 14 fb 12 40 07 51 0c f0 0d fd 0b 11 85 f0 8d
+>0bf4	fe 0e 23 0f 4e 11 08 13 e0 14 fe 12 41 0b 10 00
+>0c04	27 05 90 06 f7 84 20 1f 01 0e d3 0f 4a 11 01 13
+>0c14	40 14 f0 12 40 0c b0 0d ff 05 80 86 fd 1f 01 0e
+>0c24	70 0f 12 11 03 13 d0 14 f4 12 41 0c d0 0d fc 05
+>0c34	90 86 f3 1f 01 0e 51 0f 07 13 b0 12 11 0d fd 00
+>0c44	e8 01 10 05 80 06 f9 84 40 1f 01 0e e0 0f 03 13
+>0c54	f0 14 f9 07 6c 0c e0 0d f6 0b 11 00 67 01 11 05
+>0c64	70 06 f1 84 20 1f 01 13 d0 0c 00 0d fc 0b 10 86
+>0c74	f3 0e 11 0f 27 11 08 13 b0 14 fd 12 40 00 89 01
+>0c84	13 05 50 06 f2 84 21 0e 89 0f 13 11 03 12 41 07
+>0c94	51 0c 30 0d fe 05 c0 06 fc 84 20 1f 01 13 70 14
+>0ca4	fb 12 40 05 f0 86 fd 1f 01 13 e0 14 fc 12 41 0d
+>0cb4	ff 05 50 86 ff 93 f0 14 fd 12 40 0c d0 0d fc 8b
+>0cc4	11 1f 01 14 fe 07 6c 0c e0 0d fb 0b 10 05 c0 06
+>0cd4	f0 84 21 1f 01 13 e0 14 ff 07 51 0d fa 05 00 06
+>0ce4	fd 84 20 13 d0 14 fb 92 41 13 30 14 fa 12 40 0c
+>0cf4	60 0d f6 05 b0 86 fb 1f 01 13 b0 14 f6 07 36 0c
+>0d04	a0 0d f9 05 20 86 fa 1f 01 13 30 14 fa 07 51 0d
+>0d14	fa 86 fb 13 80 14 fb 07 1c 0c 00 0d f8 86 f3 13
+>0d24	30 14 f8 07 51 0c 80 8d f5 1f 01 0e 11 0f 27 13
+>0d34	a0 14 f3 07 c0 0c a0 0d f9 05 a0 06 f1 84 21 06
+>0d44	f6 84 20 07 89 08 13 0c f0 8d f6 11 08 13 b0 14
+>0d54	fc 92 41 13 a0 0c 90 0d f2 0b 11 00 ed 01 15 05
+>0d64	50 06 f2 84 21 07 f7 08 0a 0c a0 06 f9 84 20 13
+>0d74	50 14 fa 12 40 07 72 08 0b 0c 80 0d f7 05 30 86
+>0d84	ff 1f 01 07 ce 08 0a 0c 00 0d fa 0b 10 05 00 86
+>0d94	fc 1f 01 13 b0 14 fd 0c f0 0d f1 0b 11 05 50 86
+>0da4	fb 1f 01 14 ff 07 f7 0c d0 0d fa 0b 10 05 d0 06
+>0db4	f8 84 21 1f 01 13 30 14 fb 05 a0 86 fe 13 20 14
+>0dc4	fa 0c e0 0d fb 8b 11 13 c0 14 f8 0c f0 05 d0 84
+>0dd4	20 1f 01 0e 72 0f 62 13 50 14 fe 12 20 0c 90 0d
+>0de4	fc 0b 10 86 fd 1f 01 0e 4d 0f 68 13 c0 14 f8 8d
+>0df4	ff 1f 01 0e 11 0f 27 13 b0 14 f7 12 41 0c f0 0d
+>0e04	fb 0b 11 86 fc 1f 01 0e a2 13 c0 12 40 0c 90 0d
+>0e14	fd 0b 10 05 f0 84 21 1f 01 13 70 14 fc 8d ff 1f
+>0e24	01 0c 60 05 80 06 fe 84 20 1f 01 13 50 14 ff 0d
+>0e34	fe 05 10 86 fd 1f 01 0e 11 13 70 14 fb 0c f0 0d
+>0e44	f8 0b 11 05 80 86 fe 0e a2 13 50 14 fd 05 e0 06
+>0e54	f8 84 21 13 d0 14 ff 0c 70 0d ff 8b 10 1f 01 14
+>0e64	fe 0c 50 0d fe 05 80 06 ff 84 20 1f 01 0c d0 0d
+>0e74	fd 86 fd 13 e0 14 fa 12 41 0c f0 0b 11 86 fe 13
+>0e84	70 14 fd 12 40 0c d0 0d ff 0b 10 86 fb 1f 01 13
+>0e94	d0 0d fd 05 e0 06 f8 84 21 1f 01 14 fc 0d ff 05
+>0ea4	90 06 ff 84 20 13 a0 14 ff 0c f0 0d fe 8b 11 0c
+>0eb4	80 0d fd 0b 10 05 40 86 fc 1f 01 13 90 14 fe 0c
+>0ec4	f0 0d fc 05 f0 06 f8 84 21 1f 01 0c 80 0d fe 85
+>0ed4	e0 0e 11 13 00 14 fd 05 10 06 ff 84 20 0c f0 0d
+>0ee4	f6 8b 11 1f 01 14 fe 0c 80 0d ff 0b 10 05 c0 06
+>0ef4	f8 84 21 1f 01 13 f0 14 f7 12 41 0d fd 05 b0 06
+>0f04	ff 84 20 1f 01 13 00 14 fd 12 40 0c f0 0d ff 0b
+>0f14	11 86 fb 1f 01 13 f0 14 f7 12 41 0c a0 0d fd 0b
+>0f24	10 86 fd 1f 01 13 60 14 fa 12 40 0c 80 0d ff 86
+>0f34	ff 13 e0 14 f7 92 41 13 d0 0c f0 0d f6 8b 11 1f
+>0f44	01 0e a2 13 e0 14 f9 12 40 0c 80 0d fe 0b 10 05
+>0f54	f0 86 fe 1f 01 14 fa 86 fd 0d ff 00 3f 01 16 05
+>0f64	10 86 f9 13 80 94 f4 1f 01 13 e0 14 f9 0c 60 0d
+>0f74	fd 00 ed 01 15 05 a0 86 f8 1f 01 0e 11 13 50 14
+>0f84	f7 0c 40 0d f9 00 3f 01 16 86 f7 1f 01 0e 82 0f
+>0f94	26 13 f0 14 f9 12 41 07 cf 0c d0 0d f4 0b 11 00
+>0fa4	b2 01 14 06 f5 84 40 1f 01 0e 3f 0f 16 11 05 13
+>0fb4	d0 14 fa 07 f7 0c f0 00 6d 01 10 05 90 06 f0 84
+>0fc4	10 05 20 84 11 0e ba 0f 0f 11 01 13 10 14 ff 12
+>0fd4	40 00 89 01 13 05 80 06 fa 84 20 0e 9b 0f 3a 11
+>0fe4	03 13 d0 14 f3 92 41 0c 40 0d ff 8b 10 1f 01 0e
+>0ff4	c4 0f 39 13 60 14 fa 12 40 07 20 08 0b 0c f0 0d
+>1004	fe 00 41 05 d0 06 fd 84 21 1f 01 0e 89 0f 13 11
+>1014	02 14 f8 07 f7 08 0a 0d fd 84 20 0c d0 0d f4 0b
+>1024	11 00 89 06 fe 84 21 0e d1 0f af 11 08 13 50 14
+>1034	f6 0c c0 0d fc 8b 10 1f 01 0e f7 0f 0a 13 a0 14
+>1044	f1 12 11 0d f9 05 c0 84 20 1f 01 0e 89 0f 13 11
+>1054	03 13 f0 14 fa 12 41 0c 60 0d f4 05 a0 86 ff 1f
+>1064	01 07 cf 0c c0 0d fb 05 50 86 f7 1f 01 13 c0 14
+>1074	f8 12 40 07 f7 0c 90 05 a0 86 fc 86 f2 13 90 14
+>1084	f2 0c 00 0d f5 05 40 86 f7 07 cf 8d f1 0e a7 0f
+>1094	0a 11 05 13 d0 14 fa 12 41 07 cb 0c 60 0d f8 0b
+>10a4	80 00 66 01 14 05 a0 06 f5 84 40 1f 01 0e 89 0f
+>10b4	13 13 20 14 f7 12 10 07 28 08 11 0c a0 0d f1 0b
+>10c4	10 00 91 01 16 86 f6 1f 01 0e a7 0f 0a 13 90 14
+>10d4	f3 12 11 07 c8 08 0b 0c c0 0d fc 0b 41 00 89 01
+>10e4	13 05 80 06 f0 84 21 0e c8 0f 0b 13 e0 14 fe 12
+>10f4	10 00 67 01 11 85 50 0e 72 14 f6 07 56 08 0a 0c
+>1104	a0 0d f6 0b 11 06 f7 84 20 1f 01 0e 9c 0f 45 11
+>1114	01 13 b0 14 f8 12 40 07 c8 08 0b 0c 90 0d fc 0b
+>1124	40 00 e8 01 10 05 90 06 fc 84 40 1f 01 0e b1 0f
+>1134	48 13 d0 14 f2 07 9d 0d fe 05 d0 06 f1 84 41 1f
+>1144	01 0e a1 0f 43 13 b0 14 fa 07 f4 0c d0 0d fd 0b
+>1154	41 00 67 81 11 1f 01 0e d4 0f d9 11 02 13 d0 14
+>1164	fd 12 41 07 9d 0c 90 0d fc 0b 40 05 c0 06 fb 84
+>1174	40 1f 01 0e aa 0f aa 11 01 13 a0 14 ff 12 40 05
+>1184	f0 86 ff 0d fd 00 31 01 10 05 e0 84 41 0e 1b 0f
+>1194	70 11 02 13 30 14 f4 07 c8 0c f0 0d f2 8b 41 1f
+>11a4	01 0e f2 0f 1f 11 08 14 fb 00 67 01 11 05 90 86
+>11b4	f7 1f 01 0e ce 0f 22 11 03 13 e0 07 48 0c c0 0d
+>11c4	fa 0b 40 05 b0 84 21 0e aa 0f 7f 13 b0 14 f1 92
+>11d4	11 0e 67 0f 11 11 08 13 d0 14 f2 12 40 07 f4 0c
+>11e4	d0 0d f7 0b 41 05 e0 86 f3 1f 01 0e de 0f 1a 11
+>11f4	01 13 f0 14 f3 0c c0 05 60 06 f9 84 20 1f 01 0e
+>1204	59 0f 0a 13 b0 14 f7 12 11 07 72 0c e0 0d fa 0b
+>1214	40 86 fa 1f 01 0e 35 0f 34 11 08 13 f0 14 fb 12
+>1224	40 07 48 0c f0 0d f5 0b 41 05 b0 06 fd 84 21 1f
+>1234	01 14 fc 07 1f 0c d0 0d fc 0b 40 05 f0 86 fc 1f
+>1244	01 14 fd 0d fb 06 fd 84 20 07 f4 0c a0 8d fe 14
+>1254	fe 05 e0 86 fb 1f 01 13 e0 14 fd 12 41 07 9d 0c
+>1264	c0 0d fc 0b 41 05 f0 86 fd 1f 01 13 20 14 fa 12
+>1274	40 0c a0 0d f9 8b 40 1f 01 13 60 14 fe 0c f0 0d
+>1284	fe 05 e0 06 fe 84 21 1f 01 13 20 14 f6 0c e0 0b
+>1294	41 06 ff 84 20 1f 01 13 50 14 f5 0c f0 0b 40 05
+>12a4	50 86 f6 07 c8 8d ff 0e eb 0f 66 11 01 13 20 14
+>12b4	f3 07 48 0c 00 0d f9 00 6d 01 10 05 40 06 f3 84
+>12c4	40 1f 01 0e 08 0f 7c 13 e0 14 fe 12 41 0c b0 00
+>12d4	aa 05 50 86 f6 1f 01 0e ff 0f ff 11 02 14 f8 00
+>12e4	a8 81 11 0e 67 0f 11 11 05 13 a0 14 fa 12 40 07
+>12f4	72 0c a0 0d f2 0b 11 00 6d 01 10 05 90 06 f0 84
+>1304	20 0e 70 0f 12 13 e0 14 f2 05 20 84 21 00 67 01
+>1314	11 06 f9 84 20 0e c6 0f 76 13 b0 14 f8 12 21 07
+>1324	9d 0c 80 0d fd 8b 10 00 6d 01 10 05 90 84 21 0e
+>1334	80 0f 78 13 30 14 fd 12 20 05 00 06 fa 84 20 1f
+>1344	01 0e da 0f 20 11 02 13 50 14 f6 12 40 0c 30 0d
+>1354	ff 05 d0 06 ff 84 21 1f 01 11 03 13 30 14 f5 07
+>1364	48 0c d0 0d f2 0b 11 85 b0 1f 01 14 f4 0c e0 05
+>1374	a0 06 f9 84 20 1f 01 13 a0 14 f8 07 9d 0c 80 0d
+>1384	f9 05 e0 06 f8 84 21 1f 01 0e 4d 0f 0c 11 08 13
+>1394	b0 14 f9 12 41 0c f0 0d f7 0b 10 05 d0 06 fd 84
+>13a4	20 1f 01 0e 20 07 72 0d f4 86 fe 05 80 86 fa 0e
+>13b4	9d 0f 0b 13 d0 14 fa 07 37 08 08 0c 20 0d f6 0b
+>13c4	20 05 d0 86 ff 1f 01 0e 72 13 30 14 ff 12 40 07
+>13d4	64 08 29 0a 01 0c e0 0d f2 0b 41 05 a0 86 fe 1f
+>13e4	01 0e c8 13 f0 14 f4 12 41 0d f8 0b 81 05 50 86
+>13f4	f9 1f 01 0e 72 13 30 14 ff 12 40 07 6d 08 10 0a
+>1404	03 0c c0 0d f5 0b 41 05 80 86 ff 1f 01 13 60 14
+>1414	fd 0c e0 0d fe 85 40 1f 01 0e 9d 13 a0 14 ff 86
+>1424	fe 13 10 94 fd 13 d0 12 41 0c d0 8d ff 1f 01 0e
+>1434	72 13 e0 14 fa 12 40 0c f0 0d f8 0b 40 05 e0 86
+>1444	fa 1f 01 0e 9d 14 f9 12 41 0c d0 0d fd 0b 41 06
+>1454	f5 84 21 1f 01 0e 72 13 f0 0c c0 0d ff 0b 40 05
+>1464	c0 86 fd 1f 01 0e 9d 13 30 12 40 0c 40 0d f8 05
+>1474	30 06 ff 84 20 1f 01 0e 48 8d ff 1f 01 0e 72 13
+>1484	c0 14 f3 0c d0 0d f4 0b 41 05 00 86 f9 1f 01 13
+>1494	d0 14 fc 0d f6 0b 40 05 90 86 f7 1f 01 0e 48 13
+>14a4	30 14 f3 0d f4 0b 20 00 aa 84 40 1f 01 0e 72 14
+>14b4	f6 07 53 08 05 0c 30 0d f6 0b 80 00 49 01 0f 86
+>14c4	f4 1f 01 0e 19 0f 07 14 ff 12 80 07 9d 08 0b 0c
+>14d4	90 0d f0 0b 11 00 67 01 11 05 70 06 f1 84 21 00
+>14e4	a2 01 0e 85 a0 0e a6 0f 0a 12 40 0c b0 0d f9 0b
+>14f4	10 05 d0 06 fc 84 40 0e 30 0f 10 11 05 13 a0 14
+>1504	f1 92 41 0e 20 0f 3d 11 08 13 40 14 ff 12 40 07
+>1514	f6 08 0a 0a 08 0c f0 0d f4 0b 41 00 6c 05 a0 06
+>1524	f1 84 21 1f 01 0e 2d 0f 2b 14 fd 07 ce 0c 30 0d
+>1534	fe 0b 40 05 10 06 fe 84 20 1f 01 07 4e 08 0c 0c
+>1544	f0 0d ff 86 fb 13 d0 94 fe 0d fd 0b 41 86 ff 1f
+>1554	01 13 40 14 fb 12 10 07 20 08 0b 0c a0 0d fb 0b
+>1564	40 05 50 86 fa 1f 01 13 f0 14 f3 12 11 0d ff 86
+>1574	fe 00 a2 05 f0 06 f6 84 21 0e 20 0f 3d 13 e0 14
+>1584	f8 12 40 07 ce 08 0a 0c e0 8d fe 1f 01 0e 04 0f
+>1594	3e 13 f0 14 fc 12 41 0c 50 0d fd 05 50 06 ff 84
+>15a4	20 1f 01 0e a9 0f 42 13 70 14 ff 12 40 0c 60 0d
+>15b4	f9 00 6c 05 b0 06 fa 84 21 1f 01 0e 40 0f 3c 13
+>15c4	b0 14 fc 0c 50 0d fd 00 d8 05 20 06 fe 84 20 1f
+>15d4	01 0e 04 0f 3e 13 40 14 f9 07 20 08 0b 0c a0 0d
+>15e4	f8 0b 41 00 a2 86 fd 1f 01 0e a9 0f 42 13 50 14
+>15f4	fe 0c f0 0d f6 00 6c 05 90 86 fe 07 1f 08 0c 0c
+>1604	d0 8d ff 0e 04 0f 3e 13 f0 14 f0 12 41 0c c0 00
+>1614	a2 05 20 86 fd 1f 01 0e a2 0f 0e 13 b0 14 fd 12
+>1624	40 0c a0 0d fe 0b 40 05 f0 06 fa 84 21 1f 01 0e
+>1634	04 0f 3e 14 fe 0c c0 0d fd 05 d0 06 ff 84 20 0e
+>1644	d8 0f 0c 14 f9 92 10 0e 76 0f 2e 11 02 13 c0 14
+>1654	fb 12 40 0c d0 0d f7 0b 41 00 d8 85 b0 1f 01 0e
+>1664	a2 0f 0e 11 01 13 00 14 fa 07 4c 0c c0 0d ff 0b
+>1674	40 00 a2 05 00 86 fc 1f 01 0e 4c 0f 0c 13 c0 12
+>1684	11 07 1f 0c 70 0d f6 06 fb 84 40 07 71 08 0b 8d
+>1694	f8 0e 48 0f 0b 0c f0 0d f2 86 fc 1f 01 0e f7 0f
+>16a4	0a 13 a0 14 f5 07 f7 08 0a 0c 40 0d f9 00 d8 86
+>16b4	fb 1f 01 0e 1f 0f 0b 13 e0 14 f9 05 c0 06 f6 84
+>16c4	20 07 a2 08 0e 0a 03 0c c0 0d f0 86 f7 0e 48 14
+>16d4	f8 12 10 07 04 08 3e 0a 08 0c 90 0d f2 8b 41 07
+>16e4	a2 08 0e 0c c0 8b 21 0e 20 13 80 14 ff 07 3a 08
+>16f4	0d 0d f8 0b 20 00 a2 05 30 86 f6 1f 01 0e f7 0f
+>1704	0a 13 20 14 f3 07 73 08 0b 0c 90 0d f6 0b 11 00
+>1714	73 01 0b 05 a0 06 f5 84 10 0e ee 0f 4c 12 20 00
+>1724	67 01 11 05 60 06 f0 84 21 0e 2f 0f 4f 14 f2 12
+>1734	80 07 f7 08 0a 0c f0 0d f0 00 a8 05 c0 86 f7 1f
+>1744	01 0e b2 0f 14 11 03 13 e0 14 f7 12 41 07 cf 0c
+>1754	20 0d f9 0b 10 00 67 05 d0 86 f9 1f 01 0e 23 0f
+>1764	4e 13 a0 14 f5 12 80 07 f7 0c f0 0d f0 0b 11 85
+>1774	b0 07 20 08 0b 0c 40 0d fb 8b 10 0e b0 0f 10 13
+>1784	b0 14 fc 12 21 07 49 0c 20 0d fe 05 30 06 fc 84
+>1794	20 1f 01 0e 67 0f 11 11 02 13 40 14 f7 12 40 07
+>17a4	20 0c 00 0d ff 05 e0 06 fe 84 21 1f 01 13 d0 14
+>17b4	f5 07 f7 08 0a 0c d0 0d fc 05 f0 06 ff 84 20 07
+>17c4	20 08 0b 8d ff 0e 90 0f a5 13 40 14 fc 12 20 07
+>17d4	f7 08 0a 0c e0 0d f0 0b 11 00 a8 06 fb 84 21 1f
+>17e4	01 0e a9 0f 03 13 d0 14 f9 12 11 0c b0 0d fe 0b
+>17f4	10 00 67 05 b0 06 f9 84 20 1f 01 0e 26 0f 34 11
+>1804	08 13 00 14 f6 12 40 0d fd 05 20 86 f4 1f 01 14
+>1814	f8 07 20 08 0b 0c 60 0d f9 86 f7 1f 01 13 40 14
+>1824	f5 0c c0 0d f1 0b 11 00 6d 01 10 05 e0 06 f1 84
+>1834	40 1f 01 0e 80 0f 0a 13 d0 14 f6 12 41 07 f7 08
+>1844	0a 0c 90 00 2c 01 12 86 f4 0c b0 00 f7 01 0a 05
+>1854	90 06 f1 84 11 0e ff 0f ff 11 03 07 ed 08 15 0c
+>1864	90 0d f5 8b 20 1f 01 13 f0 07 f7 08 0a 0d fa 0b
+>1874	10 00 ed 01 15 05 a0 84 21 1f 01 0e 5a 0f 6b 11
+>1884	08 13 c0 07 cf 0c 30 0d fc 85 b0 1f 01 0e 72 0f
+>1894	62 11 02 13 f0 14 fe 12 40 07 20 08 0b 0c f0 0d
+>18a4	fd 0b 11 05 f0 06 fc 84 20 1f 01 0e 4c 0f 68 13
+>18b4	a0 12 11 07 f7 08 0a 0c d0 0d ff 0b 10 86 fd 1f
+>18c4	01 13 d0 8d fd 0e 11 0f 27 11 08 12 41 8d ff 13
+>18d4	e0 12 40 0c 40 0d f9 86 fa 1f 01 14 fc 05 d0 06
+>18e4	ff 84 21 1f 01 14 ff 0d fa 00 9d 05 f0 86 f9 0e
+>18f4	a2 13 d0 94 fc 14 fa 0c f0 0d f9 86 f2 1f 01 0e
+>1904	11 13 f0 14 ff 12 41 07 cf 0c a0 0d f3 05 c0 06
+>1914	fe 84 20 1f 01 12 40 0d f4 86 fd 0e a2 14 f2 92
+>1924	41 13 90 14 fc 12 40 07 eb 08 5c 0a 01 0c 90 0d
+>1934	fa 0b 40 05 30 86 ff 07 51 08 07 0c 80 8b 11 0e
+>1944	11 13 b0 14 fd 07 36 0c 20 0d fd 0b 10 05 40 86
+>1954	fd 1f 01 0e a2 13 80 14 ff 07 51 0c f0 05 d0 06
+>1964	fb 84 21 1f 01 13 d0 0c 40 0d fc 05 f0 06 ff 84
+>1974	20 1f 01 14 fe 0d ff 00 ed 05 90 86 fe 1f 01 14
+>1984	ff 0c 90 8d fc 13 00 14 fe 05 f0 86 ff 13 e0 14
+>1994	ff 07 6c 0c d0 0d fd 05 e0 84 21 1f 01 0e 11 14
+>19a4	fe 0c b0 0d ff 0b 11 05 50 06 fe 84 20 1f 01 0e
+>19b4	a2 13 b0 14 f8 0c e0 05 f0 86 f5 1f 01 0e 11 13
+>19c4	60 14 fd 0c 90 0d f8 0b 10 05 10 86 fc 1f 01 0e
+>19d4	a2 13 b0 14 ff 07 1c 0c f0 0d fc 00 9d 05 30 86
+>19e4	f8 1f 01 13 a0 14 f8 07 c0 0d fd 86 f7 11 03 13
+>19f4	b0 14 f4 07 51 0c d0 0d f6 8b 11 13 90 14 f1 12
+>1a04	10 0c f0 00 d9 01 22 05 c0 06 f6 84 80 1f 01 0e
+>1a14	02 0f 1f 13 d0 14 f3 12 81 0c 90 0d fc 0b 10 00
+>1a24	89 01 13 05 50 06 f4 84 21 06 f9 84 20 13 e0 0d
+>1a34	f9 84 40 0e 8a 0f 3a 13 50 14 fe 12 10 86 fa 13
+>1a44	30 14 f7 0c d0 0d f6 0b 11 86 fb 1f 01 13 b0 14
+>1a54	ff 07 02 0d f5 05 f0 84 41 1f 01 13 d0 14 fe 12
+>1a64	11 07 36 8c e0 13 b0 14 ff 12 10 05 50 06 fd 84
+>1a74	40 13 a0 14 fb 0c 90 0d fb 8b 10 1f 01 13 d0 14
+>1a84	f1 12 41 0c 60 8d f9 1f 01 0e 27 0f 34 13 50 14
+>1a94	fd 12 10 0d fb 86 fe 05 f0 86 f9 0e 40 0f 37 13
+>1aa4	a0 14 fb 12 40 07 51 0c d0 0d f9 8b 11 1f 01 0e
+>1ab4	89 0f 13 11 05 14 f5 0c 00 0d fa 0b 10 05 30 86
+>1ac4	f5 1f 01 14 f7 0d fc 86 f7 0e d2 14 f8 0c f0 0d
+>1ad4	f0 0b 11 00 4d 01 15 05 f0 86 f8 0e 37 0f 08 13
+>1ae4	c0 14 f6 12 21 05 70 86 f7 1f 01 0e aa 0f 10 13
+>1af4	40 14 fb 12 40 0c 30 0d fe 0b 10 00 89 01 13 05
+>1b04	c0 06 ff 84 20 05 20 84 21 0e 26 0f 34 11 08 13
+>1b14	d0 14 f6 0c f0 00 67 01 11 06 fc 84 20 1f 01 0e
+>1b24	35 14 fd 0c 30 0d fd 05 90 86 fb 1f 01 14 ff 0d
+>1b34	fe 05 f0 06 f4 84 21 1f 01 13 e0 14 fd 12 41 85
+>1b44	e0 13 f0 14 f5 07 6c 0c f0 0d fc 8b 11 13 d0 14
+>1b54	ff 12 40 0b 10 86 f6 1f 01 14 fd 0c e0 8b 11 1f
+>1b64	01 13 30 14 fe 07 51 0c 10 0d fd 0b 10 05 f0 86
+>1b74	ff 8d fc 13 d0 14 fc 05 90 06 fe 84 20 1f 01 13
+>1b84	b0 14 ff 0c f0 0d f7 0b 11 86 fc 1f 01 05 e0 06
+>1b94	ff 84 21 13 c0 94 fe 13 90 14 fd 0c 10 0d fe 8b
+>1ba4	10 1f 01 14 ff 8d fa 1f 01 13 f0 14 f0 12 41 0c
+>1bb4	90 0d ff 05 f0 86 f9 13 10 14 fa 92 40 0c e0 0d
+>1bc4	f2 0b 11 05 40 06 fe 84 20 1f 01 13 c0 14 fd 0c
+>1bd4	90 0d ff 0b 10 86 ff 1f 01 85 c0 8d fd 13 f0 14
+>1be4	fa 0d ff 05 e0 84 21 1f 01 13 40 14 ff 0d fd 84
+>1bf4	20 1f 01 0c d0 0d f9 05 a0 86 fe 13 a0 94 fb 14
+>1c04	fc 05 30 86 fa 1f 01 13 70 05 80 86 f9 1f 01 14
+>1c14	fa 07 36 8d f3 1f 01 13 e0 14 f4 07 51 0d fa 86
+>1c24	f8 1f 01 13 70 14 f9 07 db 08 01 0c b0 0d f5 05
+>1c34	a0 86 f4 1f 01 13 d0 12 41 07 a1 0c 20 0d f6 0b
+>1c44	20 05 d0 86 f5 07 74 08 03 0c a0 0d f2 0b 81 05
+>1c54	50 06 f0 84 21 07 72 08 0b 0a 08 0c b0 0d fa 0b
+>1c64	41 06 f9 84 20 1f 01 0e 4f 0f 85 11 02 13 e0 14
+>1c74	fb 12 40 07 f7 08 0a 0d ff 0b 40 00 6d 01 10 05
+>1c84	d0 06 ff 84 21 1f 01 05 f0 86 fe 0e a8 0f 7f 13
+>1c94	d0 14 fc 92 21 11 01 12 41 0c e0 0d f7 0b 41 05
+>1ca4	d0 06 ff 84 20 1f 01 0e 80 0f 93 11 05 13 80 14
+>1cb4	f9 12 40 0c 60 0d fc 0b 40 84 21 1f 01 0e 52 0f
+>1cc4	85 11 03 13 c0 14 f3 0c f0 0d ff 00 27 01 11 86
+>1cd4	fc 1f 01 0e f1 0f 31 11 05 13 20 14 f2 0d fd 0b
+>1ce4	41 85 e0 1f 01 0e 81 0f 0f 13 d0 14 fc 12 81 0b
+>1cf4	40 05 a0 84 20 1f 01 0e 51 0f 07 14 f4 12 41 86
+>1d04	fd 0e 3f 0f 8d 11 08 14 f5 07 20 08 0b 0d fe 05
+>1d14	e0 86 fc 0e e5 0f 20 14 f3 12 20 00 6d 01 10 05
+>1d24	70 86 ff 1f 01 0e 80 0f 0a 13 60 14 fc 12 40 0c
+>1d34	50 05 a0 06 f9 84 21 1f 01 0e 20 0f 0b 13 d0 14
+>1d44	ff 12 41 0d fa 05 f0 86 f1 1f 01 0e d0 0f 0d 13
+>1d54	90 14 fb 12 10 0c d0 0d ff 0b 41 05 e0 06 fd 84
+>1d64	20 1f 01 0e 6d 0f 10 13 b0 14 f6 12 41 07 f7 08
+>1d74	0a 0c f0 0d fa 0b 40 05 f0 86 fa 1f 01 13 c0 0d
+>1d84	fe 0b 41 05 c0 86 fc 1f 01 14 fb 12 40 05 50 86
+>1d94	f9 1f 01 13 d0 14 f3 12 41 0c e0 0d fb 0b 40 05
+>1da4	d0 06 f6 84 21 1f 01 13 b0 14 ff 12 40 07 20 08
+>1db4	0b 0c 20 0d fd 85 e0 13 70 94 fa 14 fb 07 cf 08
+>1dc4	0a 0c f0 8b 41 1f 01 13 d0 14 fe 05 10 06 fd 84
+>1dd4	20 1f 01 14 fc 07 f7 0c 10 0d ff 0b 40 86 fe 1f
+>1de4	01 13 b0 14 fe 12 41 0d fd 05 f0 06 f3 84 21 1f
+>1df4	01 13 d0 14 fd 12 40 0c f0 0d fe 0b 41 05 e0 86
+>1e04	fe 1f 01 13 c0 14 f8 0c 10 0d fb 0b 40 05 70 06
+>1e14	fb 84 20 1f 01 13 d0 14 fb 12 41 0d ff 05 f0 86
+>1e24	fd 1f 01 13 10 14 f9 12 40 05 e0 06 f2 84 21 1f
+>1e34	01 13 70 14 fb 07 cf 0d fe 85 d0 1f 01 13 10 07
+>1e44	f7 0c c0 0d fb 0b 41 05 60 06 ff 84 20 1f 01 13
+>1e54	70 14 f7 0c 80 0d fa 0b 40 05 d0 06 f2 84 21 1f
+>1e64	01 13 f0 14 fa 07 20 08 0b 0c f0 0d fb 0b 41 05
+>1e74	40 06 fe 84 20 1f 01 13 b0 14 f9 12 41 07 f7 08
+>1e84	0a 0c 50 0d fd 0b 40 05 10 86 fc 1f 01 13 50 14
+>1e94	fb 12 40 07 cf 0c 10 0d ff 05 30 86 ff 1f 01 13
+>1ea4	f0 14 ff 07 f7 0c f0 0d f2 0b 41 85 40 1f 01 12
+>1eb4	41 0c 10 0d ff 0b 40 05 30 86 fd 1f 01 13 80 14
+>1ec4	f6 12 40 0c a0 0d fa 05 c0 06 f8 84 21 1f 01 0c
+>1ed4	d0 0b 41 05 b0 86 f2 05 30 06 fe 84 20 14 f7 0c
+>1ee4	60 0d fb 0b 40 05 a0 86 fc 1f 01 0e 7c 0f 05 11
+>1ef4	03 13 70 14 fb 0c 10 0d ff 05 d0 06 f1 84 21 1f
+>1f04	01 0e 36 0f 03 13 f0 14 f2 12 21 85 f0 0c f0 0d
+>1f14	f2 0b 41 05 a0 06 fc 84 20 0e f3 0f 0a 13 70 14
+>1f24	fb 12 10 0d ff 86 fd 1f 01 0e 68 0f 05 13 80 14
+>1f34	fc 12 11 0c 60 0b 40 05 b0 86 fb 1f 01 0e 6d 0f
+>1f44	10 11 01 13 60 14 f3 12 40 0d fb 05 e0 06 f1 84
+>1f54	21 1f 01 13 b0 14 f5 12 41 07 20 08 0b 0c f0 8d
+>1f64	fe 1f 01 13 d0 14 f9 12 40 0c c0 0d fb 05 d0 06
+>1f74	fc 84 20 1f 01 13 40 14 fd 86 f8 1f 01 13 30 14
+>1f84	f4 07 f7 08 0a 0d fd 05 60 86 fe 1f 01 0e 12 0f
+>1f94	75 13 d0 14 fe 0c d0 0d f7 00 aa 05 90 86 f8 1f
+>1fa4	01 0e 6d 0f 10 13 f0 14 ff 0c c0 0d f6 84 40 07
+>1fb4	7c 8d f7 13 e0 14 f3 07 a7 0c 20 0d f2 0b 10 86
+>1fc4	f5 1f 01 0e e1 0f 04 11 03 13 00 07 e1 08 04 0a
+>1fd4	03 0c 00 0d f7 0b 40 00 6d 05 00 06 f6 84 41 0e
+>1fe4	00 0f 00 13 80 14 f0 12 11 07 37 08 08 0c 90 0d
+>1ff4	f8 0b 21 00 37 01 08 03 03 05 50 86 f0 fc ff
+
+;******  Return to file: C:\Devstuff\GameDev\AdventureBevy\scratchpad-opus\c64player\player.asm
+
+
+;******  End of listing

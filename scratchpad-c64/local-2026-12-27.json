@@ -1,0 +1,92 @@
+{
+  "sizes": [
+    [
+      "rules of the story",
+      3766
+    ],
+    [
+      "240 texts",
+      14782
+    ],
+    [
+      "85 pictures of people",
+      32640
+    ],
+    [
+      "aviary from 0, []",
+      7390
+    ],
+    [
+      "plaza from 0, []",
+      7350
+    ],
+    [
+      "reptile from 0, []",
+      9398
+    ],
+    [
+      "sounds and tunes",
+      46079
+    ],
+    [
+      "tables",
+      3656
+    ],
+    [
+      "banks used",
+      16
+    ]
+  ],
+  "warnings": [],
+  "faults": [],
+  "limits": [
+    {
+      "what": "rules of the story",
+      "used": 3766,
+      "most": 8192,
+      "unit": "bytes"
+    },
+    {
+      "what": "people",
+      "used": 3,
+      "most": 8,
+      "unit": ""
+    },
+    {
+      "what": "languages",
+      "used": 1,
+      "most": 4,
+      "unit": ""
+    },
+    {
+      "what": "things that change in one picture",
+      "used": 6,
+      "most": 32,
+      "unit": ""
+    },
+    {
+      "what": "whole pictures of rooms",
+      "used": 3,
+      "most": 46,
+      "unit": ""
+    },
+    {
+      "what": "the largest picture with what changes in it",
+      "used": 9398,
+      "most": 16384,
+      "unit": "bytes"
+    },
+    {
+      "what": "tables of texts, people and rooms",
+      "used": 3656,
+      "most": 8096,
+      "unit": "bytes"
+    },
+    {
+      "what": "the whole cartridge",
+      "used": 16,
+      "most": 56,
+      "unit": "banks of 16 KB"
+    }
+  ]
+}

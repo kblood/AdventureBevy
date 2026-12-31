@@ -1,0 +1,156 @@
+{
+  "kind": "x64.ide.directory-project",
+  "version": 2,
+  "projectId": "9d725969-17a3-42ca-86eb-c7330eb5946e",
+  "name": "colours",
+  "rootFileId": "945daa2b-98bc-4461-a93e-01695d237473",
+  "compatibility": {
+    "semanticsId": "sha256:744376472f98917935695776d2a69beee4530162f2ba4ab3138d4376406b6f27",
+    "resolvedProfileId": "sha256:744376472f98917935695776d2a69beee4530162f2ba4ab3138d4376406b6f27"
+  },
+  "web64Metadata": {
+    "kind": "web64.ide.project",
+    "version": 5,
+    "media": {
+      "version": 3,
+      "files": [],
+      "disks": [],
+      "diskSets": [],
+      "launches": []
+    },
+    "main": {
+      "fileName": "main.asm",
+      "origin": "$0801",
+      "selectedEntryLabel": "auto"
+    },
+    "build": {
+      "version": 2,
+      "activeTargetId": "main",
+      "compatibilityDefaults": [],
+      "machine": {
+        "version": 1,
+        "model": "c64u",
+        "cpu": {
+          "use": "required",
+          "mhz": 64,
+          "badlines": "off",
+          "control": "turbo-registers",
+          "changesAtRunTime": false
+        },
+        "uci": {
+          "use": "required",
+          "targets": [
+            "control"
+          ],
+          "irq": false
+        },
+        "palette": {
+          "use": "unused",
+          "asset": "firmware-default",
+          "initial": "apply"
+        },
+        "sids": {
+          "use": "required",
+          "list": [
+            {
+              "address": "$D400",
+              "model": "8580",
+              "pan": 0
+            }
+          ]
+        }
+      },
+      "targets": [
+        {
+          "id": "main",
+          "label": "Main",
+          "kind": "prg",
+          "rootPath": "main.asm",
+          "inputs": [
+            "main.asm"
+          ],
+          "entrySymbol": "start",
+          "origin": "$0801",
+          "outputName": "colours.prg",
+          "artifactContribution": "",
+          "defines": {},
+          "compatibilityModules": [],
+          "assemblyDialect": "kick5",
+          "kickDiagnosticsTelemetry": false,
+          "kickLibraryRoots": [],
+          "c": {
+            "enabled": false
+          },
+          "cartridge": {},
+          "test": {},
+          "packedData": {
+            "stagingAddress": 57344,
+            "blockSize": 0,
+            "maximumBytes": 0,
+            "independentBlocks": false
+          }
+        }
+      ]
+    }
+  },
+  "files": [
+    {
+      "fileId": "945daa2b-98bc-4461-a93e-01695d237473",
+      "path": "main.asm",
+      "name": "main.asm",
+      "storagePath": "main.asm",
+      "kind": "source",
+      "payloadKind": "text",
+      "metadataAuthority": "record",
+      "metadata": {}
+    },
+    {
+      "fileId": "9d57013e-30c7-44df-a07c-817c6ee2894c",
+      "path": "curves.bin",
+      "name": "curves.bin",
+      "storagePath": "curves.bin",
+      "kind": "binary",
+      "payloadKind": "binary",
+      "metadataAuthority": "record",
+      "metadata": {}
+    },
+    {
+      "fileId": "9ce1f470-f479-40ad-ba06-643b2b25910e",
+      "path": "tables.bin",
+      "name": "tables.bin",
+      "storagePath": "tables.bin",
+      "kind": "binary",
+      "payloadKind": "binary",
+      "metadataAuthority": "record",
+      "metadata": {}
+    },
+    {
+      "fileId": "d9258c85-3812-4f85-af16-665afc48b173",
+      "path": "land.bin",
+      "name": "land.bin",
+      "storagePath": "land.bin",
+      "kind": "binary",
+      "payloadKind": "binary",
+      "metadataAuthority": "record",
+      "metadata": {}
+    },
+    {
+      "fileId": "f5195420-9ffc-4afb-973e-4e28e3df1c79",
+      "path": "tools/make-data.py",
+      "name": "make-data.py",
+      "storagePath": "tools/make-data.py",
+      "kind": "source",
+      "payloadKind": "text",
+      "metadataAuthority": "record",
+      "metadata": {}
+    }
+  ],
+  "folders": [],
+  "web64FileOrder": [
+    "9d57013e-30c7-44df-a07c-817c6ee2894c",
+    "9ce1f470-f479-40ad-ba06-643b2b25910e",
+    "d9258c85-3812-4f85-af16-665afc48b173",
+    "f5195420-9ffc-4afb-973e-4e28e3df1c79"
+  ],
+  "extensions": {}
+}

@@ -1,0 +1,45 @@
+Round-trip: marigold_c64 (original: sid2notes/out/marigold_c64.regs.csv)
+  original: 39333 skrivninger; genereret: 6547 skrivninger
+  rammer: 6014 (periode 19656 cyklusser, clock 985248 Hz)
+
+Rammer (state midt i frame):
+  alle 25 registre ens (rå):                      0 / 6014  (0.0 %)
+  alle 10 emitterbare registre ens (maskeret):   1791 / 6014  (29.8 %)
+  emitterbare register-værdier ens:           49556 / 60140   (82.4 %)
+  første afvigelse (emitterbar): frame 0 (t ≈ 0.010 s), volumen/filter-mode ($D418): original $0F, genereret $00
+
+Pr. register (andel af rammer hvor værdien er ens):
+  reg    navn                       emitterbar  rå      maskeret  skr.orig  skr.gen
+  $D400  stemme 1 frekvens lo       ja            82.0    82.0        743       312
+  $D401  stemme 1 frekvens hi       ja            92.4    92.4        743       232
+  $D402  stemme 1 pulsbredde lo     nej          100.0   100.0          1         0
+  $D403  stemme 1 pulsbredde hi     nej            0.0     0.0        384         0
+  $D404  stemme 1 kontrol           ja            91.9    91.9       3055      1294
+  $D405  stemme 1 attack/decay      nej            3.5     3.5       3055         0
+  $D406  stemme 1 sustain/release   nej            0.0     0.0       3055         0
+  $D407  stemme 2 frekvens lo       ja            65.1    65.1       1323       561
+  $D408  stemme 2 frekvens hi       ja            80.5    80.5       1323       341
+  $D409  stemme 2 pulsbredde lo     nej          100.0   100.0          1         0
+  $D40A  stemme 2 pulsbredde hi     nej            0.1     0.1       1221         0
+  $D40B  stemme 2 kontrol           ja            95.8    95.8       3043      1362
+  $D40C  stemme 2 attack/decay      nej            2.8     2.8       3043         0
+  $D40D  stemme 2 sustain/release   nej            0.0     0.0       3043         0
+  $D40E  stemme 3 frekvens lo       ja            56.9    56.9       1654       591
+  $D40F  stemme 3 frekvens hi       ja            73.2    73.2       1654       501
+  $D410  stemme 3 pulsbredde lo     nej          100.0   100.0          1         0
+  $D411  stemme 3 pulsbredde hi     nej            1.0     1.0       2371         0
+  $D412  stemme 3 kontrol           ja            86.2    86.2       3205      1352
+  $D413  stemme 3 attack/decay      nej            3.2     3.2       3205         0
+  $D414  stemme 3 sustain/release   nej            0.0     0.0       3205         0
+  $D415  filter-frekvens lo         nej          100.0   100.0          1         0
+  $D416  filter-frekvens hi         nej          100.0   100.0          1         0
+  $D417  filter resonans/routing    nej          100.0   100.0          1         0
+  $D418  volumen/filter-mode        ja           100.0   100.0          2         1
+
+Ændringer i emitterbare registre (maskerede værdier):
+  original:   10483 ændringer
+    med samme register+værdi på samme cyklus:   4038 (38.5 %)
+    med samme register+værdi inden for ±1 ms:   5756 (54.9 %)
+  genereret:   6547 ændringer
+    med en original-ændring inden for ±1 ms:    5756 (87.9 %)
+

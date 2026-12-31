@@ -1,0 +1,14 @@
+{
+  "source": "quiet_c64.regs.csv",
+  "frames_50hz": 6014,
+  "seconds_pal": 119.981,
+  "writes_raw": 41345,
+  "writes_after_dedupe": 31153,
+  "frames_empty": 2558,
+  "max_writes_per_frame": 17,
+  "stream_bytes": 16899,
+  "stream_bytes_no_loop": 67425,
+  "loop_start_frame": 2,
+  "loop_frames": 1504,
+  "loop_repeats_played": 4
+}

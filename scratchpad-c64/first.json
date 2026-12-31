@@ -1,0 +1,105 @@
+{
+  "sizes": [
+    [
+      "rules of the story",
+      6968
+    ],
+    [
+      "521 texts",
+      29191
+    ],
+    [
+      "87 pictures of people",
+      33408
+    ],
+    [
+      "lamproom from 0, []",
+      10850
+    ],
+    [
+      "quay, which scrolls: 21 columns, 15525 steps of the processor for one, at most 19317; bytes written over it [455, 459, 299, 299, 303, 158]",
+      302983
+    ],
+    [
+      "shed from 0, []",
+      8086
+    ],
+    [
+      "sounds and tunes",
+      8762
+    ],
+    [
+      "tables",
+      3877
+    ],
+    [
+      "banks used",
+      34
+    ]
+  ],
+  "warnings": [
+    "room quay: cat and crates share 8 cells of the picture, one hides the other there",
+    "room quay: fed_cat and crates share 1 cells of the picture, one hides the other there",
+    "room quay: fed_cat and cat share 1 cells of the picture, one hides the other there",
+    "room lamproom: winch and lens share 2 cells of the picture, one hides the other there",
+    "room lamproom: gallery_door and lens share 1 cells of the picture, one hides the other there",
+    "room lamproom: pane and lens share 2 cells of the picture, one hides the other there",
+    "room lamproom: lens and winch share 2 cells of the picture, one hides the other there",
+    "room lamproom: lens and gallery_door share 1 cells of the picture, one hides the other there",
+    "room lamproom: lens and pane share 2 cells of the picture, one hides the other there",
+    "room lamproom: gallery_door and lens share 1 cells of the picture, one hides the other there",
+    "room lamproom: gallery_door and lens share 1 cells of the picture, one hides the other there",
+    "rooms/shed/c64/stove-off.png is not used: nothing in room shed has that name, or the story never gives it that state"
+  ],
+  "faults": [],
+  "limits": [
+    {
+      "what": "rules of the story",
+      "used": 6968,
+      "most": 8192,
+      "unit": "bytes"
+    },
+    {
+      "what": "people",
+      "used": 3,
+      "most": 8,
+      "unit": ""
+    },
+    {
+      "what": "languages",
+      "used": 1,
+      "most": 4,
+      "unit": ""
+    },
+    {
+      "what": "things that change in one picture",
+      "used": 6,
+      "most": 32,
+      "unit": ""
+    },
+    {
+      "what": "whole pictures of rooms",
+      "used": 2,
+      "most": 45,
+      "unit": ""
+    },
+    {
+      "what": "the largest picture with what changes in it",
+      "used": 10850,
+      "most": 16384,
+      "unit": "bytes"
+    },
+    {
+      "what": "tables of texts, people and rooms",
+      "used": 3877,
+      "most": 8096,
+      "unit": "bytes"
+    },
+    {
+      "what": "the whole cartridge",
+      "used": 34,
+      "most": 56,
+      "unit": "banks of 16 KB"
+    }
+  ]
+}

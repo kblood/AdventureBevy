@@ -1,0 +1,50 @@
+1. Hukommelseskort (labels)
+  OK   VIC_BORDER = $D020 (fundet $D020)
+  OK   VIC_BG = $D021 (fundet $D021)
+  OK   VIC_CR1 = $D011 (fundet $D011)
+  OK   VIC_RASTER = $D012 (fundet $D012)
+  OK   VIC_IRQSTAT = $D019 (fundet $D019)
+  OK   VIC_IRQEN = $D01A (fundet $D01A)
+  OK   SID_BASE = $D400 (fundet $D400)
+  OK   SID_LAST = $0018 (fundet $0018)
+  OK   CIA1_PA = $DC00 (fundet $DC00)
+  OK   CIA1_PB = $DC01 (fundet $DC01)
+  OK   CIA1_DDRA = $DC02 (fundet $DC02)
+  OK   CIA1_ICR = $DC0D (fundet $DC0D)
+  OK   CIA2_ICR = $DD0D (fundet $DD0D)
+  OK   CPU_PORT = $0001 (fundet $0001)
+  OK   NMI_VEC = $FFFA (fundet $FFFA)
+  OK   IRQ_VEC = $FFFE (fundet $FFFE)
+  OK   ptr = $00FB (fundet $00FB)
+  OK   skip = $00FD (fundet $00FD)
+  OK   op = $00FE (fundet $00FE)
+  OK   _link = $080B (fundet $080B)
+  OK   start = $080D (fundet $080D)
+2. Listing: operander og immediates
+  OK   70 absolutte operander tjekket; afvigelser: 0
+  OK   IRQ- og NMI-vektor skrives
+3. PRG-struktur
+  OK   load-adresse $0801 = $0801
+  OK   BASIC-stub: link $080B, linje 10, SYS "2061" (13 bytes)
+  OK   kode starter på $080D (= SYS 2061)
+  OK   strømmen i PRG'en på $098C er byte-for-byte lig marigold_c64.bin (5751 B)
+  OK   PRG slutter lige efter strømmen (PRG 6148 B)
+  OK   strømmen ligger i RAM ($0801-$9FFF), slutter $2002
+       PRG: 6148 B; kode+variabler $080D-$098B = 383 B; strøm 5751 B
+4. Round-trip mod regs.csv (frame-for-frame)
+  OK   antal frames: csv 6015, dekodet 6015
+  OK   dekodede skrivninger pr. frame == uafhængig dedup af csv (alle frames)
+  OK   SID-tilstand efter hver frame == fuld csv-replay (alle frames)
+  OK   data/.bin kan reproduceres byte-for-byte fra csv'en
+5. Algoritme-model af player.asm over PRG-bytes (IKKE CPU-emulering)
+  OK   antal IRQ/billeder til stop = 6015 (forventet T = 6015)
+  OK   skrivninger pr. IRQ == csv-dedup pr. frame
+  OK   sidste billede spillet; ingen skrivninger efter stop
+6. Alle strømme round-tripper mod deres csv
+  OK   marigold: 6015 frames, 26387 skrivninger, 5751 B
+  OK   morning: 6014 frames, 33186 skrivninger, 11855 B
+  OK   night: 6015 frames, 33271 skrivninger, 29243 B
+  OK   quiet: 6014 frames, 31153 skrivninger, 16899 B
+  OK   warm: 6015 frames, 36323 skrivninger, 19105 B
+
+ALLE KONTROLLER OK (ingen lyd, ingen emulator)

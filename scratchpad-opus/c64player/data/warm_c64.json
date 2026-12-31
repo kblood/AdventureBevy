@@ -1,0 +1,14 @@
+{
+  "source": "warm_c64.regs.csv",
+  "frames_50hz": 6015,
+  "seconds_pal": 120.001,
+  "writes_raw": 46246,
+  "writes_after_dedupe": 36323,
+  "frames_empty": 1812,
+  "max_writes_per_frame": 16,
+  "stream_bytes": 19105,
+  "stream_bytes_no_loop": 76273,
+  "loop_start_frame": 2,
+  "loop_frames": 1504,
+  "loop_repeats_played": 4
+}

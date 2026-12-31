@@ -1,0 +1,14 @@
+{
+  "source": "night_c64.regs.csv",
+  "frames_50hz": 6015,
+  "seconds_pal": 120.001,
+  "writes_raw": 43762,
+  "writes_after_dedupe": 33271,
+  "frames_empty": 2148,
+  "max_writes_per_frame": 15,
+  "stream_bytes": 29243,
+  "stream_bytes_no_loop": 70833,
+  "loop_start_frame": 904,
+  "loop_frames": 1604,
+  "loop_repeats_played": 4
+}

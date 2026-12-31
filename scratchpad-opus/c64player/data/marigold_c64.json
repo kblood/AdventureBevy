@@ -1,0 +1,14 @@
+{
+  "source": "marigold_c64.regs.csv",
+  "frames_50hz": 6015,
+  "seconds_pal": 120.001,
+  "writes_raw": 39333,
+  "writes_after_dedupe": 26387,
+  "frames_empty": 2230,
+  "max_writes_per_frame": 16,
+  "stream_bytes": 5751,
+  "stream_bytes_no_loop": 57237,
+  "loop_start_frame": 2,
+  "loop_frames": 601,
+  "loop_repeats_played": 11
+}
